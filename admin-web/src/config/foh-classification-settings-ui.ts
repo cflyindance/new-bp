@@ -1,3 +1,6 @@
+import { registerClassificationPreviewMenuNames, registerClassificationPreviewScheduleNames } from "./classification-change-preview";
+import "./classification-management.css";
+import { bindClassificationDialogAccessibility } from "./classification-dialog-ui";
 /**
  * 前厅管理中心 · 分类管理
  * 路径：/operations/queue-call/classification-settings
@@ -92,18 +95,18 @@ type FohClassificationSettingsState = {
 };
 
 const INPUT_CLASS =
-  "h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "cls-input";
 
 const BTN_PRIMARY =
-  "inline-flex h-9 shrink-0 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90";
+  "cls-button cls-button-primary";
 
 const BTN_GHOST =
-  "inline-flex h-9 shrink-0 items-center justify-center rounded-md border border-border bg-background px-4 text-sm font-medium text-foreground shadow-sm hover:bg-muted";
+  "cls-button cls-button-secondary";
 
 const BTN_DESTRUCTIVE =
-  "inline-flex h-9 shrink-0 items-center justify-center rounded-md bg-destructive px-4 text-sm font-medium text-destructive-foreground shadow-sm hover:bg-destructive/90";
+  "cls-button cls-button-danger";
 
-const BTN_LINK = "text-sm font-medium text-primary hover:underline";
+const BTN_LINK = "cls-link";
 
 const MODULE_SETTING_CONTROL_CLASS =
   "size-4 shrink-0 accent-primary text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50";
@@ -378,14 +381,14 @@ function renderClassificationSettingsPanel(): string {
   writeModuleSettingToggleOn(GUEST_MENU_CLASSIFICATION_MODE_SEQ, true);
   return `
     <div class="space-y-6" data-foh-classification-settings-panel="settings">
-      <section class="rounded-xl border border-border bg-card px-4 py-4">
+      <section class="cls-settings-card">
         <div class="min-w-0">
           <h3 class="m-0 text-sm font-semibold text-card-foreground">分类模式</h3>
-          <p class="m-0 mt-1 text-xs leading-relaxed text-muted-foreground">选择采用分类浏览模式的终端，食客先浏览分类再选菜。此设置作用于整个分类管理模块。</p>
+          <p class="m-0 mt-1 text-xs leading-relaxed text-muted-foreground">适用终端先显示分类，再展示分类内菜单。</p>
         </div>
-        <p class="mt-3 text-sm font-medium text-foreground">分类模式适用终端</p>
+        <p class="mt-6 text-sm font-medium text-foreground">适用终端</p>
         ${renderGuestMenuClassificationModePanelHtml(true)}
-        <p class="mt-3 text-xs leading-relaxed text-muted-foreground">单个分类的展示渠道与供应时段，请在「分类与菜单」中编辑。此处不修改分类自身的渠道配置。</p>
+        <p class="mt-3 text-xs leading-relaxed text-muted-foreground">单个分类的渠道和时段在「分类与菜单」中设置。</p>
       </section>
     </div>`;
 }
@@ -484,11 +487,12 @@ function renderMenuConfigSection(
     return `
       <div class="space-y-4" data-cls-menu-config="${escapeHtml(categoryId)}" data-edit-scope="orderable">
         <div>
-          <p class="m-0 mb-2 text-sm font-medium text-foreground">可下单菜单</p>
-          <p class="m-0 mb-2 text-xs text-muted-foreground">先选产线，再勾选该产线对应的组 / 类 / 菜</p>
+
+          <p class="m-0 mb-2 text-xs text-muted-foreground">选择适用商品；搜索范围为当前产线。</p>
           <div data-cls-orderable-structure>
             ${renderBrandMenuStructurePickerHtml([], undefined, undefined, {
               enableLines: true,
+              searchable: true,
               selectionByLine: cfg.orderableStructureByLine,
             })}
           </div>
@@ -498,7 +502,7 @@ function renderMenuConfigSection(
   return `
     <div class="space-y-4" data-cls-menu-config="${escapeHtml(categoryId)}" data-edit-scope="viewOnly">
       <div>
-        <p class="m-0 mb-2 text-sm font-medium text-foreground">仅可查看菜单</p>
+
         <div class="mb-3 flex flex-wrap items-center gap-4 text-sm">
           <label class="inline-flex cursor-pointer items-center gap-2">
             <input
@@ -520,20 +524,21 @@ function renderMenuConfigSection(
               data-cls-view-mode
               ${categoryMode ? "checked" : ""}
             />
-            <span>按类别配置</span>
+            <span>按分类配置</span>
           </label>
         </div>
         <div class="${dishMode ? "" : "hidden"}" data-cls-view-dish-panel>
-          <p class="m-0 mb-2 text-xs text-muted-foreground">先选产线，再勾选该产线对应的组 / 类 / 菜</p>
+          <p class="m-0 mb-2 text-xs text-muted-foreground">选择适用商品；搜索范围为当前产线。</p>
           <div data-cls-view-structure>
             ${renderBrandMenuStructurePickerHtml([], undefined, undefined, {
               enableLines: true,
+              searchable: true,
               selectionByLine: cfg.viewOnlyStructureByLine,
             })}
           </div>
         </div>
         <div class="${categoryMode ? "" : "hidden"}" data-cls-view-category-panel>
-          <p class="m-0 mb-2 text-xs text-muted-foreground">勾选其他分类，食客在本分类下仅可查看对应分类菜单，不能在当前分类下单。</p>
+          <p class="m-0 mb-2 text-xs text-muted-foreground">所选分类的菜单仅供浏览，不可在当前分类下单。</p>
           ${renderViewOnlyCategoryPicker(categoryId, allCategories, cfg)}
         </div>
       </div>
@@ -541,7 +546,7 @@ function renderMenuConfigSection(
 }
 
 function formatMenuDetailButtonLabel(count: number, unit: string): string {
-  return count === 0 ? "未配置 · 去配置" : `${count} ${unit} · 配置`;
+  return count === 0 ? "配置菜单" : `${count} ${unit}`;
 }
 
 /** 保留内置组/类展开计数，同时补计主机菜单中已保存的菜品叶子；同菜跨产线分别累计。 */
@@ -585,14 +590,14 @@ function renderCategoryTable(
         <td class="py-3 pr-3 text-sm text-muted-foreground" data-mb-list-muted>${escapeHtml(formatDisplayChannelsSummary(cat.displayChannels))}</td>
         <td class="py-3 pr-3 text-sm text-muted-foreground" data-mb-list-muted>${escapeHtml(formatCategoryHoursSummary(cat))}</td>
         <td class="py-3 pr-3 text-sm">
-          <button type="button" class="${BTN_LINK} min-h-9 px-2 text-left" data-cls-menu-detail="orderable" data-cls-id="${escapeHtml(cat.id)}">${formatMenuDetailButtonLabel(orderableCount, "道菜")}</button>
+          <button type="button" class="${BTN_LINK}" data-cls-menu-detail="orderable" data-cls-id="${escapeHtml(cat.id)}">${formatMenuDetailButtonLabel(orderableCount, "道菜")}</button>
         </td>
         <td class="py-3 pr-3 text-sm">
-          <button type="button" class="${BTN_LINK} min-h-9 px-2 text-left" data-cls-menu-detail="viewOnly" data-cls-id="${escapeHtml(cat.id)}">${cfg.viewOnlyMode === "category" ? "按分类" : "按菜"} · ${formatMenuDetailButtonLabel(viewOnlyCount, cfg.viewOnlyMode === "category" ? "个分类" : "道菜")}</button>
+          <button type="button" class="${BTN_LINK}" data-cls-menu-detail="viewOnly" data-cls-id="${escapeHtml(cat.id)}">${cfg.viewOnlyMode === "category" ? "按分类" : "按菜"} · ${formatMenuDetailButtonLabel(viewOnlyCount, cfg.viewOnlyMode === "category" ? "个分类" : "道菜")}</button>
         </td>
-        <td class="py-3 text-right text-sm whitespace-nowrap" data-mb-list-actions>
+        <td class="py-3 text-right text-sm whitespace-nowrap" data-mb-list-actions data-mb-list-actions>
           <button type="button" class="${BTN_LINK} mr-3" data-cls-edit data-cls-id="${escapeHtml(cat.id)}">编辑</button>
-          <details class="relative inline-block text-left" data-cls-more><summary class="inline-flex min-h-9 cursor-pointer list-none items-center rounded-md border border-border px-3 hover:bg-muted" aria-label="${escapeHtml(cat.name)}的更多操作">更多</summary><div class="mt-1 min-w-28 rounded-md border border-border bg-card p-1 shadow-md"><button type="button" class="min-h-9 w-full rounded px-3 text-left text-sm text-destructive hover:bg-muted" data-cls-delete data-cls-id="${escapeHtml(cat.id)}">删除分类</button></div></details>
+          <details class="cls-more" data-cls-more><summary class="cls-more-trigger" aria-label="${escapeHtml(cat.name)}的更多操作">更多</summary><div class="cls-more-menu"><button type="button" class="cls-more-delete" data-cls-delete data-cls-id="${escapeHtml(cat.id)}">删除分类</button></div></details>
         </td>
       </tr>`;
     })
@@ -632,7 +637,7 @@ function renderCategoryDialog(
 
   return `
     <div
-      class="fixed inset-0 z-[100] hidden items-stretch justify-end"
+      class="cls-overlay hidden"
       data-cls-dialog
       data-editing-id="${escapeHtml(isCreate ? "" : categoryId)}"
       data-category-id="${escapeHtml(categoryId)}"
@@ -641,16 +646,17 @@ function renderCategoryDialog(
       aria-labelledby="cls-dialog-title"
     >
       <button type="button" class="absolute inset-0 bg-black/40" data-cls-dialog-backdrop aria-label="关闭"></button>
-      <div class="relative z-10 flex h-full w-full max-w-xl flex-col overflow-hidden border-l border-border bg-card shadow-xl">
-        <div class="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
-          <h3 id="cls-dialog-title" class="text-base font-semibold text-card-foreground">${title}</h3>
-          <button type="button" class="text-muted-foreground hover:text-foreground" data-cls-dialog-close aria-label="关闭">×</button>
+      <div class="cls-surface cls-basic-surface">
+        <div class="cls-surface-header">
+          <button type="button" class="cls-close" data-cls-dialog-close aria-label="关闭分类编辑">×</button>
+          <h3 id="cls-dialog-title">${title}</h3>
+          <button type="button" class="${BTN_PRIMARY}" data-cls-dialog-save>确认</button>
         </div>
-        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-          <h4 class="text-sm font-semibold text-foreground">基本信息</h4>
+        <div class="cls-surface-body cls-basic-body">
+          <h4 class="cls-section-title">基本信息</h4>
           <div class="space-y-1.5">
-            <label class="block text-sm font-medium text-foreground" for="cls-create-name">分类名称</label>
-            <input id="cls-create-name" type="text" maxlength="50" class="${INPUT_CLASS}" data-cls-name value="${escapeHtml(name)}" />
+            <label class="block text-sm font-medium text-foreground" for="cls-create-name">分类名称<span class="cls-required" aria-hidden="true"> *</span></label>
+            <input id="cls-create-name" type="text" maxlength="50" class="${INPUT_CLASS}" data-cls-name aria-required="true" aria-describedby="cls-name-error" value="${escapeHtml(name)}" />
           </div>
           <div class="space-y-1.5">
             <label class="block text-sm font-medium text-foreground">分类图片</label>
@@ -660,10 +666,10 @@ function renderCategoryDialog(
               <button type="button" class="${BTN_GHOST}" data-cls-image-pick>选择图片</button>
             </div>
           </div>
-          <h4 class="border-t border-border pt-4 text-sm font-semibold text-foreground">展示与供应</h4>
+          <h4 class="cls-section-title cls-section-divider">展示与供应</h4>
           <div class="space-y-2">
             <p class="text-sm font-medium text-foreground">展示渠道</p>
-            <p class="text-xs text-muted-foreground">勾选后，该分类仅在对应渠道展示</p>
+
             ${renderDisplayChannelPicker(selectedChannels)}
           </div>
           <div class="space-y-2">
@@ -671,13 +677,10 @@ function renderCategoryDialog(
             <p class="text-xs text-muted-foreground">引用「门店信息 → 营业时间」中的规则。</p>
             ${renderSchedulePicker(selectedScheduleIds)}
           </div>
-          <p class="rounded-md bg-muted/40 p-3 text-xs text-muted-foreground">分类保存到页面草稿后，可从列表配置可下单与仅可查看菜单。</p>
-          <p class="hidden text-sm text-destructive" role="alert" data-cls-name-error>请输入分类名称。</p>
+          <p class="rounded-md bg-muted/40 p-3 text-xs text-muted-foreground">确认后加入页面草稿，保存并下发后生效。</p>
+          <p class="hidden text-sm text-destructive" id="cls-name-error" role="alert" data-cls-name-error>请输入分类名称。</p>
         </div>
-        <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-card px-5 py-4">
-          <button type="button" class="${BTN_GHOST}" data-cls-dialog-cancel>取消</button>
-          <button type="button" class="${BTN_PRIMARY}" data-cls-dialog-save>保存到页面草稿</button>
-        </div>
+
       </div>
     </div>`;
 }
@@ -685,7 +688,7 @@ function renderCategoryDialog(
 function renderMenuEditDialogShell(): string {
   return `
     <div
-      class="fixed inset-0 z-[100] hidden items-stretch justify-end"
+      class="cls-overlay hidden"
       data-cls-menu-edit-dialog
       data-category-id=""
       data-edit-scope=""
@@ -694,16 +697,14 @@ function renderMenuEditDialogShell(): string {
       aria-labelledby="cls-menu-edit-dialog-title"
     >
       <button type="button" class="absolute inset-0 bg-black/40" data-cls-menu-edit-backdrop aria-label="关闭"></button>
-      <div class="relative z-10 flex h-full w-full max-w-6xl flex-col overflow-hidden border-l border-border bg-card shadow-xl">
-        <div class="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
-          <h3 id="cls-menu-edit-dialog-title" class="text-base font-semibold text-card-foreground" data-cls-menu-edit-title>编辑菜单</h3>
-          <button type="button" class="text-muted-foreground hover:text-foreground" data-cls-menu-edit-close aria-label="关闭">×</button>
+      <div class="cls-surface cls-menu-surface">
+        <div class="cls-surface-header">
+          <button type="button" class="cls-close" data-cls-menu-edit-close aria-label="关闭菜单配置">×</button>
+          <h3 id="cls-menu-edit-dialog-title" data-cls-menu-edit-title>配置菜单</h3>
+          <button type="button" class="${BTN_PRIMARY}" data-cls-menu-edit-save>确认</button>
         </div>
-        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4" data-cls-menu-edit-body></div>
-        <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-card px-5 py-4">
-          <button type="button" class="${BTN_GHOST}" data-cls-menu-edit-cancel>取消</button>
-          <button type="button" class="${BTN_PRIMARY}" data-cls-menu-edit-save>保存到页面草稿</button>
-        </div>
+        <div class="cls-surface-body cls-menu-body" data-cls-menu-edit-body></div>
+
       </div>
     </div>`;
 }
@@ -711,14 +712,14 @@ function renderMenuEditDialogShell(): string {
 function renderDeleteConfirmDialog(): string {
   return `
     <div
-      class="fixed inset-0 z-[110] hidden items-center justify-center p-4"
+      class="cls-overlay cls-delete-overlay hidden"
       data-cls-delete-dialog
       role="dialog"
       aria-modal="true"
       aria-labelledby="cls-delete-dialog-title"
     >
       <button type="button" class="absolute inset-0 bg-black/45 backdrop-blur-[1px]" data-cls-delete-backdrop aria-label="关闭"></button>
-      <div class="relative z-10 w-full max-w-sm overflow-hidden rounded-xl border border-border bg-card shadow-xl">
+      <div class="cls-surface cls-confirm-surface">
         <div class="border-b border-border px-5 py-4">
           <h3 id="cls-delete-dialog-title" class="text-base font-semibold text-card-foreground">确认删除</h3>
         </div>
@@ -732,6 +733,32 @@ function renderDeleteConfirmDialog(): string {
         </div>
       </div>
     </div>`;
+}
+
+function dialogSignature(dialog: HTMLElement): string {
+  if (dialog.matches("[data-cls-dialog]")) return JSON.stringify({
+    name: dialog.querySelector<HTMLInputElement>("[data-cls-name]")?.value ?? "",
+    channels: collectDisplayChannelsFromDialog(dialog), schedules: collectScheduleIdsFromDialog(dialog),
+    image: dialog.querySelector<HTMLImageElement>("img[data-cls-image-preview]")?.src ?? "",
+  });
+  const pickers = [...dialog.querySelectorAll<HTMLElement>("[data-brand-menu-structure-picker]")].map(picker => Object.fromEntries(Object.entries(readBrandMenuStructureByLineFromPicker(picker)).map(([line, keys]) => [line, [...keys].sort()])));
+  return JSON.stringify({ pickers, mode: dialog.querySelector<HTMLInputElement>("[data-cls-view-mode]:checked")?.value,
+    categories: [...dialog.querySelectorAll<HTMLInputElement>("[data-cls-view-category-id]:checked")].map(input => input.value) });
+}
+
+function requestCloseEditor(panel: HTMLElement, kind: "category" | "menu"): void {
+  const editor = panel.querySelector<HTMLElement>(kind === "category" ? "[data-cls-dialog]" : "[data-cls-menu-edit-dialog]");
+  if (!editor) return;
+  if (dialogSignature(editor) === editor.dataset.initialState) {
+    if (kind === "category") hideCategoryDialog(panel); else hideMenuEditDialog(panel);
+    return;
+  }
+  let leave = panel.querySelector<HTMLElement>("[data-cls-leave-dialog]");
+  if (!leave) {
+    panel.insertAdjacentHTML("beforeend", `<div class="cls-overlay cls-leave-overlay hidden" data-cls-leave-dialog role="dialog" aria-modal="true" aria-labelledby="cls-leave-title"><button class="cls-backdrop" data-cls-leave-backdrop aria-label="继续编辑"></button><div class="cls-surface cls-confirm-surface"><div class="cls-surface-header"><button class="cls-close" data-cls-leave-cancel aria-label="继续编辑">×</button><h3 id="cls-leave-title">放弃本次编辑？</h3></div><div class="cls-surface-body"><p>本次输入尚未加入页面草稿，放弃后无法恢复。</p><div class="cls-confirm-actions"><button class="${BTN_GHOST}" data-cls-leave-cancel>继续编辑</button><button class="${BTN_DESTRUCTIVE}" data-cls-leave-confirm>放弃更改</button></div></div></div></div>`);
+    leave = panel.querySelector<HTMLElement>("[data-cls-leave-dialog]")!;
+  }
+  leave.dataset.editorKind = kind; showDialog(leave);
 }
 
 function showDialog(dialog: HTMLElement | null): void {
@@ -758,7 +785,7 @@ function refreshClassificationPanel(
 ): void {
   const state = readFohClassificationSettingsState();
   const tableWrap = panel.querySelector<HTMLElement>("[data-cls-table-wrap]");
-  if (tableWrap) tableWrap.innerHTML = renderCategoryTable(state.categories, state.menuByCategory);
+  if (tableWrap && editingId === null) tableWrap.innerHTML = renderCategoryTable(state.categories, state.menuByCategory);
   filterClassificationRows(panel);
   panel.querySelector("[data-cls-dialog]")?.remove();
   panel.insertAdjacentHTML(
@@ -788,6 +815,7 @@ function showCategoryDialog(panel: HTMLElement, editingId: string | null): void 
   dialog?.querySelectorAll<HTMLElement>("[data-brand-menu-structure-picker]").forEach((picker) => {
     bindBrandMenuStructurePicker(picker);
   });
+  if (dialog) dialog.dataset.initialState = dialogSignature(dialog);
   dialog?.querySelector<HTMLInputElement>("[data-cls-name]")?.focus();
 }
 
@@ -875,10 +903,11 @@ function openMenuEditDialog(panel: HTMLElement, categoryId: string, scope: MenuE
     titleEl.textContent =
       `配置菜单 · ${category.name}`;
   }
-  body.innerHTML = `<div class="flex gap-2 border-b border-border pb-3" role="tablist" aria-label="菜单类型">${(["orderable", "viewOnly"] as const).map(key => `<button type="button" role="tab" aria-selected="${key === scope}" class="min-h-9 rounded-md px-4 aria-selected:bg-primary aria-selected:text-primary-foreground" data-cls-menu-tab="${key}">${key === "orderable" ? "可下单菜单" : "仅可查看菜单"}</button>`).join("")}</div>${(["orderable", "viewOnly"] as const).map(key => `<section role="tabpanel" aria-label="${key === "orderable" ? "可下单菜单" : "仅可查看菜单"}" data-cls-menu-pane="${key}" class="${key === scope ? "" : "hidden"}">${renderMenuConfigSection(categoryId, state.categories, cfg, key)}</section>`).join("")}`;
+  body.innerHTML = `<div class="flex gap-2 border-b border-border pb-3" role="tablist" aria-label="菜单类型">${(["orderable", "viewOnly"] as const).map(key => `<button type="button" role="tab" id="cls-menu-tab-${key}" aria-controls="cls-menu-pane-${key}" tabindex="${key === scope ? 0 : -1}" aria-selected="${key === scope}" class="min-h-9 rounded-md px-4 aria-selected:bg-primary aria-selected:text-primary-foreground" data-cls-menu-tab="${key}">${key === "orderable" ? "可下单菜单" : "仅可查看菜单"}</button>`).join("")}</div>${(["orderable", "viewOnly"] as const).map(key => `<section role="tabpanel" id="cls-menu-pane-${key}" aria-labelledby="cls-menu-tab-${key}" aria-label="${key === "orderable" ? "可下单菜单" : "仅可查看菜单"}" data-cls-menu-pane="${key}" class="${key === scope ? "" : "hidden"}">${renderMenuConfigSection(categoryId, state.categories, cfg, key)}</section>`).join("")}`;
   body.querySelectorAll<HTMLElement>("[data-brand-menu-structure-picker]").forEach((picker) => {
     bindBrandMenuStructurePicker(picker);
   });
+  dialog.dataset.initialState = dialogSignature(dialog);
   showMenuEditDialog(panel);
   dialog.querySelector<HTMLButtonElement>(`[data-cls-menu-tab="${scope}"]`)?.focus();
 }
@@ -912,6 +941,7 @@ function saveCategoryFromDialog(panel: HTMLElement): void {
   const name = dialog.querySelector<HTMLInputElement>("[data-cls-name]")?.value.trim() ?? "";
   if (!name) {
     dialog.querySelector("[data-cls-name-error]")?.classList.remove("hidden");
+    dialog.querySelector("[data-cls-name]")?.setAttribute("aria-invalid", "true");
     dialog.querySelector<HTMLInputElement>("[data-cls-name]")?.focus();
     return;
   }
@@ -1024,7 +1054,7 @@ function clearCategoryImagePickError(panel: HTMLElement): void {
 }
 
 function filterClassificationRows(panel: HTMLElement): void {
-  const query = panel.querySelector<HTMLInputElement>("[data-cls-search]")?.value.trim().toLocaleLowerCase() ?? "";
+  const query = panel.closest("[data-foh-classification-settings-root]")?.querySelector<HTMLInputElement>("[data-cls-search]")?.value.trim().toLocaleLowerCase() ?? "";
   const channel = panel.querySelector<HTMLSelectElement>("[data-cls-channel-filter]")?.value ?? "";
   const state = readFohClassificationSettingsState();
   let count = 0;
@@ -1035,11 +1065,13 @@ function filterClassificationRows(panel: HTMLElement): void {
     if (visible) count++;
   });
   const summary = panel.querySelector<HTMLElement>("[data-cls-count]");
-  if (summary) summary.textContent = `显示 ${count} / ${state.categories.length} 个分类`;
+  if (summary) summary.textContent = `${query || channel ? `找到 ${count} / ${state.categories.length} 个分类` : `共 ${state.categories.length} 个分类`}`;
   panel.querySelector<HTMLElement>("[data-cls-filter-empty]")?.classList.toggle("hidden", count > 0 || state.categories.length === 0);
 }
 
 export function renderFohClassificationSettingsPage(path: string): string {
+  registerClassificationPreviewMenuNames(BRAND_MENU_STRUCTURE_BY_LINE);
+  registerClassificationPreviewScheduleNames(readBusinessHourSchedules());
   const tabId = resolveFohClassificationSettingsTab(path);
   const state = readFohClassificationSettingsState();
 
@@ -1047,14 +1079,14 @@ export function renderFohClassificationSettingsPage(path: string): string {
     tabId === "settings"
       ? renderClassificationSettingsPanel()
       : `
-      <div class="min-h-0 flex-1 overflow-auto" data-foh-classification-management>
-        <div class="space-y-4">
-          <div class="flex flex-wrap items-center gap-3" data-mb-list-filters>
-            <label class="flex items-center gap-2 whitespace-nowrap text-sm">分类名称<input type="search" class="${INPUT_CLASS}" placeholder="搜索分类名称" data-cls-search data-mb-list-search /></label>
-            <label class="flex items-center gap-2 whitespace-nowrap text-sm">展示渠道<select class="${INPUT_CLASS}" data-cls-channel-filter data-mb-list-filter><option value="">全部渠道</option>${BRAND_MENU_LINE_OPTIONS.map(line => `<option value="${line.id}">${line.label}</option>`).join("")}</select></label>
-            <span class="text-xs text-muted-foreground" data-cls-count data-mb-list-muted>显示 ${state.categories.length} / ${state.categories.length} 个分类</span>
+      <div class="cls-management" data-foh-classification-management>
+        <div class="cls-list-body">
+          <div class="cls-filter-row" data-mb-list-filters>
+            <label class="cls-channel-filter" data-mb-list-filter><span>展示渠道</span><select aria-label="展示渠道" data-cls-channel-filter><option value="">全部渠道</option>${BRAND_MENU_LINE_OPTIONS.map(line => `<option value="${line.id}">${line.label}</option>`).join("")}</select></label>
+            <button type="button" class="cls-reset" data-cls-reset data-mb-list-reset><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.6 7M3 4v7h7"/></svg>重置</button>
+            <span class="cls-list-count" data-cls-count data-mb-list-muted>共 ${state.categories.length} 个分类</span>
           </div>
-          <div data-cls-table-wrap>${renderCategoryTable(state.categories, state.menuByCategory)}</div>
+          <div data-cls-table-wrap class="cls-table-wrap">${renderCategoryTable(state.categories, state.menuByCategory)}</div>
           <p class="hidden py-6 text-center text-sm text-muted-foreground" role="status" data-cls-filter-empty>没有符合条件的分类，请调整名称或渠道筛选。</p>
         </div>
         ${renderCategoryDialog(state.categories, null, true)}
@@ -1064,11 +1096,11 @@ export function renderFohClassificationSettingsPage(path: string): string {
       </div>`;
 
   return `
-    <div class="flex min-h-0 flex-1 flex-col gap-4" data-foh-classification-settings-root ${tabId === "category" ? 'data-mb-list="page"' : ""}>
-      <header class="flex shrink-0 flex-wrap items-start justify-between gap-3" data-mb-list-toolbar>
-        <div><h2 class="text-lg font-semibold text-foreground">${tabId === "settings" ? "分类设置" : "分类与菜单"}</h2><p class="mt-1 text-sm text-muted-foreground">${tabId === "settings" ? "配置分类浏览模式的适用终端。" : "配置食客端展示的菜单分类，以及各分类可下单和仅供浏览的菜单内容。"}</p></div>
-        ${tabId === "category" ? `<button type="button" class="${BTN_PRIMARY}" data-cls-create-header data-mb-list-primary>新增分类</button>` : ""}
-      </header>
+    <div class="classification-page" data-foh-classification-settings-root data-mb-list="page">
+      ${tabId === "category" ? `<header class="cls-toolbar" data-mb-list-toolbar>
+        <label class="cls-search" data-mb-list-search><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="sr-only">搜索分类名称</span><input type="search" placeholder="搜索分类名称" aria-label="搜索分类名称" data-cls-search /></label>
+        <button type="button" class="${BTN_PRIMARY}" data-cls-create-header data-mb-list-primary>新增分类</button>
+      </header>` : `<header class="cls-settings-heading"><h2>分类设置</h2></header>`}
       <div
         class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
         data-foh-classification-settings-main
@@ -1093,12 +1125,43 @@ export function bindFohClassificationSettingsUi(_remount: () => void): void {
     });
 
     panel.closest("[data-foh-classification-settings-root]")?.querySelector("[data-cls-create-header]")?.addEventListener("click", () => showCategoryDialog(panel, null));
-    panel.addEventListener("input", e => { if ((e.target as HTMLElement).matches("[data-cls-search]")) filterClassificationRows(panel); });
+    const scopeRoot = panel.closest<HTMLElement>("[data-foh-classification-settings-root]")!;
+    bindClassificationDialogAccessibility(scopeRoot);
+    scopeRoot.addEventListener("keydown", event => {
+      const tab = (event.target as HTMLElement).closest<HTMLElement>("[data-cls-menu-tab]");
+      if (!tab || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const tabs = [...scopeRoot.querySelectorAll<HTMLButtonElement>("[data-cls-menu-tab]")];
+      const index = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (tabs.indexOf(tab as HTMLButtonElement) + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+      tabs[index]?.click(); tabs[index]?.focus();
+    });
+    const library = panel.querySelector("[data-image-source-library-modal]");
+    const libraryHeader = library?.querySelector('[role="dialog"] > div');
+    const libraryConfirm = library?.querySelector("[data-image-source-library-confirm]");
+    if (libraryHeader && libraryConfirm) { libraryConfirm.textContent = "使用图片"; libraryHeader.appendChild(libraryConfirm); }
+    scopeRoot.addEventListener("input", e => {
+      const target = e.target as HTMLElement;
+      if (target.matches("[data-cls-search]")) filterClassificationRows(panel);
+      if (target.matches("[data-cls-name]")) { target.removeAttribute("aria-invalid"); panel.querySelector("[data-cls-name-error]")?.classList.add("hidden"); }
+    });
     panel.addEventListener("change", e => { if ((e.target as HTMLElement).matches("[data-cls-channel-filter]")) filterClassificationRows(panel); });
     panel.addEventListener("click", (e) => {
       const target = e.target as HTMLElement;
+      if (target.closest("[data-cls-reset]")) {
+        const search = scopeRoot.querySelector<HTMLInputElement>("[data-cls-search]");
+        const channel = panel.querySelector<HTMLSelectElement>("[data-cls-channel-filter]");
+        if (search) search.value = ""; if (channel) channel.value = "";
+        filterClassificationRows(panel); return;
+      }
       if (target.closest("[data-cls-create]")) {
         showCategoryDialog(panel, null);
+        return;
+      }
+      if (target.closest("[data-cls-leave-cancel], [data-cls-leave-backdrop]")) { hideDialog(panel.querySelector("[data-cls-leave-dialog]")); return; }
+      if (target.closest("[data-cls-leave-confirm]")) {
+        const leave = panel.querySelector<HTMLElement>("[data-cls-leave-dialog]")!;
+        hideDialog(leave);
+        if (leave.dataset.editorKind === "category") hideCategoryDialog(panel); else hideMenuEditDialog(panel);
         return;
       }
       const menuTab = target.closest<HTMLElement>("[data-cls-menu-tab]");
@@ -1106,7 +1169,7 @@ export function bindFohClassificationSettingsUi(_remount: () => void): void {
         const scope = menuTab.dataset.clsMenuTab;
         const dialog = menuTab.closest<HTMLElement>("[data-cls-menu-edit-dialog]")!;
         dialog.dataset.editScope = scope;
-        dialog.querySelectorAll<HTMLElement>("[data-cls-menu-tab]").forEach(tab => tab.setAttribute("aria-selected", String(tab.dataset.clsMenuTab === scope)));
+        dialog.querySelectorAll<HTMLElement>("[data-cls-menu-tab]").forEach(tab => { tab.setAttribute("aria-selected", String(tab.dataset.clsMenuTab === scope)); tab.tabIndex = tab.dataset.clsMenuTab === scope ? 0 : -1; });
         dialog.querySelectorAll<HTMLElement>("[data-cls-menu-pane]").forEach(pane => pane.classList.toggle("hidden", pane.dataset.clsMenuPane !== scope));
         return;
       }
@@ -1152,7 +1215,7 @@ export function bindFohClassificationSettingsUi(_remount: () => void): void {
         target.closest("[data-cls-dialog-close]") ||
         target.closest("[data-cls-dialog-backdrop]")
       ) {
-        hideCategoryDialog(panel);
+        requestCloseEditor(panel, "category");
         return;
       }
       if (target.closest("[data-cls-dialog-save]")) {
@@ -1164,7 +1227,7 @@ export function bindFohClassificationSettingsUi(_remount: () => void): void {
         target.closest("[data-cls-menu-edit-close]") ||
         target.closest("[data-cls-menu-edit-backdrop]")
       ) {
-        hideMenuEditDialog(panel);
+        requestCloseEditor(panel, "menu");
         return;
       }
       if (target.closest("[data-cls-menu-edit-save]")) {
@@ -1184,43 +1247,7 @@ export function bindFohClassificationSettingsUi(_remount: () => void): void {
       }
     });
 
-    panel.addEventListener("keydown", (e) => {
-      if (e.key === "Tab") {
-        const dialog = (e.target as HTMLElement).closest<HTMLElement>('[role="dialog"]');
-        if (dialog) {
-          const controls = [...dialog.querySelectorAll<HTMLElement>('button, input, select, summary, [tabindex="0"]')].filter(el => el.getClientRects().length && !el.hasAttribute("disabled") && !el.matches('[data-cls-dialog-backdrop], [data-cls-menu-edit-backdrop], [data-cls-delete-backdrop]'));
-          const first = controls[0], last = controls[controls.length - 1];
-          if (e.shiftKey && e.target === first && last) { e.preventDefault(); last.focus(); }
-          else if (!e.shiftKey && e.target === last && first) { e.preventDefault(); first.focus(); }
-        }
-      }
-      if (e.key !== "Escape") return;
-      const uploadModal = panel.querySelector<HTMLElement>("[data-image-source-upload-modal]");
-      const libraryModal = panel.querySelector<HTMLElement>("[data-image-source-library-modal]");
-      if (
-        (uploadModal && !uploadModal.classList.contains("hidden")) ||
-        (libraryModal && !libraryModal.classList.contains("hidden"))
-      ) {
-        return;
-      }
-      const deleteDialog = panel.querySelector<HTMLElement>("[data-cls-delete-dialog]");
-      if (deleteDialog && !deleteDialog.classList.contains("hidden")) {
-        e.preventDefault();
-        hideDeleteCategoryDialog(panel);
-        return;
-      }
-      const menuDialog = panel.querySelector<HTMLElement>("[data-cls-menu-edit-dialog]");
-      if (menuDialog && !menuDialog.classList.contains("hidden")) {
-        e.preventDefault();
-        hideMenuEditDialog(panel);
-        return;
-      }
-      const dialog = panel.querySelector<HTMLElement>("[data-cls-dialog]");
-      if (dialog && !dialog.classList.contains("hidden")) {
-        e.preventDefault();
-        hideCategoryDialog(panel);
-      }
-    });
+
   });
 }
 

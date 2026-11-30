@@ -1,3 +1,4 @@
+import { openConfirmDialog } from "../ui/app-confirm-dialog";
 import { MENU_ORDER_OTHER_SETTINGS_PATH } from "./menu-order-other-settings-navigation";
 /**
  * 设置页 · 页脚保存栏
@@ -264,16 +265,17 @@ export function bindPageSaveBar(remount: () => void): void {
         const bar = discardBtn.closest<HTMLElement>("[data-page-save-bar]");
         const pageKey = bar?.dataset.pageSaveKey;
         if (!pageKey || !isPageSavePending(pageKey)) return;
-        if (!window.confirm("放弃当前页未保存的修改？")) return;
-        revertToggleDomToPersisted(pageKey);
-        discardPageDraft(pageKey);
-        window.dispatchEvent(
-          new CustomEvent("menusifu:page-settings-discard", {
-            detail: { pageKey },
-          }),
-        );
-        refreshPageSaveBar(pageKey);
-        remount();
+        const discard = () => {
+          revertToggleDomToPersisted(pageKey);
+          discardPageDraft(pageKey);
+          window.dispatchEvent(new CustomEvent("menusifu:page-settings-discard", { detail: { pageKey } }));
+          refreshPageSaveBar(pageKey);
+          remount();
+        };
+        if (pageKey === "/operations/queue-call/classification-settings") {
+          void openConfirmDialog({ title: "放弃修改", message: "放弃当前页未保存的修改？", confirmLabel: "放弃修改", danger: true })
+            .then(confirmed => { if (confirmed) discard(); });
+        } else if (window.confirm("放弃当前页未保存的修改？")) discard();
       }
     });
   }

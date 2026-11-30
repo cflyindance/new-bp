@@ -22,13 +22,13 @@ assert.equal(ui.readFohClassificationSettingsState().menuByCategory[category.id]
 location.hash = `#${base}/categories`;
 const html = ui.renderFohClassificationSettingsPage(`${base}/categories`);
 assert(!html.includes('data-foh-classification-settings-nav'));
-assert(html.includes('1 个分类 · 配置'));
+assert(html.includes('1 个分类'));
 assert(!html.includes('不可下单'));
 assert(html.includes('data-cls-search'));
 const basic = html.split('data-cls-dialog')[1]!.split('data-cls-menu-edit-dialog')[0]!;
 assert(!basic.includes('data-brand-menu-structure-picker'), 'basic editor must not contain menu picker');
 const settings = ui.renderFohClassificationSettingsPage(`${base}/settings`);
-assert(settings.includes('分类模式适用终端'));
+assert(settings.includes('适用终端'));
 assert(!settings.includes('data-cls-table-wrap'));
 discardPageDraft(base);
 assert.equal(ui.readFohClassificationSettingsState().menuByCategory[category.id]!.viewOnlyCategoryIds.length, 0);
@@ -37,3 +37,9 @@ console.log('PASS classification navigation, shared draft, count units, basic/me
 const live = {kiosk: ['d:live-group:live-category:live-dish', 'd:live-group:live-category:live-dish'], emenu: ['d:live-group:live-category:live-dish'], pos: [], sdi: []};
 assert.equal(ui.countClassificationConfiguredDishes(live), 2, 'live menu leaves counted once per line');
 console.log('PASS host menu dish count and per-line deduplication');
+
+assert.equal((html.match(/data-cls-dialog-save/g) ?? []).length, 1, 'basic editor has a single confirmation');
+assert.equal((html.match(/data-cls-menu-edit-save/g) ?? []).length, 1, 'menu editor has a single confirmation');
+assert(!html.includes('data-cls-dialog-cancel'), 'close replaces the duplicate basic footer cancel');
+assert(html.includes('data-cls-reset'));
+console.log('PASS single-action modal headers and reset entry');

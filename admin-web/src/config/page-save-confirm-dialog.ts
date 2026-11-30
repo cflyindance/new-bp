@@ -1,10 +1,12 @@
+import { classificationChangesForPreview } from "./classification-change-preview";
+import { moduleSettingStorageKey } from "./module-settings-form-ui";
 /**
  * 页面保存并下发 · 变更前后对比弹窗
  */
 import { peekPageConfigChanges } from "./deployment-change-buffer";
 import { renderChangePreviewDialog } from "./deployment-change-preview";
 import { resolveAutoDeploymentScope } from "./deployment-mock-devices";
-import { resolvePageSaveKey } from "./page-settings-draft";
+import { resolvePageSaveKey, readPageDraftField } from "./page-settings-draft";
 import type { DeploymentScopeOption } from "./deployment-types";
 
 const DIALOG_ID = "page-save-change-confirm-dialog";
@@ -41,7 +43,10 @@ export function shouldShowPageSaveConfirmDialog(): boolean {
 /** 「N 项待保存」：只读预览变更，不触发下发 */
 export function openPageSaveChangePreviewDialog(pageKey: string): Promise<void> {
   const key = resolvePageSaveKey(pageKey);
-  const changes = peekPageConfigChanges(key);
+  const changes = classificationChangesForPreview(key, peekPageConfigChanges(key), field => ({
+    before: typeof localStorage === "undefined" ? null : localStorage.getItem(moduleSettingStorageKey(field)),
+    draft: readPageDraftField(key, field),
+  }));
 
   return new Promise((resolve) => {
     dismissActiveDialog?.();
@@ -64,6 +69,7 @@ export function openPageSaveChangePreviewDialog(pageKey: string): Promise<void> 
       resolve();
       return;
     }
+    if (key === "/operations/queue-call/classification-settings") overlay.classList.add("classification-change-dialog");
 
     let restoreDialog = () => {};
     const close = () => {
@@ -101,7 +107,10 @@ export function openPageSaveConfirmDialog(
   _changeCount?: number,
 ): Promise<DeploymentScopeOption | null> {
   const key = resolvePageSaveKey(pageKey);
-  const changes = peekPageConfigChanges(key);
+  const changes = classificationChangesForPreview(key, peekPageConfigChanges(key), field => ({
+    before: typeof localStorage === "undefined" ? null : localStorage.getItem(moduleSettingStorageKey(field)),
+    draft: readPageDraftField(key, field),
+  }));
 
   return new Promise((resolve) => {
     dismissActiveDialog?.();
@@ -126,6 +135,7 @@ export function openPageSaveConfirmDialog(
       resolve(null);
       return;
     }
+    if (key === "/operations/queue-call/classification-settings") overlay.classList.add("classification-change-dialog");
 
     let restoreDialog = () => {};
     const close = (result: DeploymentScopeOption | null) => {
