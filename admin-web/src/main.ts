@@ -5,7 +5,7 @@ import {installServiceEntitlementRuntime} from './config/service-entitlement-run
 import {isPaidMenuVisible} from './config/subscription-service-runtime';
 import {isMerchantServiceCenterPath, MERCHANT_SERVICE_CENTER_PATH} from './config/app-routes';
 import {ensurePublishedSubscriptionMenuTree} from './config/subscription-published-menu-tree';
-import { bindNavigationSubmenuActions } from './shell/navigation-submenu-actions';
+import { bindNavigationSubmenuActions, renderNavigationRootButton } from './shell/navigation-submenu-actions';
 import { currentMAccount } from './permissions/m-platform-store';
 import { mCanVisit } from './permissions/m-platform-runtime';
 import { M_PAGES } from './permissions/m-platform-catalog';
@@ -2579,6 +2579,7 @@ function mountNavigationSubmenuSheet(app: HTMLElement): void {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
       </button>
       <span class="min-w-0 truncate text-sm font-semibold ${SBR_TITLE}">${escapeHtml(level.title)}</span>
+      ${renderNavigationRootButton()}
     </div>
     <nav class="sidebar-primary-nav-scroll min-h-0 flex-1 overflow-y-auto px-2 py-3" aria-label="${escapeHtml(level.title)}子导航"></nav>`;
   frame.querySelector("nav")!.append(contents);
@@ -2588,6 +2589,12 @@ function mountNavigationSubmenuSheet(app: HTMLElement): void {
 
 function bindNavigationSubmenuSheets(app: HTMLElement): void {
   bindNavigationSubmenuActions(app, {
+    returnToRoot: (sheet) => {
+      navigationSheetStack = null;
+      closeAllSidebarSecondarySheets();
+      mount();
+      document.querySelector<HTMLElement>(`#nav-tree [aria-controls="${CSS.escape(sheet.id)}"]`)?.focus({ preventScroll: true });
+    },
     back: () => {
       navigationSheetStack?.levels.pop();
       if (!navigationSheetStack?.levels.length) navigationSheetStack = null;
@@ -2881,6 +2888,7 @@ function renderProductCenterMainSecondarySheet(hash: string, open: boolean): str
           ${chevronBack}
         </button>
         <span class="min-w-0 truncate text-sm font-semibold ${SBR_TITLE}">${pick(pcmHubMod.title, pcmHubMod.titleEn)}</span>
+        ${renderNavigationRootButton()}
       </div>
       ${renderHubSheetSearchBox("product-center-main")}
       <nav class="sidebar-primary-nav-scroll min-h-0 flex-1 overflow-y-auto px-2 py-3" aria-label="${pcmNavFunc}">
@@ -2937,6 +2945,7 @@ function renderMarketingSecondarySheet(hash: string, open: boolean): string {
           ${chevronBack}
         </button>
         <span class="min-w-0 truncate text-sm font-semibold ${SBR_TITLE}">${pick(mktMod.title, mktMod.titleEn)}</span>
+        ${renderNavigationRootButton()}
       </div>
       ${renderHubSheetSearchBox("marketing")}
       <nav class="sidebar-primary-nav-scroll min-h-0 flex-1 overflow-y-auto px-2 py-3" aria-label="${mktNavFunc}">
@@ -3003,6 +3012,7 @@ function renderPromotionsSecondarySheet(hash: string, open: boolean): string {
           ${chevronBack}
         </button>
         <span class="min-w-0 truncate text-sm font-semibold ${SBR_TITLE}">${pick(prMod.title, prMod.titleEn)}</span>
+        ${renderNavigationRootButton()}
       </div>
       ${renderHubSheetSearchBox("promotions")}
       <nav class="sidebar-primary-nav-scroll min-h-0 flex-1 overflow-y-auto px-2 py-3" aria-label="${prNavFunc}">
@@ -3076,6 +3086,7 @@ function renderMembersSecondarySheet(hash: string, open: boolean): string {
           ${chevronBack}
         </button>
         <span class="min-w-0 truncate text-sm font-semibold ${SBR_TITLE}">${pick(memMod.title, memMod.titleEn)}</span>
+        ${renderNavigationRootButton()}
       </div>
       ${renderHubSheetSearchBox("members")}
       <nav class="sidebar-primary-nav-scroll min-h-0 flex-1 overflow-y-auto px-2 py-3" aria-label="${memNavFunc}">
@@ -3149,6 +3160,7 @@ function renderGiftCardsSecondarySheet(hash: string, open: boolean): string {
           ${chevronBack}
         </button>
         <span class="min-w-0 truncate text-sm font-semibold ${SBR_TITLE}">${pick(giftMod.title, giftMod.titleEn)}</span>
+        ${renderNavigationRootButton()}
       </div>
       ${renderHubSheetSearchBox("gift-cards")}
       <nav class="sidebar-primary-nav-scroll min-h-0 flex-1 overflow-y-auto px-2 py-3" aria-label="${gcNavFunc}">
@@ -3204,6 +3216,7 @@ function renderReportsSecondarySheet(hash: string, open: boolean): string {
           ${chevronBack}
         </button>
         <span class="min-w-0 truncate text-sm font-semibold ${SBR_TITLE}">${pick(rptMod.title, rptMod.titleEn)}</span>
+        ${renderNavigationRootButton()}
       </div>
       ${renderHubSheetSearchBox("reports-finance")}
       <nav class="sidebar-primary-nav-scroll min-h-0 flex-1 overflow-y-auto px-2 py-3" aria-label="${rptNavFunc}">
@@ -3260,6 +3273,7 @@ function renderPrintSecondarySheet(hash: string, open: boolean): string {
           ${chevronBack}
         </button>
         <span class="min-w-0 truncate text-sm font-semibold ${SBR_TITLE}">${pick(printMod.title, printMod.titleEn)}</span>
+        ${renderNavigationRootButton()}
       </div>
       ${renderHubSheetSearchBox("print-templates")}
       <nav class="sidebar-primary-nav-scroll min-h-0 flex-1 overflow-y-auto px-2 py-3" aria-label="${ptNavFunc}">
@@ -3315,6 +3329,7 @@ function renderReservationsSecondarySheet(hash: string, open: boolean): string {
           ${chevronBack}
         </button>
         <span class="min-w-0 truncate text-sm font-semibold ${SBR_TITLE}">${pick(resMod.title, resMod.titleEn)}</span>
+        ${renderNavigationRootButton()}
       </div>
       ${renderHubSheetSearchBox("reservations")}
       <nav class="sidebar-primary-nav-scroll min-h-0 flex-1 overflow-y-auto px-2 py-3" aria-label="${resNavFunc}">
@@ -3386,6 +3401,7 @@ function renderFinanceSecondarySheet(hash: string, open: boolean): string {
           ${chevronBack}
         </button>
         <span class="min-w-0 truncate text-sm font-semibold ${SBR_TITLE}">${escapeHtml(pick(finMod.title, finMod.titleEn))}</span>
+        ${renderNavigationRootButton()}
       </div>
       ${renderHubSheetSearchBox("finance-center")}
       <nav class="sidebar-primary-nav-scroll min-h-0 flex-1 overflow-y-auto px-2 py-3" aria-label="${finNavFunc}">
@@ -3450,6 +3466,7 @@ function renderNavModuleSecondarySheet(
           ${chevronBack}
         </button>
         <span class="min-w-0 truncate text-sm font-semibold ${SBR_TITLE}">${escapeHtml(pick(m.title, m.titleEn))}</span>
+        ${renderNavigationRootButton()}
       </div>
       ${renderHubSheetSearchBox(m.id)}
       <nav class="sidebar-primary-nav-scroll min-h-0 flex-1 overflow-y-auto px-2 py-3" aria-label="${nmNavFunc}">
@@ -3564,6 +3581,7 @@ function renderInventorySecondarySheet(hash: string, open: boolean): string {
           ${chevronBack}
         </button>
         <span class="min-w-0 truncate text-sm font-semibold ${SBR_TITLE}">${pick(invMod.title, invMod.titleEn)}</span>
+        ${renderNavigationRootButton()}
       </div>
       ${renderHubSheetSearchBox("inventory-ordering")}
       <nav class="sidebar-primary-nav-scroll min-h-0 flex-1 overflow-y-auto px-2 py-3" aria-label="${invNavFunc}">

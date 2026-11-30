@@ -176,57 +176,7 @@ html[data-product-version="future"] [data-future-version-diff] [data-future-vers
   }
 }
 
-/**
- * 侧栏一级导航：类 macOS 细滚动条（2px），不采用系统默认粗滚动条样式。
- * Chromium / Safari / Edge：::-webkit-scrollbar；Firefox：scrollbar-width: thin 为能力上限（无法精确 2px）。
- */
 @layer components {
-  .sidebar-primary-nav-scroll {
-    scrollbar-width: thin;
-    scrollbar-color: oklch(48% 0.03 250 / 0.35) transparent;
-  }
-
-  .dark .sidebar-primary-nav-scroll {
-    scrollbar-color: rgb(255 255 255 / 0.22) transparent;
-  }
-
-  .sidebar-primary-nav-scroll::-webkit-scrollbar {
-    width: 2px;
-  }
-
-  .sidebar-primary-nav-scroll::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .sidebar-primary-nav-scroll::-webkit-scrollbar-thumb {
-    border-radius: 9999px;
-    background-color: oklch(48% 0.03 250 / 0.32);
-    /* 避免直角块像「原生条」 */
-    background-clip: padding-box;
-  }
-
-  .sidebar-primary-nav-scroll:hover::-webkit-scrollbar-thumb {
-    background-color: oklch(48% 0.03 250 / 0.5);
-  }
-
-  .dark .sidebar-primary-nav-scroll::-webkit-scrollbar-thumb {
-    background-color: rgb(255 255 255 / 0.2);
-  }
-
-  .dark .sidebar-primary-nav-scroll:hover::-webkit-scrollbar-thumb {
-    background-color: rgb(255 255 255 / 0.38);
-  }
-
-  .sidebar-primary-nav-scroll::-webkit-scrollbar-button {
-    display: none;
-    width: 0;
-    height: 0;
-  }
-
-  .sidebar-primary-nav-scroll::-webkit-scrollbar-corner {
-    background: transparent;
-  }
-
   /**
    * 主区内三级侧栏：滚动条宽度 2px（WebKit）；Firefox 仅支持 scrollbar-width: thin，无法精确 2px。
    */
