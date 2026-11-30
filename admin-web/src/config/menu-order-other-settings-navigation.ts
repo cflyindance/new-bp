@@ -7,7 +7,7 @@ const INTERVAL_SETTINGS: SettingMeta[] = [
     seq: 588,
     title: "订单下单时间间隔",
     sceneDesc:
-      "按产线分别配置订单最小间隔，支持分秒同时输入；与商品间隔同时命中时保留两条结果，按当前产线逐条或合并授权配置处理。",
+      "按产线分别配置订单最小间隔，支持分秒同时输入；与商品下单间隔同时命中时保留两条结果，按当前产线逐条或合并授权配置处理。",
   },
   {
     seq: 589,
@@ -71,9 +71,15 @@ type SettingsSection = { key: string; title: string; desc: string; settings: Set
 export const MENU_ORDER_OTHER_SETTINGS_SECTIONS: SettingsSection[] = [
   {
     key: "interval",
-    title: "下单间隔",
-    desc: "配置订单级与菜品级提交间隔，以及间隔内是否允许加购及授权触发条件。",
-    settings: INTERVAL_SETTINGS,
+    title: "订单下单间隔",
+    desc: "配置订单下单时间间隔及间隔内加购策略。",
+    settings: INTERVAL_SETTINGS.slice(0, 2),
+  },
+  {
+    key: "product",
+    title: "商品下单间隔",
+    desc: "配置指定商品的下单间隔及各产线的间隔内加购策略。",
+    settings: INTERVAL_SETTINGS.slice(2),
   },
   {
     key: "auth",

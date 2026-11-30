@@ -1,6 +1,5 @@
 import { AUTHORIZATION_VALIDITY_OPTIONS, renderAuthorizationValidityLabel, POINTS_AUTHORIZATION_VALIDITY_HELP, VIEWONLY_AUTHORIZATION_VALIDITY_HELP } from "./authorization-validity-ui";
-import { readScopeFilters } from "../auth/session-scope";
-import { combineIntervalParts, formatIntervalDuration } from "./interval-display";
+import { combineIntervalParts } from "./interval-display";
 import { renderPageStorePickerBar } from "../shell/page-store-picker";
 import { renderPageSaveBar } from "./page-save-bar-ui";
 import {
@@ -34,10 +33,8 @@ import {
   writeRuleHitPasswordAuthByLine as writeAuth,
 } from "./module-settings-rule-hit-password-auth-ui";
 import {
-  resolveViewonlyDishBehavior,
   readViewonlyDishAuthorizationValidity as readViewValidity,
   writeViewonlyDishAuthorizationValidity as writeViewValidity,
-  type ViewonlyDishAuthorizationValidity,
   readViewonlyDishRuleLines as readView,
   writeViewonlyDishRuleLines as writeView,
 } from "./module-settings-viewonly-dish-rules-ui";
@@ -65,9 +62,9 @@ const titles = [
   "允许纯积分商品订单兑换",
 ];
 const help = [
-  "两次订单提交的最小间隔。与商品间隔同时命中时保留两条结果，按当前产线的逐条规则授权或合并授权处理；不可授权的限制仍然阻断。",
-  "设置订单间隔内是否直接允许加购；不设置加购授权或数量阈值。",
-  "设置商品间隔内是否直接允许加购；不设置加购授权或数量阈值。",
+  "两次订单提交的最小间隔。与商品下单间隔同时命中时保留两条结果，按当前产线的逐条规则授权或合并授权处理；不可授权的限制仍然阻断。",
+  "设置订单下单间隔内是否直接允许加购；不设置加购授权或数量阈值。",
+  "设置商品下单间隔内是否直接允许加购；不设置加购授权或数量阈值。",
   "命中允许授权的规则后，可通过授权继续操作。关闭时不提供授权入口，规则仍然生效；不能覆盖规则本身禁止授权的限制。",
   "关闭时，添加可看不可点菜需密码授权。",
   "设置可看不可点菜是否需要服务员授权。",
@@ -102,31 +99,10 @@ function choices(
 ): string {
   return `<div class="order-card-choices" role="radiogroup" aria-label="${rule === 3 ? "授权模式" : "加购策略"}">${options.map(([value, label]) => `<label><input type="radio" name="order-card-${rule}-${line}" data-order-card-mode="${rule}" data-line="${line}" value="${value}" ${selected === value ? "checked" : ""}><span>${label}</span></label>`).join("")}</div>`;
 }
-type IntervalScene = "order" | "product";
-let activeIntervalScene: IntervalScene = "order";
-
-// Presentation state only: never write expansion into a business setting.
-const expandedLines = new Map<string, Set<Line>>();
-function expansionKey(category: string, scene?: IntervalScene): string {
-  return `${readScopeFilters().store ?? "default"}:${category}:${scene ?? ""}`;
-}
-function lineSummaries(id: Line): string[] {
-  const interval = readInterval()[id], auth = readAuth()[id];
-  return [
-    interval.enabled ? `订单间隔 ${formatIntervalDuration(interval.seconds)}` : "订单间隔未启用",
-    readOrder()[id].mode === "allowed" ? "间隔内允许加购" : "间隔内不允许加购",
-    readMenu()[id].mode === "allowed" ? "间隔内允许加购" : "间隔内不允许加购",
-    auth.enabled ? `允许授权放行 · ${auth.authorizationScope === "combined" ? "合并授权" : "逐条规则授权"} · ${auth.validity === "order" ? "本单内有效" : "仅本次操作"}` : "命中规则后不可授权放行",
-    readView(595).includes(id) ? "可看不可点菜可直接加购" : "可看不可点菜",
-    resolveViewonlyDishBehavior(readView(595).includes(id), readView(596).includes(id)) === "authorize" ? `需服务员授权后加购 · ${readViewValidity()[id] === "order" ? "本单内有效" : "仅本次操作"}` : "禁止加购",
-    readPoints().includes(id) ? `积分商品兑换需授权 · ${readPointsValidity()[id] === "order" ? "本单内有效" : "仅本次操作"}` : "积分商品兑换无需授权",
-    readOnly(527).includes(id) ? "允许纯积分订单兑换" : "不允许纯积分订单兑换",
-  ];
-}
 function renderViewonlyDishCard(line: Line, label: string, direct: boolean, staff: boolean): string {
   const validity = readViewValidity()[line];
-  return `<article class="order-rule-card" data-order-viewonly-card>
-    <header><div class="order-rule-title">可看不可点商品加购设置<button type="button" class="order-rule-help" aria-label="可看不可点商品加购设置说明" title="先设置是否允许直接加购。不允许时可独立设置服务员授权放行，与“命中规则后允许授权放行”无关；其他规则仍需分别校验。">?</button></div></header>
+  return `<article class="order-rule-card order-feature-row" data-order-line="${line}" data-order-viewonly-card>
+    <header><span class="order-line-name">${esc(label)}</span></header>
     <div class="order-rule-body">
       <div class="order-card-field" data-module-setting-row-seq="595"><span>加购方式</span><div class="order-card-choices" role="radiogroup" aria-label="${esc(label)} 可看不可点菜加购方式">
         ${[["direct", "允许直接加购"], ["restricted", "不允许直接加购"]].map(([value, text]) => `<label><input type="radio" name="viewonly-cart-${line}" data-order-viewonly-direct data-line="${line}" value="${value}" ${direct === (value === "direct") ? "checked" : ""}><span>${text}</span></label>`).join("")}
@@ -138,77 +114,46 @@ function renderViewonlyDishCard(line: Line, label: string, direct: boolean, staf
     </div>
   </article>`;
 }
-function renderCategoryCards(category: string, scene?: IntervalScene): string {
-  const stateKey = expansionKey(category, scene);
-  if (!expandedLines.has(stateKey)) expandedLines.set(stateKey, new Set([lines[0].id]));
-  const interval = readInterval(),
-    order = readOrder(),
-    menu = readMenu(),
-    auth = readAuth();
-  const selections = [
-    readView(595),
-    readView(596),
-    readPoints(),
-    readOnly(527),
-  ];
-  return `<section id="menu-order-other-${category}${scene ? `-${scene}` : ""}" class="order-settings-cards" ${scene ? "" : `data-menu-order-other-category="${category}"`}>${scene ? "" : `<header class="order-settings-heading"><h3>${MENU_ORDER_OTHER_SETTINGS_SECTIONS.find((s) => s.key === category)!.title}</h3></header>`}${scene === "product" ? `<section class="order-product-rules" data-module-setting-row-seq="590"><header class="order-settings-heading"><h3>商品间隔规则</h3></header>${renderGuestMenuOrderIntervalPanelHtml(true)}</section><header class="order-settings-heading order-product-policy-heading"><h3>间隔内加购设置</h3></header>` : ""}${lines
-    .map((line) => {
-      const id = line.id,
-        states = [
-          interval[id].enabled,
-          order[id].enabled,
-          menu[id].enabled,
-          auth[id].enabled,
-          ...selections.map((s) => s.includes(id)),
-        ];
-      const indices =
-        category === "interval"
-          ? scene === "product"
-            ? [2]
-            : [0, 1]
-          : category === "auth"
-            ? [3]
-            : category === "viewonly"
-              ? [4, 5]
-              : [6, 7];
-      const expanded = expandedLines.get(stateKey)!.has(id);
-      const summary = lineSummaries(id);
-      const detailsId = `order-line-${category}-${scene ?? "rules"}-${id}`;
-      return `<section class="order-line-card" data-order-line="${id}" data-order-expansion-key="${esc(stateKey)}"><header><button type="button" class="order-line-disclosure" data-order-line-disclosure aria-expanded="${expanded}" aria-controls="${detailsId}" aria-label="${line.label} 规则设置"><span class="order-line-badge">${line.label}</span><span class="order-line-summary">${indices.map(i => `<span data-order-summary-rule="${i}" data-module-setting-row-seq="${seqs[i]}" ${(i === 1 && !interval[id].enabled) || (i === 5 && selections[0].includes(id)) ? "hidden" : ""}>${esc(summary[i])}</span>`).join("")}</span><svg class="order-line-chevron" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></header><div id="${detailsId}" class="order-line-rules" ${expanded ? "" : "hidden"}>${titles
-        .map((title, i) => {
-          if (!indices.includes(i) || i === 5) return "";
-          if (i === 4) return renderViewonlyDishCard(id, line.label, selections[0].includes(id), selections[1].includes(id));
-          let body = "";
-          if (i === 0)
-            body = `<div class="order-card-field"><div>最小间隔</div>${orderIntervalInput(id, interval[id].seconds, `${line.label} 最小间隔`)}</div>`;
-          if (i === 1 || i === 2) {
-            const item = i === 1 ? order[id] : menu[id];
-            body = `<div class="order-card-field"><span>加购策略</span>${choices(
-              id,
-              i,
-              item.mode,
-              [
-                ["allowed", "允许加购"],
-                ["blocked", "不允许加购"],
-              ],
-            )}</div>`;
-          }
-          if (i === 6) body = `<div class="order-card-field">${renderAuthorizationValidityLabel(`points-validity-help-${id}`, POINTS_AUTHORIZATION_VALIDITY_HELP)}<div class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 积分商品授权有效范围">${AUTHORIZATION_VALIDITY_OPTIONS.map(([value, text]) => `<label><input type="radio" name="points-validity-${id}" data-order-points-validity data-line="${id}" value="${value}" ${readPointsValidity()[id] === value ? "checked" : ""}><span>${text}</span></label>`).join("")}</div></div>`;
-          if (i === 3) body = `<h4 class="mb-4 text-sm font-medium">授权方式</h4>${renderRuleHitPasswordAuthFields(id, auth[id])}`;
-          return `<article class="order-rule-card" data-order-rule="${i}" data-module-setting-row-seq="${seqs[i]}" ${i === 1 && !interval[id].enabled ? "hidden" : ""}><header><div class="order-rule-title">${title}<button type="button" class="order-rule-help" title="${help[i]}" aria-label="${esc(title)}说明">?</button></div>${i === 1 || i === 2 ? "" : toggle(id, i, states[i], `${line.label} ${title}`)}</header>${body ? `<div class="order-rule-body" ${i === 1 || i === 2 || states[i] ? "" : "hidden"}>${body}</div>` : ""}</article>`;
-        })
-        .join("")}</div></section>`;
-    })
-    .join("")}</section>`;
+function renderFeatureRow(i: number, line: typeof lines[number]): string {
+  const id = line.id, interval = readInterval(), order = readOrder(), menu = readMenu(), auth = readAuth();
+  const selections = [readView(595), readView(596), readPoints(), readOnly(527)];
+  const states = [interval[id].enabled, order[id].enabled, menu[id].enabled, auth[id].enabled, ...selections.map(s => s.includes(id))];
+  if (i === 4) return renderViewonlyDishCard(id, line.label, selections[0].includes(id), selections[1].includes(id));
+  let body = "";
+  if (i === 0)
+    body = `<div class="order-card-field"><div>最小间隔</div>${orderIntervalInput(id, interval[id].seconds, `${line.label} 最小间隔`)}</div>`;
+  if (i === 1 || i === 2) {
+    const item = i === 1 ? order[id] : menu[id];
+    body = `<div class="order-card-field"><span>加购策略</span>${choices(
+      id,
+      i,
+      item.mode,
+      [
+        ["allowed", "允许加购"],
+        ["blocked", "不允许加购"],
+      ],
+    )}</div>`;
+  }
+  if (i === 6) body = `<div class="order-card-field">${renderAuthorizationValidityLabel(`points-validity-help-${id}`, POINTS_AUTHORIZATION_VALIDITY_HELP)}<div class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 积分商品授权有效范围">${AUTHORIZATION_VALIDITY_OPTIONS.map(([value, text]) => `<label><input type="radio" name="points-validity-${id}" data-order-points-validity data-line="${id}" value="${value}" ${readPointsValidity()[id] === value ? "checked" : ""}><span>${text}</span></label>`).join("")}</div></div>`;
+  if (i === 3) body = renderRuleHitPasswordAuthFields(id, auth[id]);
+
+  if (i === 0) body += `<div data-order-rule="1" data-module-setting-row-seq="589" ${interval[id].enabled ? "" : "hidden"}><div class="order-card-field"><span>间隔时间内允许加购</span>${choices(id, 1, order[id].mode, [["allowed", "允许加购"], ["blocked", "不允许加购"]])}</div></div>`;
+  if (i === 7) return `<article class="order-rule-card order-feature-row" data-order-line="${id}" data-order-rule="7" data-module-setting-row-seq="527"><header><span class="order-line-name">${esc(line.label)}</span></header><div class="order-feature-toggle-cell">${toggle(id, i, states[i], `${line.label} ${titles[i]}`)}</div></article>`;
+  return `<article class="order-rule-card order-feature-row" data-order-line="${id}" data-order-rule="${i}" data-module-setting-row-seq="${seqs[i]}"><header><span class="order-line-name">${esc(line.label)}</span>${i === 2 ? "" : toggle(id, i, states[i], `${line.label} ${titles[i]}`)}</header>${body ? `<div class="order-rule-body" ${i === 2 || states[i] ? "" : "hidden"}>${body}</div>` : ""}</article>`;
 }
-function renderIntervalScenes(): string {
-  return `<section id="menu-order-other-interval" data-menu-order-other-category="interval"><div class="order-interval-tabs" role="tablist" aria-label="下单间隔场景">${(["order", "product"] as const).map((scene) => `<button type="button" id="order-interval-tab-${scene}" role="tab" aria-selected="${activeIntervalScene === scene}" aria-controls="order-interval-scene-${scene}" tabindex="${activeIntervalScene === scene ? 0 : -1}" data-order-interval-scene="${scene}">${scene === "order" ? "订单间隔" : "商品间隔"}</button>`).join("")}</div>${(["order", "product"] as const).map((scene) => `<div role="tabpanel" id="order-interval-scene-${scene}" aria-labelledby="order-interval-tab-${scene}" ${activeIntervalScene === scene ? "" : "hidden"}>${renderCategoryCards("interval", scene)}</div>`).join("")}</section>`;
+function renderFeature(i: number): string {
+  const title = i === 4 ? "可看不可点商品加购设置" : titles[i];
+  const description = i === 4 ? "先设置是否允许直接加购。不允许时可独立设置服务员授权放行，与命中规则后允许授权放行无关；其他规则仍需分别校验。" : help[i];
+  return `<section class="order-feature" data-order-feature="${i}"><header class="order-settings-heading"><h3>${title}<button type="button" class="order-rule-help" title="${esc(description)}" aria-label="${esc(title)}说明">?</button></h3></header><div class="order-feature-columns" aria-hidden="true"><span>产线${i === 2 || i === 4 || i === 7 ? "" : " / 启用"}</span><span>${i === 7 ? "允许兑换" : "设置"}</span></div><div class="order-feature-rows">${lines.map(line => renderFeatureRow(i, line)).join("")}</div></section>`;
+}
+function renderCategoryCards(category: string): string {
+  const indices = category === "interval" ? [0] : category === "product" ? [2] : category === "auth" ? [3] : category === "viewonly" ? [4] : [6, 7];
+  const productRules = category === "product" ? `<section class="order-product-rules" data-module-setting-row-seq="590"><header class="order-settings-heading"><h3>商品下单间隔规则</h3></header>${renderGuestMenuOrderIntervalPanelHtml(true)}</section>` : "";
+  return `<section id="menu-order-other-${category}" class="order-settings-cards" data-menu-order-other-category="${category}">${productRules}${indices.map(renderFeature).join("")}</section>`;
 }
 
 export function renderOrderSettingsCards(): string {
-  const body = MENU_ORDER_OTHER_SETTINGS_SECTIONS.map((s) =>
-    s.key === "interval" ? renderIntervalScenes() : renderCategoryCards(s.key),
-  ).join("");
+  const body = MENU_ORDER_OTHER_SETTINGS_SECTIONS.map(s => renderCategoryCards(s.key)).join("");
   const categories = MENU_ORDER_OTHER_SETTINGS_SECTIONS.map((s) => ({
     ...s,
     targetId: `menu-order-other-${s.key}`,
@@ -221,42 +166,14 @@ export function bindOrderSettingsCards(root: ParentNode): void {
   if (!host || host.dataset.bound) return;
   host.dataset.bound = "1";
   bindSettingsCategoryLayouts(host);
-  const selectScene = (scene: IntervalScene, focus = false) => {
-    activeIntervalScene = scene;
-    const scroll = host.querySelector<HTMLElement>(
-      "[data-settings-category-scroll]",
-    );
-    if (scroll) scroll.scrollTop = 0;
-    host
-      .querySelectorAll<HTMLButtonElement>("[data-order-interval-scene]")
-      .forEach((button) => {
-        const selected = button.dataset.orderIntervalScene === scene;
-        button.setAttribute("aria-selected", String(selected));
-        button.tabIndex = selected ? 0 : -1;
-        if (selected && focus) button.focus();
-      });
-    for (const id of ["order", "product"]) {
-      const panel = host.querySelector<HTMLElement>(
-        `#order-interval-scene-${id}`,
-      );
-      if (panel) panel.hidden = id !== scene;
-    }
-  };
-  const refreshSummaries = () => {
+  const refreshDependencies = () => {
     const intervals = readInterval();
     const directLines = readView(595), staffLines = readView(596);
     host.querySelectorAll<HTMLElement>("[data-order-line]").forEach(card => {
       const line = card.dataset.orderLine as Line;
-      const values = lineSummaries(line);
       const addOn = card.querySelector<HTMLElement>('[data-order-rule="1"]');
       if (addOn) addOn.hidden = !intervals[line].enabled;
-      card.querySelectorAll<HTMLElement>("[data-order-summary-rule]").forEach(node => {
-        const rule = Number(node.dataset.orderSummaryRule);
-        node.textContent = values[rule];
-        if (rule === 1) node.hidden = !intervals[line].enabled;
-        if (rule === 5) node.hidden = directLines.includes(line);
-      });
-      const flow = card.querySelector<HTMLElement>("[data-order-viewonly-card]");
+      const flow = card.matches("[data-order-viewonly-card]") ? card : null;
       if (flow) {
         const direct = directLines.includes(line), staff = staffLines.includes(line);
         flow.querySelector<HTMLElement>("[data-order-viewonly-auth-row]")!.hidden = direct;
@@ -284,22 +201,6 @@ export function bindOrderSettingsCards(root: ParentNode): void {
       return;
     }
     host.querySelectorAll('[data-authorization-help][aria-expanded="true"]').forEach(button => button.setAttribute("aria-expanded", "false"));
-    const disclosure = (event.target as Element).closest<HTMLButtonElement>("[data-order-line-disclosure]");
-    if (disclosure) {
-      const card = disclosure.closest<HTMLElement>("[data-order-line]")!;
-      const expanded = disclosure.getAttribute("aria-expanded") !== "true";
-      disclosure.setAttribute("aria-expanded", String(expanded));
-      card.querySelector<HTMLElement>(".order-line-rules")!.hidden = !expanded;
-      const selection = expandedLines.get(card.dataset.orderExpansionKey!)!;
-      if (expanded) selection.add(card.dataset.orderLine as Line);
-      else selection.delete(card.dataset.orderLine as Line);
-      return;
-    }
-    const button = (event.target as Element).closest<HTMLElement>(
-      "[data-order-interval-scene]",
-    );
-    const scene = button?.dataset.orderIntervalScene;
-    if (scene === "order" || scene === "product") selectScene(scene);
   });
   host.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && (event.target as Element).matches("[data-authorization-help]")) {
@@ -308,19 +209,6 @@ export function bindOrderSettingsCards(root: ParentNode): void {
       host.querySelectorAll('[data-authorization-help][aria-expanded="true"]').forEach(button => button.setAttribute("aria-expanded", "false"));
       host.querySelectorAll<HTMLButtonElement>("[data-authorization-help]").forEach(button => button.dataset.helpDismissed = "true");
     }
-    if (!(event.target as Element).matches("[data-order-interval-scene]"))
-      return;
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    const scene =
-      event.key === "Home"
-        ? "order"
-        : event.key === "End"
-          ? "product"
-          : activeIntervalScene === "order"
-            ? "product"
-            : "order";
-    selectScene(scene, true);
   });
   host.addEventListener("change", (e) => {
     const input = e.target as HTMLInputElement;
@@ -329,14 +217,14 @@ export function bindOrderSettingsCards(root: ParentNode): void {
       if (!lines.some(item => item.id === line) || !readPoints().includes(line)) return;
       if (input.value !== "operation" && input.value !== "order") return;
       const validity = readPointsValidity(); validity[line] = input.value;
-      writePointsValidity(validity); refreshSummaries(); return;
+      writePointsValidity(validity); refreshDependencies(); return;
     }
     if (input.matches("[data-order-viewonly-validity]")) {
       const line = input.dataset.line as Line;
       if (!lines.some(item => item.id === line) || readView(595).includes(line) || !readView(596).includes(line)) return;
       if (input.value !== "operation" && input.value !== "order") return;
       const validity = readViewValidity(); validity[line] = input.value;
-      writeViewValidity(validity); refreshSummaries(); return;
+      writeViewValidity(validity); refreshDependencies(); return;
     }
     if (input.matches("[data-order-viewonly-direct],[data-order-viewonly-staff]")) {
       const line = input.dataset.line as Line;
@@ -347,7 +235,7 @@ export function bindOrderSettingsCards(root: ParentNode): void {
       const current = readView(seq);
       const on = directChange ? input.value === "direct" : input.checked;
       writeView(seq, lines.map(item => item.id).filter(id => id === line ? on : current.includes(id)));
-      refreshSummaries(); return;
+      refreshDependencies(); return;
     }
     if (input.matches("[data-rule-hit-password-auth-field]")) {
       const line = input.dataset.line as Line;
@@ -359,7 +247,7 @@ export function bindOrderSettingsCards(root: ParentNode): void {
       writeAuth(config);
       const note = input.closest("article")?.querySelector("[data-rule-hit-password-auth-note]");
       if (note) note.textContent = ruleHitPasswordAuthExplanation(config[line]);
-      refreshSummaries(); return;
+      refreshDependencies(); return;
     }
     if (input.matches("[data-order-duration-part]")) {
       const line = input.dataset.line as Line;
@@ -369,7 +257,7 @@ export function bindOrderSettingsCards(root: ParentNode): void {
       const config = readInterval();
       config[line].seconds = combineIntervalParts(minutes.value, seconds.value, 0, Infinity, 60);
       minutes.value = String(Math.floor(config[line].seconds/60)); seconds.value = String(config[line].seconds%60);
-      writeInterval(config); refreshSummaries(); return;
+      writeInterval(config); refreshDependencies(); return;
     }
     if (
       !input.matches(
@@ -423,7 +311,7 @@ export function bindOrderSettingsCards(root: ParentNode): void {
       else if (rule === 6) writePoints(next);
       else writeOnly(527, next);
     }
-    refreshSummaries();
+    refreshDependencies();
     if (isToggle) {
       const body = input
         .closest("article")

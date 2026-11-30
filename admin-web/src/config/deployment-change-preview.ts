@@ -325,8 +325,8 @@ function summarizeEntityOpsBadge(entities: EntityChangeBlock[]): string {
 /** Presentation only: never rewrite stored change records or their dedupe keys. */
 function compactConfirmationChange(change: DeploymentConfigChange): DeploymentConfigChange {
   const parts = change.label.split(" · ").filter(part => part !== "按产线配置");
-  if (parts[0] === "订单间隔" && parts[1] === "订单下单时间间隔") parts.shift();
-  if (parts[0] === "商品间隔" && parts[1] === "菜品下单时间间隔") parts.splice(0, 2, "商品下单间隔");
+  if (["订单间隔", "订单下单间隔"].includes(parts[0]) && parts[1] === "订单下单时间间隔") parts.shift();
+  if (["商品间隔", "商品下单间隔"].includes(parts[0]) && parts[1] === "菜品下单时间间隔") parts.splice(0, 2, "商品下单间隔");
   const label = [...new Set(parts)].join(" · ");
   const lineLabels = new Map<string, string>(MENU_ORDER_LIMIT_OTHER_PRODUCT_LINES.map(line => [line.id, line.label]));
   const details = change.details?.map(row => {

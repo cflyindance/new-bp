@@ -8,7 +8,7 @@ async(page)=>{
  await page.setViewportSize({width:1440,height:1050});await page.goto(base);await page.waitForTimeout(900);
  if(await page.getByRole('button',{name:'登录',exact:true}).count())await page.getByRole('button',{name:'登录',exact:true}).click();await page.waitForTimeout(700);
  if(page.url().includes('onboarding')){await page.getByRole('button',{name:'下一步',exact:true}).click();await page.getByRole('button',{name:'下一步',exact:true}).click();await page.getByRole('button',{name:'进入系统',exact:true}).click();}
- await page.goto(base+'#/operations/queue-call/menu-order-limits/other/interval');await page.waitForTimeout(1000);
+ await page.goto(base+'#/operations/queue-call/menu-order-limits/other/product');await page.waitForTimeout(1000);
  const fixture=await page.evaluate(async()=>{
   const p=await import('/src/config/brand-menu-structure-picker-ui.ts');const f=await import('/src/config/module-settings-form-ui.ts');
   const g=p.BRAND_MENU_STRUCTURE_BY_LINE.kiosk[0],c=g.categories[0],x=c.dishes[0];
@@ -17,7 +17,7 @@ async(page)=>{
   localStorage.setItem(f.moduleSettingStorageKey('590-menu-order-interval-rules'),JSON.stringify([{id:'r1',intervalSeconds:300,structureByLine:make('kiosk',xKey)},{id:'r2',intervalSeconds:180,structureByLine:make('kiosk',teaKey)}]));
   return {xKey,xName:x.name.replace(/（.*）/,''),teaKey,teaName:tea.name.replace(/（.*）/,''),groupKey:p.groupKey(g.id)};
  });
- await page.reload();await page.waitForTimeout(1000);await page.locator('[data-order-interval-scene="product"]').click();
+ await page.reload();await page.waitForTimeout(1000);
  const dialog=page.locator('[data-menu-order-interval-dialog]:visible');
  const add=()=>page.getByRole('button',{name:'新增规则',exact:true}).click();
  const read=()=>page.evaluate(async()=> (await import('/src/config/module-settings-guest-menu-order-interval-ui.ts')).readGuestMenuOrderIntervalRules());
@@ -60,7 +60,7 @@ async(page)=>{
  await page.evaluate(async()=>{const m=await import('/src/config/module-settings-guest-menu-order-interval-ui.ts');m.writeGuestMenuOrderIntervalRules(m.readGuestMenuOrderIntervalRules().filter(r=>r.id!=='r-stale'));});
  await dialog.getByRole('button',{name:'确认',exact:true}).click();assert(await dialog.count()===0,'Resolved conflict can confirm');
  const generic=await page.evaluate(async key=>{const p=await import('/src/config/brand-menu-structure-picker-ui.ts');const host=document.createElement('div');host.innerHTML=p.renderBrandMenuStructurePickerHtml([],undefined,undefined,{enableLines:true});return !!host.querySelector(`[data-brand-menu-enable="${key}"]`);},fixture.xKey);assert(generic,'Unrelated picker not filtered');
- await page.getByRole('button',{name:'保存设置',exact:true}).click();await page.getByRole('button',{name:'确认下发',exact:true}).click();await page.waitForTimeout(700);await page.reload();await page.waitForTimeout(1000);await page.locator('[data-order-interval-scene="product"]').click();
+ await page.getByRole('button',{name:'保存设置',exact:true}).click();await page.getByRole('button',{name:'确认下发',exact:true}).click();await page.waitForTimeout(700);await page.reload();await page.waitForTimeout(1000);
  assert((await read()).length===4,'Rules persist after save and reload');
  await add();assert(await dialog.locator(`[data-brand-menu-enable="${fixture.xKey}"]`).count()===0,'Filtering persists after reload');await page.keyboard.press('Escape');
  // Historical overlap remains visible when editing, but cannot be silently confirmed.

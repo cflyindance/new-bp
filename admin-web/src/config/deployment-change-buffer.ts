@@ -33,7 +33,7 @@ function ensureSettingTitleCache(): Map<number, string> {
 /** 按设置项序号取可读标题 */
 export function getSettingTitleBySeq(seq: number): string {
   const title = ensureSettingTitleCache().get(seq) ?? MENU_ORDER_OTHER_SETTINGS_SECTIONS.flatMap(section => section.settings).find(setting => setting.seq === seq)?.title ?? `设置项 #${seq}`;
-  const scene = [588, 589].includes(seq) ? "订单间隔" : [590, 591].includes(seq) ? "商品间隔" : "";
+  const scene = [588, 589].includes(seq) ? "订单下单间隔" : [590, 591].includes(seq) ? "商品下单间隔" : "";
   return scene ? `${scene} · ${title}` : title;
 }
 
