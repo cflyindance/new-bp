@@ -1,0 +1,62 @@
+import { M_RESOURCES, type MAccess } from './m-platform-catalog';
+import { mResolve, mRoleState, type MRole } from './m-platform-domain';
+import { mEditorBlocked, mEditorChoices } from './m-platform-editor';
+import { mEditorGrantKey, type MEditorCatalog } from './m-editor-tree';
+import type { MenuNode } from './center-catalog';
+import type { RoleTreeNode } from './center-role-tree-model';
+import type { RoleTreePresentation } from './center-role-tree';
+
+export function buildMCheckboxTree(catalog:MEditorCatalog):RoleTreeNode[] {
+  const childrenByPage=new Map<string,RoleTreeNode[]>();
+  for(const resource of catalog.resources.values()){
+    if(resource.type!=='action'||!resource.parent)continue;
+    const key=mEditorGrantKey(catalog,resource.key);
+    if(!key)continue;
+    const actions=childrenByPage.get(resource.parent)??[];
+    actions.push({id:resource.key,key,title:resource.title,kind:'action',children:[]});
+    childrenByPage.set(resource.parent,actions);
+  }
+  const build=(menu:MenuNode):RoleTreeNode=>{
+    const id=menu.key??menu.id, key=mEditorGrantKey(catalog,id);
+    const kind=key?(M_RESOURCES.get(key)?.kind==='page'?'page':'directory'):'group';
+    return {id,key,selectionKey:key,title:menu.title,kind,children:[...menu.children.map(build),...(childrenByPage.get(id)??[])]};
+  };
+  return catalog.tree.map(build);
+}
+
+export function mCheckboxPresentation(role:MRole,saved:MRole,sharedKeys:ReadonlySet<string>):RoleTreePresentation {
+  const value=(key:string)=>mResolve(mRoleState(role),'preview',key);
+  const effective=(node:RoleTreeNode):MAccess=>node.key?value(node.key):node.children.some(child=>effective(child)!=='hidden')?'read':'hidden';
+  return {
+    choice:node=>node.key?role.grants[node.key]??'hidden':'hidden',
+    effective,
+    restriction:node=>node.key?mEditorBlocked(node.key,value):'',
+    choices:node=>node.key?mEditorChoices(node.key):[['hidden','不可见'],['read','可见']],
+    changed:node=>!!node.key&&(role.grants[node.key]??'hidden')!==(saved.grants[node.key]??'hidden'),
+    source:node=>node.key&&sharedKeys.has(node.key)?'多个入口共用':node.key&&Object.hasOwn(role.grants,node.key)?'单独设置':'',
+    blocked:node=>!!node.key&&!!mEditorBlocked(node.key,value),
+  };
+}
+
+export function applyMCheckboxChoice(role:MRole,node:RoleTreeNode,choice:MAccess,mayDefault:(key:string)=>boolean):void {
+  const key=node.key;
+  if(!key||!mEditorChoices(key).some(([value])=>value===choice))throw Error('权限状态与资源类型不匹配');
+  const value=(id:string)=>mResolve(mRoleState(role),'preview',id);
+  const blocked=mEditorBlocked(key,value);
+  if(choice!=='hidden'&&blocked)throw Error(blocked);
+  if((role.grants[key]??'hidden')!==choice)role.grants[key]=choice;
+  if(node.kind!=='directory'||choice==='hidden')return;
+  for(const [child,resource] of M_RESOURCES){
+    if(resource.kind==='page'&&resource.parent===key&&role.grants[child]===undefined&&mayDefault(child))role.grants[child]='read';
+  }
+}
+
+export function applyMCheckboxBatch(role:MRole,nodes:RoleTreeNode[],choice:MAccess,mayDefault:(key:string)=>boolean):void {
+  const ordered=[...nodes].sort((a,b)=>Number(b.kind==='directory')-Number(a.kind==='directory'));
+  for(const node of ordered){
+    if(!node.key||node.kind==='action')throw Error('独立操作请逐项授权');
+    const mode=choice==='edit'&&!mEditorChoices(node.key).some(([value])=>value==='edit')?'read':choice;
+    try{applyMCheckboxChoice(role,node,mode,mayDefault);}
+    catch(error){throw Error(node.title+'：'+(error as Error).message);}
+  }
+}

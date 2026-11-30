@@ -6,11 +6,10 @@ import {getStoreCapability} from '../config/enterprise-merchant-store';
 import { esc, renderPermissionEditor } from './center-editor';
 import { buildCenterCatalog } from './center-catalog';
 import { roleAccess, type Access, type Role } from './center-domain';
-import { applySubmenuMode } from './center-page-mode';
-import { applyPageAuthorization, applyPageResourceGrant, assertPageFeatureChoice } from './center-page-policy';
-import { authorizationRows } from './center-authorization';
-import { applyCategoryGrant } from './center-category-grants';
-import { assertSettingChoice } from './center-setting-levels';
+import {renderRoleTree,treeChoices,visibleRoleTree} from './center-role-tree';
+import {applyTreeBatch,applyTreeChoice,buildRoleTree,countEffectiveRolePermissions,createRoleTreeState,flattenRoleTree,roleTreePath,selectSavedRolePermissions,treeChanged,treeSelection,type RoleTreeNode} from './center-role-tree-model';
+import {bindPermissionCheckboxTree,refreshPermissionTreeChecks} from './permission-checkbox-controls';
+import {openMPermissionComparison} from './m-permission-comparison';
 import { readProviderState, saveProviderState, currentProviderCanTarget } from './provider-access-store';
 import { currentMAccess } from './m-platform-store';
 import { PERMISSION_ROLE_LABELS, mActionKey } from './m-platform-catalog';
@@ -20,8 +19,10 @@ import { providerBindingMatches, providerCanTarget, providerRoleAccess, type Pro
 import './provider-access.css';
 const prefix='/m-platform/permissions/provider-roles';
 const link=(path:string,text:string)=>`<a class="pc-link" href="#${path}">${esc(text)}</a>`;
-export function bindProviderAccess(host:HTMLElement,path:string,setLeave:(guard:(()=>boolean)|undefined)=>void,options:{embedded?:boolean;employeePreview?:boolean;workbench?:boolean;actionsHost?:HTMLElement}={}):void {
-  let saved=readProviderState(),draft=structuredClone(saved),page='module:dashboard',group='',query='',preview=false,target='',dirty=false,roleQuery='';
+export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(()=>boolean)|undefined)=>void,options:{embedded?:boolean;employeePreview?:boolean;workbench?:boolean;actionsHost?:HTMLElement}={}):void {
+  const path=url.split('?')[0];
+  const roleView=new URLSearchParams(location.hash.split('?')[1]??'').get('view')==='effective';
+  let saved=readProviderState(),draft=structuredClone(saved),page='module:dashboard',group='',query='',preview=roleView,target='',dirty=false,roleQuery='';
   const catalog=buildCenterCatalog(),accounts=listStaffLoginAccounts();
   const roleId=path.startsWith(prefix+'/edit/')?decodeURIComponent(path.slice((prefix+'/edit/').length)):'';
   const staffMatch=/\/staff\/([^/]+)\/merchant-access$/.exec(path);
@@ -29,6 +30,27 @@ export function bindProviderAccess(host:HTMLElement,path:string,setLeave:(guard:
   const account=accounts.find(a=>a.employeeId===employeeId);
   const canEdit=()=>!options.employeePreview&&currentMAccess(mActionKey('provider-roles','manage'))==='edit';
   const role=()=>draft.roles.find(r=>r.id===roleId);
+  const originalRole=()=>saved.roles.find(r=>r.id===roleId)!;
+  const treeNodes=roleId||path===prefix?buildRoleTree(catalog):[];
+  const treeState=createRoleTreeState();
+  const visibleNodes=()=>visibleRoleTree(catalog,role()!,originalRole(),treeState).nodes;
+  if(role()){
+    for(const node of flattenRoleTree(treeNodes))if(node.kind==='page'&&node.children.length)treeState.collapsed.add(node.id);
+    selectSavedRolePermissions(catalog,treeNodes,treeState.selected,originalRole());
+  }
+  const treeRows=(before:Role,after:Role)=>{
+    const label=(node:RoleTreeNode,subject:Role)=>treeChoices(node).find(([value])=>value===treeSelection(catalog,subject,node))?.[1]??'—';
+    return flattenRoleTree(treeNodes).filter(node=>treeChanged(catalog,after,before,node)).map(node=>({
+      label:roleTreePath(treeNodes,node.id),before:label(node,before),after:label(node,after),
+    }));
+  };
+  const isEditingRole=()=>!!role()&&!preview&&!roleView&&canEdit();
+  let roleSaveNotice='';
+  const savedRoleSelection=(previous:Role)=>{
+    selectSavedRolePermissions(catalog,treeNodes,treeState.selected,originalRole(),previous);
+    roleSaveNotice='保存成功';
+    render();
+  };
   const snap=getEnterpriseMerchantSnapshot();
   const brandOptions=snap.merchants.filter(m=>currentProviderCanTarget(m.merchantId)).map(m=>({id:m.merchantId,title:m.name+' · '+m.bid}));
   const storeOptions=snap.stores.filter(s=>currentProviderCanTarget(s.merchantId,s.storeId)).map(s=>({id:s.storeId,title:s.name+' · '+s.storeId}));
@@ -36,7 +58,7 @@ export function bindProviderAccess(host:HTMLElement,path:string,setLeave:(guard:
   const error=(e:unknown)=>{const el=host.querySelector('[data-provider-error]');if(el)el.textContent=(e as Error).message;};
   const memberIds=(id:string)=>uniqueRoleEmployeeIds(draft.employees.filter(e=>e.bindings.some(b=>b.roleId===id)).map(e=>e.employeeId));
   const members=(id:string)=>memberIds(id).length;
-  function persist(action:string,object:string):void {saved=saveProviderState(draft,saved.revision,object,action);draft=structuredClone(saved);mark();}
+  function persist(action:string,object:string,next=draft):void {saved=saveProviderState(next,saved.revision,object,action);draft=structuredClone(saved);mark();}
   function modal(title:string,body:string,save:(form:HTMLFormElement)=>void,button='保存'):void {
     const el=document.createElement('dialog');el.className='pc-dialog provider-dialog';
     el.innerHTML=`<form class="pc" novalidate><h2>${esc(title)}</h2><div class="pc-form">${body}</div><p class="pc-error" role="alert"></p><footer><button type="button" data-cancel>取消</button><button type="submit" class="primary">${esc(button)}</button></footer></form>`;
@@ -111,10 +133,10 @@ export function bindProviderAccess(host:HTMLElement,path:string,setLeave:(guard:
         }
         return roleAccess(r,key,catalog.resources);
       };
-      body=`${preview?`<div class="pc-actions"><label>预览对象<select data-provider-target><option value="">仅查看角色权限</option>${brandOptions.map(o=>`<option value="${esc(o.id)}" ${target===o.id?'selected':''}>${esc(o.title)}</option>`).join('')}${snap.stores.filter(s=>currentProviderCanTarget(s.merchantId,s.storeId)).map(s=>`<option value="${esc(s.merchantId+'|'+s.storeId)}" ${target===s.merchantId+'|'+s.storeId?'selected':''}>${esc(s.name+' · '+s.storeId)}</option>`).join('')}</select></label></div>`:''}${renderPermissionEditor({catalog,page,group,preview,readonly:readOnly||preview,staff:false,search:query,own:key=>r.grants[key]??'inherit',value})}`;
+      body=isEditingRole()?renderRoleTree(catalog,r,originalRole(),treeState):`${preview?`<div class="pc-actions"><label>预览对象<select data-provider-target><option value="">仅查看角色权限</option>${brandOptions.map(o=>`<option value="${esc(o.id)}" ${target===o.id?'selected':''}>${esc(o.title)}</option>`).join('')}${snap.stores.filter(s=>currentProviderCanTarget(s.merchantId,s.storeId)).map(s=>`<option value="${esc(s.merchantId+'|'+s.storeId)}" ${target===s.merchantId+'|'+s.storeId?'selected':''}>${esc(s.name+' · '+s.storeId)}</option>`).join('')}</select></label></div>`:''}${renderPermissionEditor({catalog,page,group,preview:true,readonly:true,staff:false,search:query,own:key=>r.grants[key]??'inherit',value})}`;
     }else{
-      body=renderRoleListTable(draft.roles.filter(r=>r.name.toLowerCase().includes(roleQuery.trim().toLowerCase())).map(r=>`<tr><td><strong>${esc(r.name)}</strong></td><td>${esc(r.description)||'—'}</td><td>${[...catalog.resources.keys()].filter(key=>roleAccess(r,key,catalog.resources)!=='hidden').length} 项</td><td>${renderRoleMemberCount(members(r.id),`data-provider-members="${esc(r.id)}"`,r.name)}</td><td>${renderRoleActions({
-        permissions:link(prefix+'/edit/'+encodeURIComponent(r.id),ROLE_ACTION_LABELS.permissions),
+      body=renderRoleListTable(draft.roles.filter(r=>r.name.toLowerCase().includes(roleQuery.trim().toLowerCase())).map(r=>`<tr><td><strong>${esc(r.name)}</strong></td><td>${esc(r.description)||'—'}</td><td>${link(prefix+'/edit/'+encodeURIComponent(r.id)+'?view=effective',countEffectiveRolePermissions(catalog,treeNodes,r)+' 项')}</td><td>${renderRoleMemberCount(members(r.id),`data-provider-members="${esc(r.id)}"`,r.name)}</td><td>${renderRoleActions({
+        permissions:link(prefix+'/edit/'+encodeURIComponent(r.id),'编辑权限'),
         edit:`<button type="button" data-provider-info="${esc(r.id)}" ${readOnly?'disabled':''}>${ROLE_ACTION_LABELS.edit}</button>`,
         copy:`<button type="button" data-provider-copy="${esc(r.id)}" ${readOnly?'disabled':''}>${ROLE_ACTION_LABELS.copy}</button>`,
         changes:link('/m-platform/permissions/change-log?type=provider&role='+encodeURIComponent(r.id),ROLE_ACTION_LABELS.changes),
@@ -122,7 +144,10 @@ export function bindProviderAccess(host:HTMLElement,path:string,setLeave:(guard:
       })}</td></tr>`).join(''),!!roleQuery.trim());
     }
     if(options.actionsHost)options.actionsHost.innerHTML=!options.employeePreview&&employeeId&&!readOnly&&!draft.systemEmployeeIds.includes(employeeId)?`<button type="button" class="primary" data-provider-save ${!dirty||readOnly?'disabled':''}>${employeeId?'保存商户访问授权':'保存授权'}</button>`:'';
-    host.innerHTML=`<div class="provider-access ${path===prefix?'provider-role-list':''} ${roleId?'provider-editor':''}">${!options.embedded&&(employeeId||roleId)?renderStandalonePageHeader({className:'pc-heading',titleHtml:esc(title),backHtml:link(employeeId?'/m-platform/permissions/staff':prefix,'返回列表'),actionsHtml:`${options.workbench&&employeeId&&!options.employeePreview&&!draft.systemEmployeeIds.includes(employeeId)?`<button type="button" data-provider-add-binding ${readOnly?'disabled':''}>添加授权</button>`:roleId?`<button type="button" data-provider-preview>${preview?'返回编辑':'权限预览'}</button>`:''}${!options.employeePreview?`<button type="button" class="primary" data-provider-save ${!dirty||readOnly?'disabled':''}>${employeeId?'保存商户访问授权':'保存授权'}</button>`:''}` }):`<header class="pc-heading ${path===prefix?'permission-role-list-heading':''}"><div class="provider-title">${(!options.embedded&&(employeeId||roleId))?link(employeeId?'/m-platform/permissions/staff':prefix,'返回列表'):''}${options.embedded?`<h2>${options.employeePreview?'商户访问权限':'商户访问授权'}</h2>`:`<h1>${esc(title)}</h1>`}</div>${options.workbench&&employeeId&&!options.employeePreview&&!draft.systemEmployeeIds.includes(employeeId)?`<button type="button" data-provider-add-binding ${readOnly?'disabled':''}>添加授权</button>`:roleId?`<button type="button" data-provider-preview>${preview?'返回编辑':'权限预览'}</button>`:''}</header>`}<p class="pc-error" data-provider-error role="alert"></p>${path===prefix?`<div class="pc-toolbar mp-list-toolbar"><input data-provider-role-search aria-label="搜索角色" placeholder="搜索角色名称" value="${esc(roleQuery)}"><button type="button" class="primary" data-provider-new ${readOnly?'disabled':''}>${ROLE_LIST_CREATE_LABEL}</button></div>`:''}<div class="provider-body">${body}</div>${(!options.employeePreview&&(employeeId||roleId)&&(!options.workbench||!readOnly&&!draft.systemEmployeeIds.includes(employeeId)))?`<footer class="pc-footer"><span>${options.workbench?(dirty?'有未保存的修改':'无未保存修改'):(dirty?'商户访问授权有未保存的修改':'商户访问授权已保存')}</span>${(!options.embedded&&(employeeId||roleId)||options.actionsHost)?'':`<button type="button" class="primary" data-provider-save ${!dirty||readOnly?'disabled':''}>${employeeId?'保存商户访问授权':'保存授权'}</button>`}</footer>`:''}</div>`;
+    const roleActions=roleId?(roleView?(readOnly?'':link(path,'编辑权限')):
+      `<button type="button" data-provider-preview>${preview?'返回编辑':'查看菜单效果'}</button>${preview||readOnly?'':link(prefix,'取消')+`<button type="button" class="primary" data-provider-save ${dirty?'':'disabled'}>保存更改</button>`}`):'';
+    host.innerHTML=`<div class="provider-access ${path===prefix?'provider-role-list':''} ${roleId?'provider-editor':''}">${!options.embedded&&(employeeId||roleId)?renderStandalonePageHeader({className:'pc-heading',titleHtml:esc(title),backHtml:link(employeeId?'/m-platform/permissions/staff':prefix,'返回列表'),subtitleHtml:roleId?`<span class="pc-tag">${roleView?'查看权限':'编辑权限'}</span>`:undefined,actionsHtml:`${options.workbench&&employeeId&&!options.employeePreview&&!draft.systemEmployeeIds.includes(employeeId)?`<button type="button" data-provider-add-binding ${readOnly?'disabled':''}>添加授权</button>`:roleActions}${!roleId&&!options.employeePreview?`<button type="button" class="primary" data-provider-save ${!dirty||readOnly?'disabled':''}>保存商户访问授权</button>`:''}` }):`<header class="pc-heading ${path===prefix?'permission-role-list-heading':''}"><div class="provider-title">${(!options.embedded&&(employeeId||roleId))?link(employeeId?'/m-platform/permissions/staff':prefix,'返回列表'):''}${options.embedded?`<h2>${options.employeePreview?'商户访问权限':'商户访问授权'}</h2>`:`<h1>${esc(title)}</h1>`}</div>${options.workbench&&employeeId&&!options.employeePreview&&!draft.systemEmployeeIds.includes(employeeId)?`<button type="button" data-provider-add-binding ${readOnly?'disabled':''}>添加授权</button>`:roleActions}</header>`}<p class="pc-error" data-provider-error role="alert"></p>${path===prefix?`<div class="pc-toolbar mp-list-toolbar"><input data-provider-role-search aria-label="搜索角色" placeholder="搜索角色名称" value="${esc(roleQuery)}"><button type="button" class="primary" data-provider-new ${readOnly?'disabled':''}>${ROLE_LIST_CREATE_LABEL}</button></div>`:''}<div class="provider-body">${body}</div>${(!options.employeePreview&&(employeeId||roleId)&&(!options.workbench||!readOnly&&!draft.systemEmployeeIds.includes(employeeId)))?`<footer class="pc-footer"><span>${options.workbench?(dirty?'有未保存的修改':'无未保存修改'):(dirty?'有未保存的修改':roleId?roleSaveNotice||'所有修改已保存':'商户访问授权已保存')}</span>${(!options.embedded&&(employeeId||roleId)||options.actionsHost)?'':`<button type="button" class="primary" data-provider-save ${!dirty||readOnly?'disabled':''}>${employeeId?'保存商户访问授权':'保存授权'}</button>`}</footer>`:''}</div>`;
+    if(isEditingRole())refreshPermissionTreeChecks(host,treeNodes,visibleNodes(),treeState);
     for(const [id,top]of positions){const el=host.querySelector<HTMLElement>(`[data-scroll="${id}"]`);if(el)el.scrollTop=top;}
   }
   const handleClick=(ev:Event)=>{
@@ -140,20 +165,41 @@ export function bindProviderAccess(host:HTMLElement,path:string,setLeave:(guard:
       if(b.hasAttribute('data-provider-add-binding')){bindingDialog();return;}
       if(b.dataset.providerBinding){bindingDialog(b.dataset.providerBinding);return;}
       if(b.dataset.providerRemove){const employee=draft.employees.find(e=>e.employeeId===employeeId);if(employee)employee.bindings=employee.bindings.filter(x=>x.id!==b.dataset.providerRemove);mark();render();return;}
-      if(b.hasAttribute('data-provider-save')){modal('保存授权',`<p>${roleId?'角色权限调整将影响 '+members(roleId)+' 位已绑定员工。':'保存后将按新的角色及范围计算该员工访问权限。'}</p><p>已进入商户后台的会话会重新校验。</p>`,()=>persist(roleId?'更新访问角色权限':'更新商户访问范围',role()?.name??account?.employeeName??employeeId),'确认保存');return;}
-      if(preview||!role())return;
-      const value=(key:string)=>roleAccess(role()!,key,catalog.resources),v=b.dataset.value as Access;
-      if(b.dataset.submenuMode)applySubmenuMode(catalog,role()!,page,b.dataset.submenuMode,v);
-      else if(b.dataset.authorization){const row=authorizationRows(catalog,page).find(r=>r.contentKey===b.dataset.authorization);if(!row)return;assertPageFeatureChoice(page,row,v,value);applyPageAuthorization(catalog,page,role()!.grants,row,v);}
-      else if(b.dataset.categoryGrant)applyCategoryGrant(catalog,page,b.dataset.categoryGrant,role()!.grants,v);
-      else if(b.dataset.grant){const resource=catalog.resources.get(b.dataset.grant);if(!resource)return;assertSettingChoice(catalog,resource,v,value);applyPageResourceGrant(catalog,page,role()!.grants,resource,v);}
-      else return;
-      mark();render();
+      if(b.hasAttribute('data-provider-save')){
+        if(!dirty)return;
+        if(roleId){
+          if(!isEditingRole())return;
+          const previous=originalRole(),current=role()!;
+          openMPermissionComparison({title:'确认保存更改',summary:`${current.name} · 影响 ${members(roleId)} 位已关联员工`,rows:treeRows(previous,current),
+            save:()=>persist('更新访问角色权限',current.name),onSaved:()=>savedRoleSelection(previous)});
+        }else modal('保存授权','<p>保存后将按新的角色及范围计算该员工访问权限。</p>',()=>persist('更新商户访问范围',account?.employeeName??employeeId),'确认保存');
+      }
     }catch(e){error(e);}
   };
   host.addEventListener('click',handleClick);
   options.actionsHost?.addEventListener('click',handleClick);
   host.addEventListener('input',ev=>{const el=ev.target as HTMLInputElement;if(!el.matches('[data-menu-search],[data-provider-role-search]'))return;const selector=el.matches('[data-provider-role-search]')?'[data-provider-role-search]':'[data-menu-search]';if(selector==='[data-provider-role-search]')roleQuery=el.value;else query=el.value;const pos=el.selectionStart;render();const input=host.querySelector<HTMLInputElement>(selector);input?.focus();input?.setSelectionRange(pos,pos);});
   host.addEventListener('change',ev=>{const el=ev.target as HTMLSelectElement;if(el.hasAttribute('data-provider-target')){target=el.value;render();}});
+  if(roleId&&!roleView)bindPermissionCheckboxTree({
+    root:host,nodes:treeNodes,state:treeState,visible:visibleNodes,render,error,
+    setChoice:(node,choice)=>{
+      if(!isEditingRole())throw Error('暂无授权管理权限。');
+      if(applyTreeChoice(catalog,role()!,node,choice))mark();
+    },
+    batch:(nodes,choice)=>{
+      if(!isEditingRole())throw Error('暂无授权管理权限。');
+      if(dirty)throw Error('批量设置会直接保存。请先保存现有修改，或取消编辑后重新进入。');
+      const previous=originalRole(),next=structuredClone(saved),candidate=next.roles.find(item=>item.id===roleId)!;
+      if(!applyTreeBatch(catalog,candidate,nodes,choice))throw Error('所选项目已是目标权限');
+      const rows=treeRows(previous,candidate);
+      openMPermissionComparison({title:'批量设置权限',summary:`实际变更 ${rows.length} 项。确认保存后立即生效。`,rows,confirmLabel:'确认并保存',
+        save:()=>{
+          if(dirty)throw Error('请先处理未保存的修改，再重新预览批量设置');
+          persist('批量更新访问角色权限',candidate.name,next);
+        },
+        onSaved:()=>savedRoleSelection(previous),
+      });
+    },
+  });
   page=catalog.tree[0]?.key??'';render();
 }

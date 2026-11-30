@@ -10,10 +10,10 @@ export function mRoleName(id: string, name: string): string {
 
 export function mPermissionTitle(key: string): string {
   for (const module of M_MODULES) {
-    if (key === mModuleKey(module.id)) return module.title;
+    if (key === mModuleKey(module.id)) return module.pages.some(page=>page.title===module.title) ? module.title+'（目录）' : module.title;
     for (const page of module.pages) {
       const path = module.title === page.title ? page.title : module.title + ' / ' + page.title;
-      if (key === mPageKey(page.id)) return path;
+      if (key === mPageKey(page.id)) return module.title===page.title ? path+'（页面）' : path;
       const action = page.actions.find(action => key === mActionKey(page.id, action.id));
       if (action) return path + ' / ' + action.title;
     }
@@ -39,15 +39,15 @@ export function mGrantChanges(before: MRole['grants'], after: MRole['grants']): 
 }
 
 export function openMPermissionComparison(options: {
-  title: string; summary: string; rows: PermissionChangeRow[]; save?: () => void; onSaved?: () => void;
+  title: string; summary: string; rows: PermissionChangeRow[]; save?: () => void; confirmLabel?: string; onSaved?: () => void;
 }): HTMLDialogElement {
-  const {title, summary, rows, save, onSaved} = options;
+  const {title, summary, rows, save, onSaved, confirmLabel='确认保存'} = options;
   const dialog = document.createElement('dialog');
   const titleId = 'permission-comparison-' + crypto.randomUUID();
   const trigger = document.activeElement;
   dialog.className = 'pc-dialog mp-permission-comparison';
   dialog.setAttribute('aria-labelledby', titleId);
-  dialog.innerHTML = `<form class="pc"><header class="mp-comparison-heading"><button type="button" class="mp-comparison-close" aria-label="关闭" data-cancel>×</button><div><h2 id="${titleId}">${esc(title)}</h2><p>${esc(summary)}</p></div>${save ? '<button type="submit" class="primary">确认保存</button>' : ''}</header>
+  dialog.innerHTML = `<form class="pc"><header class="mp-comparison-heading"><button type="button" class="mp-comparison-close" aria-label="关闭" data-cancel>×</button><div><h2 id="${titleId}">${esc(title)}</h2><p>${esc(summary)}</p></div>${save ? `<button type="submit" class="primary">${esc(confirmLabel)}</button>` : ''}</header>
     <section class="mp-comparison-body"><p class="pc-error" role="alert"></p>${rows.length ? `<table><thead><tr><th scope="col">变更项目</th><th scope="col">变更前</th><th scope="col">变更后</th></tr></thead><tbody>${rows.map(row => `<tr><th scope="row">${esc(row.label)}</th><td>${esc(row.before)}</td><td>${esc(row.after)}</td></tr>`).join('')}</tbody></table>` : '<p class="pc-empty">暂无变更明细</p>'}</section></form>`;
   dialog.querySelector('[data-cancel]')!.addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {

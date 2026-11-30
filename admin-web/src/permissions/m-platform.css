@@ -53,3 +53,6 @@
 .mp-center .employee-workbench-panel [data-employee-m] th:first-child { width:32%; }
 .mp-permission-dialog [data-employee-role-options] label { display:flex; align-items:center; gap:8px; }
 .mp-permission-dialog [data-employee-role-options] input { width:auto; }
+
+.pc .pc-role-picker-row { display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid var(--pc-line); padding:8px 0; }
+.mp-picker-role-permissions .pc-editor { min-height:320px; height:min(560px,64dvh); }

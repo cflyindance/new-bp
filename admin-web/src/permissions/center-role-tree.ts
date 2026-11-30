@@ -2,7 +2,7 @@ import {authorizationSelection} from './center-authorization';
 import type {Catalog} from './center-catalog';
 import type {Access,Role} from './center-domain';
 import {readonlyChildDefault} from './center-child-defaults';
-import {buildRoleTree,flattenRoleTree,treeSelection,treeEffective,treeRestriction,treeChanged,roleSelectionTargets,roleSelectionState,type RoleTreeNode,type RoleTreeState} from './center-role-tree-model';
+import {buildRoleTree,flattenRoleTree,treeSelection,treeEffective,treeRestriction,treeChanged,roleSelectionTargets,roleSelectionState,roleSelectionKey,type RoleTreeNode,type RoleTreeState} from './center-role-tree-model';
 import './center-role-tree.css';
 
 const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -10,30 +10,57 @@ const kindLabel={directory:'目录',page:'页面',content:'内容',setting:'设�
 export function treeChoices(n:RoleTreeNode):[Access,string][]{
   return n.kind==='action'?[['hidden','禁止'],['edit','允许']]:n.kind==='page'||n.kind==='setting'||n.kind==='object'?[['hidden','不可见'],['read','可见不可编辑'],['edit','可编辑']]:[['hidden','不可见'],['read','可见']];
 }
-export function visibleRoleTree(c:Catalog,role:Role,original:Role,s:RoleTreeState):{roots:RoleTreeNode[];category:RoleTreeNode|undefined;nodes:RoleTreeNode[]} {
-  const roots=buildRoleTree(c),category=roots.find(n=>n.id===s.category)??roots[0],query=s.search.trim().toLowerCase();
+export interface RoleTreePresentation {
+  choice: (node:RoleTreeNode)=>Access;
+  effective: (node:RoleTreeNode)=>Access;
+  restriction: (node:RoleTreeNode)=>string;
+  changed: (node:RoleTreeNode)=>boolean;
+  choices?: (node:RoleTreeNode)=>[Access,string][];
+  source?: (node:RoleTreeNode)=>string;
+  partial?: (node:RoleTreeNode)=>boolean;
+  blocked?: (node:RoleTreeNode,choice:Access)=>boolean;
+}
+function merchantTreePresentation(c:Catalog,role:Role,original:Role):RoleTreePresentation {
+  return {
+    choice:n=>treeSelection(c,role,n),
+    effective:n=>treeEffective(c,role,n),
+    restriction:n=>treeRestriction(c,role,n),
+    changed:n=>treeChanged(c,role,original,n),
+    partial:n=>!!(n.authorization&&authorizationSelection(n.authorization,k=>role.grants[k]??'hidden')==='mixed'&&(n.kind!=='action'||n.authorization.editKeys.some(k=>role.grants[k]==='edit'))),
+    source:n=>{
+      const r=n.key?c.resources.get(n.key):undefined;
+      const explicit=!!n.key&&role.grants[n.key]!==undefined;
+      return r&&(role.defaultedGrants?.includes(r.key)||readonlyChildDefault(role,r,c.resources)!==undefined&&!explicit)?(n.kind==='action'?'默认禁止':'默认只读'):explicit?'单独设置':'';
+    },
+  };
+}
+export function visibleRoleTree(c:Catalog,role:Role,original:Role,s:RoleTreeState) {
+  return visiblePermissionCheckboxTree(buildRoleTree(c),s,merchantTreePresentation(c,role,original));
+}
+export function renderRoleTree(c:Catalog,role:Role,original:Role,s:RoleTreeState):string {
+  return renderPermissionCheckboxTree(buildRoleTree(c),s,merchantTreePresentation(c,role,original));
+}
+export function visiblePermissionCheckboxTree(roots:RoleTreeNode[],s:RoleTreeState,p:Pick<RoleTreePresentation,'effective'|'changed'>):{roots:RoleTreeNode[];category:RoleTreeNode|undefined;nodes:RoleTreeNode[]} {
+  const category=roots.find(n=>n.id===s.category)??roots[0],query=s.search.trim().toLowerCase();
   const visit=(n:RoleTreeNode,ancestorMatch=false):RoleTreeNode|undefined=>{
     const match=ancestorMatch||!query||n.title.toLowerCase().includes(query);
     const children=n.children.flatMap(child=>{const next=visit(child,match&&!!query);return next?[next]:[];});
-    const granted=!s.onlyGranted||treeEffective(c,role,n)!=='hidden';
-    const changed=!s.onlyChanged||treeChanged(c,role,original,n);
+    const granted=!s.onlyGranted||p.effective(n)!=='hidden';
+    const changed=!s.onlyChanged||p.changed(n);
     return match&&granted&&changed||children.length?{...n,children}:undefined;
   };
   return {roots,category,nodes:(query?roots:category?[category]:[]).flatMap(n=>{const next=visit(n);return next?[next]:[];})};
 }
-export function renderRoleTree(c:Catalog,role:Role,original:Role,s:RoleTreeState):string {
-  const {roots,category,nodes}=visibleRoleTree(c,role,original,s),all=flattenRoleTree(nodes),filtering=!!s.search.trim()||s.onlyGranted||s.onlyChanged;
-  const selectable=roleSelectionTargets(nodes),selected=roleSelectionTargets(roots).filter(n=>s.selected.has(n.id)),currentSelection=roleSelectionState(nodes,s.selected);
-  const count=(n:RoleTreeNode)=>{const pages=flattenRoleTree([n]).filter(n=>n.kind==='page');return `${pages.filter(n=>treeEffective(c,role,n)!=='hidden').length} / ${pages.length}`;};
+export function renderPermissionCheckboxTree(roots:RoleTreeNode[],s:RoleTreeState,p:RoleTreePresentation):string {
+  const {category,nodes}=visiblePermissionCheckboxTree(roots,s,p),filtering=!!s.search.trim()||s.onlyGranted||s.onlyChanged;
+  const selectable=roleSelectionTargets(nodes),selected=roleSelectionTargets(roots).filter(n=>s.selected.has(roleSelectionKey(n))),currentSelection=roleSelectionState(nodes,s.selected);
+  const count=(n:RoleTreeNode)=>{const pages=flattenRoleTree([n]).filter(n=>n.kind==='page');return `${pages.filter(n=>p.effective(n)!=='hidden').length} / ${pages.length}`;};
   const row=(n:RoleTreeNode,path:string[],depth:number):string=>{
-    const choice=treeSelection(c,role,n),effective=treeEffective(c,role,n),restriction=treeRestriction(c,role,n),collapsed=!filtering&&s.collapsed.has(n.id),choices=treeChoices(n);
-    const r=n.key?c.resources.get(n.key):undefined;
-    const hasExplicit=!!n.key&&role.grants[n.key]!==undefined;
-    const source=r&&(role.defaultedGrants?.includes(r.key)||readonlyChildDefault(role,r,c.resources)!==undefined&&!hasExplicit)?(n.kind==='action'?'默认禁止':'默认只读'):hasExplicit?'单独设置':'';
-    const isChanged=treeChanged(c,role,original,n),selection=roleSelectionState([n],s.selected);
-    const readonlyReason=restriction.includes('不可见');
-    const partial=n.authorization&&authorizationSelection(n.authorization,k=>role.grants[k]??'hidden')==='mixed'&&(n.kind!=='action'||n.authorization.editKeys.some(k=>role.grants[k]==='edit'));
-    const controls=n.key&&n.kind!=='group'?`<select data-role-tree-grant="${esc(n.id)}" aria-label="${esc(n.title)}权限">${partial?'<option value="" selected disabled>部分授权</option>':''}${choices.map(([v,label])=>`<option value="${v}" ${!partial&&v===choice?'selected':''} ${v!=='hidden'&&readonlyReason?'disabled':''}>${label}</option>`).join('')}</select>`:'<span class="pc-muted">—</span>';
+    const choice=p.choice(n),effective=p.effective(n),restriction=p.restriction(n),collapsed=!filtering&&s.collapsed.has(n.id),choices=p.choices?.(n)??treeChoices(n);
+    const source=p.source?.(n)??'';
+    const isChanged=p.changed(n),selection=roleSelectionState([n],s.selected);
+    const partial=p.partial?.(n)??false;
+    const controls=n.key&&n.kind!=='group'?`<select data-role-tree-grant="${esc(n.id)}" aria-label="${esc(n.title)}权限">${partial?'<option value="" selected disabled>部分授权</option>':''}${choices.map(([v,label])=>`<option value="${v}" ${!partial&&v===choice?'selected':''} ${v!=='hidden'&&(p.blocked?.(n,v)??restriction.includes('不可见'))?'disabled':''}>${label}</option>`).join('')}</select>`:'<span class="pc-muted">—</span>';
     return `<li><div class="pc-rt-row${isChanged?' pc-rt-changed':''}" data-role-tree-row="${esc(n.id)}" style="--permission-depth:${depth}"><div class="pc-rt-name">${n.children.length?`<button type="button" data-role-tree-toggle="${esc(n.id)}" aria-label="${collapsed?'展开':'收起'}${esc(n.title)}" aria-expanded="${!collapsed}" ${filtering?'disabled':''}>${collapsed?'▸':'▾'}</button>`:'<span class="pc-rt-spacer"></span>'}${selection.total?`<input type="checkbox" data-role-tree-select="${esc(n.id)}" aria-label="批量选择${esc(n.title)}" ${selection.checked?'checked':''}>`:'<span class="pc-rt-check-space"></span>'}<div><span>${esc(n.title)}</span><small>${kindLabel[n.kind]}${isChanged?' · 已修改':''}${source?' · '+source:''}</small>${s.search?`<small class="pc-rt-path">${esc(path.join(' / '))}</small>`:''}</div></div><div class="pc-rt-control">${controls}${restriction?`<small class="pc-rt-restriction">${esc(restriction)}；当前${esc(choices.find(([v])=>v===effective)?.[1]??'不可见')}</small>`:''}</div></div>${n.children.length&&!collapsed?`<ul>${n.children.map(child=>row(child,[...path,n.title],depth+1)).join('')}</ul>`:''}</li>`;
   };
   const selectedCategories=roots.filter(node=>roleSelectionState([node],s.selected).selectedCount>0).length;

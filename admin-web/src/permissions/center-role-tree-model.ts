@@ -7,7 +7,7 @@ import {pagePolicy} from './center-page-policy';
 import {applyResourceGrant} from './center-employee-pages';
 import {settingCategoryGate} from './center-setting-levels';
 
-export interface RoleTreeNode {id:string;title:string;kind:'directory'|'page'|'content'|'setting'|'action'|'object'|'group';key?:string;page?:string;authorization?:AuthorizationRow;children:RoleTreeNode[]}
+export interface RoleTreeNode {id:string;title:string;kind:'directory'|'page'|'content'|'setting'|'action'|'object'|'group';key?:string;selectionKey?:string;page?:string;authorization?:AuthorizationRow;children:RoleTreeNode[]}
 export interface RoleTreeState {category:string;search:string;onlyGranted:boolean;onlyChanged:boolean;collapsed:Set<string>;selected:Set<string>}
 export const createRoleTreeState=():RoleTreeState=>({category:'',search:'',onlyGranted:false,onlyChanged:false,collapsed:new Set(),selected:new Set()});
 export function buildRoleTree(c:Catalog):RoleTreeNode[] {
@@ -42,20 +42,21 @@ export function buildRoleTree(c:Catalog):RoleTreeNode[] {
   return c.tree.map(menu);
 }
 export function flattenRoleTree(nodes:RoleTreeNode[]):RoleTreeNode[]{return nodes.flatMap(n=>[n,...flattenRoleTree(n.children)]);}
+export const roleSelectionKey=(node:RoleTreeNode):string=>node.selectionKey??node.id;
 export function roleSelectionTargets(nodes:RoleTreeNode[]):RoleTreeNode[]{
-  return [...new Map(flattenRoleTree(nodes).filter(n=>n.key&&n.kind!=='action'&&n.kind!=='group').map(n=>[n.id,n])).values()];
+  return [...new Map(flattenRoleTree(nodes).filter(n=>n.key&&n.kind!=='action'&&n.kind!=='group').map(n=>[roleSelectionKey(n),n])).values()];
 }
 export function roleSelectionState(nodes:RoleTreeNode[],selected:Set<string>):{checked:boolean;indeterminate:boolean;selectedCount:number;total:number} {
   const targets=roleSelectionTargets(nodes);
-  const count=targets.filter(n=>selected.has(n.id)).length;
+  const count=targets.filter(n=>selected.has(roleSelectionKey(n))).length;
   return {checked:targets.length>0&&count===targets.length,indeterminate:count>0&&count<targets.length,selectedCount:count,total:targets.length};
 }
 /** Selection only: branch changes cascade; ancestors derive all/partial state without writing grants. */
 export function toggleRoleSelection(tree:RoleTreeNode[],range:RoleTreeNode[],selected:Set<string>,checked:boolean):void {
-  for(const n of roleSelectionTargets(range))checked?selected.add(n.id):selected.delete(n.id);
+  for(const n of roleSelectionTargets(range))checked?selected.add(roleSelectionKey(n)):selected.delete(roleSelectionKey(n));
   for(const n of flattenRoleTree(tree).reverse())if(n.key&&n.kind!=='action'&&n.kind!=='group'){
     const children=roleSelectionTargets(n.children);
-    if(children.length)children.every(child=>selected.has(child.id))?selected.add(n.id):selected.delete(n.id);
+    if(children.length)children.every(child=>selected.has(roleSelectionKey(child)))?selected.add(roleSelectionKey(n)):selected.delete(roleSelectionKey(n));
   }
 }
 export function roleTreePath(tree:RoleTreeNode[],id:string,path:string[]=[]):string {

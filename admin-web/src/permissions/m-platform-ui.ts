@@ -9,7 +9,11 @@ import {bindProviderAccess} from './provider-access-ui';
 import {mGrantChanges,mRoleName,openMPermissionComparison} from './m-permission-comparison';
 import './center.css';
 import './m-platform.css';
-import {buildMEditorCatalog,mEditorValue,renderMRolePermissionEditor,applyMEditorGrant} from './m-platform-editor';
+import {buildMEditorCatalog,mEditorValue,renderMRolePermissionEditor} from './m-platform-editor';
+import {buildMCheckboxTree,mCheckboxPresentation,applyMCheckboxChoice,applyMCheckboxBatch} from './m-role-checkbox-tree';
+import {renderPermissionCheckboxTree,visiblePermissionCheckboxTree} from './center-role-tree';
+import {createRoleTreeState,flattenRoleTree,type RoleTreeState} from './center-role-tree-model';
+import {bindPermissionCheckboxTree,initializePermissionTree,refreshPermissionTreeChecks,selectEffectivePermissions} from './permission-checkbox-controls';
 import { PERMISSION_ROLE_LABELS, M_MODULES, M_PAGES, M_RESOURCES, mModuleKey, mPageKey, mActionKey, type MAccess } from './m-platform-catalog';
 import { mResolve, mRoleState, mIsAdministrator, type MRole, type MState } from './m-platform-domain';
 import { currentMAccess, readMState, saveMState, requireMAction } from './m-platform-store';
@@ -19,7 +23,7 @@ export const mEsc = (value: unknown): string => String(value ?? '').replace(/[&<
 const prefix = '/m-platform/permissions';
 let canLeave: (() => boolean) | undefined;
 let editorHash = '';
-let savedEditor: { path: string; selected: string; query: string } | undefined;
+let savedEditor: { path: string; tree: RoleTreeState } | undefined;
 window.addEventListener('beforeunload', event => { if (canLeave) { event.preventDefault(); event.returnValue = ''; } });
 window.addEventListener('hashchange', event => {
   if (canLeave && !canLeave()) { event.stopImmediatePropagation(); history.replaceState(null, '', editorHash); return; }
@@ -38,15 +42,17 @@ export function bindMCenter(onMount: () => void): void {
   if((root.dataset.path??'').includes('/provider-roles')||(root.dataset.path??'').endsWith('/merchant-access')){try{bindProviderAccess(root,root.dataset.path??'',guard=>{canLeave=guard;editorHash=location.hash;});}catch(e){root.textContent=(e as Error).message;}return;}
   let state: MState;
   try { state = readMState(); } catch { host.innerHTML = '<p class="pc-error">权限数据无法读取，请保留原数据并联系管理员。</p>'; return; }
-  const path = host.dataset.path ?? '';
+  const path = (host.dataset.path ?? '').split('?')[0];
+  const roleView = new URLSearchParams(location.hash.split('?')[1]??'').get('view')==='effective';
   const restoredEditor = savedEditor?.path === path ? savedEditor : undefined;
   savedEditor = undefined;
   const decodeId = (id: string) => { try { return decodeURIComponent(id); } catch { return id; } };
   const staffView = path.includes('/staff');
   const roleId = path.startsWith(`${prefix}/roles/edit/`) ? decodeId(path.slice(`${prefix}/roles/edit/`.length)) : '';
   const employeeId = path.startsWith(`${prefix}/staff/`) ? decodeId(path.slice(`${prefix}/staff/`.length)) : '';
-  let draft = structuredClone(state), dirty = false, selected = restoredEditor?.selected ?? mModuleKey(M_MODULES[0].id), preview = false, query = restoredEditor?.query ?? '', editingSelection = selected, accountFilter = '';
+  let draft = structuredClone(state), dirty = false, selected = mModuleKey(M_MODULES[0].id), preview = roleView, query = '', editingSelection = selected, accountFilter = '';
   const role = () => draft.roles.find(r => r.id === roleId);
+  const originalRole = () => state.roles.find(r => r.id === roleId)!;
   const account = () => accounts.listStaffLoginAccounts().find(a => a.employeeId === employeeId);
   const allowed = (page: string, action: string) => currentMAccess(mActionKey(page, action)) === 'edit';
   const button = (text: string, attr: string, enabled = true, primary = false) => `<button type="button" ${attr} ${enabled ? '' : 'disabled title="暂无操作权限"'} class="${primary ? 'primary' : ''}">${mEsc(text)}</button>`;
@@ -65,15 +71,33 @@ export function bindMCenter(onMount: () => void): void {
   const roleName = (role: MRole) => mRoleName(role.id,role.name);
   const permissionCount = (role: MRole) => {
     const effective = mRoleState(role);
-    return [...M_RESOURCES.keys()].filter(key=>mResolve(effective,'preview',key)!=='hidden').length;
+    return [...M_RESOURCES.keys()].filter(key=>M_RESOURCES.get(key)?.kind!=='module'&&mResolve(effective,'preview',key)!=='hidden').length;
   };
   const editorCatalog = buildMEditorCatalog();
+  const treeNodes=roleId?buildMCheckboxTree(editorCatalog):[];
+  const treeState=restoredEditor?.tree??createRoleTreeState();
+  const seenKeys=new Set<string>(),sharedKeys=new Set<string>();
+  for(const node of flattenRoleTree(treeNodes))if(node.key){
+    if(seenKeys.has(node.key))sharedKeys.add(node.key);
+    seenKeys.add(node.key);
+  }
+  const presentation=()=>mCheckboxPresentation(role()!,originalRole(),sharedKeys);
+  const visibleNodes=()=>visiblePermissionCheckboxTree(treeNodes,treeState,presentation()).nodes;
+  const mayDefault=(key:string)=>currentMAccess(key)!=='hidden';
+  const isEditing=()=>!!role()&&!preview&&!roleView&&allowed('roles','edit');
+  if(role()&&!restoredEditor)initializePermissionTree(treeNodes,treeState,presentation().effective);
+  function refreshSavedSelection(previous:MRole):void {
+    selectEffectivePermissions(treeNodes,treeState,presentation().effective,mCheckboxPresentation(previous,previous,sharedKeys).effective);
+    savedEditor={path,tree:treeState};
+    onMount();
+  }
   function editor(): string {
-    if (preview || employeeId) {
+    if(isEditing())return renderPermissionCheckboxTree(treeNodes,treeState,presentation());
+    if (preview || employeeId || roleId) {
       const keys = [...editorCatalog.resources.values()].filter(r => r.type !== 'action' && mEditorValue(editorCatalog,r.key,access) !== 'hidden').map(r => r.key);
       if (!keys.includes(selected)) selected = keys[0] ?? '';
     }
-    return renderMRolePermissionEditor({catalog:editorCatalog,selected,preview:preview||!!employeeId,
+    return renderMRolePermissionEditor({catalog:editorCatalog,selected,preview:preview||!!employeeId||!!roleId,
       readonly:preview||!!employeeId||!allowed('roles','edit'),search:query,
       own:key=>role()?.grants[key]??'hidden',value:access});
   }
@@ -90,12 +114,12 @@ export function bindMCenter(onMount: () => void): void {
       const object = roleId ? role() : account();
       if (!object) { host.innerHTML = renderStandalonePageHeader({titleHtml:'角色或员工不存在',backHtml:button('返回','data-mp-do="back"')}); return; }
       const name = roleId ? roleName(role()!) : account()!.employeeName;
-      host.innerHTML = `<div class="pc-full">${renderStandalonePageHeader({className:'pc-heading',titleHtml:mEsc(name),backHtml:button('返回','data-mp-do="back"'),subtitleHtml:'<span class="pc-tag">编辑权限</span>',actionsHtml:roleId ? button(preview ? '返回编辑' : '查看菜单效果', 'data-mp-do="preview"')+(preview?'':button('取消','data-mp-do="back"')+button('保存更改', 'data-mp-do="save-grants"', allowed('roles', 'edit') && dirty, true)) : button('分配角色', `data-mp-assign="${mEsc(employeeId)}"`, allowed('staff', 'assign'))})}${message}${employeeId ? `<div class="mp-role-summary">${(draft.employees.find(e => e.id === employeeId)?.roleIds ?? []).map(id => `<span class="pc-tag">${mEsc(draft.roles.find(r => r.id === id)?.name ?? '失效角色')}</span>`).join('') || '尚未分配角色'}${account()?.enabled ? '' : '<span class="pc-tag">账号已停用，全部权限不生效</span>'}</div>` : ''}<div class="pc-content">${editor()}</div><footer class="pc-footer"><span role="status">${dirty ? '有未保存的修改' : restoredEditor ? '保存成功' : '所有修改已保存'}</span></footer></div>`;
+      host.innerHTML = `<div class="pc-full">${renderStandalonePageHeader({className:'pc-heading',titleHtml:mEsc(name),backHtml:button('返回','data-mp-do="back"'),subtitleHtml:`<span class="pc-tag">${roleView?'查看权限':'编辑权限'}</span>`,actionsHtml:roleId ? (roleView||!allowed('roles','edit') ? (roleView&&allowed('roles','edit')?`<a class="pc-link" href="#${path}">编辑权限</a>`:'') : button(preview ? '返回编辑' : '查看菜单效果', 'data-mp-do="preview"')+(preview?'':button('取消','data-mp-do="back"')+button('保存更改','data-mp-do="save-grants"',dirty,true))) : button('分配角色', `data-mp-assign="${mEsc(employeeId)}"`, allowed('staff', 'assign'))})}${message}${employeeId ? `<div class="mp-role-summary">${(draft.employees.find(e => e.id === employeeId)?.roleIds ?? []).map(id => `<span class="pc-tag">${mEsc(draft.roles.find(r => r.id === id)?.name ?? '失效角色')}</span>`).join('') || '尚未分配角色'}${account()?.enabled ? '' : '<span class="pc-tag">账号已停用，全部权限不生效</span>'}</div>` : ''}<div class="pc-content">${editor()}</div><footer class="pc-footer"><span role="status">${dirty ? '有未保存的修改' : restoredEditor ? '保存成功' : '所有修改已保存'}</span></footer></div>`;
     } else if (path.endsWith('/roles') || path.endsWith('/roles/new')) {
       const rows = state.roles.filter(r=>roleName(r).toLowerCase().includes(query.trim().toLowerCase())).map(r => {
         const employeeIds = uniqueRoleEmployeeIds(members(r.id).map(e => e.id));
-        return `<tr><td><strong>${mEsc(roleName(r))}</strong>${r.system ? '<span class="pc-tag">系统角色</span>' : ''}</td><td>${mEsc(r.description) || '—'}</td><td>${permissionCount(r)} 项</td><td>${renderRoleMemberCount(employeeIds.length, `data-mp-members="${mEsc(r.id)}"`, roleName(r))}</td><td>${renderRoleActions({
-          permissions: `<a class="pc-link" href="#${prefix}/roles/edit/${encodeURIComponent(r.id)}">${ROLE_ACTION_LABELS.permissions}</a>`,
+        return `<tr><td><strong>${mEsc(roleName(r))}</strong>${r.system ? '<span class="pc-tag">系统角色</span>' : ''}</td><td>${mEsc(r.description) || '—'}</td><td><a class="pc-link" href="#${prefix}/roles/edit/${encodeURIComponent(r.id)}?view=effective" aria-label="查看${mEsc(roleName(r))}的权限">${permissionCount(r)} 项</a></td><td>${renderRoleMemberCount(employeeIds.length, `data-mp-members="${mEsc(r.id)}"`, roleName(r))}</td><td>${renderRoleActions({
+          permissions: `<a class="pc-link" href="#${prefix}/roles/edit/${encodeURIComponent(r.id)}">编辑权限</a>`,
           edit: button(ROLE_ACTION_LABELS.edit, `data-mp-edit="${mEsc(r.id)}"`, allowed('roles', 'edit')),
           copy: button(ROLE_ACTION_LABELS.copy, `data-mp-copy="${mEsc(r.id)}"`, allowed('roles', 'create')),
           changes: currentMAccess(mPageKey('permission-log')) !== 'hidden' ? `<a class="pc-link" href="#${prefix}/change-log?type=m&role=${encodeURIComponent(r.id)}">${ROLE_ACTION_LABELS.changes}</a>` : '',
@@ -121,6 +145,7 @@ export function bindMCenter(onMount: () => void): void {
       const stats = [['角色', state.roles.length], ['员工账号', accounts.listStaffLoginAccounts().length], ['已授权员工', state.employees.filter(e => e.roleIds.length).length], ['可授权菜单页', M_PAGES.length]];
       host.innerHTML = `<header class="pc-heading"><h1>权限总览</h1></header>${message}<div class="pc-stats mp-overview-stats">${stats.map(([label, count]) => `<div class="pc-card">${label}<strong>${count}</strong></div>`).join('')}</div>${currentMAccess(mPageKey('permission-log'))==='hidden'?'':`<section class="pc-card"><header class="pc-toolbar"><h2>最近变更</h2><a class="pc-link" href="#${prefix}/change-log?type=m">查看全部记录</a></header>${recentChanges()}</section>`}`;
     }
+    if(isEditing())refreshPermissionTreeChecks(host,treeNodes,visibleNodes(),treeState);
     for (const [id, top] of positions) { const el = host.querySelector<HTMLElement>(`[data-scroll="${id}"]`); if (el) el.scrollTop = top; }
   }
   function dialog(title: string, body: string, save: (form: HTMLFormElement) => void): HTMLDialogElement {
@@ -172,9 +197,6 @@ export function bindMCenter(onMount: () => void): void {
     const target = (event.target as HTMLElement).closest<HTMLElement>('button'); if (!target || target.hasAttribute('disabled')) return;
     try {
       if (target.dataset.page) { selected = target.dataset.page; render(); }
-      if (target.dataset.grant && role() && !preview) {
-        requireMAction('roles', 'edit'); applyMEditorGrant(role()!,target.dataset.grant,target.dataset.value,access); mark(); render();
-      }
       const inviteId = target.dataset.mpInviteResend || target.dataset.mpInviteRevoke || target.dataset.mpInviteAccept;
       if (inviteId) {
         requireMAction('staff', 'account');
@@ -226,13 +248,13 @@ export function bindMCenter(onMount: () => void): void {
           render(); break;
         case 'back': location.hash = `${prefix}/${employeeId ? 'staff' : 'roles'}`; break;
         case 'save-grants': {
-          if (!dirty) break;
-          const current = role()!;
+          if (!dirty||!isEditing()) break;
+          const current = role()!, previous=originalRole();
           openMPermissionComparison({
             title:'确认保存更改',summary:`${roleName(current)} · 影响 ${members(roleId).length} 位已关联员工`,
             rows:mGrantChanges(state.roles.find(r=>r.id===roleId)!.grants,current.grants),
             save:()=>{persist('编辑角色权限',current.name,['roles','edit']);},
-            onSaved:()=>{savedEditor={path,selected,query};onMount();},
+            onSaved:()=>refreshSavedSelection(previous),
           });
           break;
         }
@@ -250,6 +272,33 @@ export function bindMCenter(onMount: () => void): void {
     if (!attr) return;
     const pos = input.selectionStart;
     query = input.value; render(); const next = host.querySelector<HTMLInputElement>(`[${attr}]`); next?.focus(); next?.setSelectionRange(pos, pos);
+  });
+  if(roleId&&!roleView)bindPermissionCheckboxTree({
+    root:host,nodes:treeNodes,state:treeState,visible:visibleNodes,render,
+    setChoice:(node,choice)=>{
+      if(!isEditing())throw Error('暂无操作权限');
+      requireMAction('roles','edit');
+      applyMCheckboxChoice(role()!,node,choice,mayDefault);
+      mark();
+    },
+    batch:(nodes,choice)=>{
+      if(!isEditing())throw Error('暂无操作权限');
+      if(dirty)throw Error('批量设置会直接保存。请先保存现有修改，或取消编辑后重新进入。');
+      const previous=originalRole(),next=structuredClone(state);
+      const candidate=next.roles.find(item=>item.id===roleId)!;
+      applyMCheckboxBatch(candidate,nodes,choice,mayDefault);
+      const rows=mGrantChanges(previous.grants,candidate.grants);
+      if(!rows.length)throw Error('所选项目已是目标权限');
+      openMPermissionComparison({
+        title:'批量设置权限',summary:`实际变更 ${rows.length} 项。确认保存后立即生效。`,rows,confirmLabel:'确认并保存',
+        save:()=>{
+          if(dirty)throw Error('请先处理未保存的修改，再重新预览批量设置');
+          persist('批量更新角色权限',candidate.name,['roles','edit'],next);
+        },
+        onSaved:()=>refreshSavedSelection(previous),
+      });
+    },
+    error:exception=>error((exception as Error).message),
   });
   render();
   if (path.endsWith('/roles/new') && allowed('roles', 'create')) editRole();
