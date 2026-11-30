@@ -250,9 +250,6 @@ function renderDeviceTable(devices: CallerIdHardwareDevice[]): string {
   const rows = devices
     .map((d) => {
       const editPath = `${EDIT_PREFIX}${encodeURIComponent(d.id)}`;
-      const enabledCls = d.enabled
-        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-        : "bg-muted text-muted-foreground";
       const serialSummary =
         d.deviceType === "serial-modem"
           ? `${d.serialPort || "—"} @ ${d.baudRate}`
@@ -263,10 +260,10 @@ function renderDeviceTable(devices: CallerIdHardwareDevice[]): string {
         ${renderTableCell(d.deviceName, { maxWidth: "max-w-[10rem]" })}
         ${renderTableCell(deviceTypeLabel(d.deviceType))}
         <td class="px-3 py-3 align-top">
-          <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${enabledCls}">${d.enabled ? "已启用" : "未启用"}</span>
+          <span data-mb-list-status="${d.enabled ? "success" : "neutral"}">${d.enabled ? "已启用" : "未启用"}</span>
         </td>
         ${renderTableCell(serialSummary, { maxWidth: "max-w-[9rem]" })}
-        <td class="sticky right-0 bg-card px-3 py-3 text-right align-top whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+        <td data-mb-list-actions class="sticky right-0 bg-card px-3 py-3 text-right align-top whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
           <a href="#${editPath}" class="${BTN_LINK} mr-3" data-caller-id-edit data-device-id="${escapeHtml(d.id)}">编辑</a>
           <button type="button" class="text-sm font-medium text-destructive hover:underline" data-caller-id-delete data-device-id="${escapeHtml(d.id)}">删除</button>
         </td>
@@ -275,16 +272,16 @@ function renderDeviceTable(devices: CallerIdHardwareDevice[]): string {
     .join("");
 
   return `
-    <div class="overflow-x-auto rounded-lg border border-border">
-      <table class="w-full min-w-[48rem] border-collapse text-left text-sm">
-        <thead class="bg-muted/40 text-xs text-muted-foreground">
+    <div data-mb-list-scroll>
+      <table class="w-full text-left" data-mb-list-table>
+        <thead>
           <tr>
             <th class="px-3 py-2 font-medium whitespace-nowrap">名称</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">设备名称</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">设备类型</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">启用</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">串口 / 波特率</th>
-            <th class="sticky right-0 bg-muted/40 px-3 py-2 text-right font-medium whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">操作</th>
+            <th data-mb-list-actions class="sticky right-0 bg-muted/40 px-3 py-2 text-right font-medium whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">操作</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -389,9 +386,9 @@ function renderStorePolicyCard(): string {
 function renderListPage(): string {
   const devices = readCallerIdHardwareDevices();
   return `
-    <div class="device-management-caller-id-hardware space-y-6" data-caller-id-page data-caller-id-view="list">
+    <div class="device-management-caller-id-hardware" data-caller-id-page data-caller-id-view="list" data-mb-list="page">
       ${renderStorePolicyCard()}
-      <div class="rounded-xl border border-border bg-card p-5 shadow-sm">
+      <div>
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 class="text-base font-semibold text-card-foreground">来电显示设备</h2>
@@ -399,18 +396,17 @@ function renderListPage(): string {
               管理来电显示硬件台账：设备类型、串口调制解调器参数等（原设置 seq 15 / 185）。
             </p>
           </div>
-          <a href="#${NEW_PATH}" class="${BTN_PRIMARY}" data-caller-id-add>新增来电显示</a>
         </div>
-        <div class="mt-4 flex flex-wrap items-center gap-3">
+        <div class="mt-4" data-mb-list-toolbar>
           <label class="sr-only" for="caller-id-search">搜索来电显示</label>
           <input
             id="caller-id-search"
             type="search"
             placeholder="按名称、设备名称、串口搜索…"
-            class="h-9 min-w-[14rem] flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-md"
+            data-mb-list-search
             data-caller-id-search
           />
-          <span class="text-sm text-muted-foreground" data-caller-id-count>共 ${devices.length} 台</span>
+          <div data-mb-list-actions><span data-mb-list-muted data-caller-id-count>共 ${devices.length} 台</span><a href="#${NEW_PATH}" data-mb-list-primary data-caller-id-add>新增来电显示</a></div>
         </div>
       </div>
       <div data-caller-id-list>${renderDeviceTable(devices)}</div>

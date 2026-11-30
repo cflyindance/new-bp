@@ -326,9 +326,6 @@ function renderTriposTable(devices: PaymentTriposDevice[]): string {
   const rows = devices
     .map((d) => {
       const editPath = `${TRIPOS_EDIT_PREFIX}${encodeURIComponent(d.id)}`;
-      const statusCls = d.online
-        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-        : "bg-muted text-muted-foreground";
       const statusLabel = d.online ? "在线" : "离线";
       const lastSeen = d.lastSeenAt ?? "—";
 
@@ -347,9 +344,9 @@ function renderTriposTable(devices: PaymentTriposDevice[]): string {
         ${renderTableCell(d.systemVersion, { maxWidth: "max-w-[10rem]" })}
         <td class="px-3 py-3 align-top text-xs text-muted-foreground whitespace-nowrap">${escapeHtml(lastSeen)}</td>
         <td class="px-3 py-3 align-top">
-          <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${statusCls}">${statusLabel}</span>
+          <span data-mb-list-status="${d.online ? "success" : "neutral"}">${statusLabel}</span>
         </td>
-        <td class="sticky right-0 bg-card px-3 py-3 text-right align-top whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+        <td data-mb-list-actions class="sticky right-0 bg-card px-3 py-3 text-right align-top whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
           <a href="#${editPath}" class="${BTN_LINK} mr-3" data-payment-device-edit data-device-id="${escapeHtml(d.id)}" data-hardware-type="tripos">编辑</a>
           <button type="button" class="text-sm font-medium text-destructive hover:underline" data-payment-device-delete data-device-id="${escapeHtml(d.id)}" data-hardware-type="tripos">删除</button>
         </td>
@@ -358,9 +355,9 @@ function renderTriposTable(devices: PaymentTriposDevice[]): string {
     .join("");
 
   return `
-    <div class="overflow-x-auto rounded-lg border border-border">
-      <table class="w-full min-w-[88rem] border-collapse text-left text-sm">
-        <thead class="bg-muted/40 text-xs text-muted-foreground">
+    <div data-mb-list-scroll>
+      <table class="w-full text-left" data-mb-list-table>
+        <thead>
           <tr>
             <th class="px-3 py-2 font-medium whitespace-nowrap">设备名称</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">设备ID</th>
@@ -375,7 +372,7 @@ function renderTriposTable(devices: PaymentTriposDevice[]): string {
             <th class="px-3 py-2 font-medium whitespace-nowrap">系统版本</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">最近上报</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">状态</th>
-            <th class="sticky right-0 bg-muted/40 px-3 py-2 text-right font-medium whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">操作</th>
+            <th data-mb-list-actions class="sticky right-0 bg-muted/40 px-3 py-2 text-right font-medium whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">操作</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -400,7 +397,7 @@ function renderPaxTable(devices: PaymentPaxDevice[]): string {
         ${renderTableCell(String(d.port), { mono: true })}
         ${renderTableCell(paxCommLabel(d.communicationMethod))}
         ${renderTableCell(String(d.paymentTimeoutMs), { mono: true })}
-        <td class="sticky right-0 bg-card px-3 py-3 text-right align-top whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+        <td data-mb-list-actions class="sticky right-0 bg-card px-3 py-3 text-right align-top whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
           <a href="#${editPath}" class="${BTN_LINK} mr-3" data-payment-device-edit data-device-id="${escapeHtml(d.id)}" data-hardware-type="pax">编辑</a>
           <button type="button" class="text-sm font-medium text-destructive hover:underline" data-payment-device-delete data-device-id="${escapeHtml(d.id)}" data-hardware-type="pax">删除</button>
         </td>
@@ -409,9 +406,9 @@ function renderPaxTable(devices: PaymentPaxDevice[]): string {
     .join("");
 
   return `
-    <div class="overflow-x-auto rounded-lg border border-border">
-      <table class="w-full min-w-[52rem] border-collapse text-left text-sm">
-        <thead class="bg-muted/40 text-xs text-muted-foreground">
+    <div data-mb-list-scroll>
+      <table class="w-full text-left" data-mb-list-table>
+        <thead>
           <tr>
             <th class="px-3 py-2 font-medium whitespace-nowrap">名称</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">终端品牌</th>
@@ -420,7 +417,7 @@ function renderPaxTable(devices: PaymentPaxDevice[]): string {
             <th class="px-3 py-2 font-medium whitespace-nowrap">端口号</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">通讯方式</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">支付超时时间(ms)</th>
-            <th class="sticky right-0 bg-muted/40 px-3 py-2 text-right font-medium whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">操作</th>
+            <th data-mb-list-actions class="sticky right-0 bg-muted/40 px-3 py-2 text-right font-medium whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">操作</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -541,22 +538,22 @@ function renderListPage(): string {
   const pax = readPaxDevices();
   const total = tripos.length + pax.length;
   return `
-    <div class="device-management-payment-hardware space-y-8" data-payment-hardware-page data-payment-view="list">
-      <div class="rounded-xl border border-border bg-card p-5 shadow-sm">
+    <div class="device-management-payment-hardware" data-payment-hardware-page data-payment-view="list" data-mb-list="page">
+      <div>
         <h2 class="text-base font-semibold text-card-foreground">支付设备</h2>
         <p class="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted-foreground">
           本页包含两类支付硬件：<strong class="font-medium text-foreground">Tripos</strong> 为终端上报的卡机台账（列对齐 Kiosk / eMenu）；<strong class="font-medium text-foreground">PAX</strong> 为门店手动维护的联网终端（IP、端口、通讯方式等）。
         </p>
-        <div class="mt-4 flex flex-wrap items-center gap-3">
+        <div class="mt-4" data-mb-list-toolbar>
           <label class="sr-only" for="payment-hardware-search">搜索支付设备</label>
           <input
             id="payment-hardware-search"
             type="search"
             placeholder="按名称、SN、IP、品牌、型号、客户端编码等搜索…"
-            class="h-9 min-w-[14rem] flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-md"
+            data-mb-list-search
             data-payment-hardware-search
           />
-          <span class="text-sm text-muted-foreground" data-payment-hardware-count>共 ${total} 台（Tripos ${tripos.length} / PAX ${pax.length}）</span>
+          <span data-mb-list-muted data-payment-hardware-count>共 ${total} 台（Tripos ${tripos.length} / PAX ${pax.length}）</span>
         </div>
       </div>
 
@@ -569,12 +566,12 @@ function renderListPage(): string {
       </section>
 
       <section class="space-y-3" data-payment-pax-section>
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div data-mb-list-toolbar>
           <div>
             <h3 class="text-sm font-semibold text-card-foreground">PAX 支付终端</h3>
             <p class="mt-0.5 text-xs text-muted-foreground">名称、终端品牌/型号、IP、端口、通讯方式、支付超时时间</p>
           </div>
-          <a href="#${PAX_NEW_PATH}" class="${BTN_PRIMARY}" data-payment-pax-add>新增 PAX 终端</a>
+          <a href="#${PAX_NEW_PATH}" data-mb-list-primary data-payment-pax-add>新增 PAX 终端</a>
         </div>
         <div data-payment-pax-list>${renderPaxTable(pax)}</div>
       </section>

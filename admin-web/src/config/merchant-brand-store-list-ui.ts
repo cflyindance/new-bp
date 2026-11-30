@@ -127,8 +127,8 @@ function renderStoreTable(stores: ChainStoreView[]): string {
     return `<p class="py-8 text-center text-sm text-muted-foreground">该品牌下暂无门店</p>`;
   }
   return `
-    <div class="overflow-x-auto rounded-xl border border-border">
-      <table class="w-full min-w-[48rem] text-sm">
+    <div class="min-h-0 flex-1 overflow-auto" data-mb-list-scroll>
+      <table class="w-full min-w-[48rem] text-sm" data-mb-list-table>
         <thead class="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
           <tr>
             <th class="px-3 py-2.5 font-medium">门店名称</th>
@@ -150,11 +150,11 @@ function renderStoreTable(stores: ChainStoreView[]): string {
                   ${escapeHtml(store.name)}
                   ${hostNote}
                 </td>
-                <td class="px-3 py-2.5 font-mono text-xs">${escapeHtml(store.storeId)}</td>
+                <td class="px-3 py-2.5 text-xs tabular-nums" data-mb-list-muted>${escapeHtml(store.storeId)}</td>
                 <td class="px-3 py-2.5 text-xs">${escapeHtml(store.code)}</td>
                 <td class="px-3 py-2.5 text-xs">${escapeHtml(store.regionName ?? "—")}</td>
                 <td class="px-3 py-2.5 text-xs text-muted-foreground max-w-[14rem] truncate" title="${escapeHtml(store.address ?? "")}">${escapeHtml(store.address ?? "—")}</td>
-                <td class="px-3 py-2.5 text-xs">${escapeHtml(formatChainStoreStatusLabel(store.status))}</td>
+                <td class="px-3 py-2.5 text-xs"><span data-mb-list-status="${store.status === "open" ? "success" : store.status === "closed" ? "warning" : store.status === "terminated" ? "danger" : "neutral"}">${escapeHtml(formatChainStoreStatusLabel(store.status))}</span></td>
               </tr>`;
             })
             .join("")}
@@ -204,11 +204,11 @@ export function renderBrandStoreListPage(path: string): string {
   }
 
   return `
-    <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden" data-brand-store-list-page="list">
+    <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden" data-brand-store-list-page="list" data-mb-list="page">
       ${banner}
       <p class="text-sm text-muted-foreground">品牌多门店视角：当前品牌下全部门店明细（M 平台同步，只读）。</p>
       ${renderStoreStats(brand)}
-      <div class="min-h-0 flex-1 overflow-y-auto">${renderStoreTable(stores)}</div>
+      ${renderStoreTable(stores)}
     </div>`;
 }
 

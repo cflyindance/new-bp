@@ -286,7 +286,7 @@ function renderDeviceTable(devices: PrinterHardwareDevice[]): string {
         ${renderTableCell(languageLabel(d.thirdLanguage))}
         ${renderTableCell(cutPaperModeLabel(d.cutPaperMode), { maxWidth: "max-w-[12rem]" })}
         ${renderTableCell(backupPrinterLabel(d.backupPrinterId, devices))}
-        <td class="sticky right-0 bg-card px-3 py-3 text-right align-top whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+        <td data-mb-list-actions class="sticky right-0 bg-card px-3 py-3 text-right align-top whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
           <a href="#${editPath}" class="${BTN_LINK} mr-3" data-printer-edit data-device-id="${escapeHtml(d.id)}">编辑</a>
           <button type="button" class="text-sm font-medium text-destructive hover:underline" data-printer-delete data-device-id="${escapeHtml(d.id)}">删除</button>
         </td>
@@ -295,9 +295,9 @@ function renderDeviceTable(devices: PrinterHardwareDevice[]): string {
     .join("");
 
   return `
-    <div class="overflow-x-auto rounded-lg border border-border">
-      <table class="w-full min-w-[96rem] border-collapse text-left text-sm">
-        <thead class="bg-muted/40 text-xs text-muted-foreground">
+    <div data-mb-list-scroll>
+      <table class="w-full text-left" data-mb-list-table>
+        <thead>
           <tr>
             <th class="px-3 py-2 font-medium whitespace-nowrap">名称</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">语言设置</th>
@@ -310,7 +310,7 @@ function renderDeviceTable(devices: PrinterHardwareDevice[]): string {
             <th class="px-3 py-2 font-medium whitespace-nowrap">第三语言</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">切纸打印</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">备用打印机</th>
-            <th class="sticky right-0 bg-muted/40 px-3 py-2 text-right font-medium whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">操作</th>
+            <th data-mb-list-actions class="sticky right-0 bg-muted/40 px-3 py-2 text-right font-medium whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">操作</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -425,8 +425,8 @@ function renderFormPage(device: PrinterHardwareDevice, opts: { isNew: boolean })
 function renderListPage(): string {
   const devices = readPrinterHardwareDevices();
   return `
-    <div class="device-management-printer-hardware space-y-6" data-printer-page data-printer-view="list">
-      <div class="rounded-xl border border-border bg-card p-5 shadow-sm">
+    <div class="device-management-printer-hardware" data-printer-page data-printer-view="list" data-mb-list="page">
+      <div>
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 class="text-base font-semibold text-card-foreground">打印机</h2>
@@ -434,18 +434,17 @@ function renderListPage(): string {
               管理门店打印机台账：语言、类型、IP、厨房名称、切纸与备用打印机等（seq 352–363）。
             </p>
           </div>
-          <a href="#${NEW_PATH}" class="${BTN_PRIMARY}" data-printer-add>新增打印机</a>
         </div>
-        <div class="mt-4 flex flex-wrap items-center gap-3">
+        <div class="mt-4" data-mb-list-toolbar>
           <label class="sr-only" for="printer-hardware-search">搜索打印机</label>
           <input
             id="printer-hardware-search"
             type="search"
             placeholder="按名称、IP、厨房、类型、语言搜索…"
-            class="h-9 min-w-[14rem] flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-md"
+            data-mb-list-search
             data-printer-search
           />
-          <span class="text-sm text-muted-foreground" data-printer-count>共 ${devices.length} 台</span>
+          <div data-mb-list-actions><span data-mb-list-muted data-printer-count>共 ${devices.length} 台</span><a href="#${NEW_PATH}" data-mb-list-primary data-printer-add>新增打印机</a></div>
         </div>
       </div>
       <div data-printer-list>${renderDeviceTable(devices)}</div>

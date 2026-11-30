@@ -240,6 +240,18 @@
   overflow-wrap: anywhere;
 }
 
+#permission-center[data-path="/permissions/staff"] [data-mb-list-table] > tbody > tr > td:nth-child(2) {
+  min-inline-size: 12rem;
+}
+
+#permission-center[data-mb-list="page"] [data-mb-list-table] {
+  table-layout: auto;
+}
+
+#permission-center[data-mb-list="page"] td[data-mb-list-actions] {
+  min-inline-size: 11rem;
+}
+
 
 .pc .pc-audit-filters {
   display: flex;

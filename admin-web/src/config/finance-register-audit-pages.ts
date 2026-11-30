@@ -295,6 +295,7 @@ function renderCompactStoreFilter(): string {
       <select
         id="register-audit-store-filter"
         data-register-audit-store-filter
+        data-mb-list-filter
         class="h-9 w-auto min-w-[10rem] max-w-[16rem] shrink-0 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label="${escapeHtml(t("header.scopeStoreAria"))}"
       >
@@ -407,7 +408,7 @@ function renderPaymentsTable(rows: PaymentRecord[]): string {
       <td class="px-4 py-2.5 text-sm tabular-nums">${formatMoney(r.amount)}</td>
       <td class="px-4 py-2.5 text-sm">${escapeHtml(r.operator)}</td>
       <td class="px-4 py-2.5 text-sm">${escapeHtml(r.drawer)}</td>
-      <td class="px-4 py-2.5 text-sm">${r.voided ? "是" : "—"}</td>
+      <td class="px-4 py-2.5 text-sm">${r.voided ? '<span data-mb-list-status="warning">是</span>' : '<span data-mb-list-muted>—</span>'}</td>
     </tr>`,
     )
     .join("");
@@ -574,7 +575,7 @@ export function renderFinanceRegisterAuditPageContent(path: string): string {
   const needsStore = usesInPageStorePicker() && !selectedStoreId();
 
   const tableHead = isPayments
-    ? `<tr class="bg-primary text-primary-foreground">
+    ? `<tr>
         <th class="px-4 py-2.5 text-left text-sm font-medium">收款人</th>
         <th class="px-4 py-2.5 text-left text-sm font-medium">日期</th>
         <th class="px-4 py-2.5 text-left text-sm font-medium">金额</th>
@@ -582,7 +583,7 @@ export function renderFinanceRegisterAuditPageContent(path: string): string {
         <th class="px-4 py-2.5 text-left text-sm font-medium">钱箱</th>
         <th class="px-4 py-2.5 text-left text-sm font-medium">已作废</th>
       </tr>`
-    : `<tr class="bg-primary text-primary-foreground">
+    : `<tr>
         <th class="px-4 py-2.5 text-left text-sm font-medium">姓名</th>
         <th class="px-4 py-2.5 text-left text-sm font-medium">钱箱</th>
         <th class="px-4 py-2.5 text-left text-sm font-medium">登入金额</th>
@@ -600,20 +601,20 @@ export function renderFinanceRegisterAuditPageContent(path: string): string {
       : renderCashDrawerTable(drawerRows);
 
   return `
-    <div class="finance-register-audit-page flex min-h-0 flex-1 flex-col gap-4" data-register-audit-page="${isPayments ? "payments" : "cash-drawer"}">
-      <div class="flex shrink-0 flex-wrap items-end gap-3">
+    <div class="finance-register-audit-page flex min-h-0 flex-1 flex-col gap-4" data-register-audit-page="${isPayments ? "payments" : "cash-drawer"}" data-mb-list="page">
+      <div class="flex shrink-0 flex-wrap items-end gap-3" data-mb-list-filters>
         ${renderCompactStoreFilter()}
         <label class="text-sm">
           <span class="mb-1 block text-xs text-muted-foreground">从</span>
-          <input type="date" data-register-audit-date-from value="${escapeHtml(filterState.dateFrom)}" class="h-9 rounded-md border border-input bg-background px-3 text-sm" />
+          <input type="date" data-register-audit-date-from data-mb-list-filter value="${escapeHtml(filterState.dateFrom)}" class="h-9 rounded-md border border-input bg-background px-3 text-sm" />
         </label>
         <label class="text-sm">
           <span class="mb-1 block text-xs text-muted-foreground">到</span>
-          <input type="date" data-register-audit-date-to value="${escapeHtml(filterState.dateTo)}" class="h-9 rounded-md border border-input bg-background px-3 text-sm" />
+          <input type="date" data-register-audit-date-to data-mb-list-filter value="${escapeHtml(filterState.dateTo)}" class="h-9 rounded-md border border-input bg-background px-3 text-sm" />
         </label>
         <label class="text-sm">
-          <span class="mb-1 block text-xs text-transparent select-none">.</span>
-          <select data-register-audit-employee class="h-9 min-w-[10rem] rounded-md border border-input bg-background px-3 text-sm">
+          <span class="sr-only">员工</span>
+          <select data-register-audit-employee data-mb-list-filter class="h-9 min-w-[10rem] rounded-md border border-input bg-background px-3 text-sm">
             ${renderEmployeeOptions(filterState.employee, isPayments)}
           </select>
         </label>
@@ -625,14 +626,14 @@ export function renderFinanceRegisterAuditPageContent(path: string): string {
           </label>`
             : ""
         }
-        <div class="flex items-end gap-2">
-          <button type="button" data-register-audit-query class="h-9 min-w-[7rem] rounded-md bg-foreground px-4 text-sm font-medium text-background hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"${needsStore ? " disabled" : ""}>查询</button>
-          <button type="button" data-register-audit-add class="h-9 min-w-[7rem] rounded-md border border-foreground bg-background px-4 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"${needsStore ? " disabled" : ""}>新增</button>
+        <div class="flex flex-wrap items-end gap-2" data-mb-list-actions>
+          <button type="button" data-register-audit-query class="h-12 rounded-xl border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"${needsStore ? " disabled" : ""}>查询</button>
+          <button type="button" data-register-audit-add data-mb-list-primary${needsStore ? " disabled" : ""}>新增</button>
         </div>
       </div>
 
-      <div class="min-h-0 flex-1 overflow-auto rounded-lg border border-border">
-        <table class="w-full min-w-[640px] border-collapse">
+      <div class="min-h-0 flex-1 overflow-auto" data-mb-list-scroll>
+        <table class="w-full min-w-[40rem] border-collapse" data-mb-list-table>
           <thead class="sticky top-0 z-[1]">${tableHead}</thead>
           <tbody>${tableBody}</tbody>
         </table>

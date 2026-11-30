@@ -82,8 +82,9 @@ function renderRulesTableInner(rules: DurationBillingRule[]): string {
   }
   const rows = rules.map(renderRuleRow).join("");
   return `
-    <div class="overflow-x-auto rounded-md border border-border" data-duration-billing-rules-table>
-      <table class="w-full min-w-[44rem] border-collapse text-left text-sm">
+    <div data-mb-list="section" class="min-w-0" data-duration-billing-rules-table>
+      <div data-mb-list-scroll>
+      <table data-mb-list-table class="w-full border-collapse text-left text-sm">
         <thead class="bg-muted/40 text-xs text-muted-foreground">
           <tr>
             <th class="px-3 py-2 font-medium">计时收费商品</th>
@@ -93,6 +94,7 @@ function renderRulesTableInner(rules: DurationBillingRule[]): string {
         </thead>
         <tbody data-duration-billing-rules-list>${rows}</tbody>
       </table>
+      </div>
     </div>`;
 }
 

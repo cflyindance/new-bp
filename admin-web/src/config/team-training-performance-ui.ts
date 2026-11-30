@@ -414,13 +414,13 @@ function renderCoursesPanel(): string {
       : `<tr><td colspan="7" class="px-4 py-10 text-center text-sm text-muted-foreground">暂无课程，点击右上角新增</td></tr>`;
 
   return `
-    <div class="flex min-h-0 flex-1 flex-col gap-3" data-training-courses-panel>
-      <div class="flex items-center justify-between gap-2">
+    <div class="flex min-h-0 flex-1 flex-col gap-3" data-mb-list="page" data-training-courses-panel>
+      <div data-mb-list-toolbar>
         <p class="text-sm text-muted-foreground">管理培训课程与必修岗位；员工学习进度见「学习进度」。</p>
-        <button type="button" data-course-add class="h-9 shrink-0 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">+ 新增课程</button>
+        <button type="button" data-mb-list-primary data-course-add class="h-9 shrink-0 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">+ 新增课程</button>
       </div>
-      <div class="${SECTION_CARD} overflow-x-auto">
-        <table class="w-full min-w-[52rem] text-left text-sm">
+      <div data-mb-list-scroll>
+        <table data-mb-list-table class="w-full text-left text-sm">
           <thead class="border-b border-border bg-muted/30 text-xs text-muted-foreground">
             <tr>
               <th class="px-3 py-2.5 font-medium">课程</th>
@@ -484,17 +484,17 @@ function renderReviewsPanel(): string {
       : `<tr><td colspan="9" class="px-4 py-10 text-center text-sm text-muted-foreground">暂无绩效评估记录</td></tr>`;
 
   return `
-    <div class="flex min-h-0 flex-1 flex-col gap-3" data-training-reviews-panel>
-      <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex min-h-0 flex-1 flex-col gap-3" data-mb-list="page" data-training-reviews-panel>
+      <div data-mb-list-toolbar>
         <p class="text-sm text-muted-foreground">周期性绩效评分（1–5 分）；汇总报表见 <a href="#/team/reports/performance" class="text-primary hover:underline">员工报表 · 绩效</a>。</p>
-        <button type="button" data-review-add class="h-9 shrink-0 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">+ 新建评估</button>
+        <button type="button" data-mb-list-primary data-review-add class="h-9 shrink-0 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">+ 新建评估</button>
       </div>
-      <div class="flex flex-wrap gap-3">
-        <select data-review-employee-filter class="${FORM_SELECT} w-auto min-w-[10rem]">${renderEmployeeOptions(employees, reviewFilter.employeeId, "全部员工")}</select>
-        <select data-review-period-filter class="${FORM_SELECT} w-auto min-w-[8rem]">${periodOpts}</select>
+      <div data-mb-list-filters>
+        <select data-mb-list-filter data-review-employee-filter class="${FORM_SELECT} w-auto min-w-[10rem]">${renderEmployeeOptions(employees, reviewFilter.employeeId, "全部员工")}</select>
+        <select data-mb-list-filter data-review-period-filter class="${FORM_SELECT} w-auto min-w-[8rem]">${periodOpts}</select>
       </div>
-      <div class="${SECTION_CARD} overflow-x-auto">
-        <table class="w-full min-w-[56rem] text-left text-sm">
+      <div data-mb-list-scroll>
+        <table data-mb-list-table class="w-full text-left text-sm">
           <thead class="border-b border-border bg-muted/30 text-xs text-muted-foreground">
             <tr>
               <th class="px-3 py-2.5 font-medium">员工</th>
@@ -561,14 +561,14 @@ function renderProgressPanel(): string {
       : `<tr><td colspan="6" class="px-4 py-10 text-center text-sm text-muted-foreground">暂无学习记录</td></tr>`;
 
   return `
-    <div class="flex min-h-0 flex-1 flex-col gap-3" data-training-progress-panel>
+    <div class="flex min-h-0 flex-1 flex-col gap-3" data-mb-list="page" data-training-progress-panel>
       <p class="text-sm text-muted-foreground">跟踪员工课程完成情况；可手动更新学习状态与测验分数。</p>
-      <div class="flex flex-wrap gap-3">
-        <select data-progress-employee-filter class="${FORM_SELECT} w-auto min-w-[10rem]">${renderEmployeeOptions(employees, progressFilter.employeeId, "全部员工")}</select>
-        <select data-progress-course-filter class="${FORM_SELECT} w-auto min-w-[12rem]">${courseOpts}</select>
+      <div data-mb-list-filters>
+        <select data-mb-list-filter data-progress-employee-filter class="${FORM_SELECT} w-auto min-w-[10rem]">${renderEmployeeOptions(employees, progressFilter.employeeId, "全部员工")}</select>
+        <select data-mb-list-filter data-progress-course-filter class="${FORM_SELECT} w-auto min-w-[12rem]">${courseOpts}</select>
       </div>
-      <div class="${SECTION_CARD} overflow-x-auto">
-        <table class="w-full min-w-[48rem] text-left text-sm">
+      <div data-mb-list-scroll>
+        <table data-mb-list-table class="w-full text-left text-sm">
           <thead class="border-b border-border bg-muted/30 text-xs text-muted-foreground">
             <tr>
               <th class="px-3 py-2.5 font-medium">员工</th>

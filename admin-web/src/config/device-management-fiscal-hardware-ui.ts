@@ -218,9 +218,6 @@ function renderDeviceTable(devices: FiscalHardwareDevice[]): string {
   const rows = devices
     .map((d) => {
       const editPath = `${EDIT_PREFIX}${encodeURIComponent(d.id)}`;
-      const enabledCls = d.enabled
-        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-        : "bg-muted text-muted-foreground";
       return `
       <tr class="border-t border-border" data-fiscal-row data-device-id="${escapeHtml(d.id)}">
         ${renderTableCell(d.name, { maxWidth: "max-w-[8rem]" })}
@@ -228,14 +225,14 @@ function renderDeviceTable(devices: FiscalHardwareDevice[]): string {
         ${renderTableCell(connectionTypeLabel(d.connectionType))}
         ${renderTableCell(d.tps, { maxWidth: "max-w-[8rem]" })}
         <td class="px-3 py-3 align-top">
-          <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${enabledCls}">${d.enabled ? "已启用" : "未启用"}</span>
+          <span data-mb-list-status="${d.enabled ? "success" : "neutral"}">${d.enabled ? "已启用" : "未启用"}</span>
         </td>
         ${renderTableCell(printerLabel(d.connectedPrinterId), { maxWidth: "max-w-[11rem]" })}
         ${renderTableCell(d.tvq ? "是" : "否")}
         ${renderTableCell(d.fastFoodMode ? "是" : "否")}
         ${renderTableCell(runModeLabel(d.runMode))}
         ${renderTableCell(d.printReceiptOnClose ? "是" : "否")}
-        <td class="sticky right-0 bg-card px-3 py-3 text-right align-top whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+        <td data-mb-list-actions class="sticky right-0 bg-card px-3 py-3 text-right align-top whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
           <a href="#${editPath}" class="${BTN_LINK} mr-3" data-fiscal-edit data-device-id="${escapeHtml(d.id)}">编辑</a>
           <button type="button" class="text-sm font-medium text-destructive hover:underline" data-fiscal-delete data-device-id="${escapeHtml(d.id)}">删除</button>
         </td>
@@ -244,9 +241,9 @@ function renderDeviceTable(devices: FiscalHardwareDevice[]): string {
     .join("");
 
   return `
-    <div class="overflow-x-auto rounded-lg border border-border">
-      <table class="w-full min-w-[72rem] border-collapse text-left text-sm">
-        <thead class="bg-muted/40 text-xs text-muted-foreground">
+    <div data-mb-list-scroll>
+      <table class="w-full text-left" data-mb-list-table>
+        <thead>
           <tr>
             <th class="px-3 py-2 font-medium whitespace-nowrap">名称</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">设备名称</th>
@@ -258,7 +255,7 @@ function renderDeviceTable(devices: FiscalHardwareDevice[]): string {
             <th class="px-3 py-2 font-medium whitespace-nowrap">快餐模式</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">运行模式</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">关闭交易时打印收据</th>
-            <th class="sticky right-0 bg-muted/40 px-3 py-2 text-right font-medium whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">操作</th>
+            <th data-mb-list-actions class="sticky right-0 bg-muted/40 px-3 py-2 text-right font-medium whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">操作</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -338,8 +335,8 @@ function renderFormPage(device: FiscalHardwareDevice, opts: { isNew: boolean }):
 function renderListPage(): string {
   const devices = readFiscalHardwareDevices();
   return `
-    <div class="device-management-fiscal-hardware space-y-6" data-fiscal-page data-fiscal-view="list">
-      <div class="rounded-xl border border-border bg-card p-5 shadow-sm">
+    <div class="device-management-fiscal-hardware" data-fiscal-page data-fiscal-view="list" data-mb-list="page">
+      <div>
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 class="text-base font-semibold text-card-foreground">税控机</h2>
@@ -347,18 +344,17 @@ function renderListPage(): string {
               管理门店税控机台账：连接类型、TPS、关联打印机及运行模式等（seq 406–415）。
             </p>
           </div>
-          <a href="#${NEW_PATH}" class="${BTN_PRIMARY}" data-fiscal-add>新增税控机</a>
         </div>
-        <div class="mt-4 flex flex-wrap items-center gap-3">
+        <div class="mt-4" data-mb-list-toolbar>
           <label class="sr-only" for="fiscal-search">搜索税控机</label>
           <input
             id="fiscal-search"
             type="search"
             placeholder="按名称、设备名称、TPS、打印机搜索…"
-            class="h-9 min-w-[14rem] flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-md"
+            data-mb-list-search
             data-fiscal-search
           />
-          <span class="text-sm text-muted-foreground" data-fiscal-count>共 ${devices.length} 台</span>
+          <div data-mb-list-actions><span data-mb-list-muted data-fiscal-count>共 ${devices.length} 台</span><a href="#${NEW_PATH}" data-mb-list-primary data-fiscal-add>新增税控机</a></div>
         </div>
       </div>
       <div data-fiscal-list>${renderDeviceTable(devices)}</div>

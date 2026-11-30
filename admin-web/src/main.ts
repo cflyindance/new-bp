@@ -17,6 +17,7 @@ import { orderPresetSeq, orderCenterLegacyRedirect } from "./config/order-center
 import { flattenMemberNavigation } from "./config/member-center-navigation";
 import "./styles/app.css";
 import "./styles/mb-navigation.css";
+import "./styles/mb-standard-list.css";
 import { mountPayrollPage, type PayrollPageHandle } from "./team/payroll-page";
 import { createPayrollPageContext } from "./team/payroll/payroll-context";
 import { mountEmployeesPage, type EmployeesPageHandle } from "./team/employees-page";
@@ -11604,6 +11605,7 @@ function renderMain(): string {
   const isGroupStoreList = isGroupStoreListPath(path);
   syncTeamBreaksOvertimeSession(path);
   const wideContentLayout =
+    path === PROMOTIONS_PATH ||
     Boolean(hubSearchCtx) ||
     isBrandMenuTertiary ||
     isStoreMenuTertiary ||
@@ -11653,8 +11655,6 @@ function renderMain(): string {
         ? "mx-auto flex w-full min-h-0 flex-1 flex-col max-w-[90rem]"
         : isPermissionList
           ? "pc-list-layout w-full min-w-0 space-y-6"
-          : path === PROMOTIONS_PATH
-          ? "w-full min-w-0 space-y-6"
           : "mx-auto max-w-6xl space-y-6";
 
   const tabsSection = showModuleTabs
@@ -11870,10 +11870,10 @@ function renderMain(): string {
   );
 
   return `
-    <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+    <div data-b-merchant-content class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       ${appHeaderHtml}
-      <main class="${mainTagClass}">
-        <div class="${innerWrapperClass}">
+      <main data-b-merchant-list-host class="${mainTagClass}">
+        <div data-b-merchant-list-width class="${innerWrapperClass}">
           ${tabsSection}
           <div role="tabpanel" aria-label="${title.replace(/"/g, "&quot;")}" id="module-tab-panel"${tabPanelAttrs}>
             ${commercialGate ?? (renderServiceTrialNotice(path) + wrapPageStoreConfigContent(path, merchantTabPanelBody))}

@@ -322,16 +322,17 @@ function brandStoreLocation(store:{address?:string;postalCode?:string}|undefined
   return `<small>地址 ${esc(store?.address?.trim()||'—')} · 邮编 ${esc(store?.postalCode?.trim()||'—')}</small>`;
 }
 
-function renderStoreIdentityAndStatus(store:Parameters<typeof getStoreOperatingStatus>[0],detail:boolean):string {
+function renderStoreIdentityAndStatus(store:Parameters<typeof getStoreOperatingStatus>[0],detail:boolean,merchantList=false):string {
   const operating=getStoreOperatingStatus(store);
   const statusLabel=detail&&operating.status==='open'?'营业中':detail&&operating.status==='terminated'?'关店':operating.label;
+  const tone=operating.status==='open'?'success':operating.status==='closed'?'warning':operating.status==='terminated'?'danger':'neutral';
   return `
-    <td><div class="brand-store-identity">${detail?storeListIcon:''}<div><strong>${esc(store.name)}</strong><small>${esc(store.storeId)}</small></div></div></td>
-    <td><span class="ba-tag ba-create-store-status" data-status="${esc(operating.status)}" title="${esc(operating.label)}">${esc(statusLabel)}</span></td>
+    <td><div class="brand-store-identity">${detail?storeListIcon:''}<div><strong>${esc(store.name)}</strong><small${merchantList?' data-mb-list-muted':''}>${esc(store.storeId)}</small></div></div></td>
+    <td><span class="ba-tag ba-create-store-status" data-status="${esc(operating.status)}"${merchantList?` data-mb-list-status="${tone}"`:''} title="${esc(operating.label)}">${esc(statusLabel)}</span></td>
   `;
 }
 
-function renderStoreFields(store:Parameters<typeof getStoreOperatingStatus>[0],choices:MenuChoice[],detail:boolean):string {
+function renderStoreFields(store:Parameters<typeof getStoreOperatingStatus>[0],choices:MenuChoice[],detail:boolean,merchantList=false):string {
   const capability=getStoreCapability(store.storeId);
   const mode=capability?.menuMode;
   const menuKeys=new Set(capability?.enabledKeys);
@@ -341,7 +342,7 @@ function renderStoreFields(store:Parameters<typeof getStoreOperatingStatus>[0],c
   const updatedAt=capability?.updatedAt;
   const timestamp=updatedAt&&Number.isFinite(Date.parse(updatedAt))?(detail?storeConfigDate.format(new Date(updatedAt)):date(updatedAt)):'—';
   return `
-    ${renderStoreIdentityAndStatus(store,detail)}
+    ${renderStoreIdentityAndStatus(store,detail,merchantList)}
     <td><span class="ba-tag ${detail?'brand-store-menu-label':menuKeys.size?'active':''}">${menuLabel}</span></td>
     <td class="brand-store-date">${esc(timestamp)}${!detail&&capability?.updatedBy?`<br><small>${esc(capability.updatedBy)}</small>`:''}</td>
   `;
@@ -618,7 +619,7 @@ function openAccount(id:string,accountId:string|undefined,source:Source,onSaved:
 }
 
 export function renderBrandWorkspace(id:string,tab:string,source:Source='m-platform'):string {
-  return `<section class="ba" data-brand-workbench data-brand="${esc(id)}" data-tab="${esc(tab)}" data-source="${source}"><div class="ba-empty">正在加载品牌配置…</div></section>`;
+  return `<section class="ba" data-brand-workbench data-brand="${esc(id)}" data-tab="${esc(tab)}" data-source="${source}"${source==='merchant'&&(tab==='org'||tab==='accounts')?' data-mb-list="section"':''}><div class="ba-empty">正在加载品牌配置…</div></section>`;
 }
 
 export function bindBrandWorkspaces(storeDetails?: {canView:(brandId:string,storeId:string)=>boolean; open:(brandId:string,storeId:string)=>void}):void {
@@ -701,12 +702,13 @@ export function bindBrandWorkspaces(storeDetails?: {canView:(brandId:string,stor
           method.addEventListener('change',filterAdmins);
         }else{
 
-        root.innerHTML=`<header class="ba-head"><div><h2>账号与角色</h2></div>${admin?`<div class="ba-actions">${button('新建角色','new-role')}${button('开通账号','new-account',true)}</div>`:''}</header><section class="ba-card"><h3 style="margin-bottom:16px">登录账号 <span class="ba-tag">${state.accounts.length}</span></h3><div class="ba-table-wrap"><table><thead><tr><th>账号</th><th>身份</th><th>角色与生效门店</th><th>状态</th><th>操作</th></tr></thead><tbody>${state.accounts.map(a=>{const e=state.employees.find(e=>e.id===a.id);return `<tr><td>${esc(a.name)}<br><small>${esc(a.email)}</small></td><td><span class="ba-tag ${a.admin?'active':''}">${a.admin?'品牌 Admin':'普通账号'}</span></td><td>${a.admin?'全部品牌门店（含新增门店）':e?.bindings.map(b=>`${esc(state.roles.find(r=>r.id===b.roleId)?.name??'角色缺失')} · ${b.scope.ids.length} 家门店`).join('<br>')||'未分配'}</td><td>${a.enabled?'已启用':'已停用'}</td><td>${admin?button('管理账号',`account:${a.id}`):'—'}</td></tr>`;}).join('')||`<tr><td colspan="5" class="ba-empty">尚未单独开通账号${merchant.accountProvisioningRequired?'，请先开通品牌 Admin':'；已有品牌管理员继续使用原登录方式'}</td></tr>`}</tbody></table></div></section><section class="ba-card"><h3>品牌角色 <span class="ba-tag">${state.roles.length}</span></h3>${state.roles.map(r=>`<div class="ba-role-line"><div><strong>${esc(r.name)}</strong><p class="ba-muted">${esc(r.description)||'未填写描述'} · ${state.employees.filter(e=>e.bindings.some(b=>b.roleId===r.id)).length} 个账号使用</p></div>${admin?button('编辑权限',`role:${r.id}`):''}</div>`).join('')||'<p class="ba-empty">尚未创建角色。建议按店长、财务等岗位建立，再分配给账号。</p>'}</section>`;
+        root.innerHTML=`<header class="ba-head" data-mb-list-toolbar><div><h2>账号与角色</h2></div>${admin?`<div class="ba-actions">${button('新建角色','new-role')}${button('开通账号','new-account',true)}</div>`:''}</header><section class="ba-card"><h3 style="margin-bottom:16px">登录账号 <span class="ba-tag">${state.accounts.length}</span></h3><div class="ba-table-wrap" data-mb-list-scroll><table data-mb-list-table><thead><tr><th>账号</th><th>身份</th><th>角色与生效门店</th><th>状态</th><th data-mb-list-actions>操作</th></tr></thead><tbody>${state.accounts.map(a=>{const e=state.employees.find(e=>e.id===a.id);return `<tr><td>${esc(a.name)}<br><small data-mb-list-muted>${esc(a.email)}</small></td><td><span class="ba-tag ${a.admin?'active':''}">${a.admin?'品牌 Admin':'普通账号'}</span></td><td>${a.admin?'全部品牌门店（含新增门店）':e?.bindings.map(b=>`${esc(state.roles.find(r=>r.id===b.roleId)?.name??'角色缺失')} · ${b.scope.ids.length} 家门店`).join('<br>')||'未分配'}</td><td><span data-mb-list-status="${a.enabled?'success':'neutral'}">${a.enabled?'已启用':'已停用'}</span></td><td data-mb-list-actions>${admin?button('管理账号',`account:${a.id}`):'—'}</td></tr>`;}).join('')||`<tr><td colspan="5" class="ba-empty">尚未单独开通账号${merchant.accountProvisioningRequired?'，请先开通品牌 Admin':'；已有品牌管理员继续使用原登录方式'}</td></tr>`}</tbody></table></div></section><section class="ba-card"><h3>品牌角色 <span class="ba-tag">${state.roles.length}</span></h3>${state.roles.map(r=>`<div class="ba-role-line"><div><strong>${esc(r.name)}</strong><p class="ba-muted">${esc(r.description)||'未填写描述'} · ${state.employees.filter(e=>e.bindings.some(b=>b.roleId===r.id)).length} 个账号使用</p></div>${admin?button('编辑权限',`role:${r.id}`):''}</div>`).join('')||'<p class="ba-empty">尚未创建角色。建议按店长、财务等岗位建立，再分配给账号。</p>'}</section>`;
         }
       }else if(tab==='changelog'){
         bindBrandChangeLog(root,[...state.logs.map((l,i)=>({id:`access-${i}`,merchantId:id,at:l.at,operatorEmail:l.actor,action:`access:${l.action}`,detail:l.action,facts:l.facts??historicalAdminFacts(l)})),...getMerchantChangelog(id),...(source==='m-platform'?brandChangeDemo(id,merchant.name,stores):[])],choices,stores);
       }else{
         const detail = !!root.closest('[data-brand-detail-tab]');
+        const merchantList = source === 'merchant';
         const storeActions = `${admin?button('批量配置菜单','batch',true):''}${source==='m-platform'?button('添加新门店','associate'):''}`;
         const rows = stores.map(store=>{
           const canViewDetails=source==='m-platform'&&!!storeDetails?.canView(id,store.storeId);
@@ -715,17 +717,17 @@ export function bindBrandWorkspaces(storeDetails?: {canView:(brandId:string,stor
             +(source==='m-platform'&&canRemoveBrandStore(merchant,store)?`<button type="button" class="ba-btn" data-ba="remove-store:${esc(store.storeId)}">移除门店</button>`:'');
           return `<tr data-store-row="${esc(store.name+' '+store.storeId)}">
             <td><input type="checkbox" data-store-id="${esc(store.storeId)}" aria-label="选择${esc(store.name)}"></td>
-            ${renderStoreFields(store,choices,detail)}
+            ${renderStoreFields(store,choices,detail,merchantList)}
             <td class="brand-store-address">${esc(store.address?.trim()||'—')}</td><td>${esc(store.postalCode?.trim()||'—')}</td>
-            <td class="brand-store-action-cell">${!actions?'—':detail?renderBrandMoreActions(esc(store.name)+'的更多操作',actions):`<div class="ba-actions">${actions}</div>`}</td>
+            <td class="brand-store-action-cell"${merchantList?' data-mb-list-actions':''}>${!actions?'—':detail?renderBrandMoreActions(esc(store.name)+'的更多操作',actions):`<div class="ba-actions">${actions}</div>`}</td>
           </tr>`;
         }).join('');
         const search=`<input type="search" data-store-query placeholder="搜索门店名称 / MID" aria-label="搜索品牌门店">`;
         root.innerHTML=`${detail?'':`<header class="ba-head"><h2>品牌门店</h2><div class="ba-actions">${storeActions}</div></header>`}
-          ${stats}<div class="ba-toolbar ba-store-toolbar">${detail?`<div class="brand-store-search">${storeSearchIcon}${search}</div>${storeBusinessStatusFilter('',true)}<div class="ba-actions">${storeActions}</div>`:`${search}${storeBusinessStatusFilter()}<span class="ba-muted">${source==='merchant'?'门店归属由 M 平台维护；菜单可由品牌 Admin 配置':'新添加的门店默认继承品牌菜单，可切换独立配置'}</span>`}</div>
-          <div class="ba-table-wrap ${detail?'brand-store-table':''}"><table><thead><tr>
+          ${stats}<div class="ba-toolbar ba-store-toolbar"${merchantList?' data-mb-list-toolbar':''}>${detail?`<div class="brand-store-search">${storeSearchIcon}${search}</div>${storeBusinessStatusFilter('',true)}<div class="ba-actions">${storeActions}</div>`:merchantList?`<div class="brand-store-search" data-mb-list-search>${storeSearchIcon}${search}</div><label data-mb-list-filter>${storeBusinessStatusFilter()}</label><span class="ba-muted">门店归属由 M 平台维护；菜单可由品牌 Admin 配置</span>`:`${search}${storeBusinessStatusFilter()}<span class="ba-muted">新添加的门店默认继承品牌菜单，可切换独立配置</span>`}</div>
+          <div class="ba-table-wrap ${detail?'brand-store-table':''}"${merchantList?' data-mb-list-scroll':''}><table${merchantList?' data-mb-list-table':''}><thead><tr>
             <th scope="col"><input type="checkbox" data-select-all aria-label="选择全部可见门店"></th><th scope="col">门店名称 / MID</th>
-            <th scope="col">${detail?'营业状态':'经营状态（近30天）'}</th><th scope="col">菜单配置</th><th scope="col">最近配置</th><th scope="col">地址</th><th scope="col">邮编</th><th scope="col" class="brand-store-action-cell">操作</th>
+            <th scope="col">${detail?'营业状态':'经营状态（近30天）'}</th><th scope="col">菜单配置</th><th scope="col">最近配置</th><th scope="col">地址</th><th scope="col">邮编</th><th scope="col" class="brand-store-action-cell"${merchantList?' data-mb-list-actions':''}>操作</th>
           </tr></thead><tbody>
             ${rows||'<tr><td colspan="8" class="ba-empty">暂无品牌门店，请先添加新门店。</td></tr>'}
             <tr data-store-empty hidden><td colspan="8" class="ba-empty">没有符合条件的门店</td></tr>

@@ -550,8 +550,8 @@ function renderMoreDelete(attribute: string, id: string): string {
   return `<details class="relative inline-block text-left"><summary class="inline-flex min-h-9 cursor-pointer list-none items-center rounded px-3 text-sm hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring">更多</summary><div class="absolute right-full top-0 z-20 mr-2 min-w-24 rounded border border-border bg-card p-1 shadow-md"><button type="button" class="min-h-9 w-full rounded px-3 text-left text-sm text-destructive hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring" ${attribute}="${escapeHtml(id)}">删除</button></div></details>`;
 }
 
-function renderFilterSelect(attribute: string, label: string, options: { id: string; name: string }[]): string {
-  return `<label class="flex items-center gap-2 text-sm">${label}<select class="h-9 rounded border border-input bg-background px-3" ${attribute} aria-label="${label}"><option value="">全部</option>${options.map((option) => `<option value="${escapeHtml(option.id)}">${escapeHtml(option.name)}</option>`).join("")}</select></label>`;
+function renderFilterSelect(attribute: string, label: string, options: { id: string; name: string }[], standardList = false): string {
+  return `<label class="flex items-center gap-2 text-sm">${label}<select ${standardList ? "data-mb-list-filter" : ""} class="h-9 rounded border border-input bg-background px-3" ${attribute} aria-label="${label}"><option value="">全部</option>${options.map((option) => `<option value="${escapeHtml(option.id)}">${escapeHtml(option.name)}</option>`).join("")}</select></label>`;
 }
 
 function renderAgeCategoryDeleteDialog(): string {
@@ -692,11 +692,11 @@ function renderAgeCategoryPanel(state: FohCategorySettingsState): string {
       return `
         <tr class="border-b border-border last:border-0" data-foh-category-age-row="${escapeHtml(age.id)}">
           <td class="px-3 py-2.5 text-sm">${escapeHtml(age.name)}</td>
-          <td class="px-3 py-2.5 text-xs text-muted-foreground">${escapeHtml(formatDisplayChannelsSummary(age.displayChannels))}</td>
+          <td class="px-3 py-2.5 text-xs text-muted-foreground" data-mb-list-muted>${escapeHtml(formatDisplayChannelsSummary(age.displayChannels))}</td>
           <td class="px-3 py-2.5">
             <select class="h-9 rounded border border-input bg-background px-2 text-sm" data-foh-category-age-tag="${escapeHtml(age.id)}" aria-label="${escapeHtml(age.name)} 年龄标记">${tagOptions}</select>
           </td>
-          <td class="px-3 py-2.5 text-right whitespace-nowrap">
+          <td class="px-3 py-2.5 text-right whitespace-nowrap" data-mb-list-actions>
             <button type="button" class="${BTN_LINK}" data-foh-category-age-edit="${escapeHtml(age.id)}">编辑</button>
             ${renderMoreDelete("data-foh-category-age-delete", age.id)}
           </td>
@@ -714,9 +714,9 @@ function renderAgeCategoryPanel(state: FohCategorySettingsState): string {
       return `
         <tr class="border-b border-border last:border-0" data-foh-category-cat-row="${escapeHtml(cat.id)}" data-name="${escapeHtml(cat.name)}" data-channels="${escapeHtml(cat.displayChannels.join(","))}" data-schedules="${escapeHtml(cat.scheduleIds.join(","))}">
           <td class="px-3 py-2.5"><div class="flex items-center gap-3">${imageCell}<span class="text-sm font-medium">${escapeHtml(cat.name)}</span></div></td>
-          <td class="px-3 py-2.5 text-xs text-muted-foreground">${escapeHtml(formatDisplayChannelsSummary(cat.displayChannels))}</td>
-          <td class="px-3 py-2.5 text-xs text-muted-foreground">${escapeHtml(hoursLabel)}</td>
-          <td class="px-3 py-2.5 text-right whitespace-nowrap">
+          <td class="px-3 py-2.5 text-xs text-muted-foreground" data-mb-list-muted>${escapeHtml(formatDisplayChannelsSummary(cat.displayChannels))}</td>
+          <td class="px-3 py-2.5 text-xs text-muted-foreground" data-mb-list-muted>${escapeHtml(hoursLabel)}</td>
+          <td class="px-3 py-2.5 text-right whitespace-nowrap" data-mb-list-actions>
             <button type="button" class="${BTN_LINK}" data-foh-category-cat-edit="${escapeHtml(cat.id)}">编辑</button>
             <a class="${BTN_LINK}" href="#${FOH_CATEGORY_SETTINGS_BASE}/menu/category/${encodeURIComponent(cat.id)}">配置菜单</a>
             ${renderMoreDelete("data-foh-category-cat-delete", cat.id)}
@@ -726,47 +726,47 @@ function renderAgeCategoryPanel(state: FohCategorySettingsState): string {
     .join("");
 
   return `
-    <div class="flex flex-col gap-4" data-foh-category-settings-panel="age-category">
-      <section class="flex flex-col rounded-xl border border-border bg-card">
-        <header class="flex items-center justify-between gap-3 border-b border-border bg-muted/40 px-4 py-2.5">
+    <div class="flex flex-col gap-4" data-foh-category-settings-panel="age-category" data-mb-list="page">
+      <section class="flex flex-col">
+        <header class="flex items-center justify-between gap-3 px-4 py-2.5" data-mb-list-toolbar>
           <span class="text-sm font-medium text-foreground">年龄分组</span>
-          <button type="button" class="${BTN_PRIMARY}" data-foh-category-age-add>新增年龄分组</button>
+          <button type="button" class="${BTN_PRIMARY}" data-foh-category-age-add data-mb-list-primary>新增年龄分组</button>
         </header>
-        <div class="min-h-0 flex-1 overflow-auto">
-          <table class="w-full">
+        <div class="min-h-0 flex-1 overflow-auto" data-mb-list-scroll>
+          <table class="w-full" data-mb-list-table>
             <thead>
               <tr class="border-b border-border text-left text-xs text-muted-foreground">
                 <th class="px-3 py-2 font-medium">名称</th>
                 <th class="px-3 py-2 font-medium">展示渠道</th>
                 <th class="px-3 py-2 font-medium">年龄标记</th>
-                <th class="px-3 py-2 text-right font-medium">操作</th>
+                <th class="px-3 py-2 text-right font-medium" data-mb-list-actions>操作</th>
               </tr>
             </thead>
             <tbody>${ageRows}</tbody>
           </table>
         </div>
       </section>
-      <section class="flex flex-col rounded-xl border border-border bg-card">
-        <header class="flex items-center justify-between gap-3 border-b border-border bg-muted/40 px-4 py-2.5">
+      <section class="flex flex-col">
+        <header class="flex items-center justify-between gap-3 px-4 py-2.5" data-mb-list-toolbar>
           <span class="text-sm font-medium text-foreground">用餐类别</span>
-          <button type="button" class="${BTN_PRIMARY}" data-foh-category-cat-add>新增用餐类别</button>
+          <button type="button" class="${BTN_PRIMARY}" data-foh-category-cat-add data-mb-list-primary>新增用餐类别</button>
         </header>
-        <div class="flex flex-wrap items-center gap-3 border-b border-border p-3" data-category-filters>
-          <input type="search" class="h-9 rounded border border-input bg-background px-3 text-sm" placeholder="搜索用餐类别" aria-label="搜索用餐类别" data-category-search />
-          ${renderFilterSelect("data-category-channel", "展示渠道", BRAND_MENU_LINE_OPTIONS.map((line) => ({ id: line.id, name: line.label })))}
-          ${renderFilterSelect("data-category-schedule", "营业时段", schedules)}
-          <button type="button" class="${BTN_LINK}" data-category-reset>重置</button>
-          <span class="text-xs text-muted-foreground" data-category-result-count aria-live="polite"></span>
+        <div class="flex flex-wrap items-center gap-3 border-b border-border p-3" data-category-filters data-mb-list-filters>
+          <input type="search" class="h-9 rounded border border-input bg-background px-3 text-sm" placeholder="搜索用餐类别" aria-label="搜索用餐类别" data-category-search data-mb-list-search />
+          ${renderFilterSelect("data-category-channel", "展示渠道", BRAND_MENU_LINE_OPTIONS.map((line) => ({ id: line.id, name: line.label })), true)}
+          ${renderFilterSelect("data-category-schedule", "营业时段", schedules, true)}
+          <button type="button" class="${BTN_LINK}" data-category-reset data-mb-list-reset>重置</button>
+          <span class="text-xs text-muted-foreground" data-category-result-count data-mb-list-muted aria-live="polite"></span>
         </div>
-        <div class="min-h-0 flex-1 overflow-auto">
-          <table class="w-full">
+        <div class="min-h-0 flex-1 overflow-auto" data-mb-list-scroll>
+          <table class="w-full" data-mb-list-table>
             <thead>
               <tr class="border-b border-border text-left text-xs text-muted-foreground">
                 <th class="px-3 py-2 font-medium">名称</th>
 
                 <th class="px-3 py-2 font-medium">展示渠道</th>
                 <th class="px-3 py-2 font-medium">营业时间</th>
-                <th class="px-3 py-2 text-right font-medium">操作</th>
+                <th class="px-3 py-2 text-right font-medium" data-mb-list-actions>操作</th>
               </tr>
             </thead>
             <tbody>${categoryRows}<tr hidden data-category-no-results><td colspan="4" class="px-3 py-8 text-center text-sm text-muted-foreground">无匹配类别，请调整筛选条件</td></tr>${categoryRows ? "" : `<tr><td colspan="4" class="px-3 py-8 text-center text-sm text-muted-foreground">暂无类别</td></tr>`}</tbody>
@@ -1319,7 +1319,7 @@ export function renderFohCategorySettingsPage(path: string): string {
 
   return `
     <div
-      class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pr-20"
+      class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden${tabId === "age-category" ? "" : " pr-20"}"
       data-foh-category-settings-root
     >
       ${renderPageHeading(tabPath)}

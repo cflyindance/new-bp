@@ -214,9 +214,6 @@ function renderDeviceTable(devices: CdsHardwareDevice[]): string {
 
   const rows = devices
     .map((d) => {
-      const statusCls = d.online
-        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-        : "bg-muted text-muted-foreground";
       const statusLabel = d.online ? "在线" : "离线";
       const editPath = `${CDS_EDIT_PREFIX}${encodeURIComponent(d.id)}`;
       return `
@@ -229,9 +226,9 @@ function renderDeviceTable(devices: CdsHardwareDevice[]): string {
         ${renderTableCell(d.license, { mono: true, maxWidth: "max-w-[10rem]" })}
         <td class="px-3 py-3 align-top text-xs text-muted-foreground whitespace-nowrap">${escapeHtml(d.lastSeenAt ?? "—")}</td>
         <td class="px-3 py-3 align-top">
-          <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${statusCls}">${statusLabel}</span>
+          <span data-mb-list-status="${d.online ? "success" : "neutral"}">${statusLabel}</span>
         </td>
-        <td class="sticky right-0 bg-card px-3 py-3 text-right align-top whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+        <td data-mb-list-actions class="sticky right-0 bg-card px-3 py-3 text-right align-top whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
           <a href="#${editPath}" class="${BTN_LINK} mr-3" data-cds-device-edit data-device-id="${escapeHtml(d.id)}">编辑</a>
           <button type="button" class="text-sm font-medium text-destructive hover:underline" data-cds-device-delete data-device-id="${escapeHtml(d.id)}">删除</button>
         </td>
@@ -240,9 +237,9 @@ function renderDeviceTable(devices: CdsHardwareDevice[]): string {
     .join("");
 
   return `
-    <div class="overflow-x-auto rounded-lg border border-border">
-      <table class="w-full min-w-[56rem] border-collapse text-left text-sm">
-        <thead class="bg-muted/40 text-xs text-muted-foreground">
+    <div data-mb-list-scroll>
+      <table class="w-full text-left" data-mb-list-table>
+        <thead>
           <tr>
             <th class="px-3 py-2 font-medium whitespace-nowrap">设备名称</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">型号</th>
@@ -252,7 +249,7 @@ function renderDeviceTable(devices: CdsHardwareDevice[]): string {
             <th class="px-3 py-2 font-medium whitespace-nowrap">License</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">最近上报</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">状态</th>
-            <th class="sticky right-0 bg-muted/40 px-3 py-2 text-right font-medium whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">操作</th>
+            <th data-mb-list-actions class="sticky right-0 bg-muted/40 px-3 py-2 text-right font-medium whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">操作</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -279,22 +276,22 @@ function renderPaymentTerminalSelect(selectedId: string): string {
 function renderListPage(): string {
   const devices = readCdsHardwareDevices();
   return `
-    <div class="device-management-cds-hardware space-y-6" data-cds-hardware-page data-cds-view="list">
-      <div class="rounded-xl border border-border bg-card p-5 shadow-sm">
+    <div class="device-management-cds-hardware" data-cds-hardware-page data-cds-view="list" data-mb-list="page">
+      <div>
         <h2 class="text-base font-semibold text-card-foreground">CDS 设备</h2>
         <p class="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted-foreground">
           管理本店客显屏（Customer Display System）终端：查看运行状态；在设备「编辑」页配置型号、配对收银台、展示项（封面/Logo/加入会员等）。结账小费、签名、小票见支付中心。
         </p>
-        <div class="mt-4 flex flex-wrap items-center gap-3">
+        <div class="mt-4" data-mb-list-toolbar>
           <label class="sr-only" for="cds-hardware-search">搜索设备</label>
           <input
             id="cds-hardware-search"
             type="search"
             placeholder="按名称、型号、设备 ID、License 等搜索…"
-            class="h-9 min-w-[14rem] flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-md"
+            data-mb-list-search
             data-cds-hardware-search
           />
-          <span class="text-sm text-muted-foreground" data-cds-hardware-count>共 ${devices.length} 台</span>
+          <span data-mb-list-muted data-cds-hardware-count>共 ${devices.length} 台</span>
         </div>
       </div>
       <div data-cds-hardware-list>${renderDeviceTable(devices)}</div>

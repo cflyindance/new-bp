@@ -81,7 +81,8 @@ function storeStatusBadgeClass(status: ChainStoreView["status"]): string {
 
 function renderStoreStatusBadge(status: ChainStoreView["status"]): string {
   const label = formatChainStoreStatusLabel(status);
-  return `<span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${storeStatusBadgeClass(status)}">${escapeHtml(label)}</span>`;
+  const tone = status === "open" ? "success" : status === "closed" ? "warning" : status === "terminated" ? "danger" : "neutral";
+  return `<span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${storeStatusBadgeClass(status)}" data-mb-list-status="${tone}">${escapeHtml(label)}</span>`;
 }
 
 function summarizeBrandStoreStatuses(brand: ChainBrandView): string {
@@ -102,8 +103,8 @@ function renderBrandStoreRows(stores: ChainStoreView[]): string {
   }
   const sorted = [...stores].sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
   return `
-    <div class="overflow-x-auto border-t border-border">
-      <table class="w-full min-w-[40rem] text-sm">
+    <div class="overflow-x-auto" data-mb-list-scroll>
+      <table class="w-full min-w-[40rem] text-sm" data-mb-list-table>
         <thead class="bg-muted/30 text-left text-xs text-muted-foreground">
           <tr>
             <th class="px-4 py-2 font-medium">门店名称</th>
@@ -125,7 +126,7 @@ function renderBrandStoreRows(stores: ChainStoreView[]): string {
                   ${escapeHtml(store.name)}
                   ${hostNote}
                 </td>
-                <td class="px-4 py-2.5 font-mono text-xs">${escapeHtml(store.storeId)}</td>
+                <td class="px-4 py-2.5 text-xs tabular-nums" data-mb-list-muted>${escapeHtml(store.storeId)}</td>
                 <td class="px-4 py-2.5 text-xs">${escapeHtml(store.code)}</td>
                 <td class="px-4 py-2.5 text-xs">${escapeHtml(store.regionName ?? "—")}</td>
                 <td class="px-4 py-2.5 max-w-[14rem] truncate text-xs text-muted-foreground" title="${escapeHtml(store.address ?? "")}">${escapeHtml(store.address ?? "—")}</td>
@@ -285,7 +286,7 @@ function renderBrandListTable(snapshot: ChainBrandOrgSnapshot): string {
 
   if (isGroupHqDataPerspective()) {
     return `
-      <div class="space-y-3" data-brand-list-with-stores>
+      <div class="min-h-0 flex-1 space-y-3 overflow-y-auto" data-brand-list-with-stores>
         ${snapshot.brands
           .map((brand) => {
             const open = brand.stores.length > 0;
@@ -311,8 +312,8 @@ function renderBrandListTable(snapshot: ChainBrandOrgSnapshot): string {
   }
 
   return `
-    <div class="overflow-x-auto rounded-xl border border-border">
-      <table class="w-full min-w-[56rem] text-sm">
+    <div class="min-h-0 flex-1 overflow-auto" data-mb-list-scroll>
+      <table class="w-full min-w-[56rem] text-sm" data-mb-list-table>
         <thead class="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
           <tr>
             <th class="px-3 py-2.5 font-medium">品牌</th>
@@ -332,7 +333,7 @@ function renderBrandListTable(snapshot: ChainBrandOrgSnapshot): string {
                 return [
                   `<tr class="hover:bg-muted/30">
                     <td class="px-3 py-2.5 font-medium">${escapeHtml(brand.name)}</td>
-                    <td class="px-3 py-2.5 font-mono text-xs">${escapeHtml(brand.bid ?? "—")}</td>
+                    <td class="px-3 py-2.5 text-xs tabular-nums" data-mb-list-muted>${escapeHtml(brand.bid ?? "—")}</td>
                     <td class="px-3 py-2.5">${escapeHtml(brand.orgTypeLabel)}</td>
                     <td class="px-3 py-2.5">${escapeHtml(brand.statusLabel)}</td>
                     <td class="px-3 py-2.5 tabular-nums">0</td>
@@ -344,7 +345,7 @@ function renderBrandListTable(snapshot: ChainBrandOrgSnapshot): string {
                 const brandCells =
                   idx === 0
                     ? `<td class="px-3 py-2.5 font-medium align-top" rowspan="${brand.stores.length}">${escapeHtml(brand.name)}</td>
-                       <td class="px-3 py-2.5 font-mono text-xs align-top" rowspan="${brand.stores.length}">${escapeHtml(brand.bid ?? "—")}</td>
+                       <td class="px-3 py-2.5 text-xs tabular-nums align-top" data-mb-list-muted rowspan="${brand.stores.length}">${escapeHtml(brand.bid ?? "—")}</td>
                        <td class="px-3 py-2.5 align-top" rowspan="${brand.stores.length}">${escapeHtml(brand.orgTypeLabel)}</td>
                        <td class="px-3 py-2.5 align-top" rowspan="${brand.stores.length}">${escapeHtml(brand.statusLabel)}</td>
                        <td class="px-3 py-2.5 tabular-nums align-top" rowspan="${brand.stores.length}">${brand.stores.length}</td>`
@@ -359,7 +360,7 @@ function renderBrandListTable(snapshot: ChainBrandOrgSnapshot): string {
                     ${hostNote}
                   </td>
                   <td class="px-3 py-2.5 text-xs text-muted-foreground">
-                    <span class="font-mono">${escapeHtml(store.storeId)}</span>
+                    <span class="tabular-nums" data-mb-list-muted>${escapeHtml(store.storeId)}</span>
                     ${store.regionName ? `<span class="block">${escapeHtml(store.regionName)}</span>` : ""}
                   </td>
                   <td class="px-3 py-2.5 text-xs">${renderStoreStatusBadge(store.status)}</td>
@@ -420,10 +421,10 @@ export function renderChainBrandMgmtPage(path: string): string {
 
   if (path === "/brand/list") {
     return `
-      <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden" data-chain-brand-mgmt-page="list">
+      <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden" data-chain-brand-mgmt-page="list" data-mb-list="page">
         ${banner}
         <p class="text-sm text-muted-foreground">${listIntro(scope)}</p>
-        <div class="min-h-0 flex-1 overflow-y-auto">${renderBrandListTable(snapshot)}</div>
+        ${renderBrandListTable(snapshot)}
       </div>`;
   }
 

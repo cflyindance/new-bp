@@ -138,7 +138,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         const activities = (data.schedule?.activities ?? []).filter(item => item.channel === channel)
             .sort((left, right) => left.starts - right.starts);
         const now = Date.now();
-        return `<section class="bd-card bd-schedule"><h2>日常装修与活动排期</h2>
+        return `<section class="bd-card bd-schedule" data-mb-list="section"><h2>日常装修与活动排期</h2>
             <div class="bd-toolbar"><label>日常装修<select data-bd-default ${writable()}><option value="">项目原生样式</option>${versionOptions(fallback?.id)}</select></label>
             <button data-bd-action="default-save" ${writable()}>保存日常装修</button>
             <button class="bd-primary" data-bd-action="activity-edit" ${writable()}>新建活动</button></div>
@@ -149,10 +149,10 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             <p>${previewAt === undefined ? '当前展示' : '指定时间展示'} <strong>${active ? esc(active.name + ' · ' + releaseName(active.releaseId)) : esc(releaseName(fallback?.id))}</strong></p>
             <p>下一场活动 ${upcoming ? esc(upcoming.name + ' · ' + formatLocal(upcoming.starts, zone).replace('T', ' ')) : '暂无'}</p>
             <p>活动结束后恢复 ${esc(releaseName(fallback?.id))}</p>
-            <div class="bd-table-wrap"><table><thead><tr><th>活动名称</th><th>方案版本</th><th>开始时间</th><th>结束时间</th><th>状态</th><th>操作</th></tr></thead>
+            <div class="bd-table-wrap" data-mb-list-scroll><table data-mb-list-table><thead><tr><th>活动名称</th><th>方案版本</th><th>开始时间</th><th>结束时间</th><th>状态</th><th data-mb-list-actions>操作</th></tr></thead>
             <tbody>${activities.map(item => {
                 const status = effectiveEnd(item) <= now ? '已结束' : item.starts > now ? '待开始' : '进行中';
-                return `<tr><td>${esc(item.name)}</td><td>${esc(releaseName(item.releaseId))}</td><td>${formatLocal(item.starts, zone).replace('T', ' ')}</td><td>${formatLocal(effectiveEnd(item), zone).replace('T', ' ')}</td><td>${status}</td><td>${status === '已结束' ? '—' : `<button class="bd-link" data-bd-action="activity-edit" data-id="${esc(item.id)}" ${writable()}>${status === '待开始' ? '编辑' : '替换版本'}</button>${status === '进行中' ? `<button class="bd-link" data-bd-action="activity-end" data-id="${esc(item.id)}" ${writable()}>提前结束</button>` : ''}`}</td></tr>`;
+                return `<tr><td>${esc(item.name)}</td><td>${esc(releaseName(item.releaseId))}</td><td>${formatLocal(item.starts, zone).replace('T', ' ')}</td><td>${formatLocal(effectiveEnd(item), zone).replace('T', ' ')}</td><td><span data-mb-list-status="${status === "进行中" ? "success" : status === "待开始" ? "info" : "neutral"}">${status}</span></td><td data-mb-list-actions>${status === '已结束' ? '—' : `<button class="bd-link" data-bd-action="activity-edit" data-id="${esc(item.id)}" ${writable()}>${status === '待开始' ? '编辑' : '替换版本'}</button>${status === '进行中' ? `<button class="bd-link" data-bd-action="activity-end" data-id="${esc(item.id)}" ${writable()}>提前结束</button>` : ''}`}</td></tr>`;
             }).join('') || '<tr><td colspan="6" class="bd-empty">暂无活动排期</td></tr>'}</tbody></table></div>
             <div class="bd-preview-stage"><iframe title="排期效果预览" src="${PREVIEW_URL}" data-bd-frame sandbox="allow-scripts allow-same-origin"></iframe></div></section>`;
     }
@@ -607,12 +607,12 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     const listToolbar = (legacyList = false) => {
         const options = (items: [string, string][], value: string) => items.map(([id, title]) =>
             `<option value="${id}" ${value === id ? 'selected' : ''}>${title}</option>`).join('');
-        return `<form class="bd-toolbar" data-bd-list-filters>
-            <label>方案名称<input type="search" name="name" maxlength="40" placeholder="搜索方案名称" value="${esc(listFilters.name)}"></label>
-            <label>产线<select name="channel">${options([['','全部产线'],['kiosk',lineLabel.kiosk],['emenu',lineLabel.emenu]], listFilters.channel)}</select></label>
-            ${legacyList || releasesView ? '' : `<label>使用方式<select name="kind">${options([['','全部方式'],['default','日常装修'],['activity','限时装修']], listFilters.kind)}</select></label>`}
-            ${releasesView ? '' : `<label>${legacyList ? '发布状态' : '上架状态'}<select name="published">${options([['','全部状态'],['draft',legacyList ? '未发布' : '未上架'],['published',legacyList ? '有发布版本' : '已上架']], listFilters.published)}</select></label>`}
-            <button type="submit" class="bd-primary">查询</button><button type="button" data-bd-action="reset-plan-filters">重置</button>
+        return `<form class="bd-toolbar" data-bd-list-filters data-mb-list-filters>
+            <label>方案名称<input type="search" name="name" data-mb-list-search maxlength="40" placeholder="搜索方案名称" value="${esc(listFilters.name)}"></label>
+            <label>产线<select name="channel" data-mb-list-filter>${options([['','全部产线'],['kiosk',lineLabel.kiosk],['emenu',lineLabel.emenu]], listFilters.channel)}</select></label>
+            ${legacyList || releasesView ? '' : `<label>使用方式<select name="kind" data-mb-list-filter>${options([['','全部方式'],['default','日常装修'],['activity','限时装修']], listFilters.kind)}</select></label>`}
+            ${releasesView ? '' : `<label>${legacyList ? '发布状态' : '上架状态'}<select name="published" data-mb-list-filter>${options([['','全部状态'],['draft',legacyList ? '未发布' : '未上架'],['published',legacyList ? '有发布版本' : '已上架']], listFilters.published)}</select></label>`}
+            <button type="submit" class="bd-primary">查询</button><button type="button" data-bd-action="reset-plan-filters" data-mb-list-reset>重置</button>
         </form>`;
     };
     const matchesList = (s: Scheme, published: boolean, rules = s.rules) =>
@@ -628,20 +628,22 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     const releaseInScope = (record: DecorationData['releases'][number]) =>
         !record.rules || record.rules.storeIds.every(id => scope.stores.some(store => store.id === id));
     function drawReleaseList() {
+        root.dataset.mbList = "page";
         const records = data.releases.filter(record => releaseInScope(record) &&
             (!listFilters.channel || record.snapshot.channel === listFilters.channel) &&
             record.snapshot.name.toLowerCase().includes(listFilters.name.toLowerCase()));
-        root.innerHTML = `<header class="bd-heading bd-plan-list-header"><h1>发布记录</h1></header>` + listNotice() + listToolbar() +
-            `<div class="bd-table-wrap"><table>
-                <thead><tr><th>版本</th><th>装修方案</th><th>产线</th><th>发布范围</th><th>发布时间</th><th>操作人</th><th>结果</th><th>操作</th></tr></thead>
+        root.innerHTML = `<header class="bd-heading bd-plan-list-header" data-mb-list-toolbar><h1>发布记录</h1></header>` + listNotice() + listToolbar() +
+            `<div class="bd-table-wrap" data-mb-list-scroll><table data-mb-list-table>
+                <thead><tr><th>版本</th><th>装修方案</th><th>产线</th><th>发布范围</th><th>发布时间</th><th>操作人</th><th>结果</th><th data-mb-list-actions>操作</th></tr></thead>
                 <tbody>${records.map(record => `<tr><td>V${record.version}</td><td>${esc(record.snapshot.name)}</td>
                     <td>${lineLabel[record.snapshot.channel]}</td><td>${esc(record.scopeName)}</td><td>${date(record.createdAt)}</td>
-                    <td>${esc(record.actor)}</td><td><span class="bd-tag">演示版本已生成</span></td>
-                    <td><button class="bd-link" data-bd-action="record" data-id="${esc(record.id)}">查看快照</button></td></tr>`).join('')
+                    <td>${esc(record.actor)}</td><td><span class="bd-tag" data-mb-list-status="success">演示版本已生成</span></td>
+                    <td data-mb-list-actions><button class="bd-link" data-bd-action="record" data-id="${esc(record.id)}">查看快照</button></td></tr>`).join('')
                     || `<tr><td colspan="8" class="bd-empty">${listFilters.channel || listFilters.name ? '没有符合条件的发布记录' : '暂无发布记录'}</td></tr>`}</tbody>
             </table></div><div class="bd-pagination">共 ${records.length} 条记录</div>`;
     }
     function drawPlanList() {
+        root.dataset.mbList = "page";
         const releases = latestPlanReleases(data);
         const plans = data.schemes.flatMap(item => {
             if (!item.rules || !item.rules.storeIds.every(id => scope.stores.some(store => store.id === id))) return [];
@@ -651,19 +653,19 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             return [{ item, release, rules }];
         });
         const createChannel = listFilters.channel === 'emenu' || listFilters.channel === 'kiosk' ? listFilters.channel : channel;
-        root.innerHTML = `<header class="bd-heading bd-plan-list-header">
+        root.innerHTML = `<header class="bd-heading bd-plan-list-header" data-mb-list-toolbar>
             <h1>页面装修</h1>
-            ${scope.canWrite ? `<a class="bd-button bd-primary" href="${planUrl('new', '', createChannel)}">新建装修方案</a>`
+            ${scope.canWrite ? `<a class="bd-button bd-primary" data-mb-list-primary href="${planUrl('new', '', createChannel)}">新建装修方案</a>`
                 : '<span class="bd-tag">只读</span>'}
         </header>${listNotice()}` + listToolbar() +
-            `<div class="bd-table-wrap"><table><thead><tr><th>方案名称</th><th>使用方式</th><th>渠道</th><th>适用门店</th><th>生效时间</th><th>状态</th><th>操作</th></tr></thead><tbody>
+            `<div class="bd-table-wrap" data-mb-list-scroll><table data-mb-list-table><thead><tr><th>方案名称</th><th>使用方式</th><th>渠道</th><th>适用门店</th><th>生效时间</th><th>状态</th><th data-mb-list-actions>操作</th></tr></thead><tbody>
             ${plans.map(({ item, release, rules }) => {
                 const now = Date.now();
                 const activeStores = rules.storeIds.filter(id => planAt(data, id, item.channel, now).fallback?.snapshot.id === item.id);
                 const state = !release ? (item.draftStep ? '草稿' : '未上架') : rules.kind === 'activity' ?
                     (now < rules.starts! ? '待开始' : now >= rules.ends! ? '已结束' : '进行中') :
                     activeStores.length === rules.storeIds.length ? '日常使用中' : activeStores.length ? '部分门店使用中' : '已被替换';
-                return `<tr><td>${esc(item.name)}</td><td>${rules.kind === 'activity' ? '限时装修' : '日常装修'}</td><td>${lineLabel[item.channel]}</td><td>${(scope.canWrite || rules.storeIds.length) ? `<button type="button" class="bd-link bd-store-count" data-bd-action="plan-stores" data-id="${esc(item.id)}" aria-haspopup="dialog" aria-label="${esc(item.name)}适用门店，${rules.storeIds.length} 家">${rules.storeIds.length} 家</button>` : '0 家'}</td><td>${esc(period(rules, false))}</td><td>${release ? '已上架 · ' : ''}${state}</td><td><a class="bd-link" href="${planUrl(item.id, 'preview', item.channel)}" aria-label="${esc(item.name)}效果预览">效果预览</a>${scope.canWrite ? `
+                return `<tr><td>${esc(item.name)}</td><td>${rules.kind === 'activity' ? '限时装修' : '日常装修'}</td><td>${lineLabel[item.channel]}</td><td>${(scope.canWrite || rules.storeIds.length) ? `<button type="button" class="bd-link bd-store-count" data-bd-action="plan-stores" data-id="${esc(item.id)}" aria-haspopup="dialog" aria-label="${esc(item.name)}适用门店，${rules.storeIds.length} 家">${rules.storeIds.length} 家</button>` : '0 家'}</td><td>${esc(period(rules, false))}</td><td><span data-mb-list-status="${state === "进行中" || state === "日常使用中" ? "success" : state === "部分门店使用中" ? "warning" : state === "待开始" ? "info" : "neutral"}">${release ? '已上架 · ' : ''}${state}</span></td><td data-mb-list-actions><a class="bd-link" href="${planUrl(item.id, 'preview', item.channel)}" aria-label="${esc(item.name)}效果预览">效果预览</a>${scope.canWrite ? `
                     ${release ? '' : `<a class="bd-link" href="${planUrl(item.id, resumeStep(item), item.channel)}">编辑</a>`}
                     <button class="bd-link" data-bd-action="${release ? 'plan-off-shelf' : 'plan-on-shelf'}" data-id="${esc(item.id)}" ${!release && item.draftStep ? 'disabled' : ''}>${release ? '下架' : '上架'}</button>
                     <button class="bd-link" data-bd-action="duplicate" data-id="${esc(item.id)}">复制</button>
@@ -784,6 +786,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     }
 
     function draw() {
+        delete root.dataset.mbList;
         const editing = flow && !previewRoute ? scheme() : undefined;
         if (editing && query.get('step') === 'adjust-stores') {
             const release = latestPlanReleases(data).find(item => item.snapshot.id === editing.id);
@@ -843,8 +846,9 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             return;
         }
         if (!legacy) { drawPlanList(); return; }
+        root.dataset.mbList = "page";
         const schemes = data.schemes.filter(s => matchesList(s, data.releases.some(r => r.snapshot.id === s.id)));
-        root.innerHTML = heading('页面装修', '统一品牌形象，分别管理 Kiosk 与 eMenu 的页面体验。', `<button data-bd-action="schedule-toggle">日常装修与活动排期</button><a class="bd-button" href="#${ROOT}/pages?channel=${channel}">返回装修方案</a>`) + tip() + listToolbar(true) + `<div class="bd-table-wrap"><table><thead><tr><th>方案名称</th><th>页面数量</th><th>自定义页面</th><th>演示版本</th><th>草稿更新时间</th><th>操作</th></tr></thead><tbody>${schemes.map(s => { const release = data.releases.find(r => r.snapshot.id === s.id); return `<tr><td><strong>${esc(s.name)}</strong><small>${lineLabel[s.channel]}</small></td><td>${pages(s.channel).length} 页</td><td>${Object.values(s.styles).filter(s => s.mode === 'custom').length} 页</td><td>${release ? `<span class="bd-tag">V${release.version}</span>` : '<span class="bd-muted">未发布</span>'}</td><td>${date(s.updatedAt)}</td><td><a class="bd-link" href="#${ROOT}/pages/edit/${s.id}">${scope.canWrite ? '装修' : '查看'}</a><a class="bd-link" href="#${ROOT}/pages/edit/${esc(s.id)}?step=preview" aria-label="${esc(s.name)}效果预览">效果预览</a><button class="bd-link" data-bd-action="duplicate" data-id="${s.id}" ${writable()}>复制</button></td></tr>`; }).join('') || '<tr><td colspan="6" class="bd-empty">没有符合条件的装修方案，请调整筛选条件。</td></tr>'}</tbody></table></div><div class="bd-pagination">共 ${schemes.length} 个方案</div>`;
+        root.innerHTML = heading('页面装修', '统一品牌形象，分别管理 Kiosk 与 eMenu 的页面体验。', `<button data-bd-action="schedule-toggle">日常装修与活动排期</button><a class="bd-button" href="#${ROOT}/pages?channel=${channel}">返回装修方案</a>`) + tip() + listToolbar(true) + `<div class="bd-table-wrap" data-mb-list-scroll><table data-mb-list-table><thead><tr><th>方案名称</th><th>页面数量</th><th>自定义页面</th><th>演示版本</th><th>草稿更新时间</th><th data-mb-list-actions>操作</th></tr></thead><tbody>${schemes.map(s => { const release = data.releases.find(r => r.snapshot.id === s.id); return `<tr><td><strong>${esc(s.name)}</strong><small data-mb-list-muted>${lineLabel[s.channel]}</small></td><td>${pages(s.channel).length} 页</td><td>${Object.values(s.styles).filter(s => s.mode === 'custom').length} 页</td><td>${release ? `<span class="bd-tag">V${release.version}</span>` : '<span class="bd-muted">未发布</span>'}</td><td>${date(s.updatedAt)}</td><td data-mb-list-actions><a class="bd-link" href="#${ROOT}/pages/edit/${s.id}">${scope.canWrite ? '装修' : '查看'}</a><a class="bd-link" href="#${ROOT}/pages/edit/${esc(s.id)}?step=preview" aria-label="${esc(s.name)}效果预览">效果预览</a><button class="bd-link" data-bd-action="duplicate" data-id="${s.id}" ${writable()}>复制</button></td></tr>`; }).join('') || '<tr><td colspan="6" class="bd-empty">没有符合条件的装修方案，请调整筛选条件。</td></tr>'}</tbody></table></div><div class="bd-pagination">共 ${schemes.length} 个方案</div>`;
     }
     function pageSuiteControls(s: Scheme) {
         return `<section class="bd-card bd-suite-panel" aria-label="页面套件"><h2>页面套件</h2>

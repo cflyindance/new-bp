@@ -28,7 +28,7 @@ const options = (values: string[][], active: string) => values.map(([value, labe
   `<option value="${value}" ${value === active ? "selected" : ""}>${label}</option>`).join("");
 
 export function renderPromotionPage(): string {
-  return '<section class="promotion-page" data-promotion-page></section>';
+  return '<section class="promotion-page" data-promotion-page data-mb-list="page"></section>';
 }
 
 function summary(campaign: Campaign): string {
@@ -93,34 +93,38 @@ export function bindPromotionPage(mount: ParentNode, scope: string, canEdit: boo
     const pages = Math.max(1, Math.ceil(results.length / 10));
     currentPage = Math.min(currentPage, pages);
     page!.querySelector("[data-promo-results]")!.innerHTML = `
-      <div class="promotion-table"><table><thead><tr><th>活动名称</th><th>促销类型</th><th>活动时间</th><th>规则摘要</th><th>活动类型状态</th><th>活动状态</th><th>操作</th></tr></thead>
+      <div class="promotion-table" data-mb-list-scroll><table data-mb-list-table><thead><tr><th>活动名称</th><th>促销类型</th><th>活动时间</th><th>规则摘要</th><th>活动类型状态</th><th>活动状态</th><th data-mb-list-actions>操作</th></tr></thead>
       <tbody>${results.slice((currentPage - 1) * 10, currentPage * 10).map(({ row, status }) => {
         const f = row.fields;
         const date = f.startDate ? `${f.startDate} 至 ${f.endDate}` : "";
         const days = f.days ? "周" + f.days.split(",").map(day => "日一二三四五六"[Number(day)]).join("、") : "";
         const time = f.startTime ? `${f.startTime}–${f.endTime}` : "";
         const attrs = `data-id="${escape(row.id)}"`;
-        return `<tr><td>${escape(f.name)}</td><td>${promotionTypes[row.type]}</td><td>${[date, days, time].filter(Boolean).map(escape).join("<br>")}</td>
+        const typeActive = row.type === saved.activeType;
+        const statusTone = status === "进行中" ? "success" : status === "待开始" ? "warning" : "neutral";
+        return `<tr><td class="font-medium">${escape(f.name)}</td><td>${promotionTypes[row.type]}</td><td>${[date, days, time].filter(Boolean).map(escape).join("<br>")}</td>
           <td>${escape(summary(row))}</td>
-          <td>${row.type === saved.activeType ? "已开启" : "已关闭"}</td>
-          <td>${status ?? "—"}</td>
-          <td>${button(row.enabled ? "活动已开启" : "活动已关闭", "toggle", `${attrs} role="switch" aria-label="单条活动启停" aria-checked="${row.enabled}" ${editable ? "" : "disabled"}`)}
+          <td><span data-mb-list-status="${typeActive ? "success" : "neutral"}">${typeActive ? "已开启" : "已关闭"}</span></td>
+          <td>${status ? `<span data-mb-list-status="${statusTone}">${status}</span>` : '<span data-mb-list-muted>—</span>'}</td>
+          <td data-mb-list-actions>${button(row.enabled ? "活动已开启" : "活动已关闭", "toggle", `${attrs} role="switch" aria-label="单条活动启停" aria-checked="${row.enabled}" ${editable ? "" : "disabled"}`)}
             ${button(editable ? "编辑" : "查看", "edit", attrs)} ${editable ? button("删除", "delete", attrs) : ""}</td></tr>`;
       }).join("") || `<tr><td colspan="7" class="promotion-empty">${readFailed ? "无法读取活动" : saved.campaigns.length ? "没有符合条件的活动" : "暂无活动"}</td></tr>`}</tbody></table></div>
       <footer>共 ${results.length} 条 <div>${button("上一页", "prev", currentPage === 1 ? "disabled" : "")} ${currentPage} / ${pages} ${button("下一页", "next", currentPage === pages ? "disabled" : "")}</div></footer>`;
   }
 
   function render() {
-    page!.innerHTML = `<div class="promotion-toolbar">
-      <div class="promotion-query"><input type="search" aria-label="搜索活动名称" placeholder="搜索活动名称" data-promo-search value="${escape(query)}"><label>活动类型 <select data-promo-filter>${options([["", "全部类型"], ...types], tab)}</select></label>
-        <label>活动状态 <select data-promo-status>${options([["", "全部状态"], ...promotionStatuses.map(status => [status, status])], statusFilter)}</select></label>
-      </div>
-      <div class="promotion-actions"><div class="promotion-activation">
+    page!.innerHTML = `<div class="promotion-toolbar" data-mb-list-toolbar>
+      <input type="search" aria-label="搜索活动名称" placeholder="搜索活动名称" data-promo-search data-mb-list-search value="${escape(query)}">
+      <div class="promotion-actions" data-mb-list-actions><div class="promotion-activation">
         <span>启用类型：<strong>${saved.activeType ? promotionTypes[saved.activeType] : "全部关闭"}</strong></span>
         ${editable ? button("更改", "activation", 'aria-label="更改启用类型" aria-haspopup="dialog"') : ""}
-      </div><div class="promotion-create-actions">${button('<span aria-hidden="true">ⓘ</span> 活动规则说明', "definitions", 'class="promotion-rule-help" aria-haspopup="dialog"')} ${editable ? button("新增活动", "add", 'class="promotion-primary"') : ""}</div></div>
+      </div><div class="promotion-create-actions">${button('<span aria-hidden="true">ⓘ</span> 活动规则说明', "definitions", 'class="promotion-rule-help" aria-haspopup="dialog"')} ${editable ? button("新增活动", "add", 'class="promotion-primary" data-mb-list-primary') : ""}</div></div>
       </div>
-      <div data-promo-results></div>
+      <div class="promotion-query" data-mb-list-filters>
+        <label>活动类型 <select data-promo-filter data-mb-list-filter>${options([["", "全部类型"], ...types], tab)}</select></label>
+        <label>活动状态 <select data-promo-status data-mb-list-filter>${options([["", "全部状态"], ...promotionStatuses.map(status => [status, status])], statusFilter)}</select></label>
+      </div>
+      <div class="flex min-h-0 flex-1 flex-col" data-promo-results></div>
       ${message ? `<footer><span role="status">${escape(message)}</span></footer>` : ""}`;
     updateRows();
   }

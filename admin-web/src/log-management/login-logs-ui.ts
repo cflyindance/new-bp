@@ -25,7 +25,7 @@ function renderLogRow(entry: SystemLoginLogEntry): string {
     <tr class="border-b border-border last:border-0 hover:bg-muted/30">
       <td class="whitespace-nowrap px-4 py-3 text-sm text-card-foreground">${escapeHtml(formatLoginLogTime(entry.loginAt))}</td>
       <td class="max-w-[14rem] truncate px-4 py-3 text-sm font-medium text-card-foreground" title="${escapeHtml(entry.account)}">${escapeHtml(entry.account)}</td>
-      <td class="whitespace-nowrap px-4 py-3 text-sm text-muted-foreground">${escapeHtml(entry.roleName)}</td>
+      <td data-mb-list-muted class="whitespace-nowrap px-4 py-3 text-sm text-muted-foreground">${escapeHtml(entry.roleName)}</td>
       <td class="whitespace-nowrap px-4 py-3 font-mono text-sm text-card-foreground">${escapeHtml(entry.ipAddress)}</td>
     </tr>`;
 }
@@ -45,21 +45,21 @@ export function renderLoginLogsPage(): string {
     </tr>`;
 
   return `
-    <div class="flex min-h-0 flex-1 flex-col gap-4">
-      <div class="shrink-0 rounded-xl border border-border bg-card p-5 shadow-sm">
+    <div data-mb-list="page" class="flex min-h-0 flex-1 flex-col gap-4">
+      <div class="shrink-0">
         <h2 class="text-base font-semibold text-card-foreground">系统登录日志</h2>
         <p class="mt-1.5 text-sm leading-relaxed text-muted-foreground">${escapeHtml(scopeHint)}</p>
         ${isAdmin ? `<p class="mt-2 text-xs text-muted-foreground">共 ${logs.length} 条记录（最多保留 500 条）</p>` : ""}
       </div>
-      <div class="min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        <div class="module-settings-scroll-host max-h-full overflow-auto">
-          <table class="w-full min-w-[40rem] border-collapse text-left">
+      <div class="min-h-0 min-w-0 flex-1 overflow-hidden">
+        <div data-mb-list-scroll class="module-settings-scroll-host max-h-full overflow-auto">
+          <table data-mb-list-table class="w-full border-collapse text-left">
             <thead class="sticky top-0 z-[1] border-b border-border bg-muted/80 backdrop-blur">
               <tr>
-                <th scope="col" class="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">登录时间</th>
-                <th scope="col" class="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">登录账号</th>
-                <th scope="col" class="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">角色</th>
-                <th scope="col" class="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">IP 地址</th>
+                <th scope="col" class="whitespace-nowrap">登录时间</th>
+                <th scope="col" class="whitespace-nowrap">登录账号</th>
+                <th scope="col" class="whitespace-nowrap">角色</th>
+                <th scope="col" class="whitespace-nowrap">IP 地址</th>
               </tr>
             </thead>
             <tbody>

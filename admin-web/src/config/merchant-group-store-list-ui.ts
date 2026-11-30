@@ -48,7 +48,8 @@ function storeStatusBadgeClass(status: ChainStoreView["status"]): string {
 
 function renderStoreStatusBadge(status: ChainStoreView["status"]): string {
   const label = formatChainStoreStatusLabel(status);
-  return `<span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${storeStatusBadgeClass(status)}">${escapeHtml(label)}</span>`;
+  const tone = status === "open" ? "success" : status === "closed" ? "warning" : status === "terminated" ? "danger" : "neutral";
+  return `<span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${storeStatusBadgeClass(status)}" data-mb-list-status="${tone}">${escapeHtml(label)}</span>`;
 }
 
 function renderEmptyState(): string {
@@ -115,8 +116,8 @@ function renderGroupStoreTable(rows: GroupStoreRow[]): string {
     return `<p class="py-8 text-center text-sm text-muted-foreground">当前集团下暂无门店</p>`;
   }
   return `
-    <div class="overflow-x-auto rounded-xl border border-border">
-      <table class="w-full min-w-[56rem] text-sm">
+    <div class="min-h-0 flex-1 overflow-auto" data-mb-list-scroll>
+      <table class="w-full min-w-[56rem] text-sm" data-mb-list-table>
         <thead class="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
           <tr>
             <th class="px-3 py-2.5 font-medium">所属品牌</th>
@@ -137,12 +138,12 @@ function renderGroupStoreTable(rows: GroupStoreRow[]): string {
                 : "";
               return `<tr class="hover:bg-muted/30">
                 <td class="px-3 py-2.5 font-medium">${escapeHtml(row.brandName)}</td>
-                <td class="px-3 py-2.5 font-mono text-xs">${escapeHtml(row.brandBid ?? "—")}</td>
+                <td class="px-3 py-2.5 text-xs tabular-nums" data-mb-list-muted>${escapeHtml(row.brandBid ?? "—")}</td>
                 <td class="px-3 py-2.5 font-medium">
                   ${escapeHtml(row.name)}
                   ${hostNote}
                 </td>
-                <td class="px-3 py-2.5 font-mono text-xs">${escapeHtml(row.storeId)}</td>
+                <td class="px-3 py-2.5 text-xs tabular-nums" data-mb-list-muted>${escapeHtml(row.storeId)}</td>
                 <td class="px-3 py-2.5 text-xs">${escapeHtml(row.code)}</td>
                 <td class="px-3 py-2.5 text-xs">${escapeHtml(row.regionName ?? "—")}</td>
                 <td class="px-3 py-2.5 max-w-[12rem] truncate text-xs text-muted-foreground" title="${escapeHtml(row.address ?? "")}">${escapeHtml(row.address ?? "—")}</td>
@@ -222,11 +223,11 @@ export function renderGroupStoreListPage(path: string): string {
   }
 
   return `
-    <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden" data-group-store-list-page="list">
+    <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden" data-group-store-list-page="list" data-mb-list="page">
       ${banner}
       <p class="text-sm text-muted-foreground">集团总部视角：汇总展示集团下所有品牌的全部门店（M 平台同步，只读）。</p>
       ${renderGroupStoreStats(snapshot, rows)}
-      <div class="min-h-0 flex-1 overflow-y-auto">${renderGroupStoreTable(rows)}</div>
+      ${renderGroupStoreTable(rows)}
     </div>`;
 }
 

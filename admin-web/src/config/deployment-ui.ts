@@ -88,7 +88,7 @@ function renderCompactStoreFilter(): string {
       <label for="deployment-store-filter" class="shrink-0 text-sm text-muted-foreground">${escapeHtml(t("header.scopeStore"))}</label>
       <select
         id="deployment-store-filter"
-        data-deployment-filter-store
+        data-mb-list-filter data-deployment-filter-store
         class="h-9 w-auto min-w-[10rem] max-w-[16rem] shrink-0 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label="${escapeHtml(t("header.scopeStoreAria"))}"
       >
@@ -389,8 +389,8 @@ function renderListPage(): string {
   const title = "下发记录";
   const subtitle = "按当前配置门店展示下发至该店终端的操作及同步状态（演示环境模拟）。";
   return `
-    <div class="flex min-h-0 flex-1 flex-col gap-4" data-deployment-log-root>
-      <div class="shrink-0 rounded-xl border border-border bg-card p-5 shadow-sm">
+    <div class="flex min-h-0 flex-1 flex-col gap-4" data-mb-list="page" data-deployment-log-root>
+      <div class="shrink-0">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 class="text-base font-semibold text-card-foreground">${escapeHtml(title)}</h2>
@@ -398,9 +398,9 @@ function renderListPage(): string {
           </div>
           <button type="button" data-deployment-seed-reset class="rounded-lg border border-border px-3 py-2 text-sm text-card-foreground hover:bg-muted/50">重置演示数据</button>
         </div>
-        <div class="mt-4 flex flex-wrap items-center gap-2">
+        <div data-mb-list-filters class="mt-4 flex flex-wrap items-center gap-2">
           ${renderCompactStoreFilter()}
-          <select data-deployment-filter-status class="h-9 rounded-md border border-input bg-background px-3 text-sm text-card-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <select data-mb-list-filter data-deployment-filter-status class="h-9 rounded-md border border-input bg-background px-3 text-sm text-card-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <option value="" ${listFilterStatus === "" ? "selected" : ""}>全部状态</option>
             <option value="success" ${listFilterStatus === "success" ? "selected" : ""}>成功</option>
             <option value="failed" ${listFilterStatus === "failed" ? "selected" : ""}>失败</option>
@@ -408,9 +408,9 @@ function renderListPage(): string {
           </select>
         </div>
       </div>
-      <div class="min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        <div class="module-settings-scroll-host max-h-full overflow-auto">
-          <table class="w-full min-w-[56rem] border-collapse text-left" data-deployment-table>
+      <div class="min-h-0 min-w-0 flex-1 overflow-hidden">
+        <div data-mb-list-scroll class="module-settings-scroll-host max-h-full overflow-auto">
+          <table data-mb-list-table class="w-full border-collapse text-left" data-deployment-table>
             <thead class="sticky top-0 z-[1] border-b border-border bg-muted/80 backdrop-blur">
               <tr>
                 <th class="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">下发时间</th>
@@ -418,7 +418,7 @@ function renderListPage(): string {
                 <th class="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">目标门店</th>
                 <th class="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">操作账号</th>
                 <th class="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">状态</th>
-                <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">操作</th>
+                <th scope="col" data-mb-list-actions class="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody data-deployment-tbody>

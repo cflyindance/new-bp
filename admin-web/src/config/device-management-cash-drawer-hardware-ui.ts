@@ -333,7 +333,7 @@ function renderDeviceTable(devices: CashDrawerHardwareDevice[]): string {
         ${renderTableCell(deviceTypeLabel(d.deviceType))}
         ${renderTableCell(printer, { maxWidth: "max-w-[11rem]" })}
         ${renderTableCell(employeesSummary, { maxWidth: "max-w-[14rem]" })}
-        <td class="sticky right-0 bg-card px-3 py-3 text-right align-top whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+        <td data-mb-list-actions class="sticky right-0 bg-card px-3 py-3 text-right align-top whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
           <a href="#${editPath}" class="${BTN_LINK} mr-3" data-cash-drawer-edit data-device-id="${escapeHtml(d.id)}">编辑</a>
           <button type="button" class="text-sm font-medium text-destructive hover:underline" data-cash-drawer-delete data-device-id="${escapeHtml(d.id)}">删除</button>
         </td>
@@ -342,16 +342,16 @@ function renderDeviceTable(devices: CashDrawerHardwareDevice[]): string {
     .join("");
 
   return `
-    <div class="overflow-x-auto rounded-lg border border-border">
-      <table class="w-full min-w-[48rem] border-collapse text-left text-sm">
-        <thead class="bg-muted/40 text-xs text-muted-foreground">
+    <div data-mb-list-scroll>
+      <table class="w-full text-left" data-mb-list-table>
+        <thead>
           <tr>
             <th class="px-3 py-2 font-medium whitespace-nowrap">名称</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">设备名称</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">设备类型</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">连接的打印机</th>
             <th class="px-3 py-2 font-medium whitespace-nowrap">允许开钱箱的员工</th>
-            <th class="sticky right-0 bg-muted/40 px-3 py-2 text-right font-medium whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">操作</th>
+            <th data-mb-list-actions class="sticky right-0 bg-muted/40 px-3 py-2 text-right font-medium whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">操作</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -444,9 +444,9 @@ function renderFormPage(device: CashDrawerHardwareDevice, opts: { isNew: boolean
 function renderListPage(): string {
   const devices = readCashDrawerHardwareDevices();
   return `
-    <div class="device-management-cash-drawer-hardware space-y-6" data-cash-drawer-page data-cash-drawer-view="list">
+    <div class="device-management-cash-drawer-hardware" data-cash-drawer-page data-cash-drawer-view="list" data-mb-list="page">
       ${renderStorePolicyCard()}
-      <div class="rounded-xl border border-border bg-card p-5 shadow-sm">
+      <div>
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 class="text-base font-semibold text-card-foreground">钱箱</h2>
@@ -454,18 +454,17 @@ function renderListPage(): string {
               管理门店钱箱台账：名称、设备类型、连接的打印机及允许开钱箱的员工（seq 364–369）。
             </p>
           </div>
-          <a href="#${NEW_PATH}" class="${BTN_PRIMARY}" data-cash-drawer-add>新增钱箱</a>
         </div>
-        <div class="mt-4 flex flex-wrap items-center gap-3">
+        <div class="mt-4" data-mb-list-toolbar>
           <label class="sr-only" for="cash-drawer-search">搜索钱箱</label>
           <input
             id="cash-drawer-search"
             type="search"
             placeholder="按名称、设备名称、打印机、员工搜索…"
-            class="h-9 min-w-[14rem] flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-md"
+            data-mb-list-search
             data-cash-drawer-search
           />
-          <span class="text-sm text-muted-foreground" data-cash-drawer-count>共 ${devices.length} 个</span>
+          <div data-mb-list-actions><span data-mb-list-muted data-cash-drawer-count>共 ${devices.length} 个</span><a href="#${NEW_PATH}" data-mb-list-primary data-cash-drawer-add>新增钱箱</a></div>
         </div>
       </div>
       <div data-cash-drawer-list>${renderDeviceTable(devices)}</div>

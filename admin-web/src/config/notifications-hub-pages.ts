@@ -530,9 +530,9 @@ function insertTemplateVariable(textarea: HTMLTextAreaElement, token: string): v
 
 function renderStatusBadge(status: TemplateStatus): string {
   if (status === "enabled") {
-    return `<span class="inline-flex rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">启用</span>`;
+    return `<span data-mb-list-status="success">启用</span>`;
   }
-  return `<span class="inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">停用</span>`;
+  return `<span data-mb-list-status="neutral">停用</span>`;
 }
 
 function renderTemplatesPage(): string {
@@ -553,7 +553,7 @@ function renderTemplatesPage(): string {
       <td class="px-4 py-3">${renderStatusBadge(t.status)}</td>
       <td class="whitespace-nowrap px-4 py-3 text-sm tabular-nums text-muted-foreground">${escapeHtml(t.updatedAt)}</td>
       <td class="px-4 py-3">
-        <div class="flex items-center justify-end gap-0.5 whitespace-nowrap">
+        <div data-mb-list-actions class="flex items-center justify-end gap-0.5 whitespace-nowrap">
           <button type="button" class="${ACTION_LINK_CLASS}" data-template-edit="${escapeHtml(t.id)}">编辑</button>
           ${
             t.status === "enabled"
@@ -567,55 +567,46 @@ function renderTemplatesPage(): string {
     .join("");
 
   return `
-    <div class="flex min-h-0 flex-1 flex-col" data-notifications-templates-root>
-      <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        <div
-          class="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-muted/20 px-4 py-3"
-          role="search"
-          aria-label="模板筛选"
-        >
+    <div class="flex min-h-0 flex-1 flex-col" data-mb-list="page" data-notifications-templates-root>
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div data-mb-list-toolbar role="search" aria-label="搜索模板">
           <input
             type="search"
             class="${FILTER_INPUT_CLASS} w-full min-w-[11rem] max-w-full sm:w-52 sm:max-w-[14rem] lg:w-60"
             placeholder="模板名称 / 模板 ID"
-            data-template-search
+            data-mb-list-search data-template-search
             aria-label="搜索模板"
           />
-          <select class="${FILTER_SELECT_CLASS} w-full sm:w-[8.75rem]" data-template-scene-filter aria-label="场景类型">
+          <button type="button" data-mb-list-primary data-template-add><span aria-hidden="true">+</span> 新增模板</button>
+        </div>
+        <div data-mb-list-filters role="group" aria-label="模板筛选">
+          <select data-mb-list-filter class="${FILTER_SELECT_CLASS}" data-template-scene-filter aria-label="场景类型">
             <option value="">场景类型</option>
             <option value="通知">通知</option>
             <option value="营销">营销</option>
             <option value="身份验证">身份验证</option>
             <option value="告警">告警</option>
           </select>
-          <select class="${FILTER_SELECT_CLASS} w-full sm:w-[8.75rem]" data-template-status-filter aria-label="模板状态">
+          <select class="${FILTER_SELECT_CLASS}" data-mb-list-filter data-template-status-filter aria-label="模板状态">
             <option value="">模板状态</option>
             <option value="enabled">启用</option>
             <option value="disabled">停用</option>
           </select>
-          <button type="button" class="${FILTER_BTN_CLASS}" data-template-filter-reset>重置</button>
-          <span class="hidden min-w-2 flex-1 sm:block" aria-hidden="true"></span>
-          <button
-            type="button"
-            class="inline-flex h-9 w-full shrink-0 items-center justify-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:ml-auto sm:w-auto"
-            data-template-add
-          >
-            <span aria-hidden="true">+</span> 新增模板
-          </button>
+          <button type="button" class="${FILTER_BTN_CLASS}" data-mb-list-reset data-template-filter-reset>重置</button>
         </div>
-        <div class="module-settings-scroll-host min-h-0 flex-1 overflow-auto">
-          <table class="w-full min-w-[56rem] border-collapse text-left">
+        <div data-mb-list-scroll class="module-settings-scroll-host min-h-0 flex-1 overflow-auto">
+          <table data-mb-list-table class="w-full border-collapse text-left">
             <thead class="sticky top-0 z-[1] border-b border-border bg-muted/80 backdrop-blur">
               <tr>
-                <th scope="col" class="px-4 py-3 text-xs font-semibold text-muted-foreground">序号</th>
-                <th scope="col" class="px-4 py-3 text-xs font-semibold text-muted-foreground">模板ID</th>
-                <th scope="col" class="px-4 py-3 text-xs font-semibold text-muted-foreground">模板名称</th>
-                <th scope="col" class="px-4 py-3 text-xs font-semibold text-muted-foreground">场景类型</th>
-                <th scope="col" class="px-4 py-3 text-xs font-semibold text-muted-foreground">触达方式</th>
-                <th scope="col" class="px-4 py-3 text-xs font-semibold text-muted-foreground">模板变量</th>
-                <th scope="col" class="px-4 py-3 text-xs font-semibold text-muted-foreground">模板状态</th>
-                <th scope="col" class="px-4 py-3 text-xs font-semibold text-muted-foreground">更新时间</th>
-                <th scope="col" class="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">操作</th>
+                <th scope="col" class="whitespace-nowrap">序号</th>
+                <th scope="col" class="whitespace-nowrap">模板ID</th>
+                <th scope="col" class="whitespace-nowrap">模板名称</th>
+                <th scope="col" class="whitespace-nowrap">场景类型</th>
+                <th scope="col" class="whitespace-nowrap">触达方式</th>
+                <th scope="col" class="whitespace-nowrap">模板变量</th>
+                <th scope="col" class="whitespace-nowrap">模板状态</th>
+                <th scope="col" class="whitespace-nowrap">更新时间</th>
+                <th scope="col" data-mb-list-actions class="whitespace-nowrap">操作</th>
               </tr>
             </thead>
             <tbody data-template-tbody>

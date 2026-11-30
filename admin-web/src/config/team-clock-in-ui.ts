@@ -546,7 +546,7 @@ function renderCompactStoreFilter(): string {
       <label for="clock-store-filter" class="shrink-0 text-sm text-muted-foreground">${escapeHtml(t("header.scopeStore"))}</label>
       <select
         id="clock-store-filter"
-        data-clock-store-filter
+        data-mb-list-filter data-clock-store-filter
         class="${FORM_INPUT} w-auto min-w-[10rem] max-w-[16rem]"
         aria-label="${escapeHtml(t("header.scopeStoreAria"))}"
       >
@@ -1080,7 +1080,7 @@ function renderStatusFilterSelect(): string {
     .join("");
   return `
     <select
-      data-clock-status-filter
+      data-mb-list-filter data-clock-status-filter
       class="h-9 w-auto min-w-[8rem] shrink-0 rounded-md border border-input bg-background px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       aria-label="按打卡状态筛选"
     >${options}</select>`;
@@ -1311,16 +1311,16 @@ function renderLiveClockPanel(): string {
       : `<tr><td colspan="8" class="px-4 py-10 text-center text-sm text-muted-foreground">暂无符合筛选条件的员工</td></tr>`;
 
   return `
-    <div class="flex min-h-0 flex-1 flex-col gap-4" data-clock-live-panel>
-      <div class="flex shrink-0 flex-wrap items-center gap-3">
+    <div class="flex min-h-0 flex-1 flex-col gap-4" data-mb-list="page" data-clock-live-panel>
+      <div data-mb-list-filters class="flex shrink-0 flex-wrap items-center gap-3">
         ${renderCompactStoreFilter()}
-        <div class="flex min-w-0 flex-nowrap items-center gap-3">
+        <div data-mb-list-filters class="flex min-w-0 flex-wrap items-center gap-3">
           <div class="flex shrink-0 items-center gap-2 rounded-md border border-input bg-background px-2 py-1">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0 text-muted-foreground" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
-            <input type="date" data-clock-date value="${escapeHtml(pageState.date)}" class="h-8 border-0 bg-transparent text-sm focus-visible:outline-none" />
+            <input type="date" data-mb-list-filter data-clock-date value="${escapeHtml(pageState.date)}" class="h-8 border-0 bg-transparent text-sm focus-visible:outline-none" />
           </div>
-          <select data-clock-role-filter class="${FILTER_SELECT_CLASS}" aria-label="按角色筛选">${renderRoleFilterOptions(employees, pageState.roleFilter)}</select>
-          <select data-clock-employee-filter class="${FILTER_SELECT_CLASS}" aria-label="按员工筛选">${renderEmployeeFilterOptions(roleFiltered, pageState.employeeFilter, "全部员工")}</select>
+          <select data-mb-list-filter data-clock-role-filter class="${FILTER_SELECT_CLASS}" aria-label="按角色筛选">${renderRoleFilterOptions(employees, pageState.roleFilter)}</select>
+          <select data-mb-list-filter data-clock-employee-filter class="${FILTER_SELECT_CLASS}" aria-label="按员工筛选">${renderEmployeeFilterOptions(roleFiltered, pageState.employeeFilter, "全部员工")}</select>
           ${renderStatusFilterSelect()}
         </div>
       </div>
@@ -1331,8 +1331,8 @@ function renderLiveClockPanel(): string {
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
           <p class="text-sm font-medium text-foreground">员工打卡</p>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full min-w-[56rem] text-left text-sm">
+        <div data-mb-list-scroll class="overflow-x-auto">
+          <table data-mb-list-table class="w-full text-left text-sm">
             <thead class="border-b border-border bg-muted/30 text-xs text-muted-foreground">
               <tr>
                 <th class="px-3 py-2.5 font-medium">员工</th>
@@ -1416,21 +1416,21 @@ function renderAttendanceRecordsPanel(): string {
       : `<tr><td colspan="10" class="px-4 py-10 text-center text-sm text-muted-foreground">所选日期范围内暂无考勤记录</td></tr>`;
 
   return `
-    <div class="flex min-h-0 flex-1 flex-col gap-4" data-clock-records-panel>
-      <div class="flex shrink-0 flex-wrap items-center gap-3">
+    <div class="flex min-h-0 flex-1 flex-col gap-4" data-mb-list="page" data-clock-records-panel>
+      <div data-mb-list-filters class="flex shrink-0 flex-wrap items-center gap-3">
         ${renderCompactStoreFilter()}
-        <div class="flex min-w-0 flex-nowrap items-center gap-3">
+        <div data-mb-list-filters class="flex min-w-0 flex-wrap items-center gap-3">
           <div class="flex shrink-0 items-center gap-2 rounded-md border border-input bg-background px-2 py-1">
-            <input type="date" data-attendance-date-from value="${escapeHtml(attendancePageState.dateFrom)}" class="h-8 border-0 bg-transparent text-sm focus-visible:outline-none" />
+            <input type="date" data-mb-list-filter data-attendance-date-from value="${escapeHtml(attendancePageState.dateFrom)}" class="h-8 border-0 bg-transparent text-sm focus-visible:outline-none" />
             <span class="text-muted-foreground">→</span>
-            <input type="date" data-attendance-date-to value="${escapeHtml(attendancePageState.dateTo)}" class="h-8 border-0 bg-transparent text-sm focus-visible:outline-none" />
+            <input type="date" data-mb-list-filter data-attendance-date-to value="${escapeHtml(attendancePageState.dateTo)}" class="h-8 border-0 bg-transparent text-sm focus-visible:outline-none" />
           </div>
-          <select data-attendance-role-filter class="${FILTER_SELECT_CLASS}" aria-label="按角色筛选">${renderRoleFilterOptions(employees, attendancePageState.roleFilter)}</select>
-          <select data-attendance-employee-filter class="${FILTER_SELECT_CLASS}" aria-label="按员工筛选">${renderEmployeeFilterOptions(roleFiltered, attendancePageState.employeeFilter, "全部员工")}</select>
+          <select data-mb-list-filter data-attendance-role-filter class="${FILTER_SELECT_CLASS}" aria-label="按角色筛选">${renderRoleFilterOptions(employees, attendancePageState.roleFilter)}</select>
+          <select data-mb-list-filter data-attendance-employee-filter class="${FILTER_SELECT_CLASS}" aria-label="按员工筛选">${renderEmployeeFilterOptions(roleFiltered, attendancePageState.employeeFilter, "全部员工")}</select>
         </div>
       </div>
-      <div class="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
-        <table class="w-full min-w-[56rem] text-left text-sm">
+      <div data-mb-list-scroll>
+        <table data-mb-list-table class="w-full text-left text-sm">
           <thead class="border-b border-border bg-muted/30 text-xs text-muted-foreground">
             <tr>
               <th class="px-3 py-2.5 font-medium">日期</th>

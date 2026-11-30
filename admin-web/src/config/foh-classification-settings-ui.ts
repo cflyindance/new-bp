@@ -582,15 +582,15 @@ function renderCategoryTable(
       return `
       <tr class="border-t border-border" data-cls-row data-cls-id="${escapeHtml(cat.id)}">
         <td class="px-3 py-3"><div class="flex items-center gap-3">${renderCategoryImageCell(cat)}<span class="font-medium text-foreground">${escapeHtml(cat.name)}</span></div></td>
-        <td class="py-3 pr-3 text-sm text-muted-foreground">${escapeHtml(formatDisplayChannelsSummary(cat.displayChannels))}</td>
-        <td class="py-3 pr-3 text-sm text-muted-foreground">${escapeHtml(formatCategoryHoursSummary(cat))}</td>
+        <td class="py-3 pr-3 text-sm text-muted-foreground" data-mb-list-muted>${escapeHtml(formatDisplayChannelsSummary(cat.displayChannels))}</td>
+        <td class="py-3 pr-3 text-sm text-muted-foreground" data-mb-list-muted>${escapeHtml(formatCategoryHoursSummary(cat))}</td>
         <td class="py-3 pr-3 text-sm">
           <button type="button" class="${BTN_LINK} min-h-9 px-2 text-left" data-cls-menu-detail="orderable" data-cls-id="${escapeHtml(cat.id)}">${formatMenuDetailButtonLabel(orderableCount, "道菜")}</button>
         </td>
         <td class="py-3 pr-3 text-sm">
           <button type="button" class="${BTN_LINK} min-h-9 px-2 text-left" data-cls-menu-detail="viewOnly" data-cls-id="${escapeHtml(cat.id)}">${cfg.viewOnlyMode === "category" ? "按分类" : "按菜"} · ${formatMenuDetailButtonLabel(viewOnlyCount, cfg.viewOnlyMode === "category" ? "个分类" : "道菜")}</button>
         </td>
-        <td class="py-3 text-right text-sm whitespace-nowrap">
+        <td class="py-3 text-right text-sm whitespace-nowrap" data-mb-list-actions>
           <button type="button" class="${BTN_LINK} mr-3" data-cls-edit data-cls-id="${escapeHtml(cat.id)}">编辑</button>
           <details class="relative inline-block text-left" data-cls-more><summary class="inline-flex min-h-9 cursor-pointer list-none items-center rounded-md border border-border px-3 hover:bg-muted" aria-label="${escapeHtml(cat.name)}的更多操作">更多</summary><div class="mt-1 min-w-28 rounded-md border border-border bg-card p-1 shadow-md"><button type="button" class="min-h-9 w-full rounded px-3 text-left text-sm text-destructive hover:bg-muted" data-cls-delete data-cls-id="${escapeHtml(cat.id)}">删除分类</button></div></details>
         </td>
@@ -598,8 +598,8 @@ function renderCategoryTable(
     })
     .join("");
   return `
-    <div class="overflow-x-auto rounded-md border border-border">
-      <table class="w-full min-w-[40rem] border-collapse text-left text-sm">
+    <div class="overflow-x-auto" data-mb-list-scroll>
+      <table class="w-full text-left text-sm" data-mb-list-table>
         <thead class="bg-muted/40 text-xs text-muted-foreground">
           <tr>
             <th class="px-3 py-2 font-medium">分类</th>
@@ -607,7 +607,7 @@ function renderCategoryTable(
             <th class="px-3 py-2 font-medium">供应时段</th>
             <th class="px-3 py-2 font-medium">可下单菜单</th>
             <th class="px-3 py-2 font-medium">仅可查看菜单</th>
-            <th class="px-3 py-2 text-right font-medium">操作</th>
+            <th class="px-3 py-2 text-right font-medium" data-mb-list-actions>操作</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -1049,10 +1049,10 @@ export function renderFohClassificationSettingsPage(path: string): string {
       : `
       <div class="min-h-0 flex-1 overflow-auto" data-foh-classification-management>
         <div class="space-y-4">
-          <div class="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
-            <label class="flex items-center gap-2 whitespace-nowrap text-sm">分类名称<input type="search" class="${INPUT_CLASS}" placeholder="搜索分类名称" data-cls-search /></label>
-            <label class="flex items-center gap-2 whitespace-nowrap text-sm">展示渠道<select class="${INPUT_CLASS}" data-cls-channel-filter><option value="">全部渠道</option>${BRAND_MENU_LINE_OPTIONS.map(line => `<option value="${line.id}">${line.label}</option>`).join("")}</select></label>
-            <span class="text-xs text-muted-foreground" data-cls-count>显示 ${state.categories.length} / ${state.categories.length} 个分类</span>
+          <div class="flex flex-wrap items-center gap-3" data-mb-list-filters>
+            <label class="flex items-center gap-2 whitespace-nowrap text-sm">分类名称<input type="search" class="${INPUT_CLASS}" placeholder="搜索分类名称" data-cls-search data-mb-list-search /></label>
+            <label class="flex items-center gap-2 whitespace-nowrap text-sm">展示渠道<select class="${INPUT_CLASS}" data-cls-channel-filter data-mb-list-filter><option value="">全部渠道</option>${BRAND_MENU_LINE_OPTIONS.map(line => `<option value="${line.id}">${line.label}</option>`).join("")}</select></label>
+            <span class="text-xs text-muted-foreground" data-cls-count data-mb-list-muted>显示 ${state.categories.length} / ${state.categories.length} 个分类</span>
           </div>
           <div data-cls-table-wrap>${renderCategoryTable(state.categories, state.menuByCategory)}</div>
           <p class="hidden py-6 text-center text-sm text-muted-foreground" role="status" data-cls-filter-empty>没有符合条件的分类，请调整名称或渠道筛选。</p>
@@ -1064,10 +1064,10 @@ export function renderFohClassificationSettingsPage(path: string): string {
       </div>`;
 
   return `
-    <div class="flex min-h-0 flex-1 flex-col gap-4" data-foh-classification-settings-root>
-      <header class="flex shrink-0 flex-wrap items-start justify-between gap-3">
+    <div class="flex min-h-0 flex-1 flex-col gap-4" data-foh-classification-settings-root ${tabId === "category" ? 'data-mb-list="page"' : ""}>
+      <header class="flex shrink-0 flex-wrap items-start justify-between gap-3" data-mb-list-toolbar>
         <div><h2 class="text-lg font-semibold text-foreground">${tabId === "settings" ? "分类设置" : "分类与菜单"}</h2><p class="mt-1 text-sm text-muted-foreground">${tabId === "settings" ? "配置分类浏览模式的适用终端。" : "配置食客端展示的菜单分类，以及各分类可下单和仅供浏览的菜单内容。"}</p></div>
-        ${tabId === "category" ? `<button type="button" class="${BTN_PRIMARY}" data-cls-create-header>新增分类</button>` : ""}
+        ${tabId === "category" ? `<button type="button" class="${BTN_PRIMARY}" data-cls-create-header data-mb-list-primary>新增分类</button>` : ""}
       </header>
       <div
         class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
