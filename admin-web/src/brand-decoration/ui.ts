@@ -1,3 +1,4 @@
+import { INDUSTRY_DESIGNS, SUITE_INDUSTRIES, type SuiteIndustry } from './industry-suites';
 import { renderPageStoreFilter } from "../ui/page-store-filter";
 import { analyzeReferenceImage, isReferenceImage, referenceTheme, templateMatches, type HomeLayout, type HomeTemplate } from './reference-template';
 import { MAX_PAGE_IMAGE_BYTES, MAX_PAGE_TEXT, PAGE_CONTENT_GROUPS, pageContentGroup, pageElements } from './page-content';
@@ -12,7 +13,7 @@ import { getAuthenticatedEmail } from '../auth/login';
 import { decorationScope } from './scope';
 import { readData, writeData } from './store';
 import { createDecorationDemo } from './demo-data';
-import { LAYOUT_PRESETS, layoutName, presetTheme, type LayoutPreset, SHARED_HEADER_STYLES, sharedHeaderLayout, type SharedHeaderStyle, copy, newScheme, pages, changes, publish, validateScheme, type Channel, type Scheme, type Style, type DecorationData, type CatalogPageSuite, applyPageSuite, pageSuites, suitePageStyle, hasSuitePurchase, purchasePageSuite, requirePageSuitePurchase, paidSuiteForPreset, requireSchemeSuitePurchase } from './domain';
+import { BASE_LAYOUT_PRESETS, LAYOUT_PRESETS, layoutName, presetTheme, type LayoutPreset, SHARED_HEADER_STYLES, sharedHeaderLayout, type SharedHeaderStyle, copy, newScheme, pages, changes, publish, validateScheme, type Channel, type Scheme, type Style, type DecorationData, type CatalogPageSuite, applyPageSuite, pageSuites, suitePageStyle, hasSuitePurchase, purchasePageSuite, requirePageSuitePurchase, paidSuiteForPreset, requireSchemeSuitePurchase } from './domain';
 const ROOT = '/brand-decoration';
 const PAGE_STAGES = [
     { id: 'start', label: '点餐前', pages: ['screensaver', 'home', 'orderType', 'waitList', 'phoneInput', 'enterName', 'partySizeSelection', 'login'] },
@@ -857,7 +858,8 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     }
 
     function openSuitePicker(s: Scheme, pagePresetPurchase?: CatalogPageSuite) {
-        const catalog = pageSuites(s.channel).filter(suite => !legacy || !suite.priceUsdCents);
+        const availableSuites = (industry?: SuiteIndustry) =>
+            pageSuites(s.channel, industry).filter(suite => !legacy || !suite.priceUsdCents);
         const price = (cents: number) => 'US$' + (cents / 100).toFixed(2);
         const locked = (suite?: CatalogPageSuite) => !!suite?.priceUsdCents && !hasSuitePurchase(data, s.channel, suite.id);
         const canPurchase = () => {
@@ -871,7 +873,28 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         const customCount = !pagePresetPurchase && s.pageSuite ? previewPages.filter(([id]) => !s.styles[id].fromSuite).length : 0;
         const initialOverrides = !pagePresetPurchase && !s.pageSuite && previewPages.filter(([id]) => s.styles[id].mode === 'custom').length;
         const selectedId = pagePresetPurchase?.id ?? s.pageSuite?.id ?? '';
-        const cards: Array<CatalogPageSuite | undefined> = pagePresetPurchase ? [pagePresetPurchase] : [undefined, ...catalog];
+        let cards: Array<CatalogPageSuite | undefined> = pagePresetPurchase ? [pagePresetPurchase]
+            : s.pageSuite?.industry ? availableSuites(s.pageSuite.industry) : [undefined, ...availableSuites()];
+        const renderSuiteCards = (selected: string) => cards.map(suite => {
+            const preset = suite?.preset ? LAYOUT_PRESETS[suite.preset] : undefined;
+            const name = suite?.industry ? preset?.name : suite?.name;
+            return `<label class="bd-suite-option">
+                <input type="radio" name="bd-suite" value="${esc(suite?.id ?? '')}" ${(suite?.id ?? '') === selected ? 'checked' : ''}>
+                <strong>${esc(name ?? '系统布局')}</strong><span class="bd-suite-badge" data-bd-suite-badge>${badge(suite)}</span>
+                ${preset ? `<small>${esc(preset.note)}</small>` : ''}
+            </label>`;
+        }).join('');
+        const industryFilter = pagePresetPurchase ? '' : `<label class="bd-suite-industry">业态
+            <select data-bd-suite-industry>
+                <option value="">通用</option>
+                ${([
+                    ['service-mode', '经营模式'], ['category', '餐饮品类'],
+                ] as const).map(([kind, label]) => `<optgroup label="${label}">
+                    ${SUITE_INDUSTRIES.filter(item => item.category === kind).map(item =>
+                        `<option value="${item.id}" ${item.id === s.pageSuite?.industry ? 'selected' : ''}>${esc(item.label)}</option>`).join('')}
+                </optgroup>`).join('')}
+            </select>
+        </label>`;
         openModal(`<div class="bd-modal" role="dialog" aria-modal="true" aria-labelledby="bd-suite-title">
             <div class="bd-modal-backdrop" data-bd-modal-close aria-hidden="true"></div>
             <section class="bd-modal-panel bd-suite-picker">
@@ -879,11 +902,8 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
                     <h2 id="bd-suite-title">选择页面套件</h2><button type="button" class="bd-primary" data-bd-modal-confirm disabled>应用套件</button></header>
                 <div class="bd-suite-picker-body">
                     <fieldset aria-label="页面套件">
-                        ${cards.map(suite => `<label class="bd-suite-option">
-                            <input type="radio" name="bd-suite" value="${esc(suite?.id ?? '')}" ${(suite?.id ?? '') === selectedId ? 'checked' : ''}>
-                            <strong>${esc(suite?.name ?? '系统布局')}</strong><span class="bd-suite-badge" data-bd-suite-badge>${badge(suite)}</span>
-                            ${suite?.preset ? `<small>${esc(LAYOUT_PRESETS[suite.preset].note)}</small>` : ''}
-                        </label>`).join('')}
+                        ${industryFilter}
+                        <div class="bd-suite-options" data-bd-suite-options>${renderSuiteCards(selectedId)}</div>
                         ${initialOverrides ? `<small class="bd-suite-impact">首次应用会替换已自定义的 ${initialOverrides} 页布局。</small>` : ''}
                         ${customCount ? `<label class="bd-suite-reset"><input type="checkbox" data-bd-suite-reset>将已调整的 ${customCount} 页恢复为所选套件布局</label>` : ''}
                     </fieldset>
@@ -951,7 +971,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         const pickerBody = dialog.querySelector<HTMLElement>('.bd-suite-picker-body')!;
         const title = dialog.querySelector<HTMLElement>('#bd-suite-title')!;
         const error = dialog.querySelector<HTMLElement>('[data-bd-suite-error]')!;
-        const suiteBadges = Array.from(dialog.querySelectorAll<HTMLElement>('[data-bd-suite-badge]'));
+        const suiteOptions = dialog.querySelector<HTMLElement>('[data-bd-suite-options]')!;
         let checkingOut = false;
         const showError = () => { error.textContent = message; error.hidden = false; };
         const applyButton = dialog.querySelector<HTMLButtonElement>('[data-bd-modal-confirm]')!;
@@ -969,7 +989,9 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             applyButton.textContent = checkingOut ? '确认模拟支付' : needsPurchase ? '购买套件' : pagePresetPurchase ? '应用到当前页' : '应用套件';
             applyButton.disabled = needsPurchase ? !canPurchase() : !changed;
             applyButton.title = needsPurchase && applyButton.disabled ? '请联系有付款权限的账号购买' : '';
-            suiteBadges.forEach((target, index) => { target.textContent = badge(cards[index]); });
+            suiteOptions.querySelectorAll<HTMLElement>('[data-bd-suite-badge]').forEach((target, index) => {
+                target.textContent = badge(cards[index]);
+            });
             error.hidden = true;
             if (checkingOut) return;
             const sample = copy(s);
@@ -1009,7 +1031,17 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             refresh();
             applyButton.focus();
         });
-        dialog.addEventListener('change', refresh);
+        dialog.addEventListener('change', event => {
+            const source = event.target;
+            if (source instanceof HTMLSelectElement && source.matches('[data-bd-suite-industry]')) {
+                const group = SUITE_INDUSTRIES.find(item => item.id === source.value);
+                cards = group ? availableSuites(group.id) : [undefined, ...availableSuites()];
+                const choice = cards.some(item => (item?.id ?? '') === selectedId) ? selectedId : cards[0]?.id ?? '';
+                suiteOptions.innerHTML = renderSuiteCards(choice);
+                suiteOptions.scrollTop = 0;
+            }
+            refresh();
+        });
         frame.addEventListener('load', refresh);
         frame.src = PREVIEW_URL;
     }
@@ -1091,7 +1123,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         // Compare a generated layout without changing the saved plan or its page content.
         const previewStyle = comparison?.layout ? { ...style, mode: 'custom' as const } : style;
         const previewScheme = referenceLayout
-            ? { ...s, styles: { ...s.styles, [pageId]: { ...previewStyle, preset: undefined,
+            ? { ...s, styles: { ...s.styles, [pageId]: { ...previewStyle, preset: undefined, industry: undefined,
                 theme: s.channel === 'kiosk' && pageId === 'home' ? style.theme : referenceTheme(referenceLayout) } } }
             : s;
         const request = comparison ? undefined : ++defaultCopyRequest;
@@ -1121,6 +1153,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             }),
             referenceLayout,
             page: pageId, orientation: comparison?.orientation ?? orientation,
+            industryDesign: previewScheme.styles[pageId].industry ? INDUSTRY_DESIGNS[previewScheme.styles[pageId].industry!] : undefined,
             wheelPageNavigation: comparison?.wheelPageNavigation ?? (!comparison && !!editorId && !showSchedule),
             postPaymentScene: pageId === 'afterCreditCardPay' ? postPaymentScene : undefined,
         }, location.origin);
@@ -1293,7 +1326,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         </button>`;
     }
     function layoutPresetCards(channel: Channel, style: Style) {
-        return (Object.keys(LAYOUT_PRESETS) as LayoutPreset[]).map(id => {
+        return (Object.keys(BASE_LAYOUT_PRESETS) as LayoutPreset[]).map(id => {
             const { name, note } = LAYOUT_PRESETS[id];
             const paid = paidSuiteForPreset(channel, id);
             const locked = paid && !hasSuitePurchase(data, channel, paid.id);
@@ -1338,6 +1371,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             style.mode = 'custom';
             delete style.fromSuite;
             delete style.preset;
+            delete style.industry;
             style.referenceTemplate = copy(template);
             if (current.rules?.kind === 'activity' && !current.rules.pageIds.includes(pageId))
                 current.rules.pageIds.push(pageId);
@@ -1843,7 +1877,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         }
         if (action === 'theme') {
             const preset = el.dataset.value as LayoutPreset;
-            if (!Object.hasOwn(LAYOUT_PRESETS, preset)) return;
+            if (!Object.hasOwn(BASE_LAYOUT_PRESETS, preset)) return;
             const paid = paidSuiteForPreset(s.channel, preset);
             if (paid && !hasSuitePurchase(data, s.channel, paid.id)) {
                 openSuitePicker(s, paid);

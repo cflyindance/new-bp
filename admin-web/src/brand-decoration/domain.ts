@@ -1,3 +1,4 @@
+import { INDUSTRY_DESIGNS, SUITE_INDUSTRIES, type SuiteIndustry } from './industry-suites';
 import { templateMatches, templateTarget, validHomeLayout, validHomeTemplate, type HomeLayout, type HomeTemplate } from './reference-template';
 import { validatePageContent, type PageContent } from './page-content';
 import { DEFAULT_PALETTE_ID, PALETTES, describePalette, type PaletteId } from './palette';
@@ -19,13 +20,28 @@ export const PAGE_TEMPLATES: Record<Theme, { name: string; note: string }> = {
     noir: { name: '紧凑列表', note: '收紧间距，突出信息与操作顺序' },
     terra: { name: '大图卡片', note: '突出图片和卡片层次' },
 };
-export const LAYOUT_PRESETS = {
+export const BASE_LAYOUT_PRESETS = {
     soft: { name: '清爽圆角', note: 'iOS 灵感 · 圆角分组与集中操作', theme: 'jade', menuTheme: 'terra' },
     editorial: { name: '编辑画报', note: '非对称构图与留白分栏', theme: 'jade', menuTheme: 'noir' },
     gallery: { name: '沉浸大图', note: '主视觉先行，内容按卡片展开', theme: 'terra', menuTheme: 'jade' },
     express: { name: '快捷网格', note: '紧凑网格与高辨识度操作', theme: 'noir', menuTheme: 'terra' },
     atelier: { name: '精品雅序', note: '衬线标题、细边框与有序分区', theme: 'noir', menuTheme: 'jade' },
 } as const satisfies Record<string, { name: string; note: string; theme: Theme; menuTheme: Theme }>;
+const INDUSTRY_LAYOUT_PRESETS = {
+    marquee: { name: '招牌全景', note: '通栏大图 · 招牌优先', theme: 'terra', menuTheme: 'terra' },
+    counter: { name: '双栏柜台', note: '图文分区 · 侧边分类', theme: 'jade', menuTheme: 'jade' },
+    cards: { name: '精选橱窗', note: '独立卡片 · 首件大图', theme: 'terra', menuTheme: 'jade' },
+    board: { name: '菜单灯箱', note: '高密度网格 · 分类置顶', theme: 'noir', menuTheme: 'terra' },
+    journal: { name: '风味刊物', note: '错位排版 · 编辑式长列表', theme: 'jade', menuTheme: 'noir' },
+    expressline: { name: '一键快点', note: '操作提前 · 紧凑单列', theme: 'noir', menuTheme: 'noir' },
+    plate: { name: '居中展台', note: '居中焦点 · 圆角分组', theme: 'jade', menuTheme: 'terra' },
+    sectioned: { name: '分区上桌', note: '大类分区 · 摘要前置', theme: 'terra', menuTheme: 'noir' },
+    ledger: { name: '手册索引', note: '右侧目录 · 细线清单', theme: 'noir', menuTheme: 'jade' },
+    framed: { name: '私享画框', note: '细框主图 · 独立结账面板', theme: 'jade', menuTheme: 'jade' },
+} as const satisfies Record<string, { name: string; note: string; theme: Theme; menuTheme: Theme }>;
+
+export const LAYOUT_PRESETS = { ...BASE_LAYOUT_PRESETS, ...INDUSTRY_LAYOUT_PRESETS };
+
 export type LayoutPreset = keyof typeof LAYOUT_PRESETS;
 
 export function presetTheme(preset: LayoutPreset, page: string): Theme {
@@ -33,8 +49,10 @@ export function presetTheme(preset: LayoutPreset, page: string): Theme {
     return page === 'menu' ? layout.menuTheme : layout.theme;
 }
 
-export function layoutName(style: Pick<Style, 'preset' | 'theme'>): string {
-    return style.preset ? LAYOUT_PRESETS[style.preset].name : PAGE_TEMPLATES[style.theme].name;
+export function layoutName(style: Pick<Style, 'preset' | 'theme' | 'industry'>): string {
+    const name = style.preset ? LAYOUT_PRESETS[style.preset].name : PAGE_TEMPLATES[style.theme].name;
+    const industry = SUITE_INDUSTRIES.find(item => item.id === style.industry);
+    return industry ? industry.label + ' · ' + name : name;
 }
 
 export const KIOSK_PAGES = [
@@ -49,6 +67,7 @@ export interface Style {
     mode: 'default' | 'custom';
     theme: Theme;
     preset?: LayoutPreset;
+    industry?: SuiteIndustry;
     fromSuite?: true;
     referenceTemplate?: HomeTemplate;
     referenceLayout?: HomeLayout;
@@ -58,6 +77,7 @@ export interface PageSuite {
     name: string;
     version: number;
     preset?: LayoutPreset;
+    industry?: SuiteIndustry;
     layouts: Record<string, Theme>;
 }
 
@@ -72,12 +92,20 @@ export interface SuitePurchase {
     priceUsdCents: number;
 }
 
-export function pageSuites(channel: Channel): CatalogPageSuite[] {
+export function pageSuites(channel: Channel, industry?: SuiteIndustry): CatalogPageSuite[] {
     const make = (id: string, preset: LayoutPreset): PageSuite => ({
         id, name: LAYOUT_PRESETS[preset].name, version: 2, preset,
         layouts: Object.fromEntries(pages(channel).map(([page]) =>
             [page, presetTheme(preset, page)])),
     });
+    if (industry) {
+        const label = SUITE_INDUSTRIES.find(item => item.id === industry)!.label;
+        return (Object.keys(INDUSTRY_LAYOUT_PRESETS) as LayoutPreset[]).map(preset => ({
+            ...make(industry + '-' + preset, preset),
+            industry,
+            name: label + ' · ' + LAYOUT_PRESETS[preset].name,
+        }));
+    }
     return [
         make('soft-ios', 'soft'),
         make('brand-display', 'editorial'),
@@ -118,13 +146,13 @@ export function requireSchemeSuitePurchase(data: DecorationData, scheme: Scheme)
 
 export function suitePageStyle(s: Scheme, page: string): Style {
     return s.pageSuite
-        ? { mode: 'custom', theme: s.pageSuite.layouts[page], preset: s.pageSuite.preset, fromSuite: true }
+        ? { mode: 'custom', theme: s.pageSuite.layouts[page], preset: s.pageSuite.preset, ...(s.pageSuite.industry ? { industry: s.pageSuite.industry } : {}), fromSuite: true }
         : { mode: 'default', theme: 'jade' };
 }
 
 export function applyPageSuite(s: Scheme, suite: PageSuite | undefined, resetOverrides: boolean) {
     const previous = s.pageSuite;
-    if (suite) s.pageSuite = copy({ id: suite.id, name: suite.name, version: suite.version, preset: suite.preset, layouts: suite.layouts });
+    if (suite) s.pageSuite = copy({ id: suite.id, name: suite.name, version: suite.version, preset: suite.preset, industry: suite.industry, layouts: suite.layouts });
     else delete s.pageSuite;
 
     for (const [page] of pages(s.channel)) {
@@ -179,6 +207,11 @@ export const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 export function newScheme(channel: Channel, name: string, brandName: string): Scheme {
     return { id: crypto.randomUUID(), name, channel, brandName: brandName.slice(0, 20), primary: PALETTES[DEFAULT_PALETTE_ID].primary, paletteId: DEFAULT_PALETTE_ID, updatedAt: new Date().toISOString(), styles: Object.fromEntries(pages(channel).map(([id]) => [id, { mode: 'default', theme: 'jade' }])) };
 }
+function validPresetIndustry(preset?: LayoutPreset, industry?: SuiteIndustry) {
+    if (industry !== undefined) return Object.hasOwn(INDUSTRY_DESIGNS, industry) && !!preset && Object.hasOwn(INDUSTRY_LAYOUT_PRESETS, preset);
+    return preset === undefined || Object.hasOwn(BASE_LAYOUT_PRESETS, preset);
+}
+
 export function validateScheme(s: Scheme): void {
     if (!s || !['kiosk', 'emenu'].includes(s.channel) || typeof s.id !== 'string' || !s.id || typeof s.name !== 'string' || !s.name.trim() || s.name.length > 40 || typeof s.brandName !== 'string' || !s.brandName.trim() || s.brandName.length > 20 || !/^#[\da-f]{6}$/i.test(s.primary))
         throw Error('方案名称需为 1–40 字，品牌名称需为 1–20 字，主色需为有效颜色');
@@ -200,17 +233,17 @@ export function validateScheme(s: Scheme): void {
         throw Error('页面配置不完整');
     const suite = s.pageSuite;
     if (suite !== undefined && (!suite || typeof suite.id !== 'string' || typeof suite.name !== 'string' ||
-        (suite.preset !== undefined && !Object.hasOwn(LAYOUT_PRESETS, suite.preset)) || !Number.isInteger(suite.version) || suite.version < 1 || !suite.layouts ||
+        !validPresetIndustry(suite.preset, suite.industry) || !Number.isInteger(suite.version) || suite.version < 1 || !suite.layouts ||
         Object.keys(suite.layouts).length !== pages(s.channel).length))
         throw Error('页面套件无效');
     for (const [id] of pages(s.channel)) {
         const style = s.styles[id];
         if (!style || !['default', 'custom'].includes(style.mode) || !Object.hasOwn(THEMES, style.theme))
             throw Error('页面样式无效');
-        if ((style.preset !== undefined && !Object.hasOwn(LAYOUT_PRESETS, style.preset)) ||
+        if (!validPresetIndustry(style.preset, style.industry) ||
             (suite && !Object.hasOwn(THEMES, suite.layouts[id])) ||
             (style.fromSuite !== undefined && (style.fromSuite !== true || !suite ||
-                style.mode !== 'custom' || style.theme !== suite.layouts[id] || style.preset !== suite.preset || style.referenceTemplate || style.referenceLayout)))
+                style.mode !== 'custom' || style.theme !== suite.layouts[id] || style.preset !== suite.preset || style.industry !== suite.industry || style.referenceTemplate || style.referenceLayout)))
             throw Error('页面套件布局无效');
         if (style.referenceTemplate !== undefined &&
             (!validHomeTemplate(style.referenceTemplate) || !templateMatches(style.referenceTemplate, s.channel, id)))

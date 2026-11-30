@@ -141,6 +141,65 @@ function styleNativeHeader(doc, palette) {
   `;
   doc.head.append(style);
 }
+function applyIndustryPreview(root, industry, design) {
+  if (!design || !Number.isInteger(design.tile) || design.tile < 0 || design.tile > 13) return;
+  root.dataset.industrySuite = industry;
+  root.style.setProperty('--industry-accent', design.accent);
+
+  const set = (selector, value) => {
+    const target = root.querySelector(selector);
+    if (target) target.textContent = value;
+  };
+  const list = (selector, strings, suffix = '') => {
+    root.querySelectorAll(selector).forEach((target, index) => {
+      if (strings[index]) target.textContent = strings[index] + suffix;
+    });
+  };
+
+  set('.pt-home-copy h1, .em[data-page=home] main h1', design.headline);
+  set('.pt-home-copy p, .em[data-page=home] main p', design.description);
+  set('.pt-menu-banner h2', design.categories[0]);
+  set('.pt-menu-banner p, .pt-detail-copy > p, .em [data-emenu-copy=detail-note]', design.description);
+  set('.pt-list-title h2', design.categories[0]);
+  set('.pt-photo-caption', design.items[0]);
+  set('.pt-detail-copy h1, .em[data-page=detail] main h1', design.items[0]);
+  list('.pt-product h3, .em .food > b', design.items);
+  list('.pt-order-row h3', design.items);
+  list('.em[data-page=review] main > .row > b:first-child:not(:last-child)',
+       [...design.items.slice(0, 2)], ' × 1');
+  root.querySelectorAll('.pt-category').forEach((button, index) => {
+    if (!design.categories[index]) return;
+    const number = button.firstElementChild;
+    button.replaceChildren(...(number ? [number] : []), design.categories[index]);
+  });
+  list('.em .menu-tabs > *', design.categories);
+  root.querySelectorAll('.pt-combo-groups > section').forEach((group, index) => {
+    const title = group.querySelector('.pt-combo-title h3');
+    const options = group.querySelectorAll('.pt-combo-option > span');
+    if (title) title.textContent = design.categories[index + 1];
+    if (options[0]) options[0].textContent = design.items[index];
+    if (options[1]) options[1].textContent = index === 0 ? design.items[3] : '无需加配';
+  });
+  root.querySelectorAll('.pt-product').forEach((card, index) => {
+    const description = card.querySelector('.pt-product-copy p');
+    if (description) description.textContent = index === 0 ? design.description : '';
+    const add = card.querySelector('.pt-add');
+    if (add && design.items[index]) add.setAttribute('aria-label', '加购' + design.items[index]);
+  });
+
+  const svg = '<svg viewBox="' + (design.tile % 4) + ' ' + Math.floor(design.tile / 4)
+    + ' 1 1" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'
+    + '<image href="assets/industry-food-atlas.png" width="4" height="4"/></svg>';
+  root.querySelectorAll('.pt-home-image .pt-photo, .pt-menu-banner .pt-photo, .pt-detail-hero .pt-photo,'
+    + ' .pt-product:first-child .pt-photo, .pt-order-row:first-child .pt-photo, .em .hero, .em .food:first-child .meal').forEach(target => {
+    target.classList.add('bd-industry-photo');
+    target.setAttribute('role', 'img');
+    target.setAttribute('aria-label', design.items[0]);
+    target.innerHTML = svg;
+  });
+  root.querySelectorAll('.pt-product:not(:first-child) .pt-photo, .pt-order-row:not(:first-child) .pt-photo,'
+    + ' .em .food:not(:first-child) .meal, .pt-combo-option .pt-photo').forEach(target => target.classList.add('bd-industry-empty'));
+}
 function applyCustomContent(root, elements) {
   for (const { kind, selector, attribute, value } of elements) {
     const target = root.querySelector(selector);
@@ -285,6 +344,7 @@ if(palette){const item=screen.firstElementChild;const tokens={paper:palette.back
 for(const [name,color] of Object.entries(tokens))item.style.setProperty('--pt-'+name,color);}}}
 if (style.mode === 'custom' && style.preset && screen.firstElementChild) {
   screen.firstElementChild.dataset.layoutPreset = style.preset;
+  if (style.industry) applyIndustryPreview(screen.firstElementChild, style.industry, event.data.industryDesign);
 }
 if(roleColors && style.mode==='custom' && screen.firstElementChild){
   screen.firstElementChild.classList.add('has-scheme-palette');

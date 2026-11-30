@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 const dir=await mkdtemp(join(process.env.BRAND_DECORATION_TEST_TEMP||tmpdir(),'brand-decoration-'));
 try{
-  await Promise.all(['domain','store','schedule','plans','palette','demo-data'].map(name=>build({entryPoints:[`src/brand-decoration/${name}.ts`],bundle:true,platform:'node',format:'esm',outfile:join(dir,name+'.mjs')})));
+  await Promise.all(['domain','store','schedule','plans','palette','demo-data','industry-suites'].map(name=>build({entryPoints:[`src/brand-decoration/${name}.ts`],bundle:true,platform:'node',format:'esm',outfile:join(dir,name+'.mjs')})));
   const D=await import(pathToFileURL(join(dir,'domain.mjs'))),S=await import(pathToFileURL(join(dir,'store.mjs')));
   const C=await import(pathToFileURL(join(dir,'palette.mjs')));
   for(const id of [...Object.keys(C.PALETTES),'custom']){
@@ -27,6 +27,33 @@ try{
       assert.notEqual(palette.successFill,palette.errorFill);
     }
   }
+  const { SUITE_INDUSTRIES, INDUSTRY_DESIGNS } = await import(pathToFileURL(join(dir, 'industry-suites.mjs')));
+  assert.equal(SUITE_INDUSTRIES.length, 14);
+  assert.equal(new Set(Object.values(INDUSTRY_DESIGNS).map(design => design.tile)).size, SUITE_INDUSTRIES.length);
+  for (const channel of ['kiosk', 'emenu']) {
+    const ids = new Set(D.pageSuites(channel).map(suite => suite.id));
+    for (const { id, label } of SUITE_INDUSTRIES) {
+      const suites = D.pageSuites(channel, id);
+      assert.equal(suites.length, 10);
+      assert.equal(new Set(suites.map(suite => suite.preset)).size, 10);
+      for (const suite of suites) {
+        assert.ok(suite.name.startsWith(label));
+        assert.equal(suite.priceUsdCents, undefined);
+        assert.ok(!ids.has(suite.id));
+        ids.add(suite.id);
+        const draft = D.newScheme(channel, '业态套件', '品牌');
+        D.applyPageSuite(draft, suite, false);
+        D.validateScheme(draft);
+        assert.equal(draft.pageSuite.industry, id);
+        assert.ok(D.pages(channel).every(([page]) => draft.styles[page].industry === id &&
+          draft.styles[page].preset === suite.preset && draft.styles[page].fromSuite));
+        draft.styles.home.industry = undefined;
+        assert.throws(() => D.validateScheme(draft), /页面套件布局无效/);
+      }
+    }
+    assert.equal(ids.size, 145);
+  }
+  console.log('PASS: 14 industries, 10 distinct suite presets per industry and full channel page coverage.');
   for (const channel of ['kiosk', 'emenu']) {
     const draft = D.newScheme(channel, '套件方案', '品牌');
     const before = D.copy(draft);
