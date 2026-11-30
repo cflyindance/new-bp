@@ -1115,14 +1115,25 @@ async function start() {
 	};
 	function PreviewPage() {
 		const ref = import_react.useRef(null);
+		const [adPayload, setAdPayload] = import_react.useState(null);
 		import_react.useEffect(() => {
-			if (page === "screensaver") ref.current?.reload({ skipBootstrapLoading: true });
+			if (page !== 'home' || new URLSearchParams(location.search).get('adPreview') !== '1') return;
+			let currentURL = '';
+			window.KioskNativeAdPreview = {
+				render(payload) { const item = payload.items[payload.index]; currentURL = item?.url || '';window.__KIOSK_AD_MEDIA_ERROR__ = false;const image = new Image();image.onerror = () => {if(currentURL === item?.url) window.__KIOSK_AD_MEDIA_ERROR__ = true;};image.src = currentURL;setAdPayload(payload); },
+				pause() {}, status() {return window.__KIOSK_AD_MEDIA_ERROR__ ? 'media-error' : 'ready';}
+			};
+			return () => {delete window.KioskNativeAdPreview;};
+		}, []);
+		const liveProps = adPayload ? {...props, bgImg: adPayload.items[adPayload.index]?.url || ''} : props;
+		import_react.useEffect(() => {
+			if (page === "screensaver" && new URLSearchParams(location.search).get('adPreview') !== '1') ref.current?.reload({ skipBootstrapLoading: true });
 		}, []);
 		return ["login", "combo"].includes(page) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dialog, {
 			visible: true,
 			html: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Page, { ...props })
 		}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Page, {
-			...props,
+			...liveProps,
 			ref: page === "screensaver" ? ref : void 0
 		});
 	}

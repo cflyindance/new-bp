@@ -22,8 +22,10 @@
   const set=(object,key,getter)=>{try{Object.defineProperty(object,key,{configurable:true,get:getter});}catch(e){errors.push(key+': '+e.message);}};
   let ua=originalUA.replace(/\([^)]*\)/,'(Linux; Android; KioskPreview)');if(!ua.includes('Android'))ua+=' Android';if(!ua.includes('MenusifuAndroidShell'))ua+=' MenusifuAndroidShell';
   set(win.navigator,'userAgent',()=>ua);set(win,'devicePixelRatio',()=>dpr);
-  set(win.screen,'width',()=>Math.round(win.innerWidth/dpr));set(win.screen,'height',()=>Math.round(win.innerHeight/dpr));set(win.screen,'availWidth',()=>Math.round(win.innerWidth/dpr));set(win.screen,'availHeight',()=>Math.round(win.innerHeight/dpr));
-  if(win.screen.orientation){set(win.screen.orientation,'type',()=>win.innerWidth>=win.innerHeight?'landscape-primary':'portrait-primary');set(win.screen.orientation,'angle',()=>win.innerWidth>=win.innerHeight?90:0);}
+  // An ad canvas keeps its device dimensions even while a dialog moves the iframe through hidden containers.
+  const adCanvas=params.get('adPreview')==='1',canvasWidth=()=>adCanvas?p.width:win.innerWidth,canvasHeight=()=>adCanvas?p.height:win.innerHeight;
+  set(win.screen,'width',()=>Math.round(canvasWidth()/dpr));set(win.screen,'height',()=>Math.round(canvasHeight()/dpr));set(win.screen,'availWidth',()=>Math.round(canvasWidth()/dpr));set(win.screen,'availHeight',()=>Math.round(canvasHeight()/dpr));
+  if(win.screen.orientation){set(win.screen.orientation,'type',()=>canvasWidth()>=canvasHeight()?'landscape-primary':'portrait-primary');set(win.screen.orientation,'angle',()=>canvasWidth()>=canvasHeight()?90:0);}
   win.__KIOSK_DEVICE_PROFILE__={...p,mode:'android-kiosk-preview',originalUA,errors,ppi:Math.hypot(p.width,p.height)/p.inches};
  }
  window.KioskDevicePreview={profiles,current,get,select,setZoom,zoom:()=>zoom,controls,description,fit,link,applyRuntime,rotate(){const p=current();select(profiles.find(q=>q.orientation!==p.orientation&&q.dpr===p.dpr).id);}};
