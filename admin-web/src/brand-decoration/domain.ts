@@ -19,6 +19,24 @@ export const PAGE_TEMPLATES: Record<Theme, { name: string; note: string }> = {
     noir: { name: '紧凑列表', note: '收紧间距，突出信息与操作顺序' },
     terra: { name: '大图卡片', note: '突出图片和卡片层次' },
 };
+export const LAYOUT_PRESETS = {
+    soft: { name: '清爽圆角', note: 'iOS 灵感 · 圆角分组与集中操作', theme: 'jade', menuTheme: 'terra' },
+    editorial: { name: '编辑画报', note: '非对称构图与留白分栏', theme: 'jade', menuTheme: 'noir' },
+    gallery: { name: '沉浸大图', note: '主视觉先行，内容按卡片展开', theme: 'terra', menuTheme: 'jade' },
+    express: { name: '快捷网格', note: '紧凑网格与高辨识度操作', theme: 'noir', menuTheme: 'terra' },
+    atelier: { name: '精品雅序', note: '衬线标题、细边框与有序分区', theme: 'noir', menuTheme: 'jade' },
+} as const satisfies Record<string, { name: string; note: string; theme: Theme; menuTheme: Theme }>;
+export type LayoutPreset = keyof typeof LAYOUT_PRESETS;
+
+export function presetTheme(preset: LayoutPreset, page: string): Theme {
+    const layout = LAYOUT_PRESETS[preset];
+    return page === 'menu' ? layout.menuTheme : layout.theme;
+}
+
+export function layoutName(style: Pick<Style, 'preset' | 'theme'>): string {
+    return style.preset ? LAYOUT_PRESETS[style.preset].name : PAGE_TEMPLATES[style.theme].name;
+}
+
 export const KIOSK_PAGES = [
     ['screensaver', '屏保／待机页'], ['home', '首页'], ['orderType', '用餐方式页'], ['menu', '菜单页'], ['detail', '商品详情'], ['combo', '套餐选择'], ['review', '购物车／订单确认'], ['payment', '支付方式页'], ['finish', '完成页'], ['waitList', '等位登记'], ['tableService', '取餐／送餐方式'], ['phoneInput', '手机号输入'], ['reward', '会员奖励'], ['enterName', '姓名输入'], ['partySizeSelection', '用餐人数'], ['togoOption', '打包选项'], ['chooseTable', '选择桌台'], ['tippingPanel', '小费选择'], ['cardPayment', '刷卡支付过程'], ['afterCreditCardPay', '付款后小费与签名'], ['signature', '独立签名'], ['login', '会员登录'], ['paymentMember', '支付后会员'], ['connectionError', '连接异常'],
 ] as const;
@@ -30,6 +48,7 @@ export const pages = (channel: Channel): ReadonlyArray<readonly [
 export interface Style {
     mode: 'default' | 'custom';
     theme: Theme;
+    preset?: LayoutPreset;
     fromSuite?: true;
     referenceTemplate?: HomeTemplate;
     referenceLayout?: HomeLayout;
@@ -38,6 +57,7 @@ export interface PageSuite {
     id: string;
     name: string;
     version: number;
+    preset?: LayoutPreset;
     layouts: Record<string, Theme>;
 }
 
@@ -53,21 +73,17 @@ export interface SuitePurchase {
 }
 
 export function pageSuites(channel: Channel): CatalogPageSuite[] {
-    const catalog = pages(channel);
-    const make = (id: string, name: string, fallback: Theme, overrides: Partial<Record<string, Theme>>): PageSuite => ({
-        id, name, version: 1,
-        layouts: Object.fromEntries(catalog.map(([page]) => [page, overrides[page] ?? fallback])),
+    const make = (id: string, preset: LayoutPreset): PageSuite => ({
+        id, name: LAYOUT_PRESETS[preset].name, version: 2, preset,
+        layouts: Object.fromEntries(pages(channel).map(([page]) =>
+            [page, presetTheme(preset, page)])),
     });
     return [
-        make('quick-order', channel === 'kiosk' ? '快餐点单' : '快捷点单', 'noir',
-            { screensaver: 'terra', home: 'terra', detail: 'jade', finish: 'jade', login: 'jade' }),
-        make('brand-display', '品牌精选', 'jade',
-            { screensaver: 'terra', home: 'terra', menu: 'terra', review: 'noir', payment: 'noir' }),
-        make('simple-order', '简洁点单', 'jade',
-            { menu: 'noir', combo: 'noir', review: 'noir', payment: 'noir', finish: 'noir' }),
-        { ...make('signature-collection', '精品餐饮', 'terra',
-            { home: 'noir', menu: 'jade', detail: 'terra', review: 'jade', payment: 'jade', finish: 'noir' }),
-            priceUsdCents: 9900 },
+        make('soft-ios', 'soft'),
+        make('brand-display', 'editorial'),
+        make('simple-order', 'gallery'),
+        make('quick-order', 'express'),
+        { ...make('signature-collection', 'atelier'), priceUsdCents: 9900 },
     ];
 }
 
@@ -88,15 +104,27 @@ export function requirePageSuitePurchase(data: DecorationData, channel: Channel,
         throw Error('请先购买「' + catalogItem.name + '」套件');
 }
 
+export function paidSuiteForPreset(channel: Channel, preset?: LayoutPreset) {
+    return preset && pageSuites(channel).find(item => item.priceUsdCents && item.preset === preset) || undefined;
+}
+
+export function requireSchemeSuitePurchase(data: DecorationData, scheme: Scheme) {
+    requirePageSuitePurchase(data, scheme.channel, scheme.pageSuite);
+    for (const style of Object.values(scheme.styles)) {
+        if (style.mode === 'custom')
+            requirePageSuitePurchase(data, scheme.channel, paidSuiteForPreset(scheme.channel, style.preset));
+    }
+}
+
 export function suitePageStyle(s: Scheme, page: string): Style {
     return s.pageSuite
-        ? { mode: 'custom', theme: s.pageSuite.layouts[page], fromSuite: true }
+        ? { mode: 'custom', theme: s.pageSuite.layouts[page], preset: s.pageSuite.preset, fromSuite: true }
         : { mode: 'default', theme: 'jade' };
 }
 
 export function applyPageSuite(s: Scheme, suite: PageSuite | undefined, resetOverrides: boolean) {
     const previous = s.pageSuite;
-    if (suite) s.pageSuite = copy({ id: suite.id, name: suite.name, version: suite.version, layouts: suite.layouts });
+    if (suite) s.pageSuite = copy({ id: suite.id, name: suite.name, version: suite.version, preset: suite.preset, layouts: suite.layouts });
     else delete s.pageSuite;
 
     for (const [page] of pages(s.channel)) {
@@ -172,16 +200,17 @@ export function validateScheme(s: Scheme): void {
         throw Error('页面配置不完整');
     const suite = s.pageSuite;
     if (suite !== undefined && (!suite || typeof suite.id !== 'string' || typeof suite.name !== 'string' ||
-        !Number.isInteger(suite.version) || suite.version < 1 || !suite.layouts ||
+        (suite.preset !== undefined && !Object.hasOwn(LAYOUT_PRESETS, suite.preset)) || !Number.isInteger(suite.version) || suite.version < 1 || !suite.layouts ||
         Object.keys(suite.layouts).length !== pages(s.channel).length))
         throw Error('页面套件无效');
     for (const [id] of pages(s.channel)) {
         const style = s.styles[id];
         if (!style || !['default', 'custom'].includes(style.mode) || !Object.hasOwn(THEMES, style.theme))
             throw Error('页面样式无效');
-        if ((suite && !Object.hasOwn(THEMES, suite.layouts[id])) ||
+        if ((style.preset !== undefined && !Object.hasOwn(LAYOUT_PRESETS, style.preset)) ||
+            (suite && !Object.hasOwn(THEMES, suite.layouts[id])) ||
             (style.fromSuite !== undefined && (style.fromSuite !== true || !suite ||
-                style.mode !== 'custom' || style.theme !== suite.layouts[id] || style.referenceTemplate || style.referenceLayout)))
+                style.mode !== 'custom' || style.theme !== suite.layouts[id] || style.preset !== suite.preset || style.referenceTemplate || style.referenceLayout)))
             throw Error('页面套件布局无效');
         if (style.referenceTemplate !== undefined &&
             (!validHomeTemplate(style.referenceTemplate) || !templateMatches(style.referenceTemplate, s.channel, id)))
@@ -257,7 +286,7 @@ export function changes(before: Scheme | undefined, after: Scheme): Array<{
     const palette = describePalette(after.paletteId, after.primary);
     const previousPalette = before ? describePalette(before.paletteId, before.primary) : '未发布';
     if (palette !== previousPalette) output.push({ label: '方案主题色', before: previousPalette, after: palette });
-    const text = (s: Style | undefined) => s ? (s.mode === 'default' ? '项目默认' : (s.referenceTemplate?.name ?? (s.referenceLayout ? '参考图布局' : PAGE_TEMPLATES[s.theme].name))) : '未发布';
+    const text = (s: Style | undefined) => s ? (s.mode === 'default' ? '项目默认' : (s.referenceTemplate?.name ?? (s.referenceLayout ? '参考图布局' : layoutName(s)))) : '未发布';
     for (const [id, label] of pages(after.channel)) {
         const prev = before?.styles[id], next = after.styles[id];
         const previousContent = before?.pageContent?.[id] ?? {};
@@ -275,7 +304,7 @@ export function publish(data: DecorationData, id: string, actor: string, scopeNa
     if (!scheme)
         throw Error('方案不存在');
     validateScheme(scheme);
-    requirePageSuitePurchase(data, scheme.channel, scheme.pageSuite);
+    requireSchemeSuitePurchase(data, scheme);
     const previous = data.releases.find(r => r.snapshot.channel === scheme.channel);
     if (!changes(previous?.snapshot, scheme).length)
         throw Error('与当前演示版本一致，无需重复发布');

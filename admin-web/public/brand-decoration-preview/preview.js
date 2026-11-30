@@ -283,6 +283,9 @@ if(style.mode==='default'){renderNative(page,landscape,s.paletteId==='system'?un
 else{const config=KioskPremium.demoConfig(style.theme);config.name=s.brandName;const rgb=s.primary.match(/[a-f0-9]{2}/gi).map(x=>parseInt(x,16));const on=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000>150?'#17221d':'#ffffff';config.templateBrandOverrides={...config.templateBrandOverrides,primary:s.primary,onPrimary:on};screen.innerHTML=KioskPremium.render(config,KioskPremium.demoSession(page),{orientation,postPaymentScene});
 if(palette){const item=screen.firstElementChild;const tokens={paper:palette.background,surface:palette.surface,ink:palette.ink,muted:palette.muted,line:palette.line,accent:palette.accent,primary:palette.primary,on:palette.onPrimary};
 for(const [name,color] of Object.entries(tokens))item.style.setProperty('--pt-'+name,color);}}}
+if (style.mode === 'custom' && style.preset && screen.firstElementChild) {
+  screen.firstElementChild.dataset.layoutPreset = style.preset;
+}
 if(roleColors && style.mode==='custom' && screen.firstElementChild){
   screen.firstElementChild.classList.add('has-scheme-palette');
   for(const [role,color] of Object.entries(roleColors))screen.firstElementChild.style.setProperty('--bd-role-'+role,color);

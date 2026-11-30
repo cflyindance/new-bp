@@ -30,7 +30,27 @@ try{
   for (const channel of ['kiosk', 'emenu']) {
     const draft = D.newScheme(channel, '套件方案', '品牌');
     const before = D.copy(draft);
-    const [first, second, third] = D.pageSuites(channel);
+    const suites = D.pageSuites(channel);
+    const [first, second, third] = suites;
+    assert.equal(suites.length, 5);
+    assert.equal(new Set(suites.map(suite => suite.preset)).size, 5);
+    assert.equal(suites.filter(suite => suite.priceUsdCents).length, 1);
+    const premium = D.copy(draft);
+    premium.styles.home = { mode: 'custom', theme: D.presetTheme('atelier', 'home'), preset: 'atelier' };
+    assert.throws(() => D.requireSchemeSuitePurchase({ schema: 1, revision: 0, schemes: [], releases: [] }, premium), /请先购买/);
+    const legacy = D.copy(draft);
+    D.applyPageSuite(legacy, { id: 'quick-order', name: '快捷点单', version: 1,
+      layouts: Object.fromEntries(D.pages(channel).map(([page]) => [page, 'jade'])) }, false);
+    D.validateScheme(legacy);
+    assert.equal(legacy.styles.home.preset, undefined);
+    assert.equal(legacy.pageSuite.version, 1);
+    for (const suite of suites) {
+      const sample = D.copy(draft);
+      D.applyPageSuite(sample, suite, false);
+      D.validateScheme(sample);
+      assert.ok(D.pages(channel).every(([page]) => sample.styles[page].preset === suite.preset &&
+        sample.styles[page].theme === suite.layouts[page] && sample.styles[page].fromSuite));
+    }
     draft.rules = { kind: 'activity', pageIds: ['menu'] };
     draft.sharedHeader = 'custom';
     draft.pageContent = { home: { title: '欢迎' } };

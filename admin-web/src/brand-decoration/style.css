@@ -465,3 +465,9 @@ header.standalone-page-header.bd-flow-header[data-standalone-page-header]{
 .bd-suite-checkout dd {margin:0;text-align:end;font-weight:600}
 .bd-suite-checkout button {margin-top:16px}
 .bd-suite-picker > [data-bd-suite-error] {margin:0;padding:0 24px 16px}
+
+.bd-theme .bd-template-mark[data-layout=soft] {border-radius:8px}
+.bd-theme .bd-template-mark[data-layout=editorial] {border-radius:2px;background:linear-gradient(var(--muted-foreground) 0 0) 4px 7px/6px 20px no-repeat,linear-gradient(var(--muted) 0 0) 12px 7px/9px 20px no-repeat,var(--card)}
+.bd-theme .bd-template-mark[data-layout=gallery] {background:linear-gradient(var(--muted) 0 0) center 4px/18px 20px no-repeat,linear-gradient(var(--muted-foreground) 0 0) center 28px/14px 3px no-repeat,var(--card)}
+.bd-theme .bd-template-mark[data-layout=express] {background:repeating-linear-gradient(90deg,var(--muted) 0 5px,transparent 5px 7px) center 8px/19px 17px no-repeat,linear-gradient(var(--muted-foreground) 0 0) center 29px/18px 3px no-repeat,var(--card)}
+.bd-theme .bd-template-mark[data-layout=atelier] {border-style:double;border-width:3px;border-radius:2px;background:linear-gradient(var(--muted-foreground) 0 0) center 6px/14px 3px no-repeat,repeating-linear-gradient(var(--muted) 0 3px,transparent 3px 6px) center 14px/12px 12px no-repeat,var(--card)}
