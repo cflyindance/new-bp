@@ -7,7 +7,8 @@ import { readActiveEnterpriseId, DEFAULT_ENTERPRISE_ID } from '../config/enterpr
 import { buildCenterCatalog } from './center-catalog';
 import { rank, type Access, type Resource } from './center-domain';
 import { installProviderAccessRuntime } from '../auth/provider-access-runtime';
-import { providerCanTarget, providerRoleAccess, validateProviderState, type ProviderAccessState, type ProviderTarget } from './provider-access-domain';
+import {assertProviderScopeChanges} from './provider-scope-ceiling';
+import { providerBindingScope, providerCanTarget, providerRoleAccess, validateProviderState, type ProviderAccessState, type ProviderTarget } from './provider-access-domain';
 import { providerStateFromStorage } from './provider-access-demo';
 export const PROVIDER_ACCESS_KEY='menusifu:provider-merchant-access:v1';
 export const PROVIDER_ACCESS_EVENT='menusifu:provider-access-changed';
@@ -55,30 +56,21 @@ export function saveProviderState(next:ProviderAccessState,expected:number,objec
   const resources=buildCenterCatalog().resources;
   const system=before.systemEmployeeIds.includes(actor.employeeId);
   for(const old of before.roles)if(!next.roles.some(r=>r.id===old.id)&&next.employees.some(e=>e.bindings.some(b=>b.roleId===old.id)))throw Error('请先解除员工绑定，再删除访问角色。');
-  // Scope and role ceiling checks cover both new bindings and edited role grants.
-  for(const employee of next.employees)for(const binding of employee.bindings){
-    const role=next.roles.find(r=>r.id===binding.roleId)!;
-    const prior=before.employees.find(e=>e.employeeId===employee.employeeId)?.bindings.find(b=>b.id===binding.id);
-    const oldRole=before.roles.find(r=>r.id===binding.roleId);
-    if(JSON.stringify(prior)===JSON.stringify(binding)&&JSON.stringify(oldRole)===JSON.stringify(role))continue;
-    for(const id of binding.scope.ids){
-      const snapshot=directory();
-      const brandId=binding.scope.mode==='brands'?id:snapshot.stores.find(s=>s.storeId===id)?.merchantId;
-      const target={brandId:brandId??'',storeId:binding.scope.mode==='stores'?id:undefined};
-      if(!providerTargetExists(target)||!currentProviderCanTarget(target.brandId,target.storeId))throw Error('不能授予超出自己范围的品牌／门店。');
-      for(const [key,value]of Object.entries(role.grants))if(resources.has(key)&&rank[value]>rank[currentProviderAccess(target.brandId,target.storeId,key,resources)])throw Error('不能授予超出自己权限的商家菜单或操作。');
-    }
-  }
+  assertProviderScopeChanges(before,next,{
+    target:(mode,id)=>({brandId:mode==='brands'?id:directory().stores.find(s=>s.storeId===id)?.merchantId??'',storeId:mode==='stores'?id:undefined}),
+    canTarget:target=>providerTargetExists(target)&&currentProviderCanTarget(target.brandId,target.storeId),
+    access:(target,key)=>currentProviderAccess(target.brandId,target.storeId,key,resources),resources,
+  });
   if(!system)for(const role of next.roles){
     const old=before.roles.find(r=>r.id===role.id);
     for(const [key,value]of Object.entries(role.grants)){
       if(old?.grants[key]===value||value==='hidden')continue;
       if(!resources.has(key))throw Error('不能新增失效的菜单权限。');
       const scopes=before.employees.find(e=>e.employeeId===actor.employeeId)?.bindings??[];
-      if(!scopes.some(b=>b.scope.ids.some(id=>{
-        const brand=b.scope.mode==='brands'?id:getEnterpriseMerchantSnapshotForAuthorization().stores.find(s=>s.storeId===id)?.merchantId;
-        return !!brand&&rank[currentProviderAccess(brand,b.scope.mode==='stores'?id:undefined,key,resources)]>=rank[value];
-      })))throw Error('不能配置超出自己权限的访问角色。');
+      if(!scopes.some(b=>{const scope=providerBindingScope(b,before.roles.find(r=>r.id===b.roleId));return scope.ids.some(id=>{
+        const brand=scope.mode==='brands'?id:getEnterpriseMerchantSnapshotForAuthorization().stores.find(s=>s.storeId===id)?.merchantId;
+        return !!brand&&rank[currentProviderAccess(brand,scope.mode==='stores'?id:undefined,key,resources)]>=rank[value];
+      });}))throw Error('不能配置超出自己权限的访问角色。');
     }
   }
   for(const role of next.roles)for(const [key,value]of Object.entries(role.grants)){

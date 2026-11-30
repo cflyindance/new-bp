@@ -2,3 +2,15 @@
 .provider-access{height:100%;min-height:0;padding:20px 24px 0}.provider-body{flex:1;min-height:0;overflow:auto}.provider-body>button{align-self:flex-start}.provider-access .pc-footer{flex-shrink:0}.provider-editor .pc-editor{height:100%;min-height:400px}
 
 .provider-title{display:flex;align-items:center;gap:12px;min-width:0}.provider-title .pc-link{flex-shrink:0}
+
+.provider-scope-dialog{width:min(1000px,calc(100vw - 32px));padding:0;max-height:calc(100dvh - 32px)}
+.provider-scope-dialog>.pc{max-width:none;width:100%;padding:24px}
+.provider-scope-dialog .pc-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.provider-scope-dialog .pc-heading h2{flex:1;margin:0;min-width:0}
+.provider-scope-dialog [data-scope-actions]{margin-left:auto}
+.provider-scope-dialog .pc-form{max-height:calc(100dvh - 180px);min-height:0;overflow:auto}
+.provider-role-list .permission-role-actions{max-width:none}
+.provider-role-list td>small,.provider-body td>small{display:block;color:var(--muted);margin-top:4px}
+.provider-body .pc-card{min-width:0;overflow:auto}
+.provider-body .pc-toolbar h2{margin:0}
+@media(max-width:600px){.provider-scope-dialog>.pc{padding:16px}.provider-body .pc-toolbar{align-items:flex-start;flex-wrap:wrap}}

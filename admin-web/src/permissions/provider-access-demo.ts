@@ -1,10 +1,10 @@
 import {merchantOperationExamples} from './permission-demo-events';
-import type { Resource, Role } from './center-domain';
-import type { ProviderAccessState, ProviderEmployee, ProviderScope } from './provider-access-domain';
+import type { Resource } from './center-domain';
+import type { ProviderAccessState, ProviderEmployee, ProviderScope,ProviderRole } from './provider-access-domain';
 export interface ProviderDemoTargets {brandIds:string[];storeIds:string[];employees:{id:string;name:string}[]}
 /** Explicit demo directory only. Existing authorization data never passes through this factory. */
 export function createProviderDemoState(resources: Map<string, Resource>,targets?:ProviderDemoTargets): ProviderAccessState {
-  const roles: Role[] = [['orders','订单服务专员'],['finance','财务核对专员'],['dashboard','经营分析专员'],['store-mgmt','门店运营专员']].map(([module,name]) => {
+  const roles: ProviderRole[] = [['orders','订单服务专员'],['finance','财务核对专员'],['dashboard','经营分析专员'],['store-mgmt','门店运营专员']].map(([module,name]) => {
     const inModule = (r:Resource):boolean => {
       const seen=new Set<string>();
       while(!seen.has(r.key)) {
@@ -30,6 +30,13 @@ export function createProviderDemoState(resources: Map<string, Resource>,targets
     add('ent002','provider-demo-store-mgmt',{mode:'stores',ids:targets.storeIds.slice(0,1)});
     add('demo-permission-disabled','provider-demo-store-mgmt',{mode:'stores',ids:targets.storeIds.slice(0,1)});
   }
+  for(const role of roles){
+    const scopes=employees.flatMap(employee=>employee.bindings.filter(binding=>binding.roleId===role.id).map(binding=>binding.scope));
+    const mode=scopes[0]?.mode??'stores';
+    role.defaultScope={mode,ids:[...new Set(scopes.filter(scope=>scope.mode===mode).flatMap(scope=>scope.ids))]};
+  }
+  const extraStore=targets?.storeIds[2];
+  if(extraStore){const employee=employees.find(e=>e.employeeId==='ent003');if(employee)employee.extraScopes=[{mode:'stores',ids:[extraStore]}];}
   const state:ProviderAccessState={schema:1,revision:0,systemEmployeeIds:['ent001'],employees,roles,logs:[]};
   return {...state,logs:merchantOperationExamples(state)};
 }

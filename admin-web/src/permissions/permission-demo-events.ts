@@ -43,12 +43,17 @@ export function merchantOperationExamples(state:ProviderAccessState) {
     add('新建访问角色',role.name,{roles:[]},{roles:[{...role,grants:{}}]});
     if(Object.keys(role.grants).length)add('更新访问角色权限',role.name,{roles:[{...role,grants:{}}]},{roles:[role]});
   }
+  for(const role of state.roles)if(role.defaultScope?.ids.length){
+    const empty={...role,defaultScope:{mode:'stores',ids:[]}};
+    add('更新角色授权商户',role.name,{roles:state.roles.map(r=>r.id===role.id?empty:r),employees:state.employees},{roles:state.roles,employees:state.employees});
+  }
   const role=state.roles[0];
   add('编辑访问角色',role.name,{roles:[{...role,description:'查看订单'}]},{roles:[role]});
   const copy={...role,id:'provider-case-copy',name:'区域订单专员'};
   add('复制访问角色',copy.name,{roles:[]},{roles:[copy]});
   add('删除访问角色',copy.name,{roles:[copy]},{roles:[]});
   for(const employee of state.employees){
+    if(employee.extraScopes?.length)add('更新额外授权商户',employee.employeeId,{roles:state.roles,employees:[{...employee,extraScopes:[]}]},{roles:state.roles,employees:[employee]});
     const first:ProviderEmployee={...employee,bindings:employee.bindings.slice(0,1).map(b=>({...b,scope:{...b.scope,ids:b.scope.ids.slice(0,1)}}))};
     add('添加商户访问授权',employee.employeeId,{employees:[]},{roles:state.roles,employees:[first]});
     if(JSON.stringify(first)!==JSON.stringify(employee))add('更新商户访问范围',employee.employeeId,{roles:state.roles,employees:[first]},{roles:state.roles,employees:[employee]});

@@ -1,0 +1,85 @@
+import {esc} from './center-editor';
+import {bindScopePicker,scopePickerOptions} from './center-scope-picker';
+import type {Store} from './center-domain';
+import type {ProviderScope} from './provider-access-domain';
+
+export interface MerchantScopeDirectory {stores:Store[];brands:{id:string;name:string;bid?:string}[]}
+export interface MerchantScopeRow {mode:'brands'|'stores';id:string;name:string;code:string;address:string;postalCode:string;sources?:string[]}
+export function merchantScopeRows(scopes:ProviderScope[],directory:MerchantScopeDirectory):MerchantScopeRow[] {
+  const rows=new Map<string,MerchantScopeRow>();
+  for(const scope of scopes)for(const id of scope.ids){
+    const store=scope.mode==='stores'?directory.stores.find(s=>s.id===id):undefined;
+    const brand=scope.mode==='brands'?directory.brands.find(b=>b.id===id):undefined;
+    rows.set(scope.mode+':'+id,{mode:scope.mode,id,name:store?.title??brand?.name??'已失效商户',code:brand?.bid??id,address:store?.address??'—',postalCode:store?.postalCode??'—'});
+  }
+  return [...rows.values()];
+}
+export function merchantScopeCount(scopes:ProviderScope[]):string {
+  const brands=new Set(scopes.filter(s=>s.mode==='brands').flatMap(s=>s.ids)).size;
+  const stores=new Set(scopes.filter(s=>s.mode==='stores').flatMap(s=>s.ids)).size;
+  return [brands?`${brands} 个品牌`:'',stores?`${stores} 家门店`:''].filter(Boolean).join('、')||'0 家';
+}
+export function mergeMerchantScopes(scopes:ProviderScope[],added:ProviderScope):ProviderScope[] {
+  return (['brands','stores'] as const).flatMap(mode=>{
+    const ids=[...new Set([...scopes.filter(s=>s.mode===mode).flatMap(s=>s.ids),...(added.mode===mode?added.ids:[])])];
+    return ids.length?[{mode,ids}]:[];
+  });
+}
+export function removeMerchantScopes(scopes:ProviderScope[],keys:Set<string>):ProviderScope[] {
+  return scopes.map(scope=>({...scope,ids:scope.ids.filter(id=>!keys.has(scope.mode+':'+id))})).filter(scope=>scope.ids.length);
+}
+function scopeDialog(title:string,trigger?:HTMLElement):HTMLDialogElement {
+  const dialog=document.createElement('dialog');
+  dialog.className='pc-dialog provider-dialog provider-scope-dialog';
+  dialog.setAttribute('aria-label',title);
+  dialog.addEventListener('keydown',event=>{if(event.key==='Escape')event.stopPropagation();});
+  dialog.innerHTML=`<form class="pc" novalidate><header class="pc-heading"><button type="button" data-provider-scope-close aria-label="关闭">×</button><h2>${esc(title)}</h2><div data-scope-actions></div></header><div class="pc-form" data-scope-body></div><p class="pc-error" data-scope-error role="alert"></p></form>`;
+  dialog.querySelector('[data-provider-scope-close]')!.addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('close',()=>{dialog.remove();if(trigger?.isConnected)trigger.focus();},{once:true});
+  document.body.append(dialog);
+  return dialog;
+}
+export function openMerchantScopePicker(options:{title:string;initial:ProviderScope;directory:MerchantScopeDirectory;allowEmpty?:boolean;subject?:string;submitLabel?:string;onSave:(scope:ProviderScope)=>void;trigger?:HTMLElement}):void {
+  const dialog=scopeDialog(options.title,options.trigger);
+  const initial=structuredClone(options.initial);
+  dialog.querySelector('[data-scope-actions]')!.innerHTML=`<button type="submit" class="primary">${esc(options.submitLabel??'保存')}</button>`;
+  const choices=scopePickerOptions(initial).replace('动态品牌（原授权）','指定品牌（含新增门店）')+(initial.mode==='brands'?'':'<option value="brands">指定品牌（含新增门店）</option>');
+  dialog.querySelector('[data-scope-body]')!.innerHTML=`${options.subject?`<p>${esc(options.subject)}</p>`:''}<label>范围类型<select name="mode">${choices}</select></label><div data-scope-options></div>`;
+  const read=bindScopePicker(dialog,initial,options.directory.stores,options.directory.brands,{allowEmptyStores:options.allowEmpty});
+  dialog.querySelector('form')!.onsubmit=event=>{event.preventDefault();try{
+    const scope=read();if(scope.mode==='regions')throw Error('请选择品牌或门店');
+    options.onSave({mode:scope.mode,ids:scope.ids});dialog.close();
+  }catch(e){dialog.querySelector('[data-scope-error]')!.textContent=(e as Error).message;}};
+  dialog.showModal();
+}
+export function merchantScopeTable(rows:MerchantScopeRow[],options:{selectable?:boolean;removable?:boolean;source?:boolean}={}):string {
+  return `<div class="pc-store-picker-scroll"><table class="pc-store-picker-table"><thead><tr>${options.selectable?'<th><input type="checkbox" data-provider-scope-all aria-label="全选当前商户"></th>':''}<th>商户</th><th>类型</th><th>编号</th><th>地址</th><th>邮编</th>${options.source?'<th>授权来源</th>':''}${options.removable?'<th>操作</th>':''}</tr></thead><tbody>${rows.map(row=>`<tr data-merchant-scope-row data-search="${esc([row.name,row.code,row.address,row.postalCode].join(' '))}">${options.selectable?`<td><input type="checkbox" data-provider-extra-selection value="${esc(row.mode+':'+row.id)}" aria-label="选择 ${esc(row.name)}"></td>`:''}<td>${esc(row.name)}</td><td>${row.mode==='brands'?'品牌（含新增门店）':'门店'}</td><td>${esc(row.code)}</td><td>${esc(row.address||'—')}</td><td>${esc(row.postalCode||'—')}</td>${options.source?`<td>${row.sources?.map(esc).join('、')||'—'}</td>`:''}${options.removable?`<td><button type="button" class="danger" data-provider-extra-remove="${esc(row.mode+':'+row.id)}">移除</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${5+Number(options.selectable)+Number(options.source)+Number(options.removable)}" class="pc-empty">暂无授权商户</td></tr>`}</tbody></table></div>`;
+}
+export function openMerchantScopeList(title:string,rows:MerchantScopeRow[],trigger?:HTMLElement,onRemove?:(keys:Set<string>,dialog:HTMLDialogElement)=>void):void {
+  const dialog=scopeDialog(title,trigger);
+  if(onRemove)dialog.querySelector('[data-scope-actions]')!.innerHTML='<button type="button" data-provider-scope-batch-remove disabled>批量移除</button>';
+  dialog.querySelector('[data-scope-body]')!.innerHTML=`<div class="pc-store-picker-toolbar"><input type="search" data-merchant-scope-search aria-label="搜索商户" placeholder="搜索名称、编号、地址或邮编"></div>${merchantScopeTable(rows,{source:rows.some(r=>r.sources),selectable:!!onRemove,removable:!!onRemove})}<p data-merchant-scope-empty class="pc-empty" hidden>没有匹配商户</p>`;
+  dialog.querySelector('form')!.onsubmit=event=>event.preventDefault();
+  const boxes=()=>[...dialog.querySelectorAll<HTMLInputElement>('[data-provider-extra-selection]')];
+  const selected=()=>new Set(boxes().filter(box=>box.checked).map(box=>box.value));
+  const sync=()=>{
+    const visible=boxes().filter(box=>!box.closest<HTMLTableRowElement>('tr')!.hidden),count=visible.filter(box=>box.checked).length;
+    const all=dialog.querySelector<HTMLInputElement>('[data-provider-scope-all]');
+    if(all){all.disabled=!visible.length;all.checked=count>0&&count===visible.length;all.indeterminate=count>0&&count<visible.length;}
+    const batch=dialog.querySelector<HTMLButtonElement>('[data-provider-scope-batch-remove]');if(batch)batch.disabled=!selected().size;
+  };
+  dialog.addEventListener('change',event=>{const input=event.target as HTMLInputElement;if(input.matches('[data-provider-scope-all]'))for(const box of boxes())if(!box.closest<HTMLTableRowElement>('tr')!.hidden)box.checked=input.checked;sync();});
+  dialog.addEventListener('click',event=>{
+    const button=(event.target as Element).closest<HTMLElement>('button');
+    if(button?.dataset.providerExtraRemove)onRemove?.(new Set([button.dataset.providerExtraRemove]),dialog);
+    if(button?.hasAttribute('data-provider-scope-batch-remove'))onRemove?.(selected(),dialog);
+  });
+  dialog.querySelector('[data-merchant-scope-search]')!.addEventListener('input',event=>{
+    const query=(event.target as HTMLInputElement).value.trim().toLowerCase();let count=0;
+    for(const row of dialog.querySelectorAll<HTMLElement>('[data-merchant-scope-row]')){row.hidden=!(row.dataset.search??'').toLowerCase().includes(query);if(!row.hidden)count++;}
+    dialog.querySelector<HTMLElement>('[data-merchant-scope-empty]')!.hidden=!rows.length||count>0;
+    sync();
+  });
+  sync();
+  dialog.showModal();
+}

@@ -6,7 +6,7 @@ import {readProviderState} from './provider-access-store';
 import {allowedAuditTypes,auditMatchesEmployee,filterAuditRecords,type AuditRecord} from './permission-audit-domain';
 import {mGrantChanges,mRoleName,openMPermissionComparison,type PermissionChangeRow} from './m-permission-comparison';
 import type {MRole} from './m-platform-domain';
-import type {ProviderBinding,ProviderEmployee} from './provider-access-domain';
+import {providerBindingScope,type ProviderBinding,type ProviderEmployee,type ProviderRole} from './provider-access-domain';
 
 const label=(type:string)=>type==='m'?PERMISSION_ROLE_LABELS.platformScope+'权限':PERMISSION_ROLE_LABELS.merchantScope+'权限';
 const labels:Record<string,string>={employeeId:'员工工号',employeeName:'员工姓名',loginEmail:'登录邮箱',enabled:'账号状态',openedVia:'开通方式',invitation:'邀请',sentAt:'发送时间',expiresAt:'到期时间',revoked:'已撤销',passwordChanged:'密码已更新',platformRoleIds:'平台管理角色'};
@@ -60,7 +60,7 @@ function changes(log:AuditRecord, roleNames:Map<string,string>):PermissionChange
   return rows;
 }
 function providerEmployeeChanges(log:AuditRecord,employeeId:string,roleNames:Map<string,string>):PermissionChangeRow[] {
-  type ProviderSnapshot={roles?:{id:string;name:string}[];employees?:ProviderEmployee[]};
+  type ProviderSnapshot={roles?:ProviderRole[];employees?:ProviderEmployee[]};
   let before:ProviderSnapshot,after:ProviderSnapshot;
   try {before=JSON.parse(log.before)??{};after=JSON.parse(log.after)??{};} catch {return [];}
   const bindings=(snapshot:ProviderSnapshot)=>{
@@ -69,7 +69,7 @@ function providerEmployeeChanges(log:AuditRecord,employeeId:string,roleNames:Map
   };
   const describe=(binding:ProviderBinding|undefined,snapshot:ProviderSnapshot):string=>{
     if(!binding)return '—';
-    const {roleId,scope}=binding;
+    const {roleId}=binding,scope=providerBindingScope(binding,snapshot.roles?.find(role=>role.id===binding.roleId));
     if(!scope||!Array.isArray(scope.ids))return roleNames.get(roleId)??roleId;
     const name=(Array.isArray(snapshot.roles)?snapshot.roles.find(role=>role?.id===roleId)?.name:undefined)??roleNames.get(roleId)??roleId;
     const role=roleId.startsWith('provider-demo-')?name.replace(/^演示\s*[·：:]\s*/,''):name;
@@ -77,10 +77,13 @@ function providerEmployeeChanges(log:AuditRecord,employeeId:string,roleNames:Map
   };
   const old=new Map(bindings(before).filter(binding=>binding?.id).map(binding=>[binding.id,binding]));
   const next=new Map(bindings(after).filter(binding=>binding?.id).map(binding=>[binding.id,binding]));
-  return [...new Set([...old.keys(),...next.keys()])].flatMap(id=>{
+  const rows=[...new Set([...old.keys(),...next.keys()])].flatMap(id=>{
     const left=describe(old.get(id),before),right=describe(next.get(id),after);
     return left===right?[]:[{label:'商户访问授权',before:left,after:right}];
   });
+  const extras=(snapshot:ProviderSnapshot)=>snapshot.employees?.find(employee=>employee.employeeId===employeeId)?.extraScopes?.map(scope=>(scope.mode==='brands'?'指定品牌':'指定门店')+' · '+scope.ids.join('、')).join('；')||'—';
+  if(extras(before)!==extras(after))rows.push({label:'账号单独授权商户',before:extras(before),after:extras(after)});
+  return rows;
 }
 function rowInfo(log:AuditRecord, presetRoleNames: ReadonlySet<string>){
   const preset=log.id.startsWith('m-demo-log-')||log.id.startsWith('provider-demo-log-');

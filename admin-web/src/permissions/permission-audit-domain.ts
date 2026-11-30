@@ -29,8 +29,16 @@ export function auditMatchesEmployee(log:AuditRecord,employeeId:string):boolean 
     return state.employees.find(item=>item&&typeof item==='object'&&(item.id??item.employeeId)===employeeId);
   };
   try {
-    const before=employee(JSON.parse(log.before)),after=employee(JSON.parse(log.after));
+    const beforeSnapshot=JSON.parse(log.before),afterSnapshot=JSON.parse(log.after);
+    const before=employee(beforeSnapshot),after=employee(afterSnapshot);
     if(JSON.stringify(before)!==JSON.stringify(after))return true;
+    if(log.type==='provider'){
+      const roles=new Set([before,after].flatMap(value=>(value as {bindings?:{roleId:string}[]}|undefined)?.bindings?.map(binding=>binding.roleId)??[]));
+      for(const id of roles){
+        const scope=(snapshot:any)=>snapshot?.roles?.find((role:any)=>role.id===id)?.defaultScope;
+        if(JSON.stringify(scope(beforeSnapshot))!==JSON.stringify(scope(afterSnapshot)))return true;
+      }
+    }
   }catch{/* Older summaries can still carry the exact employee identifier. */}
   return log.object===employeeId;
 }

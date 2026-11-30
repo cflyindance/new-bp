@@ -15,6 +15,8 @@ assert.equal(providerEmployeeScope(state,'ent002').brands.size,1);
 assert.equal(providerEmployeeScope(state,'ent001').system,true);
 assert.equal(providerEmployeeScope(state,'missing').roles.size,0);
 const multiple = structuredClone(state), employee = multiple.employees.find(e => e.employeeId === 'ent003')!;
+// This scenario exercises legacy per-assignment scopes, before a uniform role range is configured.
+for(const role of multiple.roles)delete role.defaultScope;
 employee.bindings.push(
   {...employee.bindings[0], id:'same-target'},
   {id:'another-role',roleId:'provider-demo-store-mgmt', scope:{mode:'stores',ids:['s1']}},

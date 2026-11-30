@@ -1,6 +1,6 @@
 import {M_MODULES,mPageKey,mActionKey} from './m-platform-catalog';
 import {mResolve,type MState} from './m-platform-domain';
-import { providerRoleAccess, type ProviderAccessState, type ProviderTarget } from './provider-access-domain';
+import { providerBindingScope, providerRoleAccess, type ProviderAccessState, type ProviderTarget } from './provider-access-domain';
 import type { Access,Resource } from './center-domain';
 
 export function employeeAccessRoute(path:string):{id:string;preview:boolean}|undefined {
@@ -21,14 +21,17 @@ export function providerEmployeeScope(state: ProviderAccessState, employeeId: st
     if (!role) continue;
     const roleName = providerRoleLabel(role);
     roles.set(role.id, roleName);
-    const scopes = targets[binding.scope.mode];
-    for (const id of binding.scope.ids) {
+    const scope=providerBindingScope(binding,role);
+    const scopes = targets[scope.mode];
+    for (const id of scope.ids) {
       const names = scopes.get(id) ?? new Map<string, string>();
       names.set(role.id, roleName);
       scopes.set(id, names);
     }
   }
-  return { system, roles, ...targets };
+  const extras={brands:new Map<string,Map<string,string>>(),stores:new Map<string,Map<string,string>>()};
+  for(const scope of system?[]:state.employees.find(e=>e.employeeId===employeeId)?.extraScopes??[])for(const id of scope.ids)extras[scope.mode].set(id,new Map([['extra','账号单独授权']]));
+  return {system,roles,...targets,extras};
 }
 
 /** Employee grants and both menu ceilings must allow the selected target. */

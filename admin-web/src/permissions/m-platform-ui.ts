@@ -1,3 +1,4 @@
+import {openMerchantScopeList,merchantScopeRows,merchantScopeCount} from './provider-merchant-scopes';
 import {openRoleAuditPanel} from './role-audit-panel';
 import {accountOpeningFields,accountPasswordFields,bindAccountOpening,invitationStatus} from './account-opening-ui';
 import {ROLE_LIST_CREATE_LABEL, ROLE_ACTION_LABELS, renderRoleActions, renderRoleListTable, renderRoleMemberCount, uniqueRoleEmployeeIds, openRoleMembersDialog} from './role-list-ui';
@@ -167,21 +168,22 @@ export function bindMCenter(onMount: () => void): void {
         (!providerState || !providerRoleFilter || providerScopes.get(a.employeeId)?.roles.has(providerRoleFilter)) &&
         (!accountFilter||invitationStatus(a)===accountFilter)&&(!methodFilter||mStaffAccountMethod(a)===methodFilter)&&
         `${a.employeeId} ${mStaffAccountName(a)} ${a.loginEmail}`.toLowerCase().includes(query.trim().toLowerCase()));
-      host.innerHTML = `<header class="pc-heading"><h1>员工与账号</h1></header><div class="pc-toolbar mp-list-toolbar"><div class="pc-actions"><input data-mp-staff-search aria-label="搜索员工" value="${mEsc(query)}" placeholder="姓名、工号或邮箱"><select data-mp-account-filter aria-label="账号状态"><option value="">全部账号状态</option>${statuses.map(status=>`<option ${status===accountFilter?'selected':''}>${status}</option>`).join('')}</select><select data-mp-method-filter aria-label="开通方式"><option value="">全部开通方式</option>${['邮箱邀请','设置密码','—'].map(method=>`<option value="${method}" ${method===methodFilter?'selected':''}>${method==='—'?'未知':method}</option>`).join('')}</select>${providerState ? `<select data-mp-provider-role-filter aria-label="商户访问角色"><option value="">全部商户访问角色</option>${providerState.roles.map(role=>`<option value="${mEsc(role.id)}" ${role.id===providerRoleFilter?'selected':''}>${mEsc(providerRoleLabel(role))}</option>`).join('')}</select>` : ''}</div>${button('新增员工账号', 'data-mp-do="new-account"', allowed('staff', 'account'), true)}</div>${message}${accountNotice?`<p class="pc-notice" role="status">${mEsc(accountNotice)}</p>`:''}${seedFailure?`<p class="pc-error" role="alert">${mEsc(seedFailure)}</p>`:''}<div class="pc-card"><table><thead><tr>${['员工','登录邮箱','开通方式','账号状态','平台管理角色','商户访问角色','授权品牌／门店','操作'].map(title=>`<th scope="col">${title}</th>`).join('')}</tr></thead><tbody>${rows.map(a=>{
+      host.innerHTML = `<header class="pc-heading"><h1>员工与账号</h1></header><div class="pc-toolbar mp-list-toolbar"><div class="pc-actions"><input data-mp-staff-search aria-label="搜索员工" value="${mEsc(query)}" placeholder="姓名、工号或邮箱"><select data-mp-account-filter aria-label="账号状态"><option value="">全部账号状态</option>${statuses.map(status=>`<option ${status===accountFilter?'selected':''}>${status}</option>`).join('')}</select><select data-mp-method-filter aria-label="开通方式"><option value="">全部开通方式</option>${['邮箱邀请','设置密码','—'].map(method=>`<option value="${method}" ${method===methodFilter?'selected':''}>${method==='—'?'未知':method}</option>`).join('')}</select>${providerState ? `<select data-mp-provider-role-filter aria-label="商户访问角色"><option value="">全部商户访问角色</option>${providerState.roles.map(role=>`<option value="${mEsc(role.id)}" ${role.id===providerRoleFilter?'selected':''}>${mEsc(providerRoleLabel(role))}</option>`).join('')}</select>` : ''}</div>${button('新增员工账号', 'data-mp-do="new-account"', allowed('staff', 'account'), true)}</div>${message}${accountNotice?`<p class="pc-notice" role="status">${mEsc(accountNotice)}</p>`:''}${seedFailure?`<p class="pc-error" role="alert">${mEsc(seedFailure)}</p>`:''}<div class="pc-card"><table><thead><tr>${['员工','登录邮箱','开通方式','账号状态','平台管理角色','商户访问角色','角色授权商户','账号单独授权商户','操作'].map(title=>`<th scope="col">${title}</th>`).join('')}</tr></thead><tbody>${rows.map(a=>{
         const employeePath=prefix+'/staff/'+encodeURIComponent(a.employeeId);
         const roles=(state.employees.find(e=>e.id===a.employeeId)?.roleIds??[]).map(id=>state.roles.find(r=>r.id===id));
         const method=mStaffAccountMethod(a);
         const scope=providerScopes.get(a.employeeId);
         const unavailable=providerVisible?'数据读取失败':'无查看权限';
         const providerRoles=scope ? (scope.system?'系统管理员':[...scope.roles.values()].map(mEsc).join('、')||'未配置') : unavailable;
-        const scopeButton = (kind: 'brands'|'stores'|'all', label: string) =>
-          `<button type="button" data-mp-scope-employee="${mEsc(a.employeeId)}" data-mp-scope-kind="${kind}" aria-label="${mEsc(mStaffAccountName(a))} · ${label}">${label}</button>`;
-        const scopes=scope ? (scope.system ? scopeButton('all','全部品牌／门店') : [
-          scope.brands.size ? scopeButton('brands',`${scope.brands.size} 个品牌`) : '',
-          scope.stores.size ? scopeButton('stores',`${scope.stores.size} 家指定门店`) : '',
-        ].filter(Boolean).join(' ') || '未配置') : unavailable;
-        return `<tr><td><strong>${mEsc(mStaffAccountName(a))}</strong><br><small>${mEsc(a.employeeId)}</small></td><td>${mEsc(a.loginEmail)}</td><td>${method}</td><td><span class="pc-tag">${invitationStatus(a)}</span></td><td>${roles.map(r=>r?mEsc(roleName(r)):'失效角色').join('、')||'未授权'}</td><td>${providerRoles}</td><td><div class="pc-actions">${scopes}</div></td><td><div class="pc-actions"><a class="pc-link" href="#${employeePath}/roles">管理授权</a>${currentMAccess(mPageKey('permission-log'))!=='hidden'?`<a class="pc-link" href="#${employeePath}/records">变更记录</a>`:''}${staffAccountActions(a)}</div></td></tr>`;
-      }).join('')||'<tr><td colspan="8" class="pc-empty">暂无匹配员工</td></tr>'}</tbody></table></div>`;
+        const summary=(extra=false)=>{
+          if(!scope)return unavailable;
+          const sources=extra?scope.extras:scope;
+          const ranges=[{mode:'brands' as const,ids:[...sources.brands.keys()]},{mode:'stores' as const,ids:[...sources.stores.keys()]}];
+          const label=scope.system?(extra?'0 家':'全部品牌／门店'):merchantScopeCount(ranges);
+          return `<button type="button" data-mp-scope-employee="${mEsc(a.employeeId)}" data-mp-scope-source="${extra?'extra':'role'}" data-mp-scope-kind="all" aria-label="${mEsc(mStaffAccountName(a))} · ${extra?'账号单独授权商户':'角色授权商户'}">${label}</button>`;
+        };
+        return `<tr><td><strong>${mEsc(mStaffAccountName(a))}</strong><br><small>${mEsc(a.employeeId)}</small></td><td>${mEsc(a.loginEmail)}</td><td>${method}</td><td><span class="pc-tag">${invitationStatus(a)}</span></td><td>${roles.map(r=>r?mEsc(roleName(r)):'失效角色').join('、')||'未授权'}</td><td>${providerRoles}</td><td><div class="pc-actions">${summary()}</div></td><td>${summary(true)}</td><td><div class="pc-actions"><a class="pc-link" href="#${employeePath}/roles">管理授权</a>${currentMAccess(mPageKey('permission-log'))!=='hidden'?`<a class="pc-link" href="#${employeePath}/records">变更记录</a>`:''}${staffAccountActions(a)}</div></td></tr>`;
+      }).join('')||'<tr><td colspan="9" class="pc-empty">暂无匹配员工</td></tr>'}</tbody></table></div>`;
     } else {
       const stats = [['角色', state.roles.length], ['员工账号', accounts.listStaffLoginAccounts().length], ['已授权员工', state.employees.filter(e => e.roleIds.length).length], ['可授权菜单页', M_PAGES.length]];
       host.innerHTML = `<header class="pc-heading"><h1>权限总览</h1></header>${message}<div class="pc-stats mp-overview-stats">${stats.map(([label, count]) => `<div class="pc-card">${label}<strong>${count}</strong></div>`).join('')}</div>${currentMAccess(mPageKey('permission-log'))==='hidden'?'':`<section class="pc-card"><header class="pc-toolbar"><h2>最近变更</h2><a class="pc-link" href="#${prefix}/change-log?type=m">查看全部记录</a></header>${recentChanges()}</section>`}`;
@@ -240,29 +242,14 @@ export function bindMCenter(onMount: () => void): void {
     const employee = accounts.listStaffLoginAccounts().find(account => account.employeeId === trigger.dataset.mpScopeEmployee);
     const kind = trigger.dataset.mpScopeKind;
     if (!employee || (kind !== 'brands' && kind !== 'stores' && kind !== 'all')) return;
-    const scope = providerEmployeeScope(readProviderState(), employee.employeeId);
-    const snapshot = scope.system ? undefined : getEnterpriseMerchantSnapshotForAuthorization();
-    const brands = new Map(snapshot?.merchants.map(brand => [brand.merchantId, brand]));
-    const stores = new Map(snapshot?.stores.map(store => [store.storeId, store]));
-    const rows = scope.system
-      ? '<tr><td>全部品牌／门店</td><td>—</td><td>系统管理员</td></tr>'
-      : [...(kind === 'stores' ? scope.stores : scope.brands)].map(([id, roles]) => {
-        const brand = kind === 'brands' ? brands.get(id) : undefined;
-        const store = kind === 'stores' ? stores.get(id) : undefined;
-        return `<tr><td>${mEsc(brand?.name ?? store?.name ?? id)}${kind === 'brands' ? '<br><small>含新增门店</small>' : ''}</td><td>${mEsc(brand?.bid ?? id)}</td><td>${[...roles.values()].map(mEsc).join('、')}</td></tr>`;
-      }).join('');
-    const modal = document.createElement('dialog');
-    const titleId = `staff-scope-${crypto.randomUUID()}`;
-    modal.className = 'pc-dialog permission-role-members-dialog';
-    modal.setAttribute('aria-labelledby', titleId);
-    const title = kind === 'brands' ? '授权品牌' : kind === 'stores' ? '指定门店' : '授权品牌／门店';
-    modal.innerHTML = `<div class="pc"><h2 id="${titleId}">${title} · ${mEsc(mStaffAccountName(employee))}</h2>
-      <div class="permission-role-members-scroll">${rows ? `<table class="permission-role-members-table"><thead><tr><th scope="col">授权对象</th><th scope="col">编号</th><th scope="col">商户访问角色</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="pc-empty">未配置</p>'}</div>
-      <footer><button type="button" autofocus>关闭</button></footer></div>`;
-    modal.querySelector('button')!.addEventListener('click', () => modal.close());
-    modal.addEventListener('close', () => { modal.remove(); if (trigger.isConnected) trigger.focus(); }, {once:true});
-    document.body.append(modal);
-    modal.showModal();
+    const scope=providerEmployeeScope(readProviderState(),employee.employeeId),extra=trigger.dataset.mpScopeSource==='extra';
+    const snapshot=getEnterpriseMerchantSnapshotForAuthorization();
+    const directory={stores:snapshot.stores.map(s=>({id:s.storeId,title:s.name,brand:s.merchantId,region:s.regionId,address:s.address,postalCode:s.postalCode})),brands:snapshot.merchants.map(m=>({id:m.merchantId,name:m.name,bid:m.bid}))};
+    const source=extra?scope.extras:scope;
+    const ranges=[{mode:'brands' as const,ids:[...source.brands.keys()]},{mode:'stores' as const,ids:[...source.stores.keys()]}];
+    const rows=merchantScopeRows(ranges,directory).map(row=>({...row,sources:[...source[row.mode].get(row.id)?.values()??[]]}));
+    if(scope.system&&!extra)rows.push({mode:'brands',id:'all',name:'全部品牌／门店',code:'—',address:'—',postalCode:'—',sources:['系统管理员']});
+    openMerchantScopeList((extra?'账号单独授权商户':'角色授权商户')+' · '+mStaffAccountName(employee),rows,trigger);
   }
 
   host.addEventListener('click', event => {

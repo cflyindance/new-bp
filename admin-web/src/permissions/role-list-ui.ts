@@ -2,12 +2,12 @@
 const escapeHtml = (value: string): string => value.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 export const ROLE_LIST_CREATE_LABEL = '新建角色';
 export const ROLE_ACTION_LABELS = {permissions:'配置权限',edit:'编辑角色',copy:'复制',changes:'查看变更记录',delete:'删除'} as const;
-const actionOrder = ['permissions','edit','copy','changes','delete'] as const;
+const actionOrder = ['permissions','scope','edit','copy','changes','delete'] as const;
 export function renderRoleActions(actions: Partial<Record<typeof actionOrder[number], string>>): string {
   return `<div class="pc-actions permission-role-actions">${actionOrder.map(key => actions[key] ?? '').join('')}</div>`;
 }
-export function renderRoleListTable(rows: string, filtered = false): string {
-  return `<div class="pc-card permission-role-list-card"><div class="permission-role-table-scroll"><table class="permission-role-table"><thead><tr>${['角色名称','描述','权限数量','关联员工','操作'].map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows || '<tr><td colspan="5" class="pc-empty">'+(filtered?'暂无匹配角色':'暂无角色，请先新建角色。')+'</td></tr>'}</tbody></table></div></div>`;
+export function renderRoleListTable(rows: string, filtered = false, scopeHeading = ''): string {
+  return `<div class="pc-card permission-role-list-card"><div class="permission-role-table-scroll"><table class="permission-role-table"><thead><tr>${['角色名称','描述','权限数量','关联员工',...(scopeHeading?[scopeHeading]:[]),'操作'].map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows || '<tr><td colspan="${scopeHeading?6:5}" class="pc-empty">'+(filtered?'暂无匹配角色':'暂无角色，请先新建角色。')+'</td></tr>'}</tbody></table></div></div>`;
 }
 export function uniqueRoleEmployeeIds(ids: readonly string[]): string[] { return [...new Set(ids)]; }
 export function renderRoleMemberCount(count: number, attributes: string, roleName: string): string {
