@@ -61,7 +61,7 @@ const enterpriseStaffAccounts = createStaffAccountStore({
         orgTier: "enterprise",
         updatedAt: now,
       },
-      ...permissionDemoExtraAccounts(existing).map(account=>({...account,id:'acct-'+account.employeeId,password:'Menusifu666',isSystem:true,orgTier:'enterprise' as const,updatedAt:now})),
+      ...permissionDemoExtraAccounts(existing).map(account=>({...account,id:'acct-'+account.employeeId,password:account.invitation?'':'Menusifu666',orgTier:'enterprise' as const,updatedAt:now})),
     ];
   },
 });
