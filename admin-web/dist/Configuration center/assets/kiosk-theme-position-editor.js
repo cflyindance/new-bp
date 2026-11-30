@@ -6,7 +6,7 @@
   function confirmChange(message){return new Promise(function(resolve){var dialog=document.createElement('dialog');dialog.className='ui-dialog-panel ad-slot-confirm w-full max-w-sm overflow-hidden rounded-xl border-0 p-0';dialog.setAttribute('aria-label','确认修改');dialog.innerHTML='<div class="ui-dialog-header"><h3 class="ui-dialog-title">请确认</h3></div><p class="ui-dialog-body whitespace-pre-line"></p><div class="ui-dialog-footer"><button type="button" class="ui-dialog-btn" data-cancel>取消</button><button type="button" class="ui-dialog-btn ui-dialog-btn--primary" data-ok>继续</button></div>';dialog.querySelector('p').textContent=message;var previous=document.activeElement;function finish(value){dialog.close();dialog.remove();if(previous&&previous.isConnected)previous.focus();resolve(value);}dialog.querySelector('[data-cancel]').onclick=function(){finish(false);};dialog.querySelector('[data-ok]').onclick=function(){finish(true);};dialog.oncancel=function(e){e.preventDefault();finish(false);};document.body.append(dialog);dialog.showModal();});}
   function mount(config){
     var form=document.getElementById(config.formId),action=document.getElementById(config.nextId),title=document.querySelector('header h1'),oldTitle=title.textContent;
-    var slots=[],catalogError='',selected=null,channel='',bank={},cache={},active={},hooks=null,theme=config.theme;
+    var slots=[],catalogError='',selected=null,channel='',bank={},cache={},active={},hooks=null,theme=config.theme,livePreview=null;
     try{slots=api.readCatalog(localStorage);}catch(e){catalogError=e.message;}
     if(!config.copy&&theme&&theme.adSlot){try{api.validateSnapshot(slots,theme.adSlot);selected=theme.adSlot;channel=selected.productLine;}catch(e){catalogError=e.message;channel=theme.adSlot.productLine||'';}}
     if(!channel&&theme){var oldChannels=theme.distributeChannels||theme.lastDistributePrefs&&theme.lastDistributePrefs.channels||[];if(oldChannels.length===1)channel=oldChannels[0];}
@@ -46,6 +46,7 @@
     function syncBatchButton(){batchButton.hidden=purpose==='default';batchButton.disabled=purpose==='default'||!KioskAdActivities.getContext().canWrite||existing&&theme.interactionScope&&theme.interactionScope!==KioskAdActivities.getContext().scope;}
     function renderMedia(){
       syncBatchButton();
+      if(livePreview)livePreview.refresh();
       if(!hooks)return;
       var firstMaterialBlock=true;
       ['portrait','landscape'].forEach(function(role){
@@ -94,6 +95,7 @@
       dialog.addEventListener('close',function(){dialog.remove();if(trigger.isConnected)trigger.focus();});dialog.append(image,close);document.body.append(dialog);dialog.showModal();
     });
     function refresh(){
+      if(livePreview)livePreview.setVisible(!picking);
       section.style.display=picking?'':'none';form.style.display=picking?'none':'';action.style.display=picking?'none':'';next.style.display=picking?'':'none';title.textContent=picking?'选择渠道与广告位':oldTitle;
       document.getElementById('adChannelGrid').innerHTML=api.CHANNELS.map(function(c){return radio('adChannel',c,c,c===channel);}).join('');
       var options=api.available(slots,channel);renderSlotPicker(options);renderSlotPreview(options);
@@ -151,6 +153,7 @@
     }
     root.addEventListener('ad-activity-context',function(){syncBatchButton();if(hooks&&selected)scheduleCompatibility();});
     var editorApi={
+      refreshPreview:function(){if(livePreview)livePreview.refresh();},
       mediaEntries:function(){flush();var entries=[];if(selected)selected.specs.forEach(function(s){(bank[s.id]||[]).forEach(function(item,index){if(!item.assetId)item.assetId=crypto.randomUUID();entries.push({item:item,spec:s,role:roleFor(s),index:index});});});return entries;},
       defaultKind:function(role){return allowedKinds(spec(role))[0]||'image';},
       validateItem:async function(role,item){var meta=await metadata(item);if(allowedKinds(spec(role)).indexOf(meta.kind)<0)throw Error('该渠道不支持此素材类型');return api.validateMedia(spec(role),meta);},
@@ -169,6 +172,7 @@
       purpose:function(){return purpose;},canEditActivity:function(){return purpose!=='default'&&(!existing||!theme.interactionScope||theme.interactionScope===KioskAdActivities.getContext().scope);},allMedia:function(){flush();return selected?selected.specs.flatMap(function(s){return bank[s.id]||[];}):[];},refreshMedia:renderMedia,refreshCompatibility:scheduleCompatibility,assertSave:assertSave,serialize:serialize,
       back:function(){if(staged)return cancelChange();if(existing||config.formId==='editForm'||picking)return false;flush();picking=true;refresh();return true;}
     };
+    if(config.formId==='screensaverForm'&&root.KioskAdLivePreview){livePreview=root.KioskAdLivePreview.mount(form,editorApi);livePreview.setVisible(!picking);}
     return editorApi;
   }
   root.KioskThemePositionEditor={mount:mount,escape:esc};

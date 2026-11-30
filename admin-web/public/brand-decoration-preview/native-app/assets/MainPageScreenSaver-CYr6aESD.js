@@ -259,6 +259,7 @@ var resolveImageSrc = (item) => {
 };
 var resolveVideoSrc = (videoUrl) => {
 	if (!videoUrl) return "";
+	if (new URLSearchParams(location.search).get('adPreview') === '1' && /^(blob:|data:video\/)/.test(videoUrl)) return videoUrl;
 	if (/^https?:\/\//i.test(videoUrl)) return videoUrl;
 	return `${IMG_HOST}/${videoUrl}`;
 };
@@ -449,6 +450,7 @@ var MainPageScreenSaver = (0, import_react.forwardRef)(function MainPageScreenSa
 		}, swiperTime * 1e3);
 	}, []);
 	const handleImageFailure = (0, import_react.useCallback)((sourceData, index) => {
+		if (new URLSearchParams(location.search).get('adPreview') === '1') { window.__KIOSK_AD_MEDIA_ERROR__ = true; return; }
 		if (sourceData !== screenSaverDataRef.current) return;
 		const imageList = sourceData?.data?.imageList || [];
 		const src = resolveImageSrc(imageList[index]);
@@ -739,6 +741,28 @@ var MainPageScreenSaver = (0, import_react.forwardRef)(function MainPageScreenSa
 			clearScreenTimers();
 		};
 	}, [clearScreenTimers]);
+	// Preview-only bridge: retain original renderer and transition styles; never save configuration.
+	(0, import_react.useEffect)(() => {
+		if (new URLSearchParams(location.search).get('adPreview') !== '1') return;
+		window.KioskNativeAdPreview = {
+			render(payload) {
+				clearScreenTimers();
+				window.__KIOSK_AD_MEDIA_ERROR__ = false;
+				const items = payload.items || [], current = items[payload.index] || {};
+				const value = { imageAnimation: payload.effect, data: { type: current.type || 'image', imageList: items.map(item => ({url: item.url, default: true})), videoUrl: current.type === 'video' ? current.url : '', videoMime: current.mime } };
+				screenSaverDataRef.current = value;
+				setScreenSaverData(value);
+				setScreenCurrentIndex(payload.index || 0);
+				syncStatusRef(screenSaverStatusRef, SCREENSAVERSTATUS.DISPLAY);
+				setScreenSaverStatus(SCREENSAVERSTATUS.DISPLAY);
+				setVedioLoading(false);
+				requestAnimationFrame(() => { const video = document.getElementById('videoRef'); if(video) { if(payload.playing) video.play().catch(() => {window.__KIOSK_AD_MEDIA_ERROR__ = true;}); else video.pause(); } });
+			},
+			pause() { document.getElementById('videoRef')?.pause(); },
+			status() { return window.__KIOSK_AD_MEDIA_ERROR__ ? 'media-error' : 'ready'; }
+		};
+		return () => { delete window.KioskNativeAdPreview; };
+	}, []);
 	if (screenSaverStatus !== SCREENSAVERSTATUS.DISPLAY) return null;
 	const hasImages = screenSaverData.data?.type === "image" && screenSaverData.data?.imageList?.length > 0;
 	const hasVideo = !!screenSaverData.data?.videoUrl && screenSaverData.data.videoUrl.length > 0;
@@ -802,6 +826,7 @@ var MainPageScreenSaver = (0, import_react.forwardRef)(function MainPageScreenSa
 						}, 100);
 					},
 					onError: () => {
+						if (new URLSearchParams(location.search).get('adPreview') === '1') {window.__KIOSK_AD_MEDIA_ERROR__ = true;return;}
 						const fallbackData = createDefaultImageScreenSaverData(screenSaverDataRef.current);
 						screenSaverDataRef.current = fallbackData;
 						setScreenSaverData(fallbackData);
@@ -815,7 +840,7 @@ var MainPageScreenSaver = (0, import_react.forwardRef)(function MainPageScreenSa
 					},
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("source", {
 						src: videoSrc,
-						type: "video/mp4"
+						type: new URLSearchParams(location.search).get('adPreview') === '1' ? screenSaverData.data.videoMime : "video/mp4"
 					}), "Your browser does not support the video tag."]
 				}, videoSrc),
 				bottomText,

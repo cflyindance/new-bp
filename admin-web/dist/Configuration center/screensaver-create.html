@@ -16,6 +16,8 @@
   <script src="assets/kiosk-ad-activities.js"></script>
   <script src="assets/kiosk-ad-target-policy.js"></script>
   <script src="assets/kiosk-theme-position-editor.js"></script>
+  <link rel="stylesheet" href="assets/kiosk-ad-live-preview.css">
+  <script src="assets/kiosk-ad-live-preview.js"></script>
   <link rel="stylesheet" href="assets/kiosk-ad-activities.css">
   <script src="assets/kiosk-ad-activity-runtime.js"></script>
   <script src="assets/kiosk-ad-material-batch.js"></script>
@@ -402,6 +404,7 @@
       }
 
       function renderPreviews(role) {
+        if (adPositionEditor) adPositionEditor.refreshPreview();
         if (adPositionEditor) adPositionEditor.refreshCompatibility();
         var list = role === 'portrait' ? portraitList : landscapeList;
         var containerId = role === 'portrait' ? 'portraitPreviews' : 'landscapePreviews';
