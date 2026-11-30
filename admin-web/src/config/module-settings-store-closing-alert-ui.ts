@@ -21,9 +21,6 @@ const MINUTES_MIN = 1;
 const MINUTES_MAX = 180;
 const MINUTES_DEFAULT = 15;
 
-const CHECKBOX_CLASS =
-  "size-4 shrink-0 rounded border-input text-primary accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
 const NUMBER_INPUT_CLASS =
   "h-8 w-20 rounded-md border border-input bg-background px-2 text-center text-sm tabular-nums text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -166,61 +163,15 @@ export function isStoreClosingAlertSeq(seq: number): boolean {
 
 function renderByLineEditorHtml(enabled: boolean): string {
   const config = readStoreClosingAlertByLine();
-  const rows = STORE_CLOSING_ALERT_PRODUCT_LINES.map((line) => {
-    const item = config[line.id];
-    const rowEnabled = enabled && item.enabled;
-    return `
-    <tr class="border-t border-border">
-      <td class="px-3 py-2.5 text-sm font-medium text-foreground align-middle whitespace-nowrap">${escapeHtml(line.label)}</td>
-      <td class="px-3 py-2.5 align-middle">
-        <label class="inline-flex cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            class="${CHECKBOX_CLASS}"
-            ${item.enabled ? "checked" : ""}
-            data-store-closing-alert-line-enabled="${escapeHtml(line.id)}"
-            ${enabled ? "" : "disabled"}
-            aria-label="${escapeHtml(line.label)} 启用提示"
-          />
-        </label>
-      </td>
-      <td class="px-3 py-2.5">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs text-muted-foreground">结束前</span>
-          <input
-            type="number"
-            inputmode="numeric"
-            class="${NUMBER_INPUT_CLASS}"
-            value="${escapeHtml(String(item.minutes))}"
-            min="${MINUTES_MIN}"
-            max="${MINUTES_MAX}"
-            step="1"
-            data-store-closing-alert-line-minutes="${escapeHtml(line.id)}"
-            ${rowEnabled ? "" : "disabled"}
-            aria-label="${escapeHtml(line.label)} 提前提示分钟数"
-          />
-          <span class="text-xs text-muted-foreground">分钟</span>
-        </div>
-      </td>
-    </tr>`;
-  }).join("");
-
-  return `
-    <div data-store-closing-alert-by-line-editor="${STORE_CLOSING_ALERT_SEQ}" class="space-y-2">
-      <p class="m-0 text-xs leading-relaxed text-muted-foreground">为各产线分别设置营业结束前的提前提示时间；取消勾选表示该产线不提示。</p>
-      <div class="overflow-x-auto rounded-md border border-border">
-        <table class="w-full min-w-[24rem] border-collapse text-left text-sm">
-          <thead class="bg-muted/40 text-xs text-muted-foreground">
-            <tr>
-              <th class="px-3 py-2 font-medium w-[5.5rem]">产线</th>
-              <th class="px-3 py-2 font-medium w-[4.5rem]">启用</th>
-              <th class="px-3 py-2 font-medium">提前提示</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>
-    </div>`;
+  return `<div data-store-closing-alert-by-line-editor="${STORE_CLOSING_ALERT_SEQ}">
+    <div class="order-feature-columns" aria-hidden="true"><span>产线 / 启用</span><span>设置</span></div>
+    <div class="order-feature-rows">${STORE_CLOSING_ALERT_PRODUCT_LINES.map(line => {
+      const item = config[line.id];
+      return `<article class="order-rule-card order-feature-row" data-store-closing-alert-line="${line.id}">
+        <header><label class="order-line-name" for="store-closing-${line.id}">${escapeHtml(line.label)}</label><input id="store-closing-${line.id}" type="checkbox" role="switch" class="order-setting-switch" ${item.enabled ? "checked" : ""} data-store-closing-alert-line-enabled="${line.id}" ${enabled ? "" : "disabled"} aria-label="${escapeHtml(line.label)} 启用提示"></header>
+        <div class="order-rule-body"><div class="order-card-field"><label for="store-closing-minutes-${line.id}">提前提示</label><div class="order-card-number"><span>结束前</span><input id="store-closing-minutes-${line.id}" type="number" inputmode="numeric" class="${NUMBER_INPUT_CLASS}" value="${item.minutes}" min="${MINUTES_MIN}" max="${MINUTES_MAX}" step="1" data-store-closing-alert-line-minutes="${line.id}" ${enabled && item.enabled ? "" : "disabled"} aria-label="${escapeHtml(line.label)} 提前提示分钟数"><span>分钟</span></div></div></div>
+      </article>`;
+    }).join("")}</div></div>`;
 }
 
 export function renderStoreClosingAlertPanelHtml(seq: number, on: boolean): string {

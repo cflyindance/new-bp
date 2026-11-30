@@ -10924,7 +10924,7 @@ function renderModuleHubSettingsPage(path: string, pageTitle: string): string {
       <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">${t("moduleSettings.empty")}</p>
     </div>`;
   }
-  if (isStoreInformationPage(path)) return renderStoreInformationPage(path, groups, renderModuleSettingRowsHtml);
+  if (isStoreInformationPage(path)) return renderStoreInformationPage(path, groups, renderModuleSettingRowsHtml, renderPageSaveBar(path));
   const itemCount = groups.reduce((sum, g) => sum + g.items.length, 0);
   const countLabel = tf("moduleSettings.count", { count: String(itemCount) });
   const kitchenSettings = isKitchenSettingsPath(path);
@@ -11842,7 +11842,6 @@ function renderMain(): string {
                                                                         ? `<div class="${tertiaryRowClass}">
                     ${renderModuleHubSettingsCategorySidebar(path, title)}
                     <div class="${tertiaryMainClass} flex min-h-0 flex-col">
-                      ${isStoreInformationPage(path) ? `<div class="store-information-actions">${renderPageSaveBar(path)}</div>` : ""}
                       <div class="module-settings-scroll-host min-h-0 flex-1 overflow-y-auto">
                         ${renderModuleHubSettingsPage(path, title)}
                       </div>

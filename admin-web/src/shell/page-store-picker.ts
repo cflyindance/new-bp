@@ -183,6 +183,7 @@ export function wrapPageStoreConfigContent(
   ensureInPageDefaultStoreSelected();
   if (!hasPageStoreSelected()) return renderPageStorePickerGate();
   if (
+    ["/stores/profile", "/stores/hours", "/stores/settings"].some(base => path === base || path.startsWith(`${base}/`)) ||
     path === "/operations/queue-call/menu-order-limits/other" ||
     path.startsWith("/operations/queue-call/menu-order-limits/other/")
   )

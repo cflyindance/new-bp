@@ -19,11 +19,7 @@
 .store-information-rows {list-style:none; margin:0; padding:0;}
 .store-information-rows>li>div {padding:0; border:0;}
 .store-profile-content>.store-information-rows>li>div>span, .store-logo-row>li>div>span {display:none;}
-.store-profile-layout {display:grid; grid-template-columns:160px minmax(0,1fr); align-items:start; gap:24px;}
-.store-profile-index {position:sticky; top:0; display:grid; gap:4px; padding:8px; border-radius:12px; background:var(--store-surface); border:1px solid var(--store-line);}
-.store-profile-index button {min-height:48px; border-radius:8px; padding:12px; text-align:left; color:var(--color-muted-foreground); cursor:pointer;}
-.store-profile-index button:hover {background:var(--color-muted); color:var(--color-foreground);}
-.store-profile-index button[aria-current] {background:color-mix(in srgb,var(--color-primary) 8%,var(--color-card)); color:var(--color-primary); font-weight:500;}
+.store-profile-layout {display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:24px;}
 .store-profile-content {min-width:0; display:grid; gap:24px;}
 .store-information-page [data-store-basic-info-form] {margin:0; display:grid; gap:24px;}
 .store-profile-section {scroll-margin-top:16px;}
@@ -76,5 +72,33 @@
 .store-information-dialog [data-store-logo-library-confirm]:disabled {opacity:.45; cursor:not-allowed;}
 .store-information-dialog .store-dialog-footer {padding:16px 24px; border-top:1px solid var(--store-line); display:flex; justify-content:flex-end; gap:12px;}
 .dark .store-information-host,.dark .store-information-workspace,.dark .store-information-page,.dark .store-information-dialog {--store-canvas:var(--color-background);}
-@media(max-width:1100px){.store-information-workspace{padding:16px;}.store-profile-layout{grid-template-columns:1fr; gap:16px;}.store-profile-index{position:static;display:flex;flex-wrap:wrap;}.store-profile-index button{padding:8px 12px;}.store-profile-section{padding:24px;}}
+@media(max-width:1100px){.store-information-workspace{padding:16px;}.store-profile-layout{grid-template-columns:1fr; gap:16px;}.store-profile-section{padding:24px;}}
 @media(max-width:700px){.store-profile-section .store-profile-fields{grid-template-columns:1fr;}.store-information-dialog .store-dialog-header{padding:16px;gap:12px;}.store-information-dialog .store-dialog-header h3{font-size:18px;}.store-information-dialog .store-dialog-body{padding:16px;}.store-information-page [data-store-closing-alert-by-line-editor] th,.store-information-page [data-store-closing-alert-by-line-editor] td{padding:12px;}.store-information-dialog [data-store-logo-library-grid]{grid-template-columns:repeat(2,minmax(0,1fr));}}
+
+/* Store settings shares the order-settings component vocabulary and anchor scroller. */
+.store-information-page:is(.store-settings-workspace, .store-information-workspace-page) { height:100%; min-height:0; padding-bottom:0; }
+:is(.store-settings-workspace, .store-information-workspace-page) .order-settings-header-actions [data-page-save-bar] { position:static; border:0; padding:0; background:transparent; box-shadow:none; backdrop-filter:none; }
+:is(.store-settings-workspace, .store-information-workspace-page) .order-settings-header-actions [data-page-save-commit], :is(.store-settings-workspace, .store-information-workspace-page) .order-settings-header-actions [data-page-save-discard] { min-height:48px; border-radius:12px; padding:0 20px; }
+.store-settings-workspace .store-settings-rows > li > div { padding:0; }
+.store-settings-workspace .store-settings-rows > li > div > div:first-child { align-items:center; margin-bottom:24px; }
+.store-settings-workspace [data-store-closing-alert-panel] { padding:0; margin-top:0; background:transparent; border-radius:0; }
+.store-settings-workspace [data-store-closing-alert-by-line-editor] .order-card-number { width:240px; }
+.store-settings-workspace [data-store-closing-alert-by-line-editor] .order-card-number input { flex:1; width:48px; min-width:0; height:40px; padding:0; border:0; outline:0; box-shadow:none; background:transparent; }
+.store-settings-workspace [data-store-closing-alert-by-line-editor] .order-card-number > span { color:var(--muted-foreground); font-size:14px; white-space:nowrap; }
+.store-settings-workspace [data-module-setting-toggle-group] > [data-toggle-off-label], .store-settings-workspace [data-module-setting-toggle-group] > [data-toggle-on-label] { display:none; }
+.store-settings-workspace [data-module-setting-toggle] { width:28px; height:16px; border:0; padding:0; }
+.store-settings-workspace [data-module-setting-toggle] > span { width:12px; height:12px; position:absolute; top:2px; left:2px; translate:none; transform:none; transition:left .15s; }
+.store-settings-workspace [data-module-setting-toggle][aria-checked="true"] > span { left:14px; }
+.store-settings-workspace [data-module-setting-toggle][aria-checked="true"] { background:var(--primary); }
+.store-settings-workspace [data-module-setting-toggle][aria-checked="false"] { background:var(--muted-foreground); }
+@media(max-width:639px) { .store-settings-workspace.order-settings-with-nav > [data-settings-category-layout] { margin:16px; } .store-settings-workspace [data-settings-category-layout] { gap:16px; } :is(.store-settings-workspace, .store-information-workspace-page) .order-settings-header-actions { width:100%; } }
+
+.store-information-workspace-page .store-information-body { min-height:0; min-width:0; flex:1; overflow-y:auto; overscroll-behavior:contain; margin:24px; }
+.store-information-workspace-page[data-store-information-page="hours"] .store-information-surface { border:0; padding:0; }
+.store-information-workspace-page .store-profile-content { gap:24px; }
+@media(max-width:639px) { .store-information-workspace-page .store-information-body { margin:16px; } }
+
+/* Profile categories retain independent cards under the shared page header. */
+.store-information-workspace-page[data-store-information-page="profile"] { background:transparent; border-radius:0; }
+.store-information-workspace-page[data-store-information-page="profile"] > .order-settings-page-heading { padding:24px; background:var(--store-surface); border-radius:18px; }
+.store-information-workspace-page[data-store-information-page="profile"] .store-information-body { margin:24px 0 0; }
