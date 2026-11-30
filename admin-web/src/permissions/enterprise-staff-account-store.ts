@@ -6,14 +6,16 @@ import { createStaffAccountStore, type StaffLoginAccount } from "./staff-account
 
 export type { StaffLoginAccount };
 
+export const M_STAFF_LOGIN_STORAGE = "menusifu:enterprise-staff-login-accounts:v1";
+
 const enterpriseStaffAccounts = createStaffAccountStore({
-  storageKey: "menusifu:enterprise-staff-login-accounts:v1",
+  storageKey: M_STAFF_LOGIN_STORAGE,
   strictPersistence: true,
   refreshOnRead: true,
   seedAccounts: () => {
     const now = new Date().toISOString();
     let existing:{id?:string;employeeId?:string;loginEmail?:string}[]=[];
-    try{const raw=JSON.parse(localStorage.getItem('menusifu:enterprise-staff-login-accounts:v1')??'[]');if(Array.isArray(raw))existing=raw;}catch{/* Preserve the existing account-store fallback behavior. */}
+    try{const raw=JSON.parse(localStorage.getItem(M_STAFF_LOGIN_STORAGE)??'[]');if(Array.isArray(raw))existing=raw;}catch{/* Preserve the existing account-store fallback behavior. */}
     return [
       {
         id: "acct-ent001",

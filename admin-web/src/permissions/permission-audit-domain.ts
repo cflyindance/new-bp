@@ -15,3 +15,20 @@ export function auditMatchesRole(log:AuditRecord,id:string,name?:string):boolean
 export function filterAuditRecords(records:AuditRecord[],allowed:AuditType[],type:string,roleId='',name?:string):AuditRecord[]{
  return records.filter(log=>allowed.includes(log.type)&&(type==='all'||log.type===type)&&auditMatchesRole(log,roleId,name)).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
 }
+
+
+export function auditMatchesEmployee(log:AuditRecord,employeeId:string):boolean {
+  if(!employeeId)return false;
+  const employee=(snapshot:unknown):unknown=>{
+    if(!snapshot||typeof snapshot!=='object')return undefined;
+    const state=snapshot as {employeeId?:unknown;employees?:unknown};
+    if(state.employeeId===employeeId)return state;
+    if(!Array.isArray(state.employees))return undefined;
+    return state.employees.find(item=>item&&typeof item==='object'&&(item.id??item.employeeId)===employeeId);
+  };
+  try {
+    const before=employee(JSON.parse(log.before)),after=employee(JSON.parse(log.after));
+    if(JSON.stringify(before)!==JSON.stringify(after))return true;
+  }catch{/* Older summaries can still carry the exact employee identifier. */}
+  return log.object===employeeId;
+}

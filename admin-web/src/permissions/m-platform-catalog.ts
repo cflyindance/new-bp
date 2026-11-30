@@ -82,7 +82,7 @@ export const M_MODULES: MModule[] = [
     ]),
     page('staff', '员工与账号', `${permissions}/staff`, true, [
       action('assign', '分配角色', '[data-mp-assign],[data-mp-do="save-assignment"]'),
-      action('account', '管理员工账号', '[data-mp-do="new-account"],[data-mp-account],[data-mp-toggle]'),
+      action('account', '管理员工账号', '[data-mp-do="new-account"],[data-mp-account],[data-mp-toggle],[data-mp-account-delete]'),
     ]),
     page('permission-log', '变更记录', `${permissions}/change-log`, false),
   ] },

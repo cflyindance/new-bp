@@ -11,7 +11,12 @@ export function employeeAccessRoute(path:string):{id:string;preview:boolean}|und
 export function providerEmployeeSummary(state:ProviderAccessState,id:string):string {
   if(state.systemEmployeeIds.includes(id))return '系统管理员 · 全部品牌／门店';
   const bindings=state.employees.find(e=>e.employeeId===id)?.bindings??[];
-  return bindings.map(b=>`${state.roles.find(r=>r.id===b.roleId)?.name??'失效角色'} · ${b.scope.ids.length} ${b.scope.mode==='brands'?'个品牌':'家门店'}`).join('；')||'未配置';
+  return bindings.map(binding=>{
+    const role=state.roles.find(item=>item.id===binding.roleId);
+    const name=role?.name??'失效角色';
+    const label=role?.id.startsWith('provider-demo-')?name.replace(/^演示\s*[·：:]\s*/,''):name;
+    return `${label} · ${binding.scope.ids.length} ${binding.scope.mode==='brands'?'个品牌':'家门店'}`;
+  }).join('；')||'未配置';
 }
 
 /** Employee grants and both menu ceilings must allow the selected target. */

@@ -56,3 +56,12 @@
 
 .pc .pc-role-picker-row { display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid var(--pc-line); padding:8px 0; }
 .mp-picker-role-permissions .pc-editor { min-height:320px; height:min(560px,64dvh); }
+
+.mp-center .mp-staff-records { padding:18px 28px; }
+@media(max-width:760px) { .mp-center .mp-staff-records { padding:12px; } }
+
+.mp-center[data-path$="/staff"] .mp-list-toolbar > .pc-actions { flex:1 1 450px; min-width:0; }
+.mp-center[data-path$="/staff"] .mp-list-toolbar > button { flex:none; }
+.mp-center[data-path$="/staff"] td:nth-child(3),
+.mp-center[data-path$="/staff"] td:nth-child(4) .pc-tag { white-space:nowrap; }
+.mp-center[data-path$="/staff"] td:last-child { width:29%; }

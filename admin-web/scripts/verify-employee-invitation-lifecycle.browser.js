@@ -12,10 +12,11 @@ async (page) => {
   if(!isM){await row().getByRole('link',{name:'管理详情'}).click();await page.getByRole('button',{name:'登录与安全',exact:true}).click();}
   const action=(name)=>isM?row().getByRole('button',{name,exact:true}):page.getByRole('button',{name,exact:true});
   await action('撤销邀请').click();await shot(platform+'-11-revoke-confirm');await d().locator('[type=submit]').click();await shot(platform+'-12-revoked');
-  if(isM){await action(isM?'模拟接受邀请':'演示接受邀请').click();await d().locator('[name=password]').fill('DemoPassword123');await d().locator('[name=confirmPassword]').fill('DemoPassword123');await d().locator('[type=submit]').click();assert((await d().innerText()).includes('撤销'),'revoked acceptance allowed');await shot(platform+'-13-revoked-error');await d().getByRole('button',{name:'取消',exact:true}).click();}
+  if(isM){assert(await action('模拟接受邀请').count()===0,'revoked invitation exposes accept');await shot(platform+'-13-revoked-error');}
   await action(isM?'重发邀请':'重发演示邀请').click();await shot(platform+'-14-resend-confirm');await d().locator('[type=submit]').click();await shot(platform+'-15-resent');
   await page.evaluate(async({email,isM})=>{const a=await import(isM?'/src/permissions/enterprise-staff-account-store.ts':'/src/permissions/staff-account-store.ts');const row=a.getStaffLoginAccountByEmail(email);a.updateStaffLoginAccount(row.id,{invitation:{sentAt:new Date(0).toISOString(),expiresAt:new Date(0).toISOString()}});},{email,isM});await page.reload();if(!isM)await page.getByRole('button',{name:'登录与安全',exact:true}).click();await shot(platform+'-16-expired');
-  await action(isM?'模拟接受邀请':'演示接受邀请').click();await d().locator('[name=password]').fill('DemoPassword123');await d().locator('[name=confirmPassword]').fill('DemoPassword123');await d().locator('[type=submit]').click();assert((await d().innerText()).includes('过期'),'expired invitation accepted');await shot(platform+'-17-expired-error');await d().getByRole('button',{name:'取消',exact:true}).click();
+  if(isM){assert(await action('模拟接受邀请').count()===0,'expired invitation exposes accept');await shot(platform+'-17-expired-error');}
+  else{await action('演示接受邀请').click();await d().locator('[name=password]').fill('DemoPassword123');await d().locator('[name=confirmPassword]').fill('DemoPassword123');await d().locator('[type=submit]').click();assert((await d().innerText()).includes('过期'),'expired invitation accepted');await shot(platform+'-17-expired-error');await d().getByRole('button',{name:'取消',exact:true}).click();}
  }
  console.log('PASS M/B cancel no-write, revoke, resend, expiry and acceptance rejection in browser');
 }
