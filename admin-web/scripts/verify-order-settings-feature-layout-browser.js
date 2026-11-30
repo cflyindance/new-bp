@@ -6,7 +6,7 @@ async (page) => {
  const change=async(sel,value)=>{const c=host.locator(sel); if(typeof value==='boolean'){ if(await c.isChecked()!==value){await c.focus();await c.press('Space');}}else{await c.fill(value);await c.press('Tab');} };
  const body=(rule,line)=>host.locator(`[data-order-rule="${rule}"][data-order-line="${line}"] [data-order-interval-controls]`);
  check(await host.locator('[data-order-line-disclosure]').count()===0,'no accordion');
- check(await host.locator('[data-order-feature="0"] [data-order-line]').count()===5,'five rows');
+ check(await host.locator('[data-order-feature="0"] [data-order-line]').count()===10,'five columns across two settings');
  await change('[data-order-duration-part="minutes"][data-line="pos"]','2');
  await change('[data-order-duration-part="seconds"][data-line="pos"]','15');
  await host.locator('[data-order-card-mode="1"][data-line="pos"][value="allowed"]').check();

@@ -27,8 +27,8 @@ async (page) => {
   const seen = new Set([await active()]);
   const wheelToBottom = async () => {
     const box = await scroll.boundingBox(); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    for (let i = 0; i < 40; i++) {
-      await page.mouse.wheel(0, 300); await page.waitForTimeout(100); seen.add(await active());
+    for (let i = 0; i < 70; i++) {
+      await page.mouse.wheel(0, 160); await page.waitForTimeout(100); seen.add(await active());
       if (await scroll.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 2)) break;
     }
     await page.waitForTimeout(150);

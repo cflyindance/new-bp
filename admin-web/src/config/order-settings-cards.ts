@@ -67,10 +67,9 @@ const help = [
   "授权范围默认不支持授权，命中限制后不提供授权入口；选择逐条规则授权或合并授权后设置有效范围，不能覆盖规则本身禁止授权的限制。",
   "关闭时，添加可看不可点菜需密码授权。",
   "设置可看不可点菜是否需要服务员授权。",
-  "不支持授权：不启用服务员授权要求，兑换仍按积分及其他规则校验。仅本次操作：每次兑换须重新授权；本单内有效：当前订单当前产线后续兑换免重复授权。",
+  "不支持授权：不要求本项服务员授权，仍校验积分及其他适用规则。仅本次操作：每次兑换须重新授权；本单内有效：当前订单当前产线后续兑换免重复授权。",
   "允许订单仅含积分商品时直接下单兑换。",
 ];
-const seqs = [588, 589, 591, 646, 595, 596, 594, 527];
 const esc = (v: string) =>
   v.replace(
     /[&<>"']/g,
@@ -98,51 +97,58 @@ function choices(
 ): string {
   return `<div class="order-card-choices" role="radiogroup" aria-label="${lines.find(item => item.id === line)?.label ?? line} ${rule === 3 ? "授权模式" : "加购策略"}">${options.map(([value, label]) => `<label><input type="radio" name="order-card-${rule}-${line}" data-order-card-mode="${rule}" data-line="${line}" value="${value}" ${selected === value ? "checked" : ""}><span>${label}</span></label>`).join("")}</div>`;
 }
-/** Keep dependent cells in the table so hiding controls never moves another column. */
-function dependentCell(attribute: string, controls: string, available: boolean, metadata = ""): string {
-  return `<td><div ${attribute} ${metadata} ${available ? "" : "hidden"}>${controls}</div><span class="order-setting-empty" aria-label="不适用" ${available ? "hidden" : ""}>—</span></td>`;
+function dependentControls(attribute: string, controls: string, available: boolean): string {
+  return `<div ${attribute} ${available ? "" : "hidden"}>${controls}</div><span class="order-setting-empty" aria-label="不适用" ${available ? "hidden" : ""}>—</span>`;
 }
-function renderViewonlyDishCard(line: Line, label: string, direct: boolean, staff: boolean): string {
-  const validity = staff ? readViewValidity()[line] : "unsupported";
-  const validityOptions = [["unsupported", "不支持授权"], ...AUTHORIZATION_VALIDITY_OPTIONS];
-  return `<tr class="order-feature-row" data-order-line="${line}" data-order-viewonly-card>
-    <th scope="row" class="order-line-name">${esc(label)}</th>
-    <td><div data-module-setting-row-seq="595" class="order-card-choices" role="radiogroup" aria-label="${esc(label)} 可看不可点商品加购方式">
-      ${[["direct", "允许直接加购"], ["restricted", "不允许直接加购"]].map(([value, text]) => `<label><input type="radio" name="viewonly-cart-${line}" data-order-viewonly-direct data-line="${line}" value="${value}" ${direct === (value === "direct") ? "checked" : ""}><span>${text}</span></label>`).join("")}
-    </div></td>
-    ${dependentCell("data-order-viewonly-auth-row", `<div data-order-viewonly-validity-row class="order-card-choices" role="radiogroup" aria-label="${esc(label)} 可看不可点商品授权有效范围">${validityOptions.map(([value, text]) => `<label><input type="radio" name="viewonly-validity-${line}" data-order-viewonly-validity data-line="${line}" value="${value}" ${validity === value ? "checked" : ""}><span>${text}</span></label>`).join("")}</div>`, !direct, 'data-module-setting-row-seq="596"')}
-  </tr>`;
-}
-function renderFeatureRow(i: number, line: typeof lines[number]): string {
-  const id = line.id;
-  let cells = "";
-  if (i === 4) return renderViewonlyDishCard(id, line.label, readView(595).includes(id), readView(596).includes(id));
-  if (i === 0) {
-    const interval = readInterval()[id];
-    cells = `<td>${toggle(id, i, interval.enabled, `${line.label} ${titles[i]}`)}</td>`
-      + dependentCell("data-order-interval-controls", orderIntervalInput(id, interval.seconds, `${line.label} 最小间隔`), interval.enabled)
-      + dependentCell('data-order-rule="1"', choices(id, 1, readOrder()[id].mode, [["allowed", "允许加购"], ["blocked", "不允许加购"]]), interval.enabled, 'data-module-setting-row-seq="589"');
-  }
-  if (i === 2) cells = `<td>${choices(id, i, readMenu()[id].mode, [["allowed", "允许加购"], ["blocked", "不允许加购"]])}</td>`;
-  if (i === 3) cells = renderRuleHitPasswordAuthFields(id, readAuth()[id], false, { includeUnsupported: true, layout: "cells" });
-  if (i === 6) {
-    const validity = readPoints().includes(id) ? readPointsValidity()[id] : "unsupported";
-    cells = `<td><div data-module-setting-row-seq="594" class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 积分商品授权有效范围">${[["unsupported", "不支持授权"], ...AUTHORIZATION_VALIDITY_OPTIONS].map(([value, text]) => `<label><input type="radio" name="points-validity-${id}" data-order-points-validity data-line="${id}" value="${value}" ${validity === value ? "checked" : ""}><span>${text}</span></label>`).join("")}</div></td>`;
-    const allowed = readOnly(527).includes(id);
-    cells += `<td><label class="order-points-only-control" data-order-only-order-control data-order-rule="7" data-module-setting-row-seq="527">${toggle(id, 7, allowed, `${line.label} 允许仅含积分商品的订单下单`)}<span data-order-only-order-state>${allowed ? "允许下单" : "不允许下单"}</span></label></td>`;
-  }
-  return `<tr class="order-feature-row" data-order-line="${id}" data-order-rule="${i}" ${i === 6 ? "" : `data-module-setting-row-seq="${seqs[i]}"`}><th scope="row" class="order-line-name">${esc(line.label)}</th>${cells}</tr>`;
-}
+type MatrixRow = { key: string; label: string; description: string; rule: number; seq: number; cell: (line: typeof lines[number]) => string; viewonly?: boolean };
 function renderFeature(i: number): string {
-  const title = i === 6 ? "积分商品设置" : i === 4 ? "可看不可点商品加购设置" : titles[i];
-  const description = i === 4 ? "先设置是否允许直接加购。不允许时可独立设置服务员授权放行，与命中规则后允许授权放行无关；其他规则仍需分别校验。" : help[i];
-  const columns = i === 0 ? ["产线", "启用", "最小间隔", "间隔内加购"]
-    : i === 2 ? ["产线", "加购策略"]
-    : i === 3 ? ["产线", `<span class="order-authorization-label">授权范围<button type="button" class="order-rule-help" title="${esc(help[3] + "逐条规则授权：本次命中的不同规则分别授权。合并授权：一次授权放行本次命中的全部允许授权的待授权规则。")}" aria-label="授权范围说明">?</button></span>`, renderAuthorizationValidityLabel("rule-validity-column-help", RULE_AUTHORIZATION_VALIDITY_HELP)]
-    : i === 4 ? ["产线", "加购方式", renderAuthorizationValidityLabel("viewonly-validity-column-help", "不支持授权：不提供服务员授权入口，该商品不能加购。" + VIEWONLY_AUTHORIZATION_VALIDITY_HELP)]
-    : i === 6 ? ["产线", renderAuthorizationValidityLabel("points-validity-column-help", "不支持授权：不启用服务员授权要求，兑换仍按积分及其他规则校验。" + POINTS_AUTHORIZATION_VALIDITY_HELP, "兑换授权有效范围"), renderAuthorizationValidityLabel("points-only-order-column-help", "设置订单仅包含积分商品时是否允许下单。允许下单后，仍需满足积分余额、兑换授权及其他适用规则。不允许时，兑换授权仍可用于同时包含其他商品的订单。", "仅含积分商品的订单")]
-    : ["产线", "允许兑换"];
-  return `<section class="order-feature" data-order-feature="${i}"><header class="order-settings-heading"><h3>${title}${i === 6 ? "" : `<button type="button" class="order-rule-help" title="${esc(description)}" aria-label="${esc(title)}说明">?</button>`}</h3></header><div class="order-feature-table-scroll" role="region" aria-label="${esc(title)}产线设置" tabindex="0"><table class="order-feature-table" aria-label="${esc(title)}"><thead><tr>${columns.map(column => `<th scope="col">${column}</th>`).join("")}</tr></thead><tbody>${lines.map(line => renderFeatureRow(i, line)).join("")}</tbody></table></div></section>`;
+  const authValidityHelp = "不支持授权：不提供服务员授权入口，该商品不能加购。" + VIEWONLY_AUTHORIZATION_VALIDITY_HELP;
+  let title = "", rows: MatrixRow[] = [];
+  if (i === 0) {
+    title = "订单下单间隔";
+    rows = [
+      {key:"interval", label:titles[0], description:help[0], rule:0, seq:588, cell:line => {
+        const config = readInterval()[line.id];
+        return `<div class="order-matrix-interval"><label class="order-matrix-switch">${toggle(line.id, 0, config.enabled, `${line.label} ${titles[0]}`)}<span data-order-interval-state>${config.enabled ? "开启" : "关闭"}</span></label>${dependentControls("data-order-interval-controls", orderIntervalInput(line.id, config.seconds, `${line.label} 最小间隔`), config.enabled)}</div>`;
+      }},
+      {key:"order-cart", label:titles[1], description:help[1], rule:1, seq:589, cell:line => dependentControls('data-order-rule="1"', choices(line.id,1,readOrder()[line.id].mode,[["allowed","允许加购"],["blocked","不允许加购"]]),readInterval()[line.id].enabled)},
+    ];
+  }
+  if (i === 2) {
+    title = titles[2];
+    rows = [{key:"product-cart",label:"加购策略",description:help[2],rule:2,seq:591,cell:line => choices(line.id,2,readMenu()[line.id].mode,[["allowed","允许加购"],["blocked","不允许加购"]])}];
+  }
+  if (i === 3) {
+    title = titles[3];
+    rows = [
+      {key:"scope",label:"授权范围",description:help[3]+"逐条规则授权：本次命中的不同规则分别授权。合并授权：一次授权放行本次命中的全部允许授权的待授权规则。",rule:3,seq:646,cell:line => renderRuleHitPasswordAuthFields(line.id,readAuth()[line.id],false,{includeUnsupported:true,layout:"controls",field:"authorizationScope"})},
+      {key:"validity",label:"授权有效范围",description:RULE_AUTHORIZATION_VALIDITY_HELP,rule:3,seq:646,cell:line => renderRuleHitPasswordAuthFields(line.id,readAuth()[line.id],false,{includeUnsupported:true,layout:"controls",field:"validity"})},
+    ];
+  }
+  if (i === 4) {
+    title = "可看不可点商品加购设置";
+    rows = [
+      {key:"direct",label:"加购方式",description:"允许直接加购时无需本项授权，其他适用规则仍需校验。不允许直接加购时，可独立设置授权放行。",rule:4,seq:595,viewonly:true,cell:line => `<div class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 可看不可点商品加购方式">${[["direct","允许直接加购"],["restricted","不允许直接加购"]].map(([value,text])=>`<label><input type="radio" name="viewonly-cart-${line.id}" data-order-viewonly-direct data-line="${line.id}" value="${value}" ${readView(595).includes(line.id)===(value==="direct")?"checked":""}><span>${text}</span></label>`).join("")}</div>`},
+      {key:"view-validity",label:"授权有效范围",description:authValidityHelp,rule:5,seq:596,viewonly:true,cell:line => {
+        const selected=readView(596).includes(line.id)?readViewValidity()[line.id]:"unsupported";
+        return dependentControls("data-order-viewonly-auth-row",`<div data-order-viewonly-validity-row class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 可看不可点商品授权有效范围">${[["unsupported","不支持授权"],...AUTHORIZATION_VALIDITY_OPTIONS].map(([value,text])=>`<label><input type="radio" name="viewonly-validity-${line.id}" data-order-viewonly-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,!readView(595).includes(line.id));
+      }},
+    ];
+  }
+  if (i === 6) {
+    title = "积分商品设置";
+    rows = [
+      {key:"pure-order",label:"仅含积分商品的订单",description:"设置订单仅包含积分商品时是否允许下单。允许下单后，仍需满足积分余额、兑换授权及其他适用规则。不允许时隐藏授权设置并保留选值。混合订单不受本项限制。",rule:7,seq:527,cell:line => {
+        const allowed=readOnly(527).includes(line.id);
+        return `<label class="order-points-only-control" data-order-only-order-control>${toggle(line.id,7,allowed,`${line.label} 允许仅含积分商品的订单下单`)}<span data-order-only-order-state>${allowed?"允许下单":"不允许下单"}</span></label>`;
+      }},
+      {key:"points-validity",label:"兑换授权有效范围",description:"不支持授权：不要求本项服务员授权，仍校验积分及其他适用规则。"+POINTS_AUTHORIZATION_VALIDITY_HELP,rule:6,seq:594,cell:line => {
+        const selected=readPoints().includes(line.id)?readPointsValidity()[line.id]:"unsupported";
+        return dependentControls("data-order-points-auth-controls",`<div class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 积分商品授权有效范围">${[["unsupported","不支持授权"],...AUTHORIZATION_VALIDITY_OPTIONS].map(([value,text])=>`<label><input type="radio" name="points-validity-${line.id}" data-order-points-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,readOnly(527).includes(line.id));
+      }},
+    ];
+  }
+  return `<section class="order-feature" data-order-feature="${i}"><header class="order-settings-heading"><h3>${title}</h3></header><div class="order-feature-table-scroll" role="region" aria-label="${esc(title)}产线矩阵" tabindex="0"><table class="order-feature-table order-matrix" aria-label="${esc(title)}"><thead><tr><th scope="col">设置项</th>${lines.map(line=>`<th scope="col" data-matrix-line="${line.id}">${esc(line.label)}</th>`).join("")}</tr></thead><tbody>${rows.map(row=>`<tr data-order-setting-row="${row.key}"><th scope="row">${renderAuthorizationValidityLabel(`matrix-${i}-${row.key}-help`,row.description,row.label)}</th>${lines.map(line=>`<td><div data-order-line="${line.id}" data-order-rule="${row.rule}" data-module-setting-row-seq="${row.seq}" ${row.viewonly?"data-order-viewonly-card":""}>${row.cell(line)}</div></td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
 }
 function renderCategoryCards(category: string): string {
   const indices = category === "interval" ? [0] : category === "product" ? [2] : category === "auth" ? [3] : category === "viewonly" ? [4] : [6];
@@ -176,6 +182,8 @@ export function bindOrderSettingsCards(root: ParentNode): void {
     const onlyOrderLines = readOnly(527);
     host.querySelectorAll<HTMLElement>("[data-order-line]").forEach(card => {
       const line = card.dataset.orderLine as Line;
+      const intervalState = card.querySelector<HTMLElement>("[data-order-interval-state]");
+      if (intervalState) intervalState.textContent = intervals[line].enabled ? "开启" : "关闭";
       const onlyState = card.querySelector<HTMLElement>("[data-order-only-order-state]");
       if (onlyState) onlyState.textContent = onlyOrderLines.includes(line) ? "允许下单" : "不允许下单";
       const addOn = card.querySelector<HTMLElement>('[data-order-rule="1"]');
@@ -185,6 +193,7 @@ export function bindOrderSettingsCards(root: ParentNode): void {
         const placeholder = controls.closest("td")?.querySelector<HTMLElement>(".order-setting-empty");
         if (placeholder) placeholder.hidden = available;
       };
+      setAvailable(card.querySelector<HTMLElement>("[data-order-points-auth-controls]"), onlyOrderLines.includes(line));
       setAvailable(card.querySelector<HTMLElement>("[data-order-interval-controls]"), intervals[line].enabled);
       setAvailable(addOn, intervals[line].enabled);
       setAvailable(card.querySelector<HTMLElement>("[data-rule-hit-password-auth-validity]"), authorization[line].enabled);
@@ -195,20 +204,34 @@ export function bindOrderSettingsCards(root: ParentNode): void {
       }
     });
   };
-  // Table scrolling clips overflowing descendants; keep contextual help inside its visible region.
+  // Fixed help floats outside table clipping and stays within the browser viewport.
   const positionHelp = (button: HTMLButtonElement) => {
     const help = button.closest<HTMLElement>(".order-authorization-help");
     const tooltip = help?.querySelector<HTMLElement>(".order-authorization-tooltip");
-    const table = button.closest<HTMLElement>(".order-feature-table-scroll");
-    if (!help || !tooltip || !table) return;
-    const bounds = table.getBoundingClientRect();
+    if (!help || !tooltip) return;
     const anchor = help.getBoundingClientRect();
-    const width = Math.min(340, innerWidth * 0.7, table.clientWidth - 16);
-    const left = Math.max(bounds.left + 8, Math.min(anchor.left - 100, bounds.right - width - 8));
+    const width = Math.min(340, innerWidth - 32);
+    const left = Math.max(16, Math.min(anchor.left - 100, innerWidth - width - 16));
     tooltip.style.width = `${width}px`;
-    tooltip.style.left = `${left - anchor.left}px`;
+    tooltip.style.left = `${left}px`;
     tooltip.style.right = "auto";
+    const below = innerHeight - anchor.bottom - 24;
+    const above = anchor.top - 24;
+    const placeBelow = below >= Math.min(280, above);
+    tooltip.style.maxHeight = `${Math.max(40, Math.min(280, placeBelow ? below : above))}px`;
+    const height = tooltip.getBoundingClientRect().height;
+    tooltip.style.top = `${placeBelow ? anchor.bottom + 8 : anchor.top - height - 8}px`;
   };
+  categoryScroll?.addEventListener("scroll", () => {
+    host.querySelectorAll<HTMLButtonElement>("[data-authorization-help]").forEach(button => {
+      const anchor = button.getBoundingClientRect();
+      const viewport = categoryScroll.getBoundingClientRect();
+      if (anchor.top < viewport.top || anchor.bottom > viewport.bottom) {
+        button.setAttribute("aria-expanded", "false");
+        button.dataset.helpDismissed = "true";
+      } else positionHelp(button);
+    });
+  }, { passive: true });
   host.querySelectorAll<HTMLElement>(".order-feature-table-scroll").forEach(table => {
     table.addEventListener("scroll", () => table.querySelectorAll<HTMLButtonElement>("[data-authorization-help]").forEach(positionHelp), { passive: true });
   });
@@ -247,7 +270,7 @@ export function bindOrderSettingsCards(root: ParentNode): void {
     const input = e.target as HTMLInputElement;
     if (input.matches("[data-order-points-validity]")) {
       const line = input.dataset.line as Line;
-      if (!lines.some(item => item.id === line)) return;
+      if (!lines.some(item => item.id === line) || !readOnly(527).includes(line)) return;
       if (!["unsupported", "operation", "order"].includes(input.value)) return;
       const current = readPoints();
       writePoints(lines.map(item => item.id).filter(id => id === line ? input.value !== "unsupported" : current.includes(id)));

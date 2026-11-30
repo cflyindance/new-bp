@@ -64,6 +64,8 @@ async (page) => {
   assert(await host.locator('[data-order-feature="6"] [data-order-card-toggle="6"]').count() === 0, 'No points authorization switch');
   assert(await host.locator('[data-order-feature="6"] [data-order-points-validity][value="unsupported"]:checked').count() === 5, 'Points defaults to unsupported');
   assert(await host.locator('[data-order-feature="6"] [data-order-points-validity]').count() === 15, 'Three points authorization options per line');
+  const pureOrder = host.locator('[data-order-card-toggle="7"][data-line="pos"]');
+  if (!await pureOrder.isChecked()) { await pureOrder.focus(); await pureOrder.press('Space'); }
   await pointsValidity('pos', 'operation').check(); state = await read();
   assert(state.points.includes('pos') && state.pointsValidity.pos === 'operation', 'Points operation maps to existing fields');
   await pointsValidity('pos', 'order').check(); await pointsValidity('pos', 'unsupported').check(); state = await read();
