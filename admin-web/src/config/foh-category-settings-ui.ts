@@ -1,3 +1,5 @@
+import "./foh-category-settings.css";
+import { renderCategoryDialogHeader, bindCategoryDialogFocus } from "./foh-category-dialog-ui";
 /**
  * 前厅管理中心 · 品类管理（自助餐场景：年龄/类别、菜单、特殊品类、设置）
  * 路径：/operations/queue-call/category-settings/*
@@ -350,18 +352,18 @@ export function listMenuCombinations(state: FohCategorySettingsState): ComboDefi
 }
 
 const BTN_PRIMARY =
-  "inline-flex h-9 shrink-0 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90";
+  "category-button category-button-primary";
 
 const BTN_GHOST =
-  "inline-flex h-9 shrink-0 items-center justify-center rounded-md border border-border bg-background px-4 text-sm font-medium text-foreground shadow-sm hover:bg-muted";
+  "category-button category-button-secondary";
 
 const BTN_DESTRUCTIVE =
-  "inline-flex h-9 shrink-0 items-center justify-center rounded-md bg-destructive px-4 text-sm font-medium text-destructive-foreground shadow-sm hover:bg-destructive/90";
+  "category-button category-button-danger";
 
-const BTN_LINK = "inline-flex min-h-9 items-center rounded px-2 text-sm font-medium text-primary hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const BTN_LINK = "category-link";
 
 const INPUT_CLASS =
-  "h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "category-input";
 
 function uniqueStrings(values: string[]): string[] {
   const seen = new Set<string>();
@@ -535,17 +537,6 @@ export function getFohCategorySettingsTabPath(tabId: FohCategorySettingsTabId): 
   return FOH_CATEGORY_SETTINGS_TABS.find((t) => t.id === tabId)?.path ?? FOH_CATEGORY_SETTINGS_TABS[0].path;
 }
 
-function renderPageHeading(activePath: string): string {
-  const tab = FOH_CATEGORY_SETTINGS_TABS.find((item) => item.path === activePath)!;
-  const descriptions: Record<FohCategorySettingsTabId, string> = {
-    "age-category": "先定义年龄分组和用餐类别，再配置各组合的菜单。",
-    menu: "菜单由年龄分组 × 用餐类别生成；分别配置可下单和仅可查看的内容。",
-    "special-menu": "维护特殊品类及其菜单内容；展示渠道还需核对渠道与展示中的配置。",
-    settings: "配置品类模式与特殊品类的适用渠道。",
-  };
-  return `<header class="shrink-0"><h2 class="m-0 text-lg font-semibold">${tab.title}</h2><p class="mt-1 text-sm text-muted-foreground">${descriptions[tab.id]}</p></header>`;
-}
-
 function renderMoreDelete(attribute: string, id: string): string {
   return `<details class="relative inline-block text-left"><summary class="inline-flex min-h-9 cursor-pointer list-none items-center rounded px-3 text-sm hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring">更多</summary><div class="absolute right-full top-0 z-20 mr-2 min-w-24 rounded border border-border bg-card p-1 shadow-md"><button type="button" class="min-h-9 w-full rounded px-3 text-left text-sm text-destructive hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring" ${attribute}="${escapeHtml(id)}">删除</button></div></details>`;
 }
@@ -619,7 +610,7 @@ function openAgeCategoryDeleteConfirm(
   if (titleEl) titleEl.textContent = "确认删除";
   const label = name ? `「${name}」` : kind === "age" ? "该年龄阶段" : "该类别";
   const affected = listMenuCombinations(readFohCategorySettingsState()).filter((combo) => kind === "age" ? combo.age.id === targetId : combo.category.id === targetId);
-  messageEl.textContent = `确定删除${label}？将移除 ${affected.length} 个相关菜单组合：${affected.map((combo) => combo.title).join("、") || "无"}。取消不会修改配置。`;
+  messageEl.textContent = `确定删除${label}？将移除 ${affected.length} 个相关菜单组合：${affected.map((combo) => combo.title).join("、") || "无"}。`;
   cancelBtn?.classList.remove("hidden");
   confirmBtn.textContent = "删除";
   confirmBtn.className = BTN_DESTRUCTIVE;
@@ -726,10 +717,10 @@ function renderAgeCategoryPanel(state: FohCategorySettingsState): string {
     .join("");
 
   return `
-    <div class="flex flex-col gap-4" data-foh-category-settings-panel="age-category" data-mb-list="page">
-      <section class="flex flex-col">
+    <div class="flex flex-col gap-4" data-foh-category-settings-panel="age-category" data-mb-list="stack">
+      <section class="category-section" data-mb-list="page">
         <header class="flex items-center justify-between gap-3 px-4 py-2.5" data-mb-list-toolbar>
-          <span class="text-sm font-medium text-foreground">年龄分组</span>
+          <h3 class="category-section-title">年龄分组</h3>
           <button type="button" class="${BTN_PRIMARY}" data-foh-category-age-add data-mb-list-primary>新增年龄分组</button>
         </header>
         <div class="min-h-0 flex-1 overflow-auto" data-mb-list-scroll>
@@ -746,16 +737,16 @@ function renderAgeCategoryPanel(state: FohCategorySettingsState): string {
           </table>
         </div>
       </section>
-      <section class="flex flex-col">
+      <section class="category-section" data-mb-list="page">
         <header class="flex items-center justify-between gap-3 px-4 py-2.5" data-mb-list-toolbar>
-          <span class="text-sm font-medium text-foreground">用餐类别</span>
+          <h3 class="category-section-title">用餐类别</h3>
           <button type="button" class="${BTN_PRIMARY}" data-foh-category-cat-add data-mb-list-primary>新增用餐类别</button>
         </header>
         <div class="flex flex-wrap items-center gap-3 border-b border-border p-3" data-category-filters data-mb-list-filters>
           <input type="search" class="h-9 rounded border border-input bg-background px-3 text-sm" placeholder="搜索用餐类别" aria-label="搜索用餐类别" data-category-search data-mb-list-search />
           ${renderFilterSelect("data-category-channel", "展示渠道", BRAND_MENU_LINE_OPTIONS.map((line) => ({ id: line.id, name: line.label })), true)}
           ${renderFilterSelect("data-category-schedule", "营业时段", schedules, true)}
-          <button type="button" class="${BTN_LINK}" data-category-reset data-mb-list-reset>重置</button>
+          <button type="button" class="${BTN_LINK}" data-category-reset data-mb-list-reset><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 11a9 9 0 1 1 2.6 6.4M3 4v7h7"/></svg>重置</button>
           <span class="text-xs text-muted-foreground" data-category-result-count data-mb-list-muted aria-live="polite"></span>
         </div>
         <div class="min-h-0 flex-1 overflow-auto" data-mb-list-scroll>
@@ -820,13 +811,10 @@ function renderCategoryFormDialogShell(): string {
       aria-modal="true"
       aria-labelledby="foh-cat-form-dialog-title"
     >
-      <button type="button" class="absolute inset-0 bg-black/40" data-foh-cat-form-backdrop aria-label="关闭"></button>
-      <div class="relative z-10 flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
-        <div class="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
-          <h3 id="foh-cat-form-dialog-title" class="text-base font-semibold text-card-foreground" data-foh-cat-form-title>编辑类别</h3>
-          <button type="button" class="text-muted-foreground hover:text-foreground" data-foh-cat-form-close aria-label="关闭">×</button>
-        </div>
-        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+      <button type="button" class="absolute inset-0 bg-black/40" data-foh-cat-form-backdrop aria-label="关闭" tabindex="-1"></button>
+      <div class="category-modal-surface">
+        ${renderCategoryDialogHeader("foh-cat-form-dialog-title", "编辑用餐类别", "data-foh-cat-form-title", "data-foh-cat-form-close", "data-foh-cat-form-save", "确认")}
+        <div class="category-modal-body">
           <div class="space-y-1.5">
             <label class="block text-sm font-medium text-foreground" for="foh-cat-form-name">类别名称</label>
             <input id="foh-cat-form-name" type="text" maxlength="50" class="${INPUT_CLASS}" data-foh-cat-form-name value="" />
@@ -851,10 +839,6 @@ function renderCategoryFormDialogShell(): string {
             <p class="text-sm font-medium text-foreground">营业时间</p>
             <div data-foh-cat-form-schedule-host></div>
           </div>
-        </div>
-        <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-card px-5 py-4">
-          <button type="button" class="${BTN_GHOST}" data-foh-cat-form-cancel>取消</button>
-          <button type="button" class="${BTN_PRIMARY}" data-foh-cat-form-save>确定</button>
         </div>
       </div>
     </div>`;
@@ -917,6 +901,7 @@ function renderMenuEditDialogBody(
           <div data-foh-menu-orderable-structure>
             ${renderBrandMenuStructurePickerHtml([], undefined, undefined, {
               enableLines: true,
+            searchable: true,
               selectionByLine: cfg.orderableStructureByLine,
             })}
           </div>
@@ -956,12 +941,13 @@ function renderMenuEditDialogBody(
           <div data-foh-menu-view-structure>
             ${renderBrandMenuStructurePickerHtml([], undefined, undefined, {
               enableLines: true,
+            searchable: true,
               selectionByLine: cfg.viewOnlyStructureByLine,
             })}
           </div>
         </div>
         <div class="${categoryMode ? "" : "hidden"}" data-foh-menu-view-category-panel>
-          <p class="m-0 mb-2 text-xs text-muted-foreground">勾选其他「年龄-类别」组合，食客在本套餐下仅可查看对应类别菜单（仅可查看）。</p>
+          <p class="m-0 mb-2 text-xs text-muted-foreground">勾选其他「年龄-类别」组合，食客在本套餐下仅可查看对应类别菜单。</p>
           ${renderViewOnlyCategoryPicker(combo, allCombos, cfg)}
         </div>
       </div>
@@ -978,17 +964,10 @@ function renderMenuEditDialogShell(): string {
       aria-modal="true"
       aria-labelledby="foh-menu-edit-dialog-title"
     >
-      <button type="button" class="absolute inset-0 bg-black/40" data-foh-menu-edit-backdrop aria-label="关闭"></button>
-      <div class="relative z-10 flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
-        <div class="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
-          <h3 id="foh-menu-edit-dialog-title" class="text-base font-semibold text-card-foreground" data-foh-menu-edit-title>编辑菜单</h3>
-          <button type="button" class="text-muted-foreground hover:text-foreground" data-foh-menu-edit-close aria-label="关闭">×</button>
-        </div>
-        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4" data-foh-menu-edit-body></div>
-        <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-card px-5 py-4">
-          <button type="button" class="${BTN_GHOST}" data-foh-menu-edit-cancel>取消</button>
-          <button type="button" class="${BTN_PRIMARY}" data-foh-menu-edit-save>确定</button>
-        </div>
+      <button type="button" class="absolute inset-0 bg-black/40" data-foh-menu-edit-backdrop aria-label="关闭" tabindex="-1"></button>
+      <div class="category-modal-surface category-modal-wide product-picker-dialog">
+        ${renderCategoryDialogHeader("foh-menu-edit-dialog-title", "编辑菜单", "data-foh-menu-edit-title", "data-foh-menu-edit-close", "data-foh-menu-edit-save", "确认")}
+        <div class="category-modal-body" data-foh-menu-edit-body></div>
       </div>
     </div>`;
 }
@@ -1003,23 +982,16 @@ function renderMenuCopyDialogShell(): string {
       aria-modal="true"
       aria-labelledby="foh-menu-copy-dialog-title"
     >
-      <button type="button" class="absolute inset-0 bg-black/40" data-foh-menu-copy-backdrop aria-label="关闭"></button>
-      <div class="relative z-10 flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
-        <div class="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
-          <h3 id="foh-menu-copy-dialog-title" class="text-base font-semibold text-card-foreground" data-foh-menu-copy-title>复制菜单配置</h3>
-          <button type="button" class="text-muted-foreground hover:text-foreground" data-foh-menu-copy-close aria-label="关闭">×</button>
-        </div>
-        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4" data-foh-menu-copy-body></div>
-        <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-card px-5 py-4">
-          <button type="button" class="${BTN_GHOST}" data-foh-menu-copy-cancel>取消</button>
-          <button type="button" class="${BTN_PRIMARY}" data-foh-menu-copy-confirm disabled>复制并覆盖</button>
-        </div>
+      <button type="button" class="absolute inset-0 bg-black/40" data-foh-menu-copy-backdrop aria-label="关闭" tabindex="-1"></button>
+      <div class="category-modal-surface">
+        ${renderCategoryDialogHeader("foh-menu-copy-dialog-title", "复制菜单配置", "data-foh-menu-copy-title", "data-foh-menu-copy-close", "data-foh-menu-copy-confirm", "复制并覆盖")}
+        <div class="category-modal-body" data-foh-menu-copy-body></div>
       </div>
     </div>`;
 }
 
 function formatMenuDetailButtonLabel(count: number): string {
-  return `详情（${count}）`;
+  return count ? `查看配置（${count}）` : "配置";
 }
 
 function countViewOnlyConfigured(cfg: MenuComboConfig): number {
@@ -1055,7 +1027,7 @@ function renderMenuPanel(state: FohCategorySettingsState): string {
   const combos = listMenuCombinations(state);
   if (combos.length === 0) {
     return `
-      <div class="rounded-xl border border-dashed border-border bg-muted/20 p-8 text-center text-sm text-muted-foreground" data-foh-category-settings-panel="menu">
+      <div class="rounded-xl border border-dashed border-border bg-muted/20 p-8 text-center text-sm text-muted-foreground" data-foh-category-settings-panel="menu" data-mb-list="page">
         请先在「基础配置」中配置至少一个年龄分组与一个用餐类别。<a class="${BTN_LINK}" href="#${FOH_CATEGORY_SETTINGS_BASE}/age-category">去配置</a>
       </div>`;
   }
@@ -1064,15 +1036,15 @@ function renderMenuPanel(state: FohCategorySettingsState): string {
   const rows = state.categories.map((category) => `<tr data-menu-group="${escapeHtml(category.id)}" class="bg-muted/30"><th colspan="5" class="px-3 py-2 text-sm">${escapeHtml(category.name)}</th></tr>${combos.filter((combo) => combo.category.id === category.id).map((combo) => renderMenuComboRow(combo, schedules, state.menuByCombo[combo.key] ?? defaultMenuConfig(combo.age, combo.category))).join("")}`).join("");
 
   return `
-    <div class="space-y-3" data-foh-category-settings-panel="menu">
-      <div class="flex flex-wrap items-center gap-3" data-menu-filters>
-        ${renderFilterSelect("data-menu-age", "年龄分组", state.ages)}
-        ${renderFilterSelect("data-menu-category", "用餐类别", state.categories)}
-        <button type="button" class="${BTN_LINK}" data-menu-reset>重置</button>
+    <div class="space-y-3" data-foh-category-settings-panel="menu" data-mb-list="page">
+      <div class="flex flex-wrap items-center gap-3" data-menu-filters data-mb-list-filters>
+        ${renderFilterSelect("data-menu-age", "年龄分组", state.ages, true)}
+        ${renderFilterSelect("data-menu-category", "用餐类别", state.categories, true)}
+        <button type="button" class="${BTN_LINK}" data-menu-reset data-mb-list-reset><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 11a9 9 0 1 1 2.6 6.4M3 4v7h7"/></svg>重置</button>
         <span class="text-xs text-muted-foreground" data-menu-result-count aria-live="polite"></span>
       </div>
-      <div class="overflow-x-auto rounded-md border border-border">
-        <table class="w-full min-w-[32rem] border-collapse text-left text-sm">
+      <div class="category-table-scroll" data-mb-list-scroll>
+        <table class="w-full border-collapse text-left text-sm" data-mb-list-table>
           <thead class="bg-muted/40 text-xs text-muted-foreground">
             <tr>
               <th class="px-3 py-2 font-medium">菜单组合</th>
@@ -1118,8 +1090,8 @@ function renderSpecialMenuTable(entries: FohSpecialMenuEntry[]): string {
     })
     .join("");
   return `
-    <div class="overflow-x-auto rounded-md border border-border">
-      <table class="w-full min-w-[32rem] border-collapse text-left text-sm">
+    <div class="category-table-scroll" data-mb-list-scroll>
+      <table class="w-full border-collapse text-left text-sm" data-mb-list-table>
         <thead class="bg-muted/40 text-xs text-muted-foreground">
           <tr>
             <th class="px-3 py-2 font-medium">名称</th>
@@ -1145,17 +1117,10 @@ function renderSpecialMenuDialogShell(): string {
       aria-modal="true"
       aria-labelledby="foh-special-menu-dialog-title"
     >
-      <button type="button" class="absolute inset-0 bg-black/40" data-foh-special-menu-dialog-backdrop aria-label="关闭"></button>
-      <div class="relative z-10 flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
-        <div class="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
-          <h3 id="foh-special-menu-dialog-title" class="text-base font-semibold text-card-foreground" data-foh-special-menu-dialog-title>新增特殊品类</h3>
-          <button type="button" class="text-muted-foreground hover:text-foreground" data-foh-special-menu-dialog-close aria-label="关闭">×</button>
-        </div>
-        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4" data-foh-special-menu-dialog-body></div>
-        <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-card px-5 py-4">
-          <button type="button" class="${BTN_GHOST}" data-foh-special-menu-dialog-cancel>取消</button>
-          <button type="button" class="${BTN_PRIMARY}" data-foh-special-menu-dialog-save>确定</button>
-        </div>
+      <button type="button" class="absolute inset-0 bg-black/40" data-foh-special-menu-dialog-backdrop aria-label="关闭" tabindex="-1"></button>
+      <div class="category-modal-surface category-modal-wide product-picker-dialog">
+        ${renderCategoryDialogHeader("foh-special-menu-dialog-title", "新增特殊品类", "data-foh-special-menu-dialog-title", "data-foh-special-menu-dialog-close", "data-foh-special-menu-dialog-save", "确认")}
+        <div class="category-modal-body" data-foh-special-menu-dialog-body></div>
       </div>
     </div>`;
 }
@@ -1169,16 +1134,10 @@ function renderSpecialMenuViewDialogShell(): string {
       aria-modal="true"
       aria-labelledby="foh-special-menu-view-dialog-title"
     >
-      <button type="button" class="absolute inset-0 bg-black/40" data-foh-special-menu-view-backdrop aria-label="关闭"></button>
-      <div class="relative z-10 flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
-        <div class="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
-          <h3 id="foh-special-menu-view-dialog-title" class="text-base font-semibold text-card-foreground" data-foh-special-menu-view-title>菜单</h3>
-          <button type="button" class="text-muted-foreground hover:text-foreground" data-foh-special-menu-view-close aria-label="关闭">×</button>
-        </div>
-        <div class="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 py-4" data-foh-special-menu-view-body></div>
-        <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-card px-5 py-4">
-          <button type="button" class="${BTN_PRIMARY}" data-foh-special-menu-view-close>关闭</button>
-        </div>
+      <button type="button" class="absolute inset-0 bg-black/40" data-foh-special-menu-view-backdrop aria-label="关闭" tabindex="-1"></button>
+      <div class="category-modal-surface category-modal-wide product-picker-dialog">
+        ${renderCategoryDialogHeader("foh-special-menu-view-dialog-title", "菜单", "data-foh-special-menu-view-title", "data-foh-special-menu-view-close", "", "")}
+        <div class="category-modal-body" data-foh-special-menu-view-body></div>
       </div>
     </div>`;
 }
@@ -1225,6 +1184,7 @@ function renderSpecialMenuDialogBody(
         <div data-foh-special-menu-structure>
           ${renderBrandMenuStructurePickerHtml([], undefined, undefined, {
             enableLines: true,
+            searchable: true,
             selectionByLine: structureByLine,
           })}
         </div>
@@ -1234,10 +1194,10 @@ function renderSpecialMenuDialogBody(
 
 function renderSpecialMenuPanel(state: FohCategorySettingsState): string {
   return `
-    <div class="mt-1 space-y-3" data-foh-category-settings-panel="special-menu">
-      <p class="rounded border border-border bg-muted/30 p-3 text-sm text-muted-foreground">特殊品类适用渠道：${escapeHtml(state.specialMenuLines.length ? state.specialMenuLines.map((id) => id === "emenu" ? "eMenu" : "SDI").join("、") : "尚未选择")}。对象展示渠道与品类模式请分别核对。<a class="${BTN_LINK}" href="#${FOH_CATEGORY_SETTINGS_BASE}/settings">查看渠道与展示</a></p>
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <button type="button" class="${BTN_PRIMARY}" data-foh-special-menu-add>新增特殊品类</button>
+    <div class="mt-1 space-y-3" data-foh-category-settings-panel="special-menu" data-mb-list="page">
+      <p class="rounded border border-border bg-muted/30 p-3 text-sm text-muted-foreground">特殊品类适用渠道：${escapeHtml(state.specialMenuLines.length ? state.specialMenuLines.map((id) => id === "emenu" ? "eMenu" : "SDI").join("、") : "尚未选择")}。<a class="${BTN_LINK}" href="#${FOH_CATEGORY_SETTINGS_BASE}/settings">查看渠道与展示</a></p>
+      <div class="flex flex-wrap items-center justify-end gap-2" data-mb-list-toolbar>
+        <button type="button" class="${BTN_PRIMARY}" data-foh-special-menu-add data-mb-list-primary>新增特殊品类</button>
       </div>
       <div data-foh-special-menu-table-wrap>${renderSpecialMenuTable(state.specialMenus)}</div>
     </div>`;
@@ -1266,9 +1226,9 @@ function renderSettingsPanel(state: FohCategorySettingsState): string {
     },
   ];
   return `
-    <div class="space-y-6" data-foh-category-settings-panel="settings">
+    <div class="space-y-6" data-foh-category-settings-panel="settings" data-mb-list="stack">
       ${features.map(renderCategoryDisplayFeature).join("")}
-      <p class="text-sm text-muted-foreground">此处维护渠道设置；各年龄分组、用餐类别及特殊品类的展示渠道在对应页面维护，请核对相关对象的渠道选择。<a class="${BTN_LINK}" href="#${FOH_CATEGORY_SETTINGS_BASE}/special-menu">维护特殊品类</a></p>
+      <p class="text-sm text-muted-foreground"><a class="${BTN_LINK}" href="#${FOH_CATEGORY_SETTINGS_BASE}/special-menu">维护特殊品类</a></p>
     </div>`;
 }
 
@@ -1287,11 +1247,11 @@ function renderCategoryDisplayFeature(feature: CategoryDisplayFeature): string {
   const titleId = `foh-category-display-${feature.id}`;
   const groupAttributes = Object.entries(feature.groupAttributes)
     .map(([name, value]) => `${name}="${escapeHtml(value)}"`).join(" ");
-  return `<section class="rounded-xl border border-border bg-card p-4" data-category-display-feature="${feature.id}" aria-labelledby="${titleId}">
+  return `<section class="category-feature-card" data-category-display-feature="${feature.id}" aria-labelledby="${titleId}">
     <h3 id="${titleId}" class="m-0 text-sm font-semibold">${escapeHtml(feature.title)}</h3>
     <p class="m-0 mt-1 text-xs leading-relaxed text-muted-foreground">${escapeHtml(feature.description)}</p>
-    <div class="mt-3 grid w-full max-w-md grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-px overflow-hidden rounded-md border border-border bg-border" role="group" aria-label="${escapeHtml(feature.title)}适用产线" ${groupAttributes}>
-      ${feature.lines.map((line) => `<label class="flex min-h-16 cursor-pointer flex-col items-center justify-center gap-2 bg-muted px-4 py-3 text-sm hover:bg-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-ring">
+    <div class="category-feature-lines" role="group" aria-label="${escapeHtml(feature.title)}适用产线" ${groupAttributes}>
+      ${feature.lines.map((line) => `<label class="category-feature-line">
         <input type="checkbox" class="${MODULE_SETTING_CONTROL_CLASS} rounded-sm" value="${escapeHtml(line.id)}" ${feature.inputAttribute}="${escapeHtml(line.id)}" ${feature.selectedLines.includes(line.id) ? "checked" : ""} aria-label="${escapeHtml(line.label)} ${escapeHtml(feature.title)}" />
         <span>${escapeHtml(line.label)}</span>
       </label>`).join("")}
@@ -1315,14 +1275,12 @@ function renderTabContent(tabId: FohCategorySettingsTabId, state: FohCategorySet
 export function renderFohCategorySettingsPage(path: string): string {
   const tabId = resolveFohCategorySettingsTab(path);
   const state = readFohCategorySettingsState();
-  const tabPath = getFohCategorySettingsTabPath(tabId);
 
   return `
     <div
-      class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden${tabId === "age-category" ? "" : " pr-20"}"
+      class="category-workbench"
       data-foh-category-settings-root
     >
-      ${renderPageHeading(tabPath)}
       <div
         class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
         data-foh-category-settings-main
@@ -1337,8 +1295,8 @@ export function renderFohCategorySettingsPage(path: string): string {
       ${renderSpecialMenuDialogShell()}
       ${renderSpecialMenuViewDialogShell()}
       ${renderAgeCategoryDeleteDialog()}
-      ${renderFohSettingsNameDialogShell()}
-      ${renderImageSourcePickerModalsHtml()}
+      ${renderFohSettingsNameDialogShell({ headerActions: true })}
+      ${renderImageSourcePickerModalsHtml({ headerActions: true })}
     </div>`;
 }
 
@@ -1486,7 +1444,7 @@ function openCategoryFormDialog(root: HTMLElement, editingId: string | null): vo
   const schedules = readBusinessHourSchedules();
   const validIds = new Set(schedules.map((s) => s.id));
   dialog.setAttribute("data-editing-id", editingId ?? "");
-  if (titleEl) titleEl.textContent = editing ? "编辑类别" : "增加类别";
+  if (titleEl) titleEl.textContent = editing ? "编辑用餐类别" : "新增用餐类别";
   nameInput.value = editing?.name ?? "";
   clearFohCatImagePickError(root);
   setCategoryFormImagePreview(dialog, editing?.imageDataUrl);
@@ -1731,7 +1689,7 @@ function openMenuCopyDialog(root: HTMLElement, sourceKey: MenuComboKey): void {
   const targets = combos.filter((c) => c.key !== sourceKey);
   body.innerHTML = renderMenuCopyDialogBody(targets, state);
   const sourceCfg = state.menuByCombo[sourceKey] ?? defaultMenuConfig(source.age, source.category);
-  body.insertAdjacentHTML("afterbegin", `<p class="rounded border border-border bg-muted/30 p-3 text-sm">来源：${escapeHtml(source.title)} · ${escapeHtml(formatMenuComboConfigSummary(sourceCfg))}<br />下方展示目标原配置摘要；确认后覆盖两侧菜单内容，保留目标名称。${countBrandMenuStructureDishesByLine(sourceCfg.orderableStructureByLine) === 0 && countViewOnlyConfigured(sourceCfg) === 0 ? "来源内容为空，覆盖会清空目标菜单内容。" : ""}取消不会修改配置。</p>`);
+  body.insertAdjacentHTML("afterbegin", `<p class="rounded border border-border bg-muted/30 p-3 text-sm">来源：${escapeHtml(source.title)} · ${escapeHtml(formatMenuComboConfigSummary(sourceCfg))}<br />下方展示目标原配置摘要；确认后覆盖两侧菜单内容，保留目标名称。${countBrandMenuStructureDishesByLine(sourceCfg.orderableStructureByLine) === 0 && countViewOnlyConfigured(sourceCfg) === 0 ? "来源内容为空，覆盖会清空目标菜单内容。" : ""}</p>`);
   syncMenuCopyConfirmEnabled(dialog);
   showMenuCopyDialog(root);
 }
@@ -1939,6 +1897,7 @@ export function bindFohCategorySettingsUi(remount: () => void): void {
   const root = document.querySelector<HTMLElement>("[data-foh-category-settings-root]");
   if (!root || root.getAttribute("data-foh-category-bound") === "1") return;
   root.setAttribute("data-foh-category-bound", "1");
+  bindCategoryDialogFocus(root);
   bindFohSettingsNameDialog(root);
   bindFohCategoryMenuEditDialog(root, remount);
   bindFohCategoryFormDialog(root, remount);
@@ -2151,6 +2110,7 @@ function openSpecialMenuViewDialog(root: HTMLElement, entryId: string): void {
     <p class="m-0 text-xs text-muted-foreground">按产线查看已配置的组 / 类 / 菜（只读）</p>
     ${renderBrandMenuStructurePickerHtml([], undefined, undefined, {
       enableLines: true,
+      searchable: true,
       selectionByLine: entry.structureByLine,
       readOnly: true,
     })}`;

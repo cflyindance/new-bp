@@ -1,3 +1,4 @@
+import { renderCategoryDialogHeader } from "./foh-category-dialog-ui";
 /**
  * 前厅 · 品类/分类管理 — 名称输入模态框（替代 window.prompt）
  * 可选展示渠道多选（Kiosk / eMenu / SDI）。
@@ -66,7 +67,7 @@ function renderDisplayChannelPicker(selectedChannels: BrandMenuLineId[]): string
     </div>`;
 }
 
-export function renderFohSettingsNameDialogShell(): string {
+export function renderFohSettingsNameDialogShell(options?: { headerActions?: boolean }): string {
   return `
     <div
       class="fixed inset-0 z-[100] hidden items-center justify-center p-4"
@@ -82,12 +83,12 @@ export function renderFohSettingsNameDialogShell(): string {
         aria-label="关闭"
       ></button>
       <form
-        class="relative z-10 w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg"
+        class="${options?.headerActions ? "category-modal-surface" : "relative z-10 w-full max-w-md overflow-hidden rounded-lg border border-border bg-card shadow-lg"}"
         data-foh-settings-name-dialog-form
       >
-        <div class="border-b border-border px-6 py-4">
+        ${options?.headerActions ? renderCategoryDialogHeader("foh-settings-name-dialog-title", "", "data-foh-settings-name-dialog-title", "data-foh-settings-name-dialog-cancel", "data-foh-settings-name-dialog-confirm", "确认", true) : `        <div class="border-b border-border px-6 py-4">
           <h3 id="foh-settings-name-dialog-title" class="text-lg font-semibold text-card-foreground" data-foh-settings-name-dialog-title></h3>
-        </div>
+        </div>` }
         <div class="px-6 py-4">
           <label class="block space-y-1.5">
             <span class="text-sm font-medium text-foreground" data-foh-settings-name-dialog-label></span>
@@ -101,7 +102,7 @@ export function renderFohSettingsNameDialogShell(): string {
           <p class="mt-2 hidden text-xs text-destructive" data-foh-settings-name-dialog-error>请输入名称</p>
           <div data-foh-settings-name-dialog-extra></div>
         </div>
-        <div class="flex justify-end gap-2 border-t border-border px-6 py-4">
+        ${options?.headerActions ? "" : `        <div class="flex justify-end gap-2 border-t border-border px-6 py-4">
           <button
             type="button"
             class="inline-flex h-9 items-center justify-center rounded-md border border-border bg-background px-5 text-sm font-medium text-foreground hover:bg-muted"
@@ -112,7 +113,7 @@ export function renderFohSettingsNameDialogShell(): string {
             class="inline-flex h-9 items-center justify-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
             data-foh-settings-name-dialog-confirm
           >确定</button>
-        </div>
+        </div>` }
       </form>
     </div>`;
 }

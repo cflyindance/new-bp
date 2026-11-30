@@ -2,6 +2,7 @@
  * 公共图片选择：本地上传 / 素材库选择（与门店 LOGO、品牌图片等共用）。
  */
 
+import { renderCategoryDialogHeader } from "./foh-category-dialog-ui";
 import {
   addMaterialImage,
   compressImageFile,
@@ -61,7 +62,7 @@ function closeModal(el: HTMLElement | null): void {
 }
 
 /** 渲染「本地上传 / 素材库」双弹层 HTML，挂到宿主容器内 */
-export function renderImageSourcePickerModalsHtml(_opts?: { zIndexBase?: number }): string {
+export function renderImageSourcePickerModalsHtml(_opts?: { zIndexBase?: number; headerActions?: boolean }): string {
   return `
     <input type="file" accept="image/jpeg,image/png,image/jpg,image/gif" class="hidden" data-image-source-file-input />
     <div
@@ -69,11 +70,12 @@ export function renderImageSourcePickerModalsHtml(_opts?: { zIndexBase?: number 
       data-image-source-upload-modal
       aria-hidden="true"
     >
-      <div class="w-full max-w-sm overflow-hidden rounded-lg border border-border bg-card shadow-lg" role="dialog" aria-modal="true" aria-labelledby="image-source-upload-title">
+      <div class="${_opts?.headerActions ? "category-modal-surface" : "w-full max-w-sm overflow-hidden rounded-lg border border-border bg-card shadow-lg"}" role="dialog" aria-modal="true" aria-labelledby="image-source-upload-title">
+        ${_opts?.headerActions ? renderCategoryDialogHeader("image-source-upload-title", "选择上传方式", "", "data-image-source-upload-close") : `
         <div class="flex items-center justify-between border-b border-border px-4 py-3">
           <h3 id="image-source-upload-title" class="text-sm font-semibold text-foreground">选择上传方式</h3>
           <button type="button" class="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" data-image-source-upload-close aria-label="关闭">×</button>
-        </div>
+        </div>`}
         <div class="space-y-3 p-4">
           <div class="overflow-hidden rounded-lg border border-border">
             <button type="button" class="flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-muted/50" data-image-source-choose-local>
@@ -105,11 +107,12 @@ export function renderImageSourcePickerModalsHtml(_opts?: { zIndexBase?: number 
       data-image-source-library-modal
       aria-hidden="true"
     >
-      <div class="flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg" role="dialog" aria-modal="true" aria-labelledby="image-source-library-title">
+      <div class="${_opts?.headerActions ? "category-modal-surface category-modal-wide" : "flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg"}" role="dialog" aria-modal="true" aria-labelledby="image-source-library-title">
+        ${_opts?.headerActions ? renderCategoryDialogHeader("image-source-library-title", "选择素材", "", "data-image-source-library-close", "data-image-source-library-confirm", "确认") : `
         <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
           <h3 id="image-source-library-title" class="text-sm font-semibold text-foreground">选择素材</h3>
           <button type="button" class="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" data-image-source-library-close aria-label="关闭">×</button>
-        </div>
+        </div>`}
         <div class="flex min-h-0 flex-1">
           <div class="w-40 shrink-0 overflow-auto border-r border-border p-2" data-image-source-library-categories></div>
           <div class="min-h-0 flex-1 overflow-auto p-4">
@@ -126,10 +129,10 @@ export function renderImageSourcePickerModalsHtml(_opts?: { zIndexBase?: number 
         </div>
         <div class="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-3">
           <span class="text-xs text-muted-foreground">已选择 <span class="font-medium text-foreground" data-image-source-library-selected-count>0</span> 个素材</span>
-          <div class="flex gap-2">
+          ${_opts?.headerActions ? "" : `<div class="flex gap-2">
             <button type="button" class="${BTN_OUTLINE}" data-image-source-library-cancel>取消</button>
             <button type="button" class="${BTN_PRIMARY}" data-image-source-library-confirm>确定</button>
-          </div>
+          </div>`}
         </div>
       </div>
     </div>`;
