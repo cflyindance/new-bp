@@ -1,3 +1,4 @@
+import { activateStoreDialog, deactivateStoreDialog } from "./store-information-dialog";
 /**
  * 门店管理 · 营业与运营：营业时间库（seq 418）+ 额外时间（seq 583，与 418 同级）。
  * 数据原型 localStorage JSON；额外时间存储键仍为 418-business-hour-exceptions。
@@ -849,21 +850,21 @@ function renderScheduleDialog(): string {
   const mvp = isMvpProductVersion();
   return `
     <div
-      class="fixed inset-0 z-[100] hidden items-center justify-center p-4"
+      class="store-information-dialog fixed inset-0 z-[100] hidden items-center justify-center p-4"
       data-business-hour-schedule-dialog
+      data-store-dialog
       role="dialog"
       aria-modal="true"
       aria-labelledby="business-hour-schedule-dialog-title"
     >
-      <button type="button" class="absolute inset-0 bg-black/45 backdrop-blur-[1px]" data-business-hour-schedule-dialog-backdrop aria-label="关闭"></button>
+      <button type="button" class="absolute inset-0 bg-black/45 backdrop-blur-[1px]" data-business-hour-schedule-dialog-backdrop data-store-dialog-backdrop aria-label="关闭"></button>
       <div class="relative z-10 max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card shadow-xl">
-        <div class="border-b border-border px-5 py-4">
-          <h3 id="business-hour-schedule-dialog-title" class="text-base font-semibold text-card-foreground" data-business-hour-schedule-dialog-title>新建营业时间</h3>
-          <p class="mt-1 text-xs text-muted-foreground" data-business-hour-schedule-dialog-subtitle>${
-            mvp ? "设置时段与每周重复规则" : "设置时段、生效日期与每周重复规则"
-          }</p>
-        </div>
-        <div class="space-y-5 px-5 py-4">
+        <header class="store-dialog-header">
+          <button type="button" class="store-dialog-close" data-store-dialog-close data-business-hour-schedule-cancel aria-label="关闭营业时间编辑">×</button>
+          <h3 id="business-hour-schedule-dialog-title" data-business-hour-schedule-dialog-title>新建营业时间</h3>
+          <button type="button" class="store-dialog-primary" data-business-hour-schedule-save>保存</button>
+        </header>
+        <div class="store-dialog-body space-y-5">
           <input type="hidden" data-business-hour-schedule-edit-id value="" />
           <div class="space-y-1.5">
             <label class="${LABEL_CLASS}" for="business-hour-schedule-name">名称</label>
@@ -909,10 +910,7 @@ function renderScheduleDialog(): string {
           </div>
           <p class="hidden text-xs text-destructive" data-business-hour-schedule-error role="alert"></p>
         </div>
-        <div class="flex justify-end gap-2 border-t border-border px-5 py-4">
-          <button type="button" class="${BTN_GHOST}" data-business-hour-schedule-cancel>取消</button>
-          <button type="button" class="${BTN_PRIMARY}" data-business-hour-schedule-save>保存</button>
-        </div>
+
       </div>
     </div>`;
 }
@@ -1035,18 +1033,21 @@ function renderExceptionDialog(): string {
   const defaultDays = new Set<StoreBusinessHourDay>(["mon", "tue", "wed", "thu", "fri"]);
   return `
     <div
-      class="fixed inset-0 z-[100] hidden items-center justify-center p-4"
+      class="store-information-dialog fixed inset-0 z-[100] hidden items-center justify-center p-4"
       data-business-hour-exception-dialog
+      data-store-dialog
       role="dialog"
       aria-modal="true"
       aria-labelledby="business-hour-exception-dialog-title"
     >
-      <button type="button" class="absolute inset-0 bg-black/45 backdrop-blur-[1px]" data-business-hour-exception-dialog-backdrop aria-label="关闭"></button>
+      <button type="button" class="absolute inset-0 bg-black/45 backdrop-blur-[1px]" data-business-hour-exception-dialog-backdrop data-store-dialog-backdrop aria-label="关闭"></button>
       <div class="relative z-10 max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card shadow-xl">
-        <div class="border-b border-border px-5 py-4">
-          <h3 id="business-hour-exception-dialog-title" class="text-base font-semibold text-card-foreground" data-business-hour-exception-dialog-title>新增额外时间</h3>
-        </div>
-        <div class="space-y-5 px-5 py-4">
+        <header class="store-dialog-header">
+          <button type="button" class="store-dialog-close" data-store-dialog-close data-business-hour-exception-cancel aria-label="关闭额外时间编辑">×</button>
+          <h3 id="business-hour-exception-dialog-title" data-business-hour-exception-dialog-title>新增额外时间</h3>
+          <button type="button" class="store-dialog-primary" data-business-hour-exception-save>保存</button>
+        </header>
+        <div class="store-dialog-body space-y-5">
           <input type="hidden" data-business-hour-exception-edit-id value="" />
           <fieldset class="space-y-2">
             <legend class="${LABEL_CLASS}">规则类型</legend>
@@ -1103,10 +1104,7 @@ function renderExceptionDialog(): string {
           </div>
           <p class="hidden text-xs text-destructive" data-business-hour-exception-error role="alert"></p>
         </div>
-        <div class="flex justify-end gap-2 border-t border-border px-5 py-4">
-          <button type="button" class="${BTN_GHOST}" data-business-hour-exception-cancel>取消</button>
-          <button type="button" class="${BTN_PRIMARY}" data-business-hour-exception-save>保存</button>
-        </div>
+
       </div>
     </div>`;
 }
@@ -1114,13 +1112,14 @@ function renderExceptionDialog(): string {
 function renderDeleteConfirmDialog(): string {
   return `
     <div
-      class="fixed inset-0 z-[100] hidden items-center justify-center p-4"
+      class="store-information-dialog fixed inset-0 z-[100] hidden items-center justify-center p-4"
       data-business-hour-delete-dialog
+      data-store-dialog
       role="dialog"
       aria-modal="true"
       aria-labelledby="business-hour-delete-dialog-title"
     >
-      <button type="button" class="absolute inset-0 bg-black/45 backdrop-blur-[1px]" data-business-hour-delete-dialog-backdrop aria-label="关闭"></button>
+      <button type="button" class="absolute inset-0 bg-black/45 backdrop-blur-[1px]" data-business-hour-delete-dialog-backdrop data-store-dialog-backdrop aria-label="关闭"></button>
       <div class="relative z-10 w-full max-w-sm overflow-hidden rounded-xl border border-border bg-card shadow-xl">
         <div class="border-b border-border px-5 py-4">
           <h3 id="business-hour-delete-dialog-title" class="text-base font-semibold text-card-foreground" data-business-hour-delete-dialog-title>确认删除</h3>
@@ -1130,7 +1129,7 @@ function renderDeleteConfirmDialog(): string {
           <input type="hidden" data-business-hour-delete-target-id value="" />
           <p class="m-0 text-sm text-foreground" data-business-hour-delete-message>确定删除？删除后无法恢复。</p>
         </div>
-        <div class="flex justify-end gap-2 border-t border-border px-5 py-4">
+        <div class="store-dialog-footer">
           <button type="button" class="${BTN_GHOST}" data-business-hour-delete-cancel>取消</button>
           <button type="button" class="${BTN_DESTRUCTIVE}" data-business-hour-delete-confirm>删除</button>
         </div>
@@ -1336,10 +1335,12 @@ function showDialog(dialog: HTMLElement | null): void {
   if (!dialog) return;
   dialog.classList.remove("hidden");
   dialog.classList.add("flex");
+  activateStoreDialog(dialog);
 }
 
 function hideDialog(dialog: HTMLElement | null): void {
   if (!dialog) return;
+  deactivateStoreDialog(dialog);
   dialog.classList.add("hidden");
   dialog.classList.remove("flex");
 }
@@ -2060,6 +2061,7 @@ export function bindStoreBusinessHoursControls(): void {
 
     panel.addEventListener("keydown", (ev) => {
       if (ev.key !== "Escape") return;
+      ev.stopPropagation();
       const deleteDialog = panel.querySelector<HTMLElement>("[data-business-hour-delete-dialog]");
       const scheduleDialog = panel.querySelector<HTMLElement>("[data-business-hour-schedule-dialog]");
       const exceptionDialog = panel.querySelector<HTMLElement>("[data-business-hour-exception-dialog]");

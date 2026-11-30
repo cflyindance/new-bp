@@ -1,0 +1,80 @@
+/* Store information adopts the confirmed M/B tokens only inside its workspace. */
+.store-information-host, .store-information-workspace, .store-information-page, .store-information-dialog {
+  --color-primary: #1677ff;
+  --color-primary-foreground: #fff;
+  --color-ring: #1677ff;
+  --store-canvas: #f0f1f2;
+  --store-surface: var(--color-card);
+  --store-line: var(--color-border);
+  color: var(--color-foreground);
+  font-size: 14px;
+}
+.store-information-host {background:var(--store-canvas);}
+.store-information-workspace {padding:0; border-radius:12px; min-width:0;}
+.store-information-actions {padding-bottom:20px; flex-shrink:0;}
+.store-information-actions [data-page-save-bar] {position:static; padding:0; border:0; background:transparent; box-shadow:none; backdrop-filter:none;}
+.store-information-actions [data-page-save-commit], .store-information-actions [data-page-save-discard] {height:48px; padding:0 20px; border-radius:8px;}
+.store-information-page {width:100%; min-width:0; padding-bottom:8px;}
+.store-information-surface, .store-profile-section {background:var(--store-surface); border:1px solid var(--store-line); border-radius:12px; padding:24px; box-shadow:none;}
+.store-information-rows {list-style:none; margin:0; padding:0;}
+.store-information-rows>li>div {padding:0; border:0;}
+.store-profile-content>.store-information-rows>li>div>span, .store-logo-row>li>div>span {display:none;}
+.store-profile-layout {display:grid; grid-template-columns:160px minmax(0,1fr); align-items:start; gap:24px;}
+.store-profile-index {position:sticky; top:0; display:grid; gap:4px; padding:8px; border-radius:12px; background:var(--store-surface); border:1px solid var(--store-line);}
+.store-profile-index button {min-height:48px; border-radius:8px; padding:12px; text-align:left; color:var(--color-muted-foreground); cursor:pointer;}
+.store-profile-index button:hover {background:var(--color-muted); color:var(--color-foreground);}
+.store-profile-index button[aria-current] {background:color-mix(in srgb,var(--color-primary) 8%,var(--color-card)); color:var(--color-primary); font-weight:500;}
+.store-profile-content {min-width:0; display:grid; gap:24px;}
+.store-information-page [data-store-basic-info-form] {margin:0; display:grid; gap:24px;}
+.store-profile-section {scroll-margin-top:16px;}
+.store-profile-section h2, .store-profile-section h4 {font-size:16px; font-weight:600; line-height:24px; text-transform:none; letter-spacing:normal; margin:0 0 24px;}
+.store-profile-section .store-profile-fields {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px 32px;}
+.store-profile-field {min-width:0; display:grid; gap:8px;}
+.store-profile-field label {font-size:14px; font-weight:400; color:var(--color-muted-foreground);}
+.store-profile-field input {height:48px; box-shadow:none; border-radius:8px; padding:0 14px; font-size:14px; min-width:0;}
+.store-profile-field input[readonly] {border:0; background:transparent; border-radius:0; padding:0; height:28px; cursor:text; color:var(--color-foreground);}
+.store-information-page button:focus-visible, .store-information-dialog button:focus-visible {outline:2px solid var(--color-primary); outline-offset:3px;}
+.store-information-page [data-store-logo-actions] {margin-top:16px;}
+.store-information-page [data-store-logo-preview-empty] {width:112px; height:112px;}
+.store-information-page [data-store-logo-change], .store-information-page [data-business-hour-create-toggle], .store-information-dialog .store-dialog-primary {height:48px; border-radius:8px; padding:0 20px; box-shadow:none; background:var(--color-primary); color:var(--color-primary-foreground);}
+.store-information-page [data-store-logo-clear], .store-information-dialog button[data-business-hour-delete-confirm] {min-height:48px; border-radius:8px;}
+.store-information-page [data-store-logo-clear] {color:var(--color-destructive); padding:0 16px;}
+.store-information-page [data-store-logo-change]:disabled {opacity:.45; cursor:wait;}
+.store-information-page [data-business-hour-schedules-section]>div:first-child {margin-bottom:24px; align-items:center;}
+.store-information-page [data-business-hour-schedules-section] h4 {font-size:16px; font-weight:600;}
+.store-information-page [data-business-hour-schedule-list] {display:grid; gap:16px;}
+.store-information-page [data-business-hour-schedule] {border-radius:10px; padding:24px; box-shadow:none;}
+.store-information-page [data-business-hour-schedule] h5 {font-size:16px;}
+.store-information-page [data-business-hour-schedule] .sm\:opacity-0 {opacity:1;}
+.store-information-page [data-business-hour-schedule-edit], .store-information-page [data-business-hour-schedule-remove], .store-information-page [data-business-hour-exception-edit], .store-information-page [data-business-hour-exception-remove] {width:auto; min-width:48px; min-height:40px; padding:8px 12px; gap:6px;}
+.store-information-page [data-business-hour-schedule-edit]::after,.store-information-page [data-business-hour-exception-edit]::after {content:'编辑'; font-size:14px;}
+.store-information-page [data-business-hour-schedule-remove]::after,.store-information-page [data-business-hour-exception-remove]::after {content:'删除'; font-size:14px;}
+.store-information-page [data-business-hour-schedule-remove], .store-information-page [data-business-hour-exception-remove] {color:var(--color-destructive);}
+.store-information-page [data-business-hour-exception-create] {min-height:40px;}
+.store-information-page [data-store-closing-alert-panel] {background:var(--color-muted); padding:24px; margin-top:24px; border-radius:8px;}
+.store-information-page [data-store-closing-alert-by-line-editor]>p {display:none;}
+.store-information-page [data-store-closing-alert-by-line-editor] table {min-width:0; background:var(--store-surface);}
+.store-information-page [data-store-closing-alert-by-line-editor] th {height:48px; padding:0 24px; font-size:14px;}
+.store-information-page [data-store-closing-alert-by-line-editor] th:nth-child(2) {width:96px; white-space:nowrap;}
+.store-information-page [data-store-closing-alert-by-line-editor] td {height:72px; padding:12px 24px;}
+.store-information-page [data-store-closing-alert-by-line-editor] input[type=number] {height:48px; width:96px; border-radius:8px; box-shadow:none;}
+.store-information-page input[type=checkbox],.store-information-dialog input[type=checkbox],.store-information-dialog input[type=radio] {accent-color:var(--color-primary);}
+.store-information-dialog>div {border-radius:16px; max-height:90dvh; max-width:min(640px,calc(100vw - 32px)); width:100%; display:flex; flex-direction:column; overflow:hidden; background:var(--color-card); box-shadow:0 16px 48px #0002;}
+.store-information-dialog .store-dialog-header {display:flex; align-items:center; gap:16px; padding:20px 24px; border-bottom:1px solid var(--store-line); flex-shrink:0;}
+.store-information-dialog .store-dialog-header h3 {font-size:20px; line-height:28px; font-weight:600; margin:0; min-width:0; flex:1;}
+.store-information-dialog .store-dialog-close {height:48px; width:48px; border-radius:12px; flex-shrink:0; background:var(--color-muted); font-size:24px; line-height:1;}
+.store-information-dialog .store-dialog-body {min-height:0; overflow:auto; padding:24px;}
+.store-information-dialog .store-dialog-body>p {line-height:22px;}
+.store-information-dialog input:not([type=hidden]):not([type=radio]):not([type=checkbox]), .store-information-dialog select {height:48px; border-radius:8px; box-shadow:none;}
+.store-information-dialog [data-business-hour-schedule-day-chip],.store-information-dialog [data-business-hour-exception-day-chip] {min-height:44px; min-width:44px;}
+.store-information-dialog [data-store-logo-library-categories] {width:144px; padding:12px;}
+.store-information-dialog [data-store-logo-library-categories] button {min-height:48px;}
+.store-information-dialog [data-store-logo-library-grid] {grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px;}
+.store-information-dialog [data-store-logo-material-id] {box-shadow:none;}
+.store-information-dialog [data-store-logo-material-id][aria-pressed=true] {background:var(--color-muted);}
+.store-information-dialog [data-store-logo-library-empty] {padding:48px 24px;}
+.store-information-dialog [data-store-logo-library-confirm]:disabled {opacity:.45; cursor:not-allowed;}
+.store-information-dialog .store-dialog-footer {padding:16px 24px; border-top:1px solid var(--store-line); display:flex; justify-content:flex-end; gap:12px;}
+.dark .store-information-host,.dark .store-information-workspace,.dark .store-information-page,.dark .store-information-dialog {--store-canvas:var(--color-background);}
+@media(max-width:1100px){.store-information-workspace{padding:16px;}.store-profile-layout{grid-template-columns:1fr; gap:16px;}.store-profile-index{position:static;display:flex;flex-wrap:wrap;}.store-profile-index button{padding:8px 12px;}.store-profile-section{padding:24px;}}
+@media(max-width:700px){.store-profile-section .store-profile-fields{grid-template-columns:1fr;}.store-information-dialog .store-dialog-header{padding:16px;gap:12px;}.store-information-dialog .store-dialog-header h3{font-size:18px;}.store-information-dialog .store-dialog-body{padding:16px;}.store-information-page [data-store-closing-alert-by-line-editor] th,.store-information-page [data-store-closing-alert-by-line-editor] td{padding:12px;}.store-information-dialog [data-store-logo-library-grid]{grid-template-columns:repeat(2,minmax(0,1fr));}}

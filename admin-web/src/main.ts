@@ -1,3 +1,4 @@
+import { renderStoreInformationPage, bindStoreInformationSections } from "./config/store-information-ui";
 import {isBrandDecorationPath,renderBrandDecorationPage,bindBrandDecorationPage} from "./brand-decoration/ui";
 import {renderServiceGate,renderServiceTrialNotice,bindServiceGate,canViewMerchantServiceCenter,renderMerchantServiceCenter} from './config/service-entitlement-ui';
 import {installServiceEntitlementRuntime} from './config/service-entitlement-runtime';
@@ -5977,7 +5978,7 @@ function renderModuleSettingsSubnavList(
 }
 
 function renderModuleHubSettingsCategorySidebar(path: string, pageTitle: string): string {
-  if (!hasModuleSettingsCategorySidebar(path)) return "";
+  if (isStoreInformationPage(path) || !hasModuleSettingsCategorySidebar(path)) return "";
   const catalog = getModuleSettingsCatalog(path);
   if (!catalog || catalog.items.length === 0) return "";
   const groups = buildModuleSettingsGroupsForPreset(catalog);
@@ -10923,6 +10924,7 @@ function renderModuleHubSettingsPage(path: string, pageTitle: string): string {
       <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">${t("moduleSettings.empty")}</p>
     </div>`;
   }
+  if (isStoreInformationPage(path)) return renderStoreInformationPage(path, groups, renderModuleSettingRowsHtml);
   const itemCount = groups.reduce((sum, g) => sum + g.items.length, 0);
   const countLabel = tf("moduleSettings.count", { count: String(itemCount) });
   const kitchenSettings = isKitchenSettingsPath(path);
@@ -11632,10 +11634,10 @@ function renderMain(): string {
   const showModuleTabs = shouldShowModuleTabs(tabModule);
 
   const tertiaryRowClass =
-    "flex min-h-0 flex-1 flex-col gap-6 overflow-hidden sm:flex-row sm:items-stretch";
+    "flex min-h-0 flex-1 flex-col gap-6 overflow-hidden sm:flex-row sm:items-stretch" + (isStoreInformationPage(path) ? " store-information-workspace" : "");
   const tertiaryMainClass = "min-w-0 min-h-0 flex-1 overflow-y-auto";
 
-  const mainTagClass = isBrandDecorationPath(path)
+  const mainTagClass = isStoreInformationPage(path) ? "store-information-host min-h-0 flex-1 flex flex-col overflow-hidden p-4 md:p-6" : isBrandDecorationPath(path)
     ? "min-h-0 flex-1 overflow-y-auto p-0 animate-fade-in"
     : isFullBleedEmbeddedIframe
     ? "min-h-0 flex-1 flex flex-col overflow-hidden p-0 animate-fade-in"
@@ -11840,10 +11842,11 @@ function renderMain(): string {
                                                                         ? `<div class="${tertiaryRowClass}">
                     ${renderModuleHubSettingsCategorySidebar(path, title)}
                     <div class="${tertiaryMainClass} flex min-h-0 flex-col">
+                      ${isStoreInformationPage(path) ? `<div class="store-information-actions">${renderPageSaveBar(path)}</div>` : ""}
                       <div class="module-settings-scroll-host min-h-0 flex-1 overflow-y-auto">
                         ${renderModuleHubSettingsPage(path, title)}
                       </div>
-                      ${renderPageSaveBar(path)}
+                      ${isStoreInformationPage(path) ? "" : renderPageSaveBar(path)}
                     </div>
                   </div>`
                                                                         : `<div class="${tertiaryRowClass}">
@@ -13256,6 +13259,7 @@ function mountInitializedPage(): void {
   bindStoreBusinessHoursControls();
   bindStoreBrandManagementControls();
   bindStoreRestaurantLogoControls();
+  bindStoreInformationSections();
   if (isStoreInformationPage(readAppHashPath())) {
     const anchor = location.hash.slice(1).split("#")[1];
     if (anchor) {

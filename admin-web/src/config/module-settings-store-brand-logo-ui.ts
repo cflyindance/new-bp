@@ -1,3 +1,4 @@
+import { activateStoreDialog, deactivateStoreDialog } from "./store-information-dialog";
 /**
  * 门店管理 · 品牌标识素材：餐厅 LOGO（seq 433）。
  * 支持本地上传或从图片素材库选择（与屏保上传逻辑共用 material_images）。
@@ -31,8 +32,6 @@ export type StoreRestaurantLogoValue = {
 
 const BTN_PRIMARY =
   "inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90";
-const BTN_OUTLINE =
-  "inline-flex h-9 items-center justify-center rounded-md border border-border bg-background px-4 text-sm font-medium text-foreground shadow-sm hover:bg-muted";
 const BTN_GHOST =
   "inline-flex h-9 items-center justify-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground";
 
@@ -80,7 +79,7 @@ function renderLogoPreview(value: StoreRestaurantLogoValue | null): string {
         />
         <div class="min-w-0 text-xs text-muted-foreground">
           <p class="m-0 font-medium text-foreground">${escapeHtml(value.name ?? "餐厅 LOGO")}</p>
-          <p class="mt-1 m-0">${value.source === "library" ? "来源：图片素材库" : "来源：本地上传"}</p>
+
         </div>
       </div>`;
   }
@@ -96,22 +95,22 @@ function renderLogoPreview(value: StoreRestaurantLogoValue | null): string {
 function renderUploadSourceModal(): string {
   return `
     <div
-      class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/45 p-4"
+      class="store-information-dialog fixed inset-0 z-[80] hidden items-center justify-center bg-black/45 p-4"
       data-store-logo-upload-modal
       aria-hidden="true"
     >
       <div class="w-full max-w-sm overflow-hidden rounded-lg border border-border bg-card shadow-lg" role="dialog" aria-modal="true" aria-labelledby="store-logo-upload-title">
-        <div class="flex items-center justify-between border-b border-border px-4 py-3">
-          <h3 id="store-logo-upload-title" class="text-sm font-semibold text-foreground">选择上传方式</h3>
-          <button type="button" class="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" data-store-logo-upload-close aria-label="关闭">×</button>
-        </div>
-        <div class="space-y-3 p-4">
+        <header class="store-dialog-header">
+          <button type="button" class="store-dialog-close" data-store-dialog-close data-store-logo-upload-close aria-label="关闭上传方式">×</button>
+          <h3 id="store-logo-upload-title">选择上传方式</h3>
+        </header>
+        <div class="store-dialog-body space-y-3">
           <div class="overflow-hidden rounded-lg border border-border">
             <button type="button" class="flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-muted/50" data-store-logo-choose-local>
-              <span class="text-2xl" aria-hidden="true">📁</span>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 7V5h7l2 2h9v13H3Z"/></svg>
               <span>
                 <span class="block text-sm font-medium text-foreground">本地上传</span>
-                <span class="block text-xs text-muted-foreground">从电脑选择图片文件</span>
+
               </span>
             </button>
             <div class="border-t border-border bg-muted/30 px-4 py-3">
@@ -122,10 +121,10 @@ function renderUploadSourceModal(): string {
             </div>
           </div>
           <button type="button" class="flex w-full items-center gap-3 rounded-lg border border-border p-4 text-left transition-colors hover:border-primary/40 hover:bg-muted/50" data-store-logo-choose-library>
-            <span class="text-2xl" aria-hidden="true">🖼️</span>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 17 6-6 4 4 3-3 5 5"/><circle cx="16" cy="8" r="1"/></svg>
             <span>
               <span class="block text-sm font-medium text-foreground">素材库选择</span>
-              <span class="block text-xs text-muted-foreground">从图片素材库中选择</span>
+
             </span>
           </button>
         </div>
@@ -136,15 +135,17 @@ function renderUploadSourceModal(): string {
 function renderMaterialLibraryModal(): string {
   return `
     <div
-      class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/45 p-4"
+      class="store-information-dialog fixed inset-0 z-[90] hidden items-center justify-center bg-black/45 p-4"
       data-store-logo-library-modal
       aria-hidden="true"
     >
       <div class="flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg" role="dialog" aria-modal="true" aria-labelledby="store-logo-library-title">
-        <div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
-          <h3 id="store-logo-library-title" class="text-sm font-semibold text-foreground">选择素材</h3>
-          <button type="button" class="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" data-store-logo-library-close aria-label="关闭">×</button>
-        </div>
+        <header class="store-dialog-header">
+          <button type="button" class="store-dialog-close" data-store-dialog-close data-store-logo-library-close aria-label="关闭素材选择">×</button>
+          <h3 id="store-logo-library-title">选择素材</h3>
+          <button type="button" class="store-dialog-primary" data-store-logo-library-confirm disabled>确认</button>
+        </header>
+        <p class="hidden px-6 pt-4 text-sm text-destructive" role="alert" data-store-logo-library-error></p>
         <div class="flex min-h-0 flex-1">
           <div class="w-40 shrink-0 overflow-auto border-r border-border p-2" data-store-logo-library-categories></div>
           <div class="min-h-0 flex-1 overflow-auto p-4">
@@ -161,10 +162,7 @@ function renderMaterialLibraryModal(): string {
         </div>
         <div class="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-3">
           <span class="text-xs text-muted-foreground">已选择 <span class="font-medium text-foreground" data-store-logo-library-selected-count>0</span> 个素材</span>
-          <div class="flex gap-2">
-            <button type="button" class="${BTN_OUTLINE}" data-store-logo-library-cancel>取消</button>
-            <button type="button" class="${BTN_PRIMARY}" data-store-logo-library-confirm>确定</button>
-          </div>
+
         </div>
       </div>
     </div>`;
@@ -181,6 +179,7 @@ export function renderStoreRestaurantLogoHtml(_item: ModuleSettingCatalogItem): 
       </div>
       <p class="m-0 text-xs text-muted-foreground">支持 JPG、JPEG、PNG、GIF，单张不超过 1MB。</p>
       <input type="file" accept="image/jpeg,image/png,image/gif" class="hidden" data-store-logo-file-input />
+      <p class="hidden text-sm text-destructive" role="alert" data-store-logo-error></p>
       ${renderUploadSourceModal()}
       ${renderMaterialLibraryModal()}
     </div>`;
@@ -212,10 +211,12 @@ function openModal(el: HTMLElement | null): void {
   el.classList.remove("hidden");
   el.classList.add("flex");
   el.removeAttribute("aria-hidden");
+  activateStoreDialog(el);
 }
 
 function closeModal(el: HTMLElement | null): void {
   if (!el) return;
+  deactivateStoreDialog(el);
   el.classList.add("hidden");
   el.classList.remove("flex");
   el.setAttribute("aria-hidden", "true");
@@ -266,6 +267,7 @@ function renderMaterialGrid(
           class="group relative overflow-hidden rounded-lg border text-left transition-colors ${
             selected ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-primary/40"
           }"
+          aria-pressed="${selected}"
           data-store-logo-material-id="${escapeHtml(img.id)}"
           title="${escapeHtml(img.name)}"
         >
@@ -284,15 +286,23 @@ function renderMaterialGrid(
 function updateLibrarySelectedCount(host: HTMLElement, count: number): void {
   const el = host.querySelector<HTMLElement>("[data-store-logo-library-selected-count]");
   if (el) el.textContent = String(count);
+  const confirm = host.querySelector<HTMLButtonElement>("[data-store-logo-library-confirm]");
+  if (confirm) confirm.disabled = count === 0;
+}
+
+function setLogoError(host: HTMLElement, message: string, library = false): void {
+  const error = host.querySelector<HTMLElement>(library ? "[data-store-logo-library-error]" : "[data-store-logo-error]");
+  if (error) { error.textContent=message; error.classList.toggle("hidden", !message); }
 }
 
 async function applyLocalLogoFile(host: HTMLElement, file: File): Promise<void> {
+  setLogoError(host, "");
   if (!LOGO_ALLOWED_MIME_TYPES.has(file.type)) {
-    window.alert("仅支持 JPG、JPEG、PNG、GIF 格式");
+    setLogoError(host,"仅支持 JPG、JPEG、PNG、GIF 格式");
     return;
   }
   if (file.size > LOGO_MAX_BYTES) {
-    window.alert("图片大小不能超过 1MB");
+    setLogoError(host,"图片大小不能超过 1MB");
     return;
   }
   let dataUrl: string;
@@ -334,6 +344,7 @@ function bindHost(host: HTMLElement): void {
     renderMaterialCategoryButtons(host, libraryActiveCategory);
     renderMaterialGrid(host, libraryActiveCategory, librarySelectedId);
     updateLibrarySelectedCount(host, 0);
+    setLogoError(host, "", true);
     openModal(getLibraryModal());
   }
 
@@ -391,12 +402,12 @@ function bindHost(host: HTMLElement): void {
     }
     if (target.closest("[data-store-logo-library-confirm]")) {
       if (!librarySelectedId) {
-        window.alert("请选择一个素材");
+        setLogoError(host,"请选择一个素材", true);
         return;
       }
       const material = readMaterialImages().find((m) => m.id === librarySelectedId);
       if (!material) {
-        window.alert("素材不存在或已删除");
+        setLogoError(host,"素材不存在或已删除", true);
         return;
       }
       writeStoreRestaurantLogo({
@@ -416,15 +427,24 @@ function bindHost(host: HTMLElement): void {
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
+    const button = host.querySelector<HTMLButtonElement>("[data-store-logo-change]");
+    if (host.dataset.logoUploading === "1") return;
+    host.dataset.logoUploading = "1";
+    if (button) { button.disabled=true; button.textContent="上传中…"; }
     try {
       await applyLocalLogoFile(host, file);
     } catch {
-      window.alert("图片读取失败，请重试");
+      setLogoError(host,"图片读取失败，请重试");
+    } finally {
+      delete host.dataset.logoUploading;
+      if (button) button.disabled=false;
+      refreshLogoPreview(host);
     }
   });
 
   host.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
+    e.stopPropagation();
     closeModal(getUploadModal());
     closeModal(getLibraryModal());
   });

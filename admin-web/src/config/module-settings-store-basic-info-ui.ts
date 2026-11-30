@@ -123,22 +123,23 @@ function renderField(field: StoreBasicInfoField): string {
     : `data-module-setting-text="${escapeHtml(field.fieldId)}"`;
 
   return `
-    <div class="space-y-1.5">
-      <label class="block text-sm font-medium text-foreground">${escapeHtml(field.label)}</label>
+    <div class="store-profile-field">
+      <label for="store-field-${escapeHtml(field.fieldId)}" class="block text-sm font-medium text-foreground">${escapeHtml(field.label)}</label>
       <input
+        id="store-field-${escapeHtml(field.fieldId)}"
         type="${escapeHtml(field.inputType ?? "text")}"
         class="${inputClass}"
         value="${escapeHtml(value)}"
         ${dataAttr}
         aria-label="${escapeHtml(field.label)}"
-        placeholder="${escapeHtml(field.placeholder ?? "")}"
+        placeholder="${readOnly ? "—" : escapeHtml(field.placeholder ?? "")}"
         ${readonlyAttr}
       />
     </div>`;
 }
 
 function renderSection(section: StoreBasicInfoSection, index: number): string {
-  const divider = index > 0 ? "border-t border-border pt-5" : "";
+  const key = ["basic", "contact", "codes", "service"][index];
   const fields = section.fields.map(renderField).join("");
   const hasHeader = Boolean(section.title.trim() || section.description?.trim());
   const description = section.description
@@ -152,9 +153,9 @@ function renderSection(section: StoreBasicInfoSection, index: number): string {
     : "";
 
   return `
-    <section class="space-y-3 ${divider}" data-store-basic-info-section="${escapeHtml(section.title || `section-${index}`)}">
+    <section class="store-profile-section" data-store-section-target="${key}" data-store-basic-info-section="${escapeHtml(section.title || `section-${index}`)}">
       ${header}
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div class="store-profile-fields">
         ${fields}
       </div>
     </section>`;
