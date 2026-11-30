@@ -1,7 +1,7 @@
 import {mEmployeePermissionPages,employeeWorkbenchSurface} from '../src/permissions/employee-access-domain';
 import type {MState} from '../src/permissions/m-platform-domain';
 import assert from 'node:assert/strict';
-import { employeeAccessRoute,providerEmployeeSummary,employeeMerchantPreviewAccess } from '../src/permissions/employee-access-domain';
+import { employeeAccessRoute,providerEmployeeScope,employeeMerchantPreviewAccess } from '../src/permissions/employee-access-domain';
 import {createProviderDemoState} from '../src/permissions/provider-access-demo';
 import {type Resource} from '../src/permissions/center-domain';
 import {mPageForPath} from '../src/permissions/m-platform-catalog';
@@ -10,10 +10,21 @@ const resources=new Map<string,Resource>([
  ['page:/orders/all',{key:'page:/orders/all',title:'全部订单',type:'page',parent:'module:orders'}],
 ]);
 const state=createProviderDemoState(resources,{brandIds:['b1','b2'],storeIds:['s1','s2'],employees:[{id:'ent002',name:'周'},{id:'ent003',name:'吴'},{id:'ent004',name:'郑'}]});
-assert.match(providerEmployeeSummary(state,'ent003'),/订单查看员 · 2 家门店/);
-assert.match(providerEmployeeSummary(state,'ent002'),/1 个品牌/);
-assert.match(providerEmployeeSummary(state,'ent001'),/全部品牌/);
-assert.equal(providerEmployeeSummary(state,'missing'),'未配置');
+assert.equal(providerEmployeeScope(state,'ent003').stores.size,2);
+assert.equal(providerEmployeeScope(state,'ent002').brands.size,1);
+assert.equal(providerEmployeeScope(state,'ent001').system,true);
+assert.equal(providerEmployeeScope(state,'missing').roles.size,0);
+const multiple = structuredClone(state), employee = multiple.employees.find(e => e.employeeId === 'ent003')!;
+employee.bindings.push(
+  {...employee.bindings[0], id:'same-target'},
+  {id:'another-role',roleId:'provider-demo-store-mgmt', scope:{mode:'stores',ids:['s1']}},
+  {id:'same-id-other-kind',roleId:'provider-demo-orders', scope:{mode:'brands',ids:['s1']}},
+);
+const scope = providerEmployeeScope(multiple,'ent003');
+assert.equal(scope.stores.size,2);
+assert.equal(scope.brands.size,1);
+assert.equal(scope.roles.size,2);
+assert.equal(scope.stores.get('s1')?.size,2);
 for(const suffix of ['roles','roles/preview','merchant-access','']){
  const path='/m-platform/permissions/staff/ent003'+(suffix?'/'+suffix:'');
  assert.equal(employeeAccessRoute(path)?.id,'ent003');assert.equal(mPageForPath(path)?.id,'staff');

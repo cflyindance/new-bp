@@ -8,15 +8,27 @@ export function employeeAccessRoute(path:string):{id:string;preview:boolean}|und
   if(!match)return;
   try{return {id:decodeURIComponent(match[1]),preview:!match[2]||match[2]==='roles/preview'};}catch{return;}
 }
-export function providerEmployeeSummary(state:ProviderAccessState,id:string):string {
-  if(state.systemEmployeeIds.includes(id))return '系统管理员 · 全部品牌／门店';
-  const bindings=state.employees.find(e=>e.employeeId===id)?.bindings??[];
-  return bindings.map(binding=>{
-    const role=state.roles.find(item=>item.id===binding.roleId);
-    const name=role?.name??'失效角色';
-    const label=role?.id.startsWith('provider-demo-')?name.replace(/^演示\s*[·：:]\s*/,''):name;
-    return `${label} · ${binding.scope.ids.length} ${binding.scope.mode==='brands'?'个品牌':'家门店'}`;
-  }).join('；')||'未配置';
+export function providerRoleLabel(role: ProviderAccessState['roles'][number]): string {
+  return role.id.startsWith('provider-demo-') ? role.name.replace(/^演示\s*[·：:]\s*/, '') : role.name;
+}
+
+export function providerEmployeeScope(state: ProviderAccessState, employeeId: string) {
+  const system = state.systemEmployeeIds.includes(employeeId);
+  const roles = new Map<string, string>();
+  const targets = { brands: new Map<string, Map<string, string>>(), stores: new Map<string, Map<string, string>>() };
+  for (const binding of system ? [] : state.employees.find(employee => employee.employeeId === employeeId)?.bindings ?? []) {
+    const role = state.roles.find(item => item.id === binding.roleId);
+    if (!role) continue;
+    const roleName = providerRoleLabel(role);
+    roles.set(role.id, roleName);
+    const scopes = targets[binding.scope.mode];
+    for (const id of binding.scope.ids) {
+      const names = scopes.get(id) ?? new Map<string, string>();
+      names.set(role.id, roleName);
+      scopes.set(id, names);
+    }
+  }
+  return { system, roles, ...targets };
 }
 
 /** Employee grants and both menu ceilings must allow the selected target. */

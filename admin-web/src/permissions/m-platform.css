@@ -64,6 +64,7 @@
 .mp-center[data-path$="/staff"] .mp-list-toolbar > button { flex:none; }
 .mp-center[data-path$="/staff"] td:nth-child(3),
 .mp-center[data-path$="/staff"] td:nth-child(4) .pc-tag { white-space:nowrap; }
+.mp-center[data-path$="/staff"] :is(th,td):first-child { min-inline-size:7rem; }
 .mp-center[data-path$="/staff"] td:last-child { width:29%; }
 
 /* Page width follows the permission center's shell. Keep overflow inside its own surfaces. */
