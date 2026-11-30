@@ -44,7 +44,15 @@ export function bindSettingsCategoryLayouts(root: ParentNode = document): void {
     let lockedUntil=0;
     const scrollTo=(row:typeof panels[number])=>{activate(row.link);lockedUntil=performance.now()+300;host.scrollTo({top:Math.max(0,host.scrollTop+row.panel!.getBoundingClientRect().top-host.getBoundingClientRect().top),behavior:'auto'});};
     for(const row of panels)row.link.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();history.replaceState(null,'',row.link.getAttribute('href')!);scrollTo(row);});
-    host.addEventListener('scroll',()=>{if(performance.now()<lockedUntil)return;const top=host.getBoundingClientRect().top+48;let active=panels[0];for(const row of panels)if(row.panel!.getBoundingClientRect().top<=top)active=row;if(active)activate(active.link);},{passive:true});
+    host.addEventListener('scroll',()=>{
+      if(performance.now()<lockedUntil)return;
+      const top=host.getBoundingClientRect().top+48;
+      const atBottom=host.scrollHeight>host.clientHeight&&host.scrollTop+host.clientHeight>=host.scrollHeight-2;
+      let active=panels[0];
+      for(const row of panels)if(row.panel!.getBoundingClientRect().top<=top)active=row;
+      if(atBottom)active=panels[panels.length-1];
+      if(active)activate(active.link);
+    },{passive:true});
     const initial=panels.find(row=>row.link.getAttribute('href')===location.hash)??panels[0];if(initial)requestAnimationFrame(()=>scrollTo(initial));
   });
 }

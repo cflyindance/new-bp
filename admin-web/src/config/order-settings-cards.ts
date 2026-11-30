@@ -158,7 +158,7 @@ export function renderOrderSettingsCards(): string {
     ...s,
     targetId: `menu-order-other-${s.key}`,
   }));
-  return `<div class="order-settings-scroll order-settings-with-nav" data-order-settings-cards><header class="order-settings-page-heading"><div><h2>下单设置</h2></div><div class="order-settings-header-actions">${renderPageStorePickerBar(true)}${renderPageSaveBar(MENU_ORDER_OTHER_SETTINGS_PATH, "header")}</div></header>${renderSettingsCategoryLayout(MENU_ORDER_OTHER_SETTINGS_PATH, categories, body, { mode: "panels" })}</div>`;
+  return `<div class="order-settings-scroll order-settings-with-nav" data-order-settings-cards><header class="order-settings-page-heading"><div><h2>下单设置</h2></div><div class="order-settings-header-actions">${renderPageStorePickerBar(true)}${renderPageSaveBar(MENU_ORDER_OTHER_SETTINGS_PATH, "header")}</div></header>${renderSettingsCategoryLayout(MENU_ORDER_OTHER_SETTINGS_PATH, categories, body, { mode: "anchors" })}</div>`;
 }
 /** Update one line only; sibling line settings are preserved by the existing normalizers. */
 export function bindOrderSettingsCards(root: ParentNode): void {
@@ -166,6 +166,11 @@ export function bindOrderSettingsCards(root: ParentNode): void {
   if (!host || host.dataset.bound) return;
   host.dataset.bound = "1";
   bindSettingsCategoryLayouts(host);
+  const categoryScroll = host.querySelector<HTMLElement>("[data-settings-category-scroll]");
+  categoryScroll?.addEventListener("scroll", () => {
+    const active = host.querySelector<HTMLAnchorElement>('[data-settings-category-link][aria-current="true"]');
+    if (active && location.hash !== active.hash) history.replaceState(null, "", active.hash);
+  }, { passive: true });
   const refreshDependencies = () => {
     const intervals = readInterval();
     const directLines = readView(595), staffLines = readView(596);

@@ -1,3 +1,4 @@
+import { MENU_ORDER_OTHER_SETTINGS_PATH } from "./menu-order-other-settings-navigation";
 /**
  * 设置页 · 页脚保存栏
  */
@@ -29,7 +30,7 @@ function headerStateKey(pageKey: string): string {
   return `${resolveAutoDeploymentScope()?.storeIds[0] ?? "default"}:${pageKey}`;
 }
 function headerSaveState(pageKey: string, dirty: boolean): string {
-  return dirty ? "" : savedHeaderPages.has(headerStateKey(pageKey)) ? "已保存" : "暂无待保存修改";
+  return dirty ? "" : savedHeaderPages.has(headerStateKey(pageKey)) ? "已保存" : pageKey === MENU_ORDER_OTHER_SETTINGS_PATH ? "" : "暂无待保存修改";
 }
 
 function escapeHtml(s: string): string {
