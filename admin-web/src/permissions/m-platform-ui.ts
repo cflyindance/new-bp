@@ -1,3 +1,4 @@
+import {openRoleAuditPanel} from './role-audit-panel';
 import {accountOpeningFields,accountPasswordFields,bindAccountOpening,invitationStatus} from './account-opening-ui';
 import {ROLE_LIST_CREATE_LABEL, ROLE_ACTION_LABELS, renderRoleActions, renderRoleListTable, renderRoleMemberCount, uniqueRoleEmployeeIds, openRoleMembersDialog} from './role-list-ui';
 import {renderStandalonePageHeader} from '../ui/standalone-page-header';
@@ -148,7 +149,7 @@ export function bindMCenter(onMount: () => void): void {
           permissions: `<a class="pc-link" href="#${prefix}/roles/edit/${encodeURIComponent(r.id)}">编辑权限</a>`,
           edit: button(ROLE_ACTION_LABELS.edit, `data-mp-edit="${mEsc(r.id)}"`, allowed('roles', 'edit')),
           copy: button(ROLE_ACTION_LABELS.copy, `data-mp-copy="${mEsc(r.id)}"`, allowed('roles', 'create')),
-          changes: currentMAccess(mPageKey('permission-log')) !== 'hidden' ? `<a class="pc-link" href="#${prefix}/change-log?type=m&role=${encodeURIComponent(r.id)}">${ROLE_ACTION_LABELS.changes}</a>` : '',
+          changes: currentMAccess(mPageKey('permission-log')) !== 'hidden' ? button(ROLE_ACTION_LABELS.changes, `data-role-audit-open="${mEsc(r.id)}"`) : '',
           delete: button(ROLE_ACTION_LABELS.delete, `data-mp-delete="${mEsc(r.id)}"`, allowed('roles', 'delete') && !r.system),
         })}</td></tr>`;
       }).join('');
@@ -320,6 +321,11 @@ export function bindMCenter(onMount: () => void): void {
           accountNotice=enabled?'账号已启用':'账号已停用';
           if(isCurrent)onMount();
         },'确认'+verb);return;
+      }
+      if (target.dataset.roleAuditOpen) {
+        const r=state.roles.find(r=>r.id===target.dataset.roleAuditOpen);
+        if(r)openRoleAuditPanel('m',r.id,r.name,target);
+        return;
       }
       if (target.dataset.mpMembers) {
         const r = state.roles.find(r => r.id === target.dataset.mpMembers);

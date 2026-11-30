@@ -6,7 +6,9 @@ export function auditMatchesRole(log:AuditRecord,id:string,name?:string):boolean
   try {
     const before=JSON.parse(log.before),after=JSON.parse(log.after);
     const role=(value:any)=>Array.isArray(value?.roles)?value.roles.find((r:any)=>r.id===id):value?.id===id?value:undefined;
-    if(JSON.stringify(role(before))!==JSON.stringify(role(after)))return true;
+    // A one-sided role directory can be name context for employee bindings.
+    const roleSnapshots=Array.isArray(before?.roles)&&Array.isArray(after?.roles)||before?.id===id||after?.id===id;
+    if(roleSnapshots&&JSON.stringify(role(before))!==JSON.stringify(role(after)))return true;
     const bindings=(value:any)=>(value?.employees??[]).filter((e:any)=>e.roleIds?.includes(id)||e.bindings?.some((b:any)=>b.roleId===id)).map((e:any)=>({id:e.id??e.employeeId,roleIds:e.roleIds?.filter((r:string)=>r===id),bindings:e.bindings?.filter((b:any)=>b.roleId===id)}));
     if(JSON.stringify(bindings(before))!==JSON.stringify(bindings(after)))return true;
   }catch{/* Older summary-only records can still match the exact role name. */}

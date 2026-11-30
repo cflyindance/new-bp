@@ -1,3 +1,4 @@
+import {openRoleAuditPanel} from './role-audit-panel';
 import {ROLE_LIST_CREATE_LABEL, ROLE_ACTION_LABELS, renderRoleActions, renderRoleListTable, renderRoleMemberCount, uniqueRoleEmployeeIds, openRoleMembersDialog} from './role-list-ui';
 import {renderStandalonePageHeader} from '../ui/standalone-page-header';
 import {employeeMerchantPreviewAccess} from './employee-access-domain';
@@ -139,7 +140,7 @@ export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(
         permissions:link(prefix+'/edit/'+encodeURIComponent(r.id),'编辑权限'),
         edit:`<button type="button" data-provider-info="${esc(r.id)}" ${readOnly?'disabled':''}>${ROLE_ACTION_LABELS.edit}</button>`,
         copy:`<button type="button" data-provider-copy="${esc(r.id)}" ${readOnly?'disabled':''}>${ROLE_ACTION_LABELS.copy}</button>`,
-        changes:link('/m-platform/permissions/change-log?type=provider&role='+encodeURIComponent(r.id),ROLE_ACTION_LABELS.changes),
+        changes:`<button type="button" data-role-audit-open="${esc(r.id)}">${ROLE_ACTION_LABELS.changes}</button>`,
         delete:`<button type="button" data-provider-delete="${esc(r.id)}" ${readOnly?'disabled':''}>${ROLE_ACTION_LABELS.delete}</button>`,
       })}</td></tr>`).join(''),!!roleQuery.trim());
     }
@@ -156,6 +157,7 @@ export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(
       if(b.dataset.page){page=b.dataset.page;group='';render();return;}
       if(b.dataset.group){group=b.dataset.group;render();return;}
       if(b.hasAttribute('data-provider-preview')){preview=!preview;render();return;}
+      if(b.dataset.roleAuditOpen){const r=draft.roles.find(r=>r.id===b.dataset.roleAuditOpen);if(r)openRoleAuditPanel('provider',r.id,r.name,b);return;}
       if(b.dataset.providerMembers){const r=draft.roles.find(r=>r.id===b.dataset.providerMembers);if(r)openRoleMembersDialog(r.name,memberIds(r.id),accounts,b);return;}
       if(!canEdit())throw Error('暂无授权管理权限。');
       if(b.hasAttribute('data-provider-new')){roleDialog();return;}

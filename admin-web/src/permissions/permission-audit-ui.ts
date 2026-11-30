@@ -90,13 +90,13 @@ function rowInfo(log:AuditRecord, presetRoleNames: ReadonlySet<string>){
     object:preset||presetRoleNames.has(log.object)?log.object.replace(/^演示\s*[·：:]\s*/,''):log.object,
   };
 }
-export function bindPermissionAudit(host:HTMLElement,employee?:{id:string;name:string}):void {
+export function bindPermissionAudit(host:HTMLElement,employee?:{id:string;name:string},roleContext?:{type:'m'|'provider';roleId:string;onDetailOpen?:(dialog:HTMLDialogElement)=>void}):void {
   const params=new URLSearchParams(location.hash.split('?')[1]??'');
   const legacy=location.hash.startsWith('#/m-platform/permissions/provider-roles/change-log');
-  let type=params.get('type')??(legacy?'provider':'all'),roleId=params.get('role')??'',search='',action='',from='',to='';
+  let type=roleContext?.type??params.get('type')??(legacy?'provider':'all'),roleId=roleContext?.roleId??params.get('role')??'',search='',action='',from='',to='';
   const canReadPlatform=currentMAccess(mPageKey('permission-log'))!=='hidden';
-  const allowed=allowedAuditTypes(canReadPlatform,(!employee||canReadPlatform)&&currentMAccess(mPageKey('provider-roles'))!=='hidden');
-  const header=employee?renderStandalonePageHeader({className:'pc-heading',titleHtml:'变更记录',
+  const allowed=allowedAuditTypes(canReadPlatform,(!employee||canReadPlatform)&&currentMAccess(mPageKey('provider-roles'))!=='hidden').filter(source=>!roleContext||source===roleContext.type);
+  const header=roleContext?'':employee?renderStandalonePageHeader({className:'pc-heading',titleHtml:'变更记录',
     backHtml:'<a class="pc-link" href="#/m-platform/permissions/staff">返回列表</a>',
     subtitleHtml:`<span>${esc(employee.name)}</span>`}):'<header class="pc-heading"><h1>变更记录</h1></header>';
   if(!allowed.length){host.innerHTML=header+'<p class="pc-empty">暂无变更记录查看权限</p>';return;}
@@ -111,7 +111,7 @@ export function bindPermissionAudit(host:HTMLElement,employee?:{id:string;name:s
     }catch{errors.push(label(source)+'记录无法读取，请保留原数据并联系管理员。');}
   }
   const presetRoleNames=new Set([...rolesByType.m].filter(([id])=>id.startsWith('m-demo-')).map(([,name])=>name));
-  const sync=()=>{const next=new URLSearchParams({type});if(roleId)next.set('role',roleId);history.replaceState(null,'',location.hash.split('?')[0]+'?'+next);};
+  const sync=()=>{if(roleContext)return;const next=new URLSearchParams({type});if(roleId)next.set('role',roleId);history.replaceState(null,'',location.hash.split('?')[0]+'?'+next);};
   const draw=()=>{
     const roleName=type==='m'||type==='provider'?rolesByType[type].get(roleId):undefined;
     const needle=search.trim().toLowerCase();
@@ -124,11 +124,11 @@ export function bindPermissionAudit(host:HTMLElement,employee?:{id:string;name:s
       return (!action||action===info.action)&&(!from&&!to||at>=start&&at<=end)
         &&[...Object.values(info),label(log.type)].some(value=>value.toLowerCase().includes(needle));
     });
-    host.innerHTML=`<section data-permission-audit class="${employee?'mp-staff-records':''}">${header}<div class="pc-audit-filters" role="group" aria-label="变更记录筛选"><label class="pc-audit-search">搜索<input data-audit-search type="search" value="${esc(search)}" placeholder="操作人、变更对象或操作"></label><label>权限类型<select data-audit-type><option value="all">全部</option>${allowed.map(t=>`<option value="${t}" ${type===t?'selected':''}>${label(t)}</option>`).join('')}</select></label><label>操作<select data-audit-action><option value="">全部操作</option>${actions.map(value=>`<option value="${esc(value)}" ${value===action?'selected':''}>${esc(value)}</option>`).join('')}</select></label><label>开始日期<input type="date" data-audit-from value="${esc(from)}"></label><label>结束日期<input type="date" data-audit-to value="${esc(to)}"></label>${roleId?`<div class="pc-actions"><span>${esc(type==='m'?mRoleName(roleId,roleName??roleId):roleName??roleId)}</span><button type="button" data-audit-clear>清除角色筛选</button></div>`:''}</div>${type!=='all'&&!allowed.some(t=>t===type)?'<p class="pc-notice">暂无该类型变更记录查看权限。</p>':''}${errors.map(e=>`<p class="pc-error" role="alert">${esc(e)}</p>`).join('')}<div class="pc-card"><table><thead><tr><th scope="col">时间</th><th scope="col">操作人</th><th scope="col">权限类型</th><th scope="col">操作</th><th scope="col">变更对象</th><th scope="col">变更详情</th></tr></thead><tbody>${visible.map((log,index)=>{
+    host.innerHTML=`<section data-permission-audit class="${employee?'mp-staff-records':''}">${header}<div class="pc-audit-filters" role="group" aria-label="变更记录筛选"><label class="pc-audit-search">搜索<input data-audit-search type="search" value="${esc(search)}" placeholder="操作人、变更对象或操作"></label>${roleContext?'':`<label>权限类型<select data-audit-type><option value="all">全部</option>${allowed.map(t=>`<option value="${t}" ${type===t?'selected':''}>${label(t)}</option>`).join('')}</select></label>`}<label>操作<select data-audit-action><option value="">全部操作</option>${actions.map(value=>`<option value="${esc(value)}" ${value===action?'selected':''}>${esc(value)}</option>`).join('')}</select></label><label>开始日期<input type="date" data-audit-from value="${esc(from)}"></label><label>结束日期<input type="date" data-audit-to value="${esc(to)}"></label>${roleId&&!roleContext?`<div class="pc-actions"><span>${esc(type==='m'?mRoleName(roleId,roleName??roleId):roleName??roleId)}</span><button type="button" data-audit-clear>清除角色筛选</button></div>`:''}</div>${type!=='all'&&!allowed.some(t=>t===type)?'<p class="pc-notice">暂无该类型变更记录查看权限。</p>':''}${errors.map(e=>`<p class="pc-error" role="alert">${esc(e)}</p>`).join('')}<div class="pc-card"><table><thead><tr><th scope="col">时间</th><th scope="col">操作人</th><th scope="col">权限类型</th><th scope="col">操作</th><th scope="col">变更对象</th><th scope="col">变更详情</th></tr></thead><tbody>${visible.map((log,index)=>{
       const row=rowInfo(log,presetRoleNames);
       return `<tr><td>${esc(new Date(log.at).toLocaleString())}</td><td>${esc(row.actor)}</td><td>${label(log.type)}</td><td>${esc(row.action)}</td><td>${esc(row.object)}</td><td>${log.type==='m'||employee?`<button type="button" data-audit-detail="${index}">查看前后值</button>`:'—'}</td></tr>`;
     }).join('')||'<tr><td colspan="6" class="pc-empty">暂无匹配变更记录</td></tr>'}</tbody></table></div></section>`;
-    host.querySelector<HTMLSelectElement>('[data-audit-type]')!.onchange=event=>{type=(event.target as HTMLSelectElement).value;roleId='';action='';sync();draw();};
+    host.querySelector<HTMLSelectElement>('[data-audit-type]')?.addEventListener('change',event=>{type=(event.target as HTMLSelectElement).value;roleId='';action='';sync();draw();});
     for(const [key,set] of [['action',(v:string)=>action=v],['from',(v:string)=>from=v],['to',(v:string)=>to=v]] as const){
       const selector=`[data-audit-${key}]`;
       host.querySelector<HTMLInputElement|HTMLSelectElement>(selector)!.onchange=event=>{
@@ -149,7 +149,8 @@ export function bindPermissionAudit(host:HTMLElement,employee?:{id:string;name:s
       const log=visible[Number(button.dataset.auditDetail)];
       const row=rowInfo(log,presetRoleNames);
       const names=new Map([...rolesByType.m].map(([id,name])=>[id,mRoleName(id,name)]));
-      openMPermissionComparison({title:'变更详情',summary:[new Date(log.at).toLocaleString(),row.actor,row.action,row.object].filter(Boolean).join(' · '),rows:log.type==='provider'&&employee?providerEmployeeChanges(log,employee.id,rolesByType.provider):changes(log,names)});
+      const detail=openMPermissionComparison({title:'变更详情',summary:[new Date(log.at).toLocaleString(),row.actor,row.action,row.object].filter(Boolean).join(' · '),rows:log.type==='provider'&&employee?providerEmployeeChanges(log,employee.id,rolesByType.provider):changes(log,names)});
+      if(roleContext){detail.setAttribute('data-role-audit-detail','');roleContext.onDetailOpen?.(detail);}
     });
   };
   draw();
