@@ -13,10 +13,9 @@ import {renderRoleTree,treeChoices,visibleRoleTree} from './center-role-tree';
 import {applyTreeBatch,applyTreeChoice,buildRoleTree,countEffectiveRolePermissions,createRoleTreeState,flattenRoleTree,roleTreePath,selectSavedRolePermissions,treeChanged,treeSelection,type RoleTreeNode} from './center-role-tree-model';
 import {bindPermissionCheckboxTree,refreshPermissionTreeChecks} from './permission-checkbox-controls';
 import {openMPermissionComparison} from './m-permission-comparison';
-import { readProviderState, saveProviderState, currentProviderCanTarget } from './provider-access-store';
+import { readProviderState, saveProviderState, currentProviderCanTarget, readProviderMerchantDirectory } from './provider-access-store';
 import { currentMAccess } from './m-platform-store';
 import { PERMISSION_ROLE_LABELS, mActionKey } from './m-platform-catalog';
-import { getEnterpriseMerchantSnapshot } from '../config/enterprise-merchant-store';
 import { listStaffLoginAccounts } from './enterprise-staff-account-store';
 import { providerScopeEqual, providerApplicableBindings, providerBindingScope, providerRoleScopes, providerCanTarget, providerRoleAccess, type ProviderBinding, type ProviderScope } from './provider-access-domain';
 import './provider-access.css';
@@ -54,7 +53,7 @@ export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(
     roleSaveNotice='保存成功';
     render();
   };
-  const snap=getEnterpriseMerchantSnapshot();
+  const snap=readProviderMerchantDirectory();
   const brandOptions=snap.merchants.filter(m=>currentProviderCanTarget(m.merchantId)).map(m=>({id:m.merchantId,title:m.name+' · '+m.bid}));
 
   const directory={

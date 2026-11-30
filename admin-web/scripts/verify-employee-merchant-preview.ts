@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import {buildCenterCatalog} from '../src/permissions/center-catalog';
+import {getStoreCapability,ensureBrandStoreDemoPresets} from '../src/config/enterprise-merchant-store';
+import {readProviderMerchantDirectory} from '../src/permissions/provider-access-store';
+import {brandCatalog,mappedRuntimeKeys} from '../src/config/brand-access-store';
+import {createProviderDemoState} from '../src/permissions/provider-access-demo';
+import {employeeMerchantPreviewAccess} from '../src/permissions/employee-access-domain';
+import {fillBrandStoreDemoPresets} from '../src/config/brand-store-demo-presets';
+import {renderPermissionEditor} from '../src/permissions/center-editor';
+
+const catalog=buildCenterCatalog();
+const snap=readProviderMerchantDirectory();
+const state=createProviderDemoState(catalog.resources,{brandIds:['merchant-zhangji','merchant-tea-one'],storeIds:['M00000001','M00000002','M00000003'],employees:[{id:'ent003',name:'吴蓝图'}]});
+function visiblePages(employeeId:string,storeId:string,enabled=true):string[]{
+  const store=snap.stores.find(s=>s.storeId===storeId)!;
+  const brand=brandCatalog(store.merchantId,catalog).ceiling;
+  const ceiling=mappedRuntimeKeys(new Set(getStoreCapability(storeId)?.enabledKeys??[]),catalog);
+  return [...catalog.resources.values()].filter(r=>r.type==='page'&&employeeMerchantPreviewAccess(state,employeeId,{brandId:store.merchantId,storeId},r.key,catalog.resources,brand,ceiling,enabled)!=='hidden').map(r=>r.key);
+}
+console.log('fresh snapshot',snap.brandStoreDemoFresh,snap.brandStoreDemoVersion,'store capabilities',snap.storeCapabilities?.length,'visible pages',visiblePages('ent003','M00000001').length);
+assert(visiblePages('ent003','M00000001').length>0,'direct employee preview must initialize the same default merchant menus as merchant management');
+const store=snap.stores.find(s=>s.storeId==='M00000001')!;
+const brand=brandCatalog(store.merchantId,catalog).ceiling,storeCeiling=mappedRuntimeKeys(new Set(getStoreCapability(store.storeId)?.enabledKeys??[]),catalog);
+const value=(key:string)=>employeeMerchantPreviewAccess(state,'ent003',{brandId:store.merchantId,storeId:store.storeId},key,catalog.resources,brand,storeCeiling,true);
+const orderPage=catalog.resources.get('page:/orders/all')!;
+const html=renderPermissionEditor({catalog,page:orderPage.key,group:'',preview:true,readonly:true,staff:true,effectiveOnly:true,search:'',own:value,value});
+assert.match(html,/<header class="pc-detail-heading">[\s\S]*?data-menu-access="read">可见<\/span><\/header>/,'effective preview reports the resolved page access, not an unlicensed synthetic editor control');
+assert.equal(visiblePages('ent003','M00000003').length,0,'extra merchant scope alone cannot grant role menus');
+assert.equal(visiblePages('ent003','M00000001',false).length,0,'disabled employee has no effective menus');
+assert.equal(visiblePages('missing','M00000001').length,0,'unassigned employee has no effective menus');
+const before=JSON.stringify(snap);ensureBrandStoreDemoPresets();assert.equal(JSON.stringify(snap),before,'default initialization is idempotent');
+const customized=structuredClone(snap);
+delete customized.brandStoreDemoVersion;customized.brandStoreDemoFresh=true;
+const cap=customized.capabilities.find(c=>c.merchantId==='merchant-zhangji')!;
+cap.menuGrantMode='explicit';cap.services=[];
+const storeCap=customized.storeCapabilities!.find(c=>c.storeId==='M00000001')!;
+storeCap.menuMode='independent';storeCap.enabledKeys=[];
+fillBrandStoreDemoPresets(customized,true);
+assert.deepEqual(cap.services,[],'initialization never restores a deliberate empty brand menu');
+assert.deepEqual(storeCap.enabledKeys,[],'initialization never restores a deliberate empty store menu');
+assert.equal(storeCap.menuMode,'independent');
+console.log('PASS: direct employee merchant preview, extra-only/disabled/unassigned boundaries, idempotent fixtures');

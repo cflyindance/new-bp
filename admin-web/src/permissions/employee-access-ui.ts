@@ -33,14 +33,17 @@ export function bindEmployeeAccess(host:HTMLElement,id:string,preview:boolean,se
     modal.querySelector('form')!.onsubmit=event=>{event.preventDefault();setLeave(undefined);modal.close();location.hash=destination;};modal.showModal();return false;
   }:undefined);updateChrome();};
   const route=`${prefix}/${encodeURIComponent(id)}/roles`;
-  host.innerHTML=`<div class="employee-access employee-workbench">${renderStandalonePageHeader({className:'employee-workbench-header',titleHtml:'<span data-employee-page-title>管理授权</span>',backHtml:`<a class="pc-link" href="#${prefix}">返回列表</a>`,subtitleHtml:`<p class="pc-muted"><strong>${esc(mStaffAccountName(account))}</strong> · ${esc(account.loginEmail)} <span class="pc-tag">${invitationStatus(account)}</span></p>`,actionsHtml:'<button type="button" data-employee-mode="effective">查看员工生效权限</button><span data-employee-header-actions="m"></span><span data-employee-header-actions="merchant" hidden></span>'})}<div class="employee-surface-tabs" role="tablist" aria-label="权限维度"><button type="button" role="tab" id="employee-surface-m" data-employee-surface="m">${PERMISSION_ROLE_LABELS.platformScope}<span data-employee-m-dot hidden> · 未保存</span></button><button type="button" role="tab" id="employee-surface-merchant" data-employee-surface="merchant">${PERMISSION_ROLE_LABELS.merchantScope}<span data-employee-provider-dot hidden> · 未保存</span></button></div><p class="pc-notice" role="status" data-employee-snapshot-note hidden></p><div class="employee-stage"><section class="employee-workbench-panel" role="tabpanel" aria-labelledby="employee-surface-m" data-workbench-panel="config:m"><div data-employee-m></div></section><section class="employee-workbench-panel" role="tabpanel" aria-labelledby="employee-surface-merchant" data-workbench-panel="config:merchant"><div data-employee-provider></div></section><section class="employee-workbench-panel employee-effective-panel" role="tabpanel" aria-labelledby="employee-surface-m" data-workbench-panel="effective:m"><div data-employee-m-preview></div></section><section class="employee-workbench-panel employee-effective-panel" role="tabpanel" aria-labelledby="employee-surface-merchant" data-workbench-panel="effective:merchant"><div data-employee-provider-preview></div></section></div></div>`;
+  host.innerHTML=`<div class="employee-access employee-workbench">${renderStandalonePageHeader({className:'employee-workbench-header',titleHtml:'<span data-employee-page-title>管理授权</span>',backHtml:`<a class="pc-link" data-employee-back href="#${prefix}">返回列表</a>`,subtitleHtml:`<p class="pc-muted"><strong>${esc(mStaffAccountName(account))}</strong> · ${esc(account.loginEmail)} <span class="pc-tag">${invitationStatus(account)}</span></p>`,actionsHtml:'<button type="button" data-employee-mode="effective">查看员工生效权限</button><span data-employee-header-actions="m"></span><span data-employee-header-actions="merchant" hidden></span>'})}<div class="employee-surface-tabs" role="tablist" aria-label="权限维度"><button type="button" role="tab" id="employee-surface-m" data-employee-surface="m">${PERMISSION_ROLE_LABELS.platformScope}<span data-employee-m-dot hidden> · 未保存</span></button><button type="button" role="tab" id="employee-surface-merchant" data-employee-surface="merchant">${PERMISSION_ROLE_LABELS.merchantScope}<span data-employee-provider-dot hidden> · 未保存</span></button></div><p class="pc-notice" role="status" data-employee-snapshot-note hidden></p><div class="employee-stage"><section class="employee-workbench-panel" role="tabpanel" aria-labelledby="employee-surface-m" data-workbench-panel="config:m"><div data-employee-m></div></section><section class="employee-workbench-panel" role="tabpanel" aria-labelledby="employee-surface-merchant" data-workbench-panel="config:merchant"><div data-employee-provider></div></section><section class="employee-workbench-panel employee-effective-panel" role="tabpanel" aria-labelledby="employee-surface-m" data-workbench-panel="effective:m"><div data-employee-m-preview></div></section><section class="employee-workbench-panel employee-effective-panel" role="tabpanel" aria-labelledby="employee-surface-merchant" data-workbench-panel="effective:merchant"><div data-employee-provider-preview></div></section></div></div>`;
   function updateChrome():void {
     host.querySelector('[data-employee-page-title]')!.textContent=mode==='config'?'管理授权':'员工生效权限';
     host.querySelectorAll<HTMLElement>('[data-employee-header-actions]').forEach(slot=>{slot.hidden=mode!=='config'||slot.dataset.employeeHeaderActions!==surface;});
     host.querySelectorAll<HTMLElement>('[data-workbench-panel]').forEach(panel=>{panel.hidden=panel.dataset.workbenchPanel!==mode+':'+surface;});
     const modeAction=host.querySelector<HTMLButtonElement>('[data-employee-mode]')!;
-    modeAction.dataset.employeeMode=mode==='config'?'effective':'config';
-    modeAction.textContent=mode==='config'?'查看员工生效权限':'返回管理授权';
+    modeAction.hidden=mode==='effective';
+    const back=host.querySelector<HTMLAnchorElement>('[data-employee-back]')!;
+    back.href=mode==='effective'?`#${route}${surface==='merchant'?'?surface=merchant':''}`:`#${prefix}`;
+    const backLabel=mode==='effective'?'返回管理授权':'返回列表';
+    back.setAttribute('aria-label',backLabel);back.title=backLabel;
     host.querySelectorAll<HTMLButtonElement>('[data-employee-surface]').forEach(button=>{
       const active=button.dataset.employeeSurface===surface;
       button.setAttribute('aria-selected',String(active));
@@ -156,8 +159,11 @@ export function bindEmployeeAccess(host:HTMLElement,id:string,preview:boolean,se
     if(mode==='effective'&&surface==='merchant'&&merchantPreviewGeneration!==generation){mountMerchant(host.querySelector('[data-employee-provider-preview]')!,true);merchantPreviewGeneration=generation;}
   }
   host.addEventListener('click',event=>{
-    const button=(event.target as Element).closest<HTMLElement>('[data-employee-mode],[data-employee-surface]');if(!button)return;
-    const nextMode=button.dataset.employeeMode??mode,nextSurface=button.dataset.employeeSurface??surface;
+    const button=(event.target as Element).closest<HTMLElement>('[data-employee-mode],[data-employee-surface],[data-employee-back]');if(!button)return;
+    const returning=button.hasAttribute('data-employee-back');
+    if(returning&&mode==='config')return;
+    if(returning)event.preventDefault();
+    const nextMode=returning?'config':button.dataset.employeeMode??mode,nextSurface=button.dataset.employeeSurface??surface;
     if(mode===nextMode&&surface===nextSurface)return;
     if(nextMode==='effective'&&mode!=='effective')generation++;
     mode=nextMode;surface=nextSurface;

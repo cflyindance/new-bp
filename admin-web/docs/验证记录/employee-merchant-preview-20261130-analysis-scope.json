@@ -1,0 +1,106 @@
+{
+  "entryPoints": [
+    "员工与账号 → 管理授权 → 员工生效权限 → 商户访问",
+    "员工生效权限页左侧返回及右上角重复返回"
+  ],
+  "workspace": {
+    "baseMain": "dc44a5c73bdd5c8e6a6fe6b4eb09e67e64358b6b",
+    "remoteMainAtStart": "85a9e48ed1299552285fb6d24b6914cd5711e281",
+    "branch": "codex/employee-merchant-preview-data-20261130",
+    "initialStatus": "clean",
+    "remoteRelation": "local main and origin/main diverged; verified local main used, no rebase or remote overwrite"
+  },
+  "references": [
+    {
+      "path": "src/permissions/employee-access-ui.ts",
+      "relation": "entry",
+      "affected": true
+    },
+    {
+      "path": "src/permissions/provider-access-ui.ts",
+      "relation": "direct",
+      "affected": true
+    },
+    {
+      "path": "src/permissions/provider-access-store.ts",
+      "relation": "direct",
+      "affected": true
+    },
+    {
+      "path": "src/config/enterprise-merchant-store.ts",
+      "relation": "direct",
+      "affected": false
+    },
+    {
+      "path": "src/config/brand-store-demo-presets.ts",
+      "relation": "direct",
+      "affected": false
+    },
+    {
+      "path": "src/config/brand-access-store.ts",
+      "relation": "direct",
+      "affected": false
+    },
+    {
+      "path": "src/config/brand-menu-catalog.ts",
+      "relation": "direct",
+      "affected": false
+    },
+    {
+      "path": "src/permissions/employee-access-domain.ts",
+      "relation": "direct",
+      "affected": false
+    },
+    {
+      "path": "src/permissions/center-editor.ts",
+      "relation": "direct",
+      "affected": true
+    },
+    {
+      "path": "src/permissions/center-effective-menu.ts",
+      "relation": "direct",
+      "affected": false
+    },
+    {
+      "path": "src/permissions/center-page-mode.ts",
+      "relation": "direct",
+      "affected": false
+    },
+    {
+      "path": "src/permissions/provider-access-demo.ts",
+      "relation": "direct",
+      "affected": false
+    },
+    {
+      "path": "src/permissions/center-ui.ts",
+      "relation": "shared-caller",
+      "affected": false
+    }
+  ],
+  "deepReadPaths": [
+    "src/permissions/employee-access-ui.ts",
+    "src/permissions/provider-access-ui.ts",
+    "src/permissions/provider-access-store.ts",
+    "src/config/enterprise-merchant-store.ts",
+    "src/config/brand-store-demo-presets.ts",
+    "src/config/brand-access-store.ts",
+    "src/config/brand-menu-catalog.ts",
+    "src/permissions/employee-access-domain.ts",
+    "src/permissions/center-editor.ts",
+    "src/permissions/center-effective-menu.ts",
+    "src/permissions/center-page-mode.ts",
+    "src/permissions/provider-access-demo.ts"
+  ],
+  "dataFlow": "provider access mount → same first-party default preparation as merchant management → scoped directory → saved role bindings and account → brand/store raw menu mapping → intersection → effective editor",
+  "sharedCallersComplete": true,
+  "sharedCallerEvidence": "rg effectiveOnly src/permissions: center-ui B role/employee previews use staff=false, provider role dialog uses staff=false; resolved menu label adjustment requires effectiveOnly && staff and affects only current M employee merchant effective preview. Other header controls retain original page-mode handling.",
+  "expansions": [
+    {
+      "trigger": "direct evidence",
+      "path": "src/permissions/center-editor.ts",
+      "reason": "Chrome showed nonempty visible menu tree but selected page marked hidden. RED diagnosed synthetic page-mode key absent from menu ceiling. Fix is display-only: staff effective preview reports resolver page value; no authorization change."
+    }
+  ],
+  "wikiStatus": "wiki_bypass: no wiki tools available; source and regression/browser evidence used",
+  "analysisScopeStatus": "bounded"
+}

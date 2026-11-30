@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "mode": "standalone",
+  "outcome": "fixed",
+  "rootCauseStatus": "confirmed",
+  "rootCause": "Direct permission entry skipped existing merchant fixture preparation; first-party store menu ceilings stayed empty. A second display-only issue read a synthetic editor gate instead of the effective employee menu value. Duplicate return control also bypassed the desired one-level return.",
+  "analysisScopeStatus": "bounded",
+  "planStatus": "not_required",
+  "changedFiles": [
+    "src/permissions/employee-access-ui.ts",
+    "src/permissions/provider-access-ui.ts",
+    "src/permissions/provider-access-store.ts",
+    "src/permissions/center-editor.ts",
+    "scripts/verify-employee-merchant-preview.ts",
+    "scripts/verify-employee-merchant-preview.mjs",
+    "docs/项目文档/M平台内部权限产品权威需求文档.md",
+    "docs/项目文档/M平台内部权限业务规格说明书（研发交付版）.md",
+    "docs/项目文档/M平台内部权限需求文档（个人规范版）.md",
+    "docs/验证记录/employee-merchant-preview-20261130.md",
+    "docs/验证记录/employee-merchant-preview-20261130-analysis-scope.json",
+    "docs/验证记录/employee-merchant-preview-20261130-bug-result.json",
+    "docs/验证记录/images/employee-merchant-preview-20261130/config-draft-retained.jpg",
+    "docs/验证记录/images/employee-merchant-preview-20261130/config-return.jpg",
+    "docs/验证记录/images/employee-merchant-preview-20261130/disabled.jpg",
+    "docs/验证记录/images/employee-merchant-preview-20261130/extra-only.jpg",
+    "docs/验证记录/images/employee-merchant-preview-20261130/merchant-effective.jpg"
+  ],
+  "tdd": {
+    "status": "passed",
+    "redEvidence": [
+      "Initial actual fixture test: 0 store capabilities and 0 visible pages, assertion failed",
+      "Chrome showed visible order page with hidden label; synthetic page-mode diagnostic failed"
+    ],
+    "greenEvidence": [
+      "node scripts/verify-employee-merchant-preview.mjs: passed",
+      "tsc --noEmit: passed",
+      "employee/provider scope/M permission and B effective preview domain regressions: passed"
+    ]
+  },
+  "e2e": {
+    "required": true,
+    "status": "passed",
+    "reason": "Visible employee preview data and return navigation changed",
+    "evidence": [
+      "docs/验证记录/employee-merchant-preview-20261130.md",
+      "docs/验证记录/images/employee-merchant-preview-20261130/merchant-effective.jpg",
+      "docs/验证记录/images/employee-merchant-preview-20261130/config-draft-retained.jpg"
+    ]
+  },
+  "build": {
+    "required": false,
+    "status": "skipped",
+    "reason": "No dependency, bundling entry, dynamic loading or embedded application changes; type check, focused domain/render tests and Vite browser verification used"
+  },
+  "unverifiedScopes": [
+    "Production/backend authorization integration",
+    "Full historical menu matrix",
+    "Dark mode and narrow viewport matrix",
+    "Existing save concurrency and write-failure paths"
+  ]
+}

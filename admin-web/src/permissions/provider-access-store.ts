@@ -2,7 +2,7 @@ import {permissionDemoAccounts} from './permission-demo-identities';
 import {listStaffLoginAccounts} from './enterprise-staff-account-store';
 import { currentMAccount, currentMAccess, requireMAction } from './m-platform-store';
 import { mActionKey, mPageKey } from './m-platform-catalog';
-import { getEnterpriseMerchantSnapshotForAuthorization } from '../config/enterprise-merchant-store';
+import { ensureBrandStoreDemoPresets, getEnterpriseMerchantSnapshot, getEnterpriseMerchantSnapshotForAuthorization } from '../config/enterprise-merchant-store';
 import { readActiveEnterpriseId, DEFAULT_ENTERPRISE_ID } from '../config/enterprise-merchant-enterprise-context';
 import { buildCenterCatalog } from './center-catalog';
 import { rank, type Access, type Resource } from './center-domain';
@@ -27,6 +27,12 @@ function runtimeState():ProviderAccessState {
   validateProviderState(state);cachedStateRaw=raw;cachedState=state;return state;
 }
 export function readProviderState():ProviderAccessState{return structuredClone(runtimeState());}
+/** Direct permission entry must prepare the same first-party fixtures as merchant management.
+ * Existing capability snapshots and their deliberate empty grants remain authoritative. */
+export function readProviderMerchantDirectory():ReturnType<typeof getEnterpriseMerchantSnapshot> {
+  ensureBrandStoreDemoPresets();
+  return getEnterpriseMerchantSnapshot();
+}
 export function providerTargetExists(target:ProviderTarget):boolean {
   const snapshot=directory(),brand=snapshot.merchants.find(m=>m.merchantId===target.brandId);
   return !!brand&&brand.enterpriseId===readActiveEnterpriseId()&&(!target.storeId||snapshot.stores.some(s=>s.storeId===target.storeId&&s.merchantId===brand.merchantId));
