@@ -1,3 +1,55 @@
 .mp-center{width:100%;height:100%;overflow:auto;padding:4px 4px 28px}.mp-center .pc-full{max-width:none}.mp-center .pc-editor{height:100%;min-height:360px}.mp-center .pc-content{overflow:hidden}.mp-center .pc-stats strong{display:block;font-size:28px;margin-top:8px}.mp-role-summary{padding:16px 0}.mp-sidebar{position:relative;overflow:hidden}.mp-slide{position:absolute;inset:0;padding:12px;background:var(--color-background,#fff);overflow:auto}.mp-slide>h2{font-size:16px;font-weight:600;margin:12px}.mp-readonly-note{padding:10px 16px;border:1px solid #dce3ec;background:#f5f8fd;border-radius:8px;margin-bottom:12px;font-size:13px}.mp-denied{margin:40px auto;padding:28px;border:1px solid #dce3ec;border-radius:10px;max-width:700px}.mp-denied h1{font-size:20px;font-weight:600;margin-bottom:12px}
 
 .mp-submenu-slide{padding:0;overflow:hidden}
+
+/* Permission center lists use the same fluid card and toolbar layout as the merchant center. */
+.pc.mp-center { max-width:none; min-width:0; padding-inline:0; }
+.mp-center .mp-list-toolbar { margin-top:16px; }
+.mp-center .mp-list-toolbar input { width:min(280px,100%); }
+.mp-center .permission-role-list-card { margin-top:18px; }
+.mp-center .permission-role-table th:nth-child(3),
+.mp-center .permission-role-table th:nth-child(4),
+.mp-center .pc-card button,
+.mp-center .pc-card .pc-link { white-space:nowrap; }
+.mp-center .permission-role-table td:last-child { width:40%; }
+.mp-center .permission-role-table td strong + .pc-tag { margin-left:8px; }
+.mp-center .provider-role-list { gap:0; padding-bottom:0; }
+.mp-center [data-permission-audit] .pc-audit-filters { margin-top:16px; }
+.mp-center [data-permission-audit] td:first-child { white-space:nowrap; }
+.mp-center[data-path$="/staff"] td:nth-child(2) { overflow-wrap:anywhere; }
+.mp-center .pc-full > .pc-content { overflow:auto; min-height:0; }
+.mp-center .pc-full > .pc-content .pc-editor { min-height:0; }
+.mp-center .pc-full > .pc-footer { padding-block:10px; }
+.mp-center .mp-overview-stats { margin-top:16px; }
+.mp-center .mp-overview-stats .pc-card { margin:0; }
+.pc-dialog.mp-permission-comparison {
+  width:min(1120px,calc(100vw - 32px)); max-height:min(900px,92dvh); overflow:hidden;
+  background:var(--color-background,#f5f7fb);
+}
+.mp-permission-comparison .pc { margin:0; padding:0; display:flex; flex-direction:column; max-height:min(900px,92dvh); }
+.mp-comparison-heading { display:flex; align-items:flex-start; gap:16px; padding:24px; flex-shrink:0; }
+.mp-comparison-heading div { flex:1; min-width:0; }
+.mp-comparison-heading h2 { margin:0; }
+.mp-comparison-heading p { margin:6px 0 0; font-size:13px; overflow-wrap:anywhere; }
+.pc .mp-comparison-close { width:48px; height:48px; font-size:23px; border-radius:12px; background:var(--color-muted,#eef1f5); flex:none; }
+.mp-comparison-heading .primary { min-height:48px; border-radius:12px; }
+.mp-comparison-body { overflow:auto; padding:0 24px 24px; min-height:0; }
+.mp-comparison-body table { table-layout:fixed; background:var(--color-card,#fff); }
+.mp-comparison-body th:first-child { width:30%; }
+.mp-comparison-body td,.mp-comparison-body th { vertical-align:top; white-space:pre-wrap; overflow-wrap:anywhere; }
+.mp-comparison-body td:last-child { background:var(--color-background,#f5f7fb); }
+@media(max-width:760px) {
+  .mp-center .pc-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .mp-comparison-heading { padding:16px; gap:10px; flex-wrap:wrap; }
+  .mp-comparison-body { padding:0 12px 12px; }
+  .mp-comparison-body td,.mp-comparison-body th { padding:10px; }
+}
+
+.pc.mp-center table.permission-role-table { min-width:0; table-layout:auto; }
+.mp-center .permission-role-table .permission-role-actions { flex-wrap:wrap; }
+.mp-center .pc-card th { white-space:nowrap; }
+.mp-center .employee-workbench-panel [data-employee-m] .pc-toolbar { margin-bottom:12px; }
+.mp-center .employee-workbench-panel [data-employee-m] h2 { margin:0; }
+.mp-center .employee-workbench-panel [data-employee-m] th:first-child { width:32%; }
+.mp-permission-dialog [data-employee-role-options] label { display:flex; align-items:center; gap:8px; }
+.mp-permission-dialog [data-employee-role-options] input { width:auto; }
