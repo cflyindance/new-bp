@@ -1,3 +1,4 @@
+import { renderPageStoreFilter } from "../ui/page-store-filter";
 import { activityManagementLinks } from './activity-management-links';
 import "./merchant-activity.css";
 import {
@@ -41,10 +42,10 @@ function dates(): string {
 }
 function filters(): string {
   const brands = [...new Map(data.stores.map(s => [s.merchantId, s.merchantName])).entries()];
-  return '<form class="ma-filters" data-device-filters data-device-activity-browse><label>所属品牌<select name="brand" aria-label="所属品牌">' +
+  return '<form class="ma-filters" data-device-filters data-device-activity-browse data-page-store-filter-row><label>所属品牌<select name="brand" aria-label="所属品牌">' +
     option("", "全部品牌", state.brand) + brands.map(([id, name]) => option(id, name, state.brand)).join("") +
-    '</select></label><label>所属门店<select name="store" aria-label="所属门店">' + storeOptions(state.brand, state.store) +
-    '</select></label><label>当前产线<select name="line" aria-label="当前产线">' + option("", "全部产线", state.line) +
+    '</select></label>' + renderPageStoreFilter(storeOptions(state.brand, state.store), { label: "所属门店", attributes: 'name="store"' }) +
+    '<label>当前产线<select name="line" aria-label="当前产线">' + option("", "全部产线", state.line) +
     PRODUCT_LINES.map(line => option(line, line, state.line)).join("") + option("__unbound", "未绑定", state.line) +
     '</select></label><label>活跃状态<select name="status" aria-label="活跃状态">' + option("", "全部状态", state.status) +
     (Object.keys(STATUS_LABELS) as ActivityStatus[]).map(status => option(status, label(status), state.status)).join("") +

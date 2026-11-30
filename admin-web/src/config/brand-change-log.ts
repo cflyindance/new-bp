@@ -1,3 +1,4 @@
+import { renderPageStoreFilter } from "../ui/page-store-filter";
 import {esc} from '../permissions/center-editor';
 import { auditComparison, auditDetailShell, auditFields, auditValue, showAuditDetail } from './brand-audit-detail';
 import type {MenuChoice} from './brand-menu-choices';
@@ -82,7 +83,7 @@ export function bindBrandChangeLog(host:HTMLElement,entries:MerchantChangeLogEnt
    ? `<strong class="brand-audit-object">本次涉及 ${entries.length} 家门店</strong><ul class="brand-audit-stores">${entries.map(entry=>`<li>${storeInfo(entry)}</li>`).join('')}</ul>`
    : '<p class="ba-muted">本次涉及的门店未归属该品牌</p>';
   const membership=first.action==='org.store.associate'||first.action==='org.store.remove';
-  const selection=row.length>1 ? `<label class="ba-field">切换门店<select data-log-store>${row.map((entry,i)=>`<option value="${i}">${esc(target(entry))}</option>`).join('')}</select></label>` : '';
+  const selection=row.length>1 ? `<div class="page-store-filter-toolbar">${renderPageStoreFilter(row.map((entry,i)=>`<option value="${i}">${esc(target(entry))}</option>`).join(''),{label:"切换门店",attributes:"data-log-store"})}</div>` : '';
   const operation=first.action==='org.store.associate'?'添加新门店':title(first);
   dialog.innerHTML=auditDetailShell(first.operatorEmail,first.at,row.length>1?`${operation} · ${row.length} 家门店`:operation,`
    ${membership ? auditComparison(storeList(first.action==='org.store.remove'?row:[]),storeList(first.action==='org.store.associate'?row:[])) : ''}

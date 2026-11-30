@@ -1,3 +1,4 @@
+import { renderPageStoreFilter } from "../../ui/page-store-filter";
 import { createPayrollDeclarationRepository, type PayrollDeclarationRepository } from "./payroll-declaration-api";
 import { isDeclarationBrowserDemo } from './payroll-declaration-browser';
 import type { PayrollPageContext } from "./payroll-context";
@@ -73,13 +74,13 @@ function renderSettings(surface: HTMLElement, state: SettingsState): void {
   surface.innerHTML = `
     <header class="payroll-declaration-settings-header payroll-settings-heading">
       <div><h2 tabindex="-1">员工声明设置</h2></div>
-      <div class="payroll-workspace-actions"><button type="button" class="btn btn-primary payroll-workspace-action-btn" data-declaration-new ${state.busy ? 'disabled' : ''}>新增语言模板</button></div>
+      <div class="payroll-workspace-actions page-store-filter-actions">${renderPageStoreFilter(`<option value="">全部门店</option>${state.stores.map(store=>`<option value="${escapeHtml(store.id)}" ${filters.storeId===store.id?'selected':''}>${escapeHtml(store.labelZh || store.id)}</option>`).join('')}`,{label:"门店",attributes:`data-declaration-filter="storeId" ${state.busy?'disabled':''}`})}<button type="button" class="btn btn-primary payroll-workspace-action-btn" data-declaration-new ${state.busy ? 'disabled' : ''}>新增语言模板</button></div>
     </header>
     ${isDeclarationBrowserDemo() ? '<p class="payroll-declaration-demo-notice">演示模式：仅保存在当前浏览器，清除站点数据后会丢失，不同设备不共享。</p>' : ''}
     ${state.loadWarning ? `<p role="status" class="payroll-declaration-settings-message">${escapeHtml(state.loadWarning)}</p>` : ''}
     <div class="payroll-declaration-settings-layout payroll-declaration-library">
       <div class="payroll-declaration-filters" role="group" aria-label="模板筛选">
-        <label>门店<select data-declaration-filter="storeId" ${state.busy ? 'disabled' : ''}><option value="">全部门店</option>${state.stores.map(store=>`<option value="${escapeHtml(store.id)}" ${filters.storeId===store.id?'selected':''}>${escapeHtml(store.labelZh || store.id)}</option>`).join('')}</select></label>
+
         <label>模板范围<select data-declaration-filter="scope" ${state.busy ? 'disabled' : ''}>${[['','全部'],['enterprise','企业通用'],['store','指定门店']].map(([value,label])=>`<option value="${value}" ${filters.scope===value?'selected':''}>${label}</option>`).join('')}</select></label>
         <label>状态<select data-declaration-filter="status" ${state.busy ? 'disabled' : ''}>${[['','全部'],['draft','草稿'],['published','已发布'],['retired','已停用']].map(([value,label])=>`<option value="${value}" ${filters.status===value?'selected':''}>${label}</option>`).join('')}</select></label>
         <button type="button" class="btn" data-declaration-filter-reset ${state.busy?'disabled':''}>重置</button>

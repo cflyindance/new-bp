@@ -1,3 +1,4 @@
+import { renderPageStoreFilter } from "../ui/page-store-filter";
 /**
  * 财务中心 · 收银记录与审计（方案 A：滑层一级 + 业务查询页）。
  * seq 449 付款记录；seq 450 钱箱登入退出记录。
@@ -289,23 +290,7 @@ function renderCompactStoreFilter(): string {
     })
     .join("");
 
-  return `
-    <div class="mb-1.5 flex shrink-0 items-center gap-2" data-register-audit-store-filter-wrap>
-      <label for="register-audit-store-filter" class="shrink-0 text-sm text-muted-foreground">${escapeHtml(t("header.scopeStore"))}</label>
-      <select
-        id="register-audit-store-filter"
-        data-register-audit-store-filter
-        data-mb-list-filter
-        class="h-9 w-auto min-w-[10rem] max-w-[16rem] shrink-0 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label="${escapeHtml(t("header.scopeStoreAria"))}"
-      >
-        ${
-          stores.length
-            ? options
-            : `<option value="">${escapeHtml(t("pageStorePicker.placeholder"))}</option>`
-        }
-      </select>
-    </div>`;
+  return renderPageStoreFilter(options || `<option value="">${escapeHtml(t("pageStorePicker.placeholder"))}</option>`, { id: "register-audit-store-filter", label: t("header.scopeStoreAria"), attributes: "data-register-audit-store-filter" });
 }
 
 type AuditFilterState = {
@@ -602,7 +587,7 @@ export function renderFinanceRegisterAuditPageContent(path: string): string {
 
   return `
     <div class="finance-register-audit-page flex min-h-0 flex-1 flex-col gap-4" data-register-audit-page="${isPayments ? "payments" : "cash-drawer"}" data-mb-list="page">
-      <div class="flex shrink-0 flex-wrap items-end gap-3" data-mb-list-filters>
+      <div class="flex shrink-0 flex-wrap items-end gap-3" data-mb-list-filters data-page-store-filter-row>
         ${renderCompactStoreFilter()}
         <label class="text-sm">
           <span class="mb-1 block text-xs text-muted-foreground">从</span>

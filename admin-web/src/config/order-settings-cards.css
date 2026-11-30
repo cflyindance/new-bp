@@ -254,6 +254,9 @@
 .order-settings-with-nav > [data-settings-category-layout] {
   margin: 24px;
 }
+[data-order-settings-cards] { width: 100%; min-width: 0; }
+[data-order-settings-cards] > [data-settings-category-layout] { min-width: 0; }
+[data-order-settings-cards] [data-settings-category-scroll] { min-width: 0; }
 .order-settings-with-nav .order-settings-cards {
   padding: 0 0 24px;
 }
@@ -437,7 +440,6 @@
 .order-product-rules > .order-settings-heading { display: flex; align-items: center; min-height: 48px; padding-right: 112px; }
 
 .order-settings-with-nav [data-settings-category-scroll] > .order-settings-cards + .order-settings-cards {
-  border-top: 1px solid var(--border);
   padding-top: 24px;
 }
 

@@ -1,3 +1,4 @@
+import { renderPageStoreFilter } from "../ui/page-store-filter";
 import { analyzeReferenceImage, isReferenceImage, referenceTheme, templateMatches, type HomeLayout, type HomeTemplate } from './reference-template';
 import { MAX_PAGE_IMAGE_BYTES, MAX_PAGE_TEXT, PAGE_CONTENT_GROUPS, pageContentGroup, pageElements } from './page-content';
 import { PALETTES, describePalette, resolvePalette, type PaletteId } from './palette';
@@ -1596,8 +1597,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         const inherited = activity && !s.rules!.pageIds.includes(page);
         const previewStores = scope.stores.filter(store => s.rules?.storeIds.includes(store.id));
         if (!previewStores.some(store => store.id === previewStore)) previewStore = previewStores[0]?.id ?? '';
-        const storePicker = inherited && previewStores.length ? `<label>预览门店<select data-bd-field="plan-store">${previewStores.map(store =>
-            `<option value="${esc(store.id)}" ${store.id === previewStore ? 'selected' : ''}>${esc(store.name)}</option>`).join('')}</select></label>` : '';
+        const storePicker = inherited && previewStores.length ? `<div class="page-store-filter-toolbar">${renderPageStoreFilter(previewStores.map(store => `<option value="${esc(store.id)}" ${store.id === previewStore ? 'selected' : ''}>${esc(store.name)}</option>`).join(''),{label:"预览门店",attributes:'data-bd-field="plan-store"'})}</div>` : '';
         const pageOptions = pages(channel).map(([id, name]) => {
             const inherits = activity && !s.rules!.pageIds.includes(id);
             const suffix = inherits ? ' · 沿用日常装修' : s.styles[id].mode === 'custom' ? ' · 自定义布局' : '';

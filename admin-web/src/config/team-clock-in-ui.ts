@@ -1,3 +1,4 @@
+import { renderPageStoreFilter } from "../ui/page-store-filter";
 /**
  * 团队管理 · 员工打卡（含考勤记录）
  * 路径：/team/clock-in
@@ -541,22 +542,7 @@ function renderCompactStoreFilter(): string {
     })
     .join("");
 
-  return `
-    <div class="flex items-center gap-2" data-clock-store-filter-wrap>
-      <label for="clock-store-filter" class="shrink-0 text-sm text-muted-foreground">${escapeHtml(t("header.scopeStore"))}</label>
-      <select
-        id="clock-store-filter"
-        data-mb-list-filter data-clock-store-filter
-        class="${FORM_INPUT} w-auto min-w-[10rem] max-w-[16rem]"
-        aria-label="${escapeHtml(t("header.scopeStoreAria"))}"
-      >
-        ${
-          stores.length
-            ? options
-            : `<option value="">${escapeHtml(t("pageStorePicker.placeholder"))}</option>`
-        }
-      </select>
-    </div>`;
+  return renderPageStoreFilter(options || `<option value="">${escapeHtml(t("pageStorePicker.placeholder"))}</option>`, { id: "clock-store-filter", label: t("header.scopeStoreAria"), attributes: "data-clock-store-filter" });
 }
 
 function bindCompactStoreFilter(root: HTMLElement, remount: () => void): void {
@@ -1312,7 +1298,7 @@ function renderLiveClockPanel(): string {
 
   return `
     <div class="flex min-h-0 flex-1 flex-col gap-4" data-mb-list="page" data-clock-live-panel>
-      <div data-mb-list-filters class="flex shrink-0 flex-wrap items-center gap-3">
+      <div data-mb-list-filters data-page-store-filter-row class="flex shrink-0 flex-wrap items-center gap-3">
         ${renderCompactStoreFilter()}
         <div data-mb-list-filters class="flex min-w-0 flex-wrap items-center gap-3">
           <div class="flex shrink-0 items-center gap-2 rounded-md border border-input bg-background px-2 py-1">
@@ -1417,7 +1403,7 @@ function renderAttendanceRecordsPanel(): string {
 
   return `
     <div class="flex min-h-0 flex-1 flex-col gap-4" data-mb-list="page" data-clock-records-panel>
-      <div data-mb-list-filters class="flex shrink-0 flex-wrap items-center gap-3">
+      <div data-mb-list-filters data-page-store-filter-row class="flex shrink-0 flex-wrap items-center gap-3">
         ${renderCompactStoreFilter()}
         <div data-mb-list-filters class="flex min-w-0 flex-wrap items-center gap-3">
           <div class="flex shrink-0 items-center gap-2 rounded-md border border-input bg-background px-2 py-1">
@@ -1468,7 +1454,7 @@ export function renderTeamClockInPage(rulesPanelHtml = ""): string {
     clockTab === "rules"
       ? `
     <div class="flex min-h-0 flex-1 flex-col gap-4" data-clock-rules-wrap>
-      <div class="flex shrink-0 flex-wrap items-center gap-3">${renderCompactStoreFilter()}</div>
+      <div class="page-store-filter-toolbar">${renderCompactStoreFilter()}</div>
       ${
         usesInPageStorePicker() && !readScopeFilters().store
           ? `<div class="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-10 text-center text-sm text-muted-foreground">请先选择门店后再配置规则</div>`

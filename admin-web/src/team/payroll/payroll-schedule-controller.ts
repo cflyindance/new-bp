@@ -1,3 +1,4 @@
+import { renderPageStoreFilter } from "../../ui/page-store-filter";
 import type {PayrollPageContext} from './payroll-context';
 import type {PayrollBatchBridge} from './payroll-batch-export-types';
 import type {PayrollScheduleRule,PayrollFrequency,PlannedPayDatePolicy} from './payroll-schedule-types';
@@ -32,8 +33,8 @@ export function mountPayrollScheduleController(root:ShadowRoot,bridge:PayrollBat
       })));
     }
     const rows=activeScheduleHistoryFirst(scheduleHistory(rules(),selected,today()));
-    panel.innerHTML=`<header class="payroll-settings-heading"><h2>发薪周期设置</h2><div class="payroll-workspace-actions"><button type="button" class="btn btn-primary payroll-workspace-action-btn" data-add ${!demo()||!selected?'disabled':''}>新增规则</button></div></header>
-      <div class="payroll-schedule-tools"><label>门店 <select data-store>${options(selected)}</select></label></div>
+    panel.innerHTML=`<header class="payroll-settings-heading"><h2>发薪周期设置</h2><div class="payroll-workspace-actions page-store-filter-actions">${renderPageStoreFilter(options(selected),{label:"门店",attributes:"data-store"})}<button type="button" class="btn btn-primary payroll-workspace-action-btn" data-add ${!demo()||!selected?'disabled':''}>新增规则</button></div></header>
+
       <div class="payroll-schedule-table"><table><thead><tr><th>版本</th><th>门店</th><th>发薪周期</th><th>开始日期</th><th>结束日期</th><th>状态</th><th>操作</th></tr></thead><tbody>${rows.map(row=>`<tr><td>V${row.rule.version}</td><td>${escape(storeName(row.rule.storeId))}</td><td>${labels[row.rule.frequency]}</td><td>${row.rule.effectiveFrom}</td><td>${row.endDate||'持续生效'}</td><td>${{pending:'待生效',active:'生效中',expired:'已过期'}[row.status]}</td><td><button data-view="${escape(row.rule.id)}">查看</button>${demo()&&row.status==='pending'?` <button data-edit="${escape(row.rule.id)}">编辑</button> <button data-delete="${escape(row.rule.id)}">删除</button>`:''}</td></tr>`).join('')||'<tr><td colspan="7">暂无规则记录</td></tr>'}</tbody></table></div>`;
   }
   function openEditor(rule?:PayrollScheduleRule,readonly=false){

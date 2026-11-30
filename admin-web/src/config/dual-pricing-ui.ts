@@ -1,3 +1,4 @@
+import { renderPageStoreFilter } from "../ui/page-store-filter";
 /**
  * 支付中心 · Dual Pricing。
  * 单页门店配置列表；行内「任务列表」当前页弹层展示该店任务。
@@ -141,18 +142,8 @@ function renderStoreFilters(): string {
   }
 
   return `
-    <div class="flex shrink-0 flex-wrap items-end gap-3" data-dp-store-filters>
-      <label class="text-sm" for="dp-filter-store-select">
-        <span class="mb-1 block text-xs text-muted-foreground">${escapeHtml(locale === "en" ? "Store" : "门店名称")}</span>
-        <select
-          id="dp-filter-store-select"
-          data-dp-filter-store-id
-          class="${SELECT_CLASS}"
-          aria-label="${escapeHtml(locale === "en" ? "Select store" : "选择门店")}"
-        >
-          ${storeOptionsHtml}
-        </select>
-      </label>
+    <div class="flex shrink-0 flex-wrap items-end gap-3" data-dp-store-filters data-page-store-filter-row>
+      ${renderPageStoreFilter(storeOptionsHtml, { id: "dp-filter-store-select", label: locale === "en" ? "Select store" : "选择门店", attributes: "data-dp-filter-store-id" })}
       <label class="text-sm">
         <span class="mb-1 block text-xs text-muted-foreground">MID</span>
         <input type="text" data-dp-filter-mid value="${escapeHtml(storeFilterApplied.mid)}" class="${INPUT_CLASS}" placeholder="MID" />

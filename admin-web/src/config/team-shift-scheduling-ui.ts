@@ -1,3 +1,4 @@
+import { renderPageStoreFilter } from "../ui/page-store-filter";
 /**
  * 团队管理 · 排班（员工排班表，seq 437）
  * 路径：/team/shift-scheduling
@@ -397,6 +398,7 @@ function renderShiftStoreFilterSelect(
       return `<option value="${escapeHtml(o.value)}"${sel}>${escapeHtml(o.label)}</option>`;
     }),
   ].join("");
+  if (opts.id === "shift-config-store-filter") return renderPageStoreFilter(options || `<option value="">${escapeHtml(t("pageStorePicker.placeholder"))}</option>`, { id: opts.id, label: t("header.scopeStoreAria"), attributes: opts.dataAttr });
   return `
     <select
       id="${escapeHtml(opts.id)}"
@@ -780,22 +782,7 @@ function renderCompactStoreFilter(): string {
     })
     .join("");
 
-  return `
-    <div class="flex shrink-0 items-center gap-2" data-shift-store-filter-wrap>
-      <label for="shift-store-filter" class="shrink-0 text-sm text-muted-foreground">${escapeHtml(t("header.scopeStore"))}</label>
-      <select
-        id="shift-store-filter"
-        data-shift-store-filter
-        class="h-9 w-auto min-w-[10rem] max-w-[16rem] shrink-0 rounded-md border border-input bg-background px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label="${escapeHtml(t("header.scopeStoreAria"))}"
-      >
-        ${
-          stores.length
-            ? options
-            : `<option value="">${escapeHtml(t("pageStorePicker.placeholder"))}</option>`
-        }
-      </select>
-    </div>`;
+  return renderPageStoreFilter(options || `<option value="">${escapeHtml(t("pageStorePicker.placeholder"))}</option>`, { id: "shift-store-filter", label: t("header.scopeStoreAria"), attributes: "data-shift-store-filter" });
 }
 
 
@@ -1868,18 +1855,11 @@ function renderShiftsPanel(): string {
     filtered.length > 0
       ? filtered.map((t) => renderShiftListRow(t)).join("")
       : `<tr><td colspan="8" class="px-4 py-10 text-center text-sm text-muted-foreground">${escapeHtml(emptyMessage)}</td></tr>`;
-  const storeFilter = `
-    <div class="flex flex-wrap items-center gap-2">
-      <label for="shift-config-store-filter" class="shrink-0 text-sm text-muted-foreground">${escapeHtml(t("header.scopeStore"))}</label>
-      ${renderShiftStoreFilterSelect(shiftConfigStoreFilter, {
-        id: "shift-config-store-filter",
-        dataAttr: "data-shift-config-store-filter",
-      })}
-    </div>`;
+  const storeFilter = renderShiftStoreFilterSelect(shiftConfigStoreFilter, { id: "shift-config-store-filter", dataAttr: "data-shift-config-store-filter" });
 
   return `
     <div class="flex min-h-0 flex-1 flex-col gap-3" data-shift-shifts-panel>
-      <div class="flex shrink-0 flex-wrap items-center justify-between gap-3">
+      <div class="page-store-filter-actions">
         ${storeFilter}
         <button type="button" data-shift-type-add class="h-9 shrink-0 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">+ 新增班次</button>
       </div>
@@ -2702,9 +2682,9 @@ function renderSchedulePanel(): string {
 
   return `
     <div class="flex min-h-0 flex-1 flex-col gap-3" data-shift-schedule-panel>
-      <div class="flex shrink-0 flex-wrap items-center gap-3">
+      <div class="flex shrink-0 flex-wrap items-center gap-3" data-page-store-filter-row>
+        ${renderCompactStoreFilter()}
         <div class="flex min-w-0 flex-nowrap items-center gap-3">
-          ${renderCompactStoreFilter()}
           <div class="flex shrink-0 items-center gap-2 rounded-md border border-input bg-background px-2 py-1">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0 text-muted-foreground" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
             <input type="date" data-shift-date-from value="${escapeHtml(pageState.dateFrom)}" class="h-8 border-0 bg-transparent text-sm focus-visible:outline-none" />

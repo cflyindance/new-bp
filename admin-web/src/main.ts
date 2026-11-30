@@ -1,3 +1,4 @@
+import { renderPageStoreFilter } from "./ui/page-store-filter";
 import { renderStoreInformationPage, bindStoreInformationSections } from "./config/store-information-ui";
 import {isBrandDecorationPath,renderBrandDecorationPage,bindBrandDecorationPage} from "./brand-decoration/ui";
 import {renderServiceGate,renderServiceTrialNotice,bindServiceGate,canViewMerchantServiceCenter,renderMerchantServiceCenter} from './config/service-entitlement-ui';
@@ -757,6 +758,7 @@ import {
   releaseFohMenuOrderLimitsFullscreen,
   renderFohMenuOrderLimitsPanel,
 } from "./config/foh-menu-order-limits-ui";
+import { MENU_ORDER_OTHER_SETTINGS_PATH } from "./config/menu-order-other-settings-navigation";
 import {
   bindFohBuffetRulesUi,
   releaseFohBuffetRulesFullscreen,
@@ -11411,8 +11413,9 @@ function renderHeaderScopeFilters(): string {
     ariaKey: "header.scopeBrandAria" | "header.scopeRegionAria" | "header.scopeStoreAria",
     options: typeof DEMO_SCOPE_BRANDS,
     value: string,
-  ): string =>
-    `<label class="sr-only" for="${id}">${escapeHtml(t(labelKey))}</label>
+  ): string => id === "scope-store-select"
+    ? renderPageStoreFilter(options.map(o => `<option value="${escapeHtml(o.value)}" ${o.value === value ? "selected" : ""}>${escapeHtml(locale === "en" ? o.labelEn : o.labelZh)}</option>`).join(""), { id, label: t(ariaKey) })
+    : `<label class="sr-only" for="${id}">${escapeHtml(t(labelKey))}</label>
       <select id="${id}" class="${sel}" aria-label="${escapeHtml(t(ariaKey))}"${id === "scope-region-select" && isBrandDataPerspective() ? " data-future-version-diff" : ""}>
         ${options
           .map((o) => {
@@ -11587,6 +11590,7 @@ function renderMain(): string {
   const isTeamTipsManagementIframe = isTeamTipsManagementPath(path);
   const isTeamPayrollReport = isTeamPayrollReportPath(path);
   const isFohMenuOrderLimitsIframe = isFohMenuOrderLimitsIframePath(path);
+  const isOrderSettingsPage = path === MENU_ORDER_OTHER_SETTINGS_PATH || path.startsWith(`${MENU_ORDER_OTHER_SETTINGS_PATH}/`);
   const isFohBuffetRulesIframe = isFohBuffetRulesIframePath(path);
   const isFohEmenuProIframe = isFohEmenuProIframePath(path);
   const isFohCategorySettings = isFohCategorySettingsPath(path);
@@ -11669,6 +11673,8 @@ function renderMain(): string {
     ? "w-full min-w-0"
     : isFullBleedEmbeddedIframe
     ? "flex w-full min-h-0 min-w-0 flex-1 flex-col"
+    : isOrderSettingsPage
+      ? "flex w-full min-w-0 min-h-0 flex-1 flex-col"
     : wideContentLayout
         ? "mx-auto flex w-full min-h-0 flex-1 flex-col max-w-[90rem]"
         : isPermissionList

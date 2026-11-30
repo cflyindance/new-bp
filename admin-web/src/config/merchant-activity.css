@@ -426,7 +426,7 @@
   border-radius:12px;
 }
 .ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) :is(.ma-period,.ma-filters) label { color:var(--ma-muted); }
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) .ma-filters select {
+.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) .ma-filters select:not([data-page-store-filter-control]) {
   min-height:48px;
   border:0;
   border-radius:24px;
@@ -434,7 +434,7 @@
   background:var(--ma-control);
   color:var(--ma-ink);
 }
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) .ma-filters select:has(option:checked:not([value=""])) {
+.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) .ma-filters select:not([data-page-store-filter-control]):has(option:checked:not([value=""])) {
   background:var(--ma-light);
 }
 .ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) :is(.ma-search input,.ma-period input) {

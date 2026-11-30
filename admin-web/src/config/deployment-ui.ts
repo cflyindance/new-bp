@@ -1,3 +1,4 @@
+import { renderPageStoreFilter } from "../ui/page-store-filter";
 import {renderStandalonePageHeader} from '../ui/standalone-page-header';
 /**
  * 模拟下发 · 列表页与详情页
@@ -83,22 +84,7 @@ function renderCompactStoreFilter(): string {
     })
     .join("");
 
-  return `
-    <div class="flex shrink-0 items-center gap-2" data-deployment-store-filter-wrap>
-      <label for="deployment-store-filter" class="shrink-0 text-sm text-muted-foreground">${escapeHtml(t("header.scopeStore"))}</label>
-      <select
-        id="deployment-store-filter"
-        data-mb-list-filter data-deployment-filter-store
-        class="h-9 w-auto min-w-[10rem] max-w-[16rem] shrink-0 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label="${escapeHtml(t("header.scopeStoreAria"))}"
-      >
-        ${
-          stores.length
-            ? options
-            : `<option value="">${escapeHtml(t("pageStorePicker.placeholder"))}</option>`
-        }
-      </select>
-    </div>`;
+  return renderPageStoreFilter(options || `<option value="">${escapeHtml(t("pageStorePicker.placeholder"))}</option>`, { id: "deployment-store-filter", label: t("header.scopeStoreAria"), attributes: "data-deployment-filter-store" });
 }
 
 function formatDateTime(iso: string): string {
@@ -398,7 +384,7 @@ function renderListPage(): string {
           </div>
           <button type="button" data-deployment-seed-reset class="rounded-lg border border-border px-3 py-2 text-sm text-card-foreground hover:bg-muted/50">重置演示数据</button>
         </div>
-        <div data-mb-list-filters class="mt-4 flex flex-wrap items-center gap-2">
+        <div data-mb-list-filters data-page-store-filter-row class="mt-4 flex flex-wrap items-center gap-2">
           ${renderCompactStoreFilter()}
           <select data-mb-list-filter data-deployment-filter-status class="h-9 rounded-md border border-input bg-background px-3 text-sm text-card-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <option value="" ${listFilterStatus === "" ? "selected" : ""}>全部状态</option>

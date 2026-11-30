@@ -1,3 +1,4 @@
+import { renderPageStoreFilter } from "../ui/page-store-filter";
 /**
  * M 平台 · 企业级硬件资产中心 · 页面 UI
  */
@@ -81,7 +82,9 @@ function renderFilterBar(
   const merchantStores = fixedMerchantId ? getMerchantStoreIdSet(fixedMerchantId) : null;
   const storeOptions = getDemoScopeStores().filter(store => !merchantStores || merchantStores.has(store.value));
 
-  const select = (name: string, label: string, optionsList: { value: string; label: string }[]) => `
+  const select = (name: string, label: string, optionsList: { value: string; label: string }[]) => name === "storeId"
+    ? renderPageStoreFilter(optionsList.map(o => `<option value="${escapeHtml(o.value)}" ${filter.storeId === o.value ? "selected" : ""}>${escapeHtml(o.label)}</option>`).join(""), { label, attributes: `name="storeId" data-enterprise-hw-filter="storeId"` })
+    : `
     <label class="flex min-w-[8rem] flex-col gap-1">
       <span class="text-xs text-muted-foreground">${escapeHtml(label)}</span>
       <select
@@ -120,7 +123,7 @@ function renderFilterBar(
     <form
       id="${idPrefix}-filter-form"
       class="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4"
-      data-enterprise-hw-filter-form
+      data-enterprise-hw-filter-form data-page-store-filter-row
       ${fixedMerchantId ? `data-enterprise-hw-fixed-merchant="${escapeHtml(fixedMerchantId)}"` : ""}
       ${fixedDeviceType ? `data-enterprise-hw-fixed-type="${escapeHtml(fixedDeviceType)}"` : ""}
     >

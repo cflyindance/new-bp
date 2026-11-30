@@ -1,6 +1,22 @@
 <section class="team-employees-page employees-page" data-team-employees-page>
 <div class="content-area">
-        <h1 class="employees-page-title" id="employees-page-heading">员工管理</h1>
+        <header class="page-store-filter-header"><h1 class="employees-page-title" id="employees-page-heading">员工管理</h1><div class="employees-action-bar" id="employeesActionBar">
+
+          <div class="employees-action-bar-actions page-store-filter-actions">
+          <div class="employees-store-filter page-store-filter" data-page-store-filter id="employeesStoreFilter" hidden>
+            <label class="employees-store-filter-label sr-only" for="employees-store-select">门店筛选</label>
+            <select
+              id="employees-store-select"
+              class="employees-store-filter-select page-store-filter-control"
+              aria-label="门店筛选"
+            >
+              <option value="">请选择门店</option>
+            </select>
+          </div>
+            <button type="button" class="btn btn-primary" id="btn-add-employee">新增员工</button>
+            <button type="button" class="btn btn-primary is-tab-hidden" id="btn-add-role-manage" hidden aria-hidden="true">新增岗位</button>
+          </div>
+        </div></header>
         <div class="employees-tabs" role="tablist" aria-label="员工与岗位">
           <button
             type="button"
@@ -22,22 +38,7 @@
           >岗位</button>
         </div>
 
-        <div class="employees-action-bar" id="employeesActionBar">
-          <div class="employees-store-filter" id="employeesStoreFilter" hidden>
-            <label class="employees-store-filter-label" for="employees-store-select">门店筛选</label>
-            <select
-              id="employees-store-select"
-              class="employees-store-filter-select"
-              aria-label="门店筛选"
-            >
-              <option value="">请选择门店</option>
-            </select>
-          </div>
-          <div class="employees-action-bar-actions">
-            <button type="button" class="btn btn-primary" id="btn-add-employee">新增员工</button>
-            <button type="button" class="btn btn-primary is-tab-hidden" id="btn-add-role-manage" hidden aria-hidden="true">新增岗位</button>
-          </div>
-        </div>
+
 
         <div
           id="employees-panel-employees"

@@ -1,3 +1,4 @@
+import storeFilterCss from "../ui/page-store-filter.css?raw";
 import payrollCss from "./payroll/payroll-page.css?raw";
 import { mountPayrollScheduleController } from './payroll/payroll-schedule-controller';
 import payrollPolishCss from "./payroll/payroll-polish.css?raw";
@@ -34,7 +35,7 @@ export function mountPayrollPage(
   mountedPages.get(container)?.destroy();
 
   const shadowRoot = container.shadowRoot ?? container.attachShadow({ mode: "open" });
-  shadowRoot.innerHTML = `<style>${payrollCss}</style><style>${payrollPolishCss}</style>${renderPayrollPageTemplate()}`;
+  shadowRoot.innerHTML = `<style>${payrollCss}</style><style>${payrollPolishCss}</style><style>${storeFilterCss.replaceAll(":root", ":host")}</style>${renderPayrollPageTemplate()}`;
   const pageRoot = shadowRoot.querySelector<HTMLElement>("[data-team-payroll-page]");
   if (!pageRoot) throw new Error("Native Payroll page root was not rendered.");
 

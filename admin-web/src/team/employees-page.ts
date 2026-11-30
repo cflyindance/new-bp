@@ -1,3 +1,4 @@
+import storeFilterCss from "../ui/page-store-filter.css?raw";
 import pageCss from "./employees/employees-page.css?raw";
 import shellCss from "./employees/employees-shell.css?raw";
 import { createEmployeesPageContext, type EmployeesPageContext } from "./employees/employees-context";
@@ -23,7 +24,7 @@ export function mountEmployeesPage(
 ): EmployeesPageHandle {
   mountedPages.get(container)?.destroy();
   const shadowRoot = container.shadowRoot ?? container.attachShadow({ mode: "open" });
-  shadowRoot.innerHTML = `<style>${pageCss}</style><style>${shellCss}</style>${renderEmployeesPageTemplate()}`;
+  shadowRoot.innerHTML = `<style>${pageCss}</style><style>${shellCss}</style><style>${storeFilterCss.replaceAll(":root", ":host")}</style>${renderEmployeesPageTemplate()}`;
   const pageRoot = shadowRoot.querySelector<HTMLElement>("[data-team-employees-page]");
   if (!pageRoot) throw new Error("Native employees page root was not rendered.");
 

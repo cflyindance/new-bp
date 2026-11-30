@@ -1,3 +1,4 @@
+import { renderPageStoreFilter } from "../ui/page-store-filter";
 import { usesInPageStorePicker as showInlineStorePicker } from "../auth/session-scope";
 import { openConfirmDialog } from "../ui/app-confirm-dialog";
 import { isPageSavePending } from "../config/page-save-registry";
@@ -105,37 +106,8 @@ export function renderPageStorePickerBar(compact = false): string {
     })
     .join("");
 
-  if (compact)
-    return `<div data-page-store-picker class="order-settings-store"><label class="sr-only" for="page-store-picker-select">${escapeHtml(t("header.scopeStore"))}</label><select id="page-store-picker-select" aria-label="${escapeHtml(t("pageStorePicker.selectAria"))}">${options || `<option value="">${escapeHtml(t("pageStorePicker.placeholder"))}</option>`}</select></div>`;
-
-  return `
-    <div
-      data-page-store-picker
-      class="mb-4 shrink-0 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 shadow-sm"
-      role="group"
-      aria-label="${escapeHtml(t("pageStorePicker.groupAria"))}"
-    >
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div class="min-w-0 flex-1">
-          <p class="text-sm font-medium text-foreground">${escapeHtml(t("pageStorePicker.title"))}</p>
-          <p class="mt-0.5 text-xs text-muted-foreground">${escapeHtml(t("pageStorePicker.hint"))}</p>
-        </div>
-        <div class="flex shrink-0 items-center gap-2">
-          <label for="page-store-picker-select" class="text-sm text-muted-foreground">${escapeHtml(t("header.scopeStore"))}</label>
-          <select
-            id="page-store-picker-select"
-            class="h-9 min-w-[10rem] max-w-[14rem] rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="${escapeHtml(t("pageStorePicker.selectAria"))}"
-          >
-            ${
-              stores.length
-                ? options
-                : `<option value="">${escapeHtml(t("pageStorePicker.placeholder"))}</option>`
-            }
-          </select>
-        </div>
-      </div>
-    </div>`;
+  const picker = `<div data-page-store-picker>${renderPageStoreFilter(options || `<option value="">${escapeHtml(t("pageStorePicker.placeholder"))}</option>`, { id: "page-store-picker-select", label: t("pageStorePicker.selectAria") })}</div>`;
+  return compact ? picker : `<div class="page-store-filter-toolbar">${picker}</div>`;
 }
 
 /** 未选门店时的占位引导（无可用门店时兜底） */
@@ -157,18 +129,7 @@ export function renderPageStorePickerGate(): string {
       <p class="text-base font-medium text-foreground">${escapeHtml(t("pageStorePicker.gateTitle"))}</p>
       <p class="mt-2 max-w-md text-sm text-muted-foreground">${escapeHtml(t("pageStorePicker.gateHint"))}</p>
       <div class="mt-6 flex flex-wrap items-center justify-center gap-2">
-        <label for="page-store-picker-gate-select" class="text-sm text-muted-foreground">${escapeHtml(t("header.scopeStore"))}</label>
-        <select
-          id="page-store-picker-gate-select"
-          class="h-10 min-w-[12rem] rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label="${escapeHtml(t("pageStorePicker.selectAria"))}"
-        >
-          ${
-            stores.length
-              ? options
-              : `<option value="">${escapeHtml(t("pageStorePicker.placeholder"))}</option>`
-          }
-        </select>
+        ${renderPageStoreFilter(stores.length ? options : `<option value="">${escapeHtml(t("pageStorePicker.placeholder"))}</option>`, { id: "page-store-picker-gate-select", label: t("pageStorePicker.selectAria") })}
       </div>
       <p class="mt-4 text-xs text-muted-foreground">${escapeHtml(tf("pageStorePicker.storeCount", { count: String(stores.length) }))}</p>
     </div>`;
