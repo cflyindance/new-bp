@@ -61,8 +61,8 @@ const POINTS_SETTINGS: SettingMeta[] = [
   },
   {
     seq: 527,
-    title: "订单仅有积分商品可以兑换",
-    sceneDesc: "勾选产线允许订单仅含积分商品时直接下单兑换。",
+    title: "仅含积分商品的订单下单",
+    sceneDesc: "按产线设置仅含积分商品的订单是否允许下单；允许后仍校验积分余额、兑换授权及其他适用规则。",
   },
 ];
 

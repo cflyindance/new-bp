@@ -4,7 +4,7 @@ async (page) => {
  const host=page.locator('[data-order-settings-cards]');
 
  const change=async(sel,value)=>{const c=host.locator(sel); if(typeof value==='boolean'){ if(await c.isChecked()!==value){await c.focus();await c.press('Space');}}else{await c.fill(value);await c.press('Tab');} };
- const body=(rule,line)=>host.locator(`[data-order-rule="${rule}"][data-order-line="${line}"] > .order-rule-body`);
+ const body=(rule,line)=>host.locator(`[data-order-rule="${rule}"][data-order-line="${line}"] [data-order-interval-controls]`);
  check(await host.locator('[data-order-line-disclosure]').count()===0,'no accordion');
  check(await host.locator('[data-order-feature="0"] [data-order-line]').count()===5,'five rows');
  await change('[data-order-duration-part="minutes"][data-line="pos"]','2');
@@ -24,7 +24,7 @@ async (page) => {
  await host.locator('[data-rule-hit-password-auth-field="authorizationScope"][data-line="pos"][value="combined"]').check();
  await host.locator('[data-rule-hit-password-auth-field="validity"][data-line="pos"][value="order"]').check();
  await host.locator('[data-rule-hit-password-auth-field="authorizationScope"][data-line="pos"][value="unsupported"]').check();
- check(!await host.locator('[data-order-rule="3"][data-line="pos"] [data-rule-hit-password-auth-validity]').isVisible(),'hide authorization validity');
+ check(!await host.locator('[data-order-rule="3"][data-order-line="pos"] [data-rule-hit-password-auth-validity]').isVisible(),'hide authorization validity');
  await host.locator('[data-rule-hit-password-auth-field="authorizationScope"][data-line="pos"][value="combined"]').check();
  check(await host.locator('[data-rule-hit-password-auth-field="validity"][data-line="pos"][value="order"]').isChecked(),'retain auth');
  await page.getByRole('link',{name:'可看不可点商品',exact:true}).click();

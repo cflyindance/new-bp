@@ -324,7 +324,7 @@ export function renderRuleHitPasswordAuthFields(
   line: RuleHitPasswordAuthProductLineId,
   config: RuleHitPasswordAuthLineConfig,
   disabled = false,
-  options: { includeUnsupported?: boolean } = {},
+  options: { includeUnsupported?: boolean; layout?: "fields" | "cells" } = {},
 ): string {
   const lineLabel = RULE_HIT_PASSWORD_AUTH_PRODUCT_LINES.find(item => item.id === line)?.label ?? line;
   const scopeOptions = [
@@ -336,7 +336,14 @@ export function renderRuleHitPasswordAuthFields(
     { key: "validity", label: "授权有效范围", value: config.validity, options: AUTHORIZATION_VALIDITY_OPTIONS },
   ];
   const scopeHelp = (options.includeUnsupported ? "不支持授权：命中限制后不提供授权入口，规则仍然生效。" : "") + "逐条规则授权：本次命中的不同规则分别授权。合并授权：一次授权放行本次命中的全部允许授权的待授权规则。";
-  return fields.map(field => `<div class="order-card-field" ${field.key === "validity" ? `data-rule-hit-password-auth-validity ${options.includeUnsupported && !config.enabled ? "hidden" : ""}` : ""}>${field.key === "validity" ? renderAuthorizationValidityLabel(`rule-validity-help-${line}`, RULE_AUTHORIZATION_VALIDITY_HELP) : `<span>${field.label}<button type="button" class="order-rule-help" aria-label="授权范围说明" title="${scopeHelp}">?</button></span>`}<div class="order-card-choices" role="radiogroup" aria-label="${escapeHtml(lineLabel)} ${field.label}">${field.options.map(([value, label]) => `<label class="inline-flex items-center gap-2 text-sm"><input type="radio" name="rule-auth-${field.key}-${line}" data-rule-hit-password-auth-field="${field.key}" data-line="${line}" value="${value}" class="${MODULE_SETTING_CHOICE_CONTROL_CLASS}" ${field.value === value ? "checked" : ""} ${disabled ? "disabled" : ""}><span>${label}</span></label>`).join("")}</div></div>`).join("");
+  return fields.map(field => {
+    const hidden = field.key === "validity" && options.includeUnsupported && !config.enabled;
+    const marker = field.key === "validity" ? "data-rule-hit-password-auth-validity" : "";
+    const choices = `<div class="order-card-choices" role="radiogroup" aria-label="${escapeHtml(lineLabel)} ${field.label}">${field.options.map(([value, label]) => `<label class="inline-flex items-center gap-2 text-sm"><input type="radio" name="rule-auth-${field.key}-${line}" data-rule-hit-password-auth-field="${field.key}" data-line="${line}" value="${value}" class="${MODULE_SETTING_CHOICE_CONTROL_CLASS}" ${field.value === value ? "checked" : ""} ${disabled ? "disabled" : ""}><span>${label}</span></label>`).join("")}</div>`;
+    if (options.layout === "cells") return `<td><div ${marker} ${hidden ? "hidden" : ""}>${choices}</div>${field.key === "validity" ? `<span class="order-setting-empty" aria-label="不适用" ${hidden ? "" : "hidden"}>—</span>` : ""}</td>`;
+    const label = field.key === "validity" ? renderAuthorizationValidityLabel(`rule-validity-help-${line}`, RULE_AUTHORIZATION_VALIDITY_HELP) : `<span>${field.label}<button type="button" class="order-rule-help" aria-label="授权范围说明" title="${scopeHelp}">?</button></span>`;
+    return `<div class="order-card-field" ${marker} ${hidden ? "hidden" : ""}>${label}${choices}</div>`;
+  }).join("");
 }
 
 function renderByLineEditorHtml(enabled: boolean): string {

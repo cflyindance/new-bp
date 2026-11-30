@@ -35,11 +35,11 @@ async (page) => {
   assert(await host.locator('[data-order-feature="3"] [role="switch"]').count() === 0, 'No general authorization switch');
   assert(await host.locator('[data-order-feature="3"] input[value="unsupported"]:checked').count() === 5, 'All new lines default to unsupported');
   assert(await host.locator('[data-order-feature="3"] [data-rule-hit-password-auth-field="authorizationScope"]').count() === 15, 'Three scope choices per line');
-  assert(!await host.locator('[data-order-rule="3"][data-line="pos"] [data-rule-hit-password-auth-validity]').isVisible(), 'Unsupported hides validity');
+  assert(!await host.locator('[data-order-rule="3"][data-order-line="pos"] [data-rule-hit-password-auth-validity]').isVisible(), 'Unsupported hides validity');
   await scope('pos', 'per-rule').check();
   assert(await authValidity('operation').isChecked(), 'First supported choice defaults to this operation');
   await authValidity('order').check(); await scope('pos', 'unsupported').check();
-  assert(!await host.locator('[data-order-rule="3"][data-line="pos"] [data-rule-hit-password-auth-validity]').isVisible(), 'Unsupported hides dependent field');
+  assert(!await host.locator('[data-order-rule="3"][data-order-line="pos"] [data-rule-hit-password-auth-validity]').isVisible(), 'Unsupported hides dependent field');
   assert(!(await read()).auth.pos.enabled, 'Unsupported preserves existing disabled contract');
   await scope('pos', 'combined').check(); assert(await authValidity('order').isChecked(), 'Remember general authorization validity');
   assert(await scope('paypad', 'unsupported').isChecked(), 'Sibling line unaffected');
@@ -61,7 +61,7 @@ async (page) => {
   assert(state.staff.includes('pos') && state.validity.pos === 'operation', 'This operation maps correctly');
   await viewValidity('pos', 'order').check(); assert(await viewValidity('paypad', 'unsupported').isChecked(), 'View-only sibling unaffected');
   await jump('积分商品规则');
-  assert(await host.locator('[data-order-feature="6"] [role="switch"]').count() === 0, 'No points authorization switch');
+  assert(await host.locator('[data-order-feature="6"] [data-order-card-toggle="6"]').count() === 0, 'No points authorization switch');
   assert(await host.locator('[data-order-feature="6"] [data-order-points-validity][value="unsupported"]:checked').count() === 5, 'Points defaults to unsupported');
   assert(await host.locator('[data-order-feature="6"] [data-order-points-validity]').count() === 15, 'Three points authorization options per line');
   await pointsValidity('pos', 'operation').check(); state = await read();
