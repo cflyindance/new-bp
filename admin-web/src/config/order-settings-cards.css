@@ -173,17 +173,13 @@
   position: relative;
 }
 .order-product-rules [data-menu-order-interval-rule-list] {
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--order-group) 65%, var(--card, #fff));
-  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 0;
 }
-.order-product-rules [data-menu-order-interval-rule-row] {
-  border: 0;
-  border-radius: 16px;
-  box-shadow: none;
-  background: var(--card, #fff);
-  padding: 18px 16px;
-}
+.order-product-rules [data-menu-order-interval-rule-table] thead tr { height: 48px; }
+.order-product-rules [data-menu-order-interval-rule-row] { height: 64px; }
 .order-settings-cards [hidden] {
   display: none !important;
 }
@@ -397,7 +393,12 @@
 
 .order-authorization-label { display: inline-flex; align-items: center; gap: 8px; }
 .order-authorization-help { position: relative; display: inline-flex; }
-.order-authorization-tooltip { display: none; position: absolute; z-index: 30; top: 24px; left: -100px; width: min(340px, 70vw); padding: 12px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--popover, var(--card)); color: var(--popover-foreground, var(--foreground)); font-size: 12px; font-weight: 400; line-height: 1.7; }
+.order-authorization-tooltip { display: none; position: absolute; z-index: 30; top: 24px; left: 0; width: max-content; max-width: min(340px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 8px; background: var(--foreground); color: var(--card); box-shadow: 0 4px 16px color-mix(in srgb, var(--foreground) 18%, transparent); font-size: 12px; font-weight: 400; line-height: 20px; white-space: normal; text-align: left; }
+.order-tooltip-content { display: block; box-sizing: border-box; max-height: var(--order-tooltip-max-height, 280px); padding: 8px 12px; overflow-y: auto; border-radius: inherit; overflow-wrap: anywhere; }
+.order-authorization-tooltip::after { content: ""; position: absolute; width: 8px; height: 8px; top: -4px; left: var(--order-tooltip-arrow-x, 50%); transform: translateX(-50%) rotate(45deg); background: inherit; pointer-events: none; }
+.order-authorization-tooltip::before { content: ""; position: absolute; left: 0; right: 0; top: -12px; height: 12px; }
+.order-authorization-tooltip[data-placement="top"]::after { top: auto; bottom: -4px; }
+.order-authorization-tooltip[data-placement="top"]::before { top: auto; bottom: -12px; }
 .order-authorization-help:not(:has([data-help-dismissed])):hover .order-authorization-tooltip,
 .order-authorization-help:not(:has([data-help-dismissed])):focus-within .order-authorization-tooltip,
 .order-authorization-help:has([aria-expanded="true"]) .order-authorization-tooltip { display: block; }
@@ -423,6 +424,9 @@
 .order-feature-table .order-duration-parts { gap: 8px; }
 .order-feature-table .order-duration-parts label { width: 96px; height: 40px; border-radius: 8px; }
 .order-setting-empty { color: var(--muted-foreground); }
+.order-setting-empty-trigger { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; margin-left: -6px; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: help; }
+.order-setting-empty-trigger:hover { background: var(--muted); }
+.order-setting-empty-trigger:focus-visible { outline: 2px solid var(--ring, var(--primary)); outline-offset: 2px; }
 .order-feature-table .order-authorization-tooltip { left: auto; right: 0; white-space: normal; text-align: left; }
 @media (max-width: 1050px) {
   .order-feature-table th, .order-feature-table td { padding-left: 16px; padding-right: 16px; }
@@ -452,12 +456,12 @@
 .order-matrix tbody th { font-weight: 500; }
 .order-matrix tbody td { min-width: 160px; vertical-align: middle; }
 .order-matrix .order-authorization-label { line-height: 22px; align-items: center; }
-.order-matrix th:has(.order-authorization-help:hover), .order-matrix th:focus-within, .order-matrix th:has([aria-expanded="true"]) { z-index: 20; }
+.order-feature-table.order-matrix tbody th:has(.order-authorization-help:hover), .order-feature-table.order-matrix tbody th:focus-within, .order-feature-table.order-matrix tbody th:has([aria-expanded="true"]) { z-index: 20; }
 .order-matrix .order-card-choices { flex-direction: column; align-items: flex-start; gap: 10px; }
 .order-matrix-interval { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .order-matrix-switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
 .order-matrix .order-duration-parts label { width: 72px; padding: 0 8px; gap: 4px; }
-.order-matrix .order-authorization-tooltip { position: fixed; max-height: min(280px, calc(100dvh - 300px)); overflow-y: auto; }
+.order-matrix .order-authorization-tooltip { position: fixed; overflow: visible; }
 
 /* Compact matrices still allow the final categories to reach the anchor position. */
 .order-settings-with-nav [data-menu-order-other-category]:last-child { min-height: 100%; }

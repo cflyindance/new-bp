@@ -1,4 +1,4 @@
-import { AUTHORIZATION_VALIDITY_OPTIONS, renderAuthorizationValidityLabel, POINTS_AUTHORIZATION_VALIDITY_HELP, VIEWONLY_AUTHORIZATION_VALIDITY_HELP, RULE_AUTHORIZATION_VALIDITY_HELP } from "./authorization-validity-ui";
+import { AUTHORIZATION_VALIDITY_OPTIONS, renderAuthorizationValidityLabel, renderUnavailableSetting, POINTS_AUTHORIZATION_VALIDITY_HELP, VIEWONLY_AUTHORIZATION_VALIDITY_HELP, RULE_AUTHORIZATION_VALIDITY_HELP } from "./authorization-validity-ui";
 import { combineIntervalParts } from "./interval-display";
 import { renderPageStorePickerBar } from "../shell/page-store-picker";
 import { renderPageSaveBar } from "./page-save-bar-ui";
@@ -97,8 +97,8 @@ function choices(
 ): string {
   return `<div class="order-card-choices" role="radiogroup" aria-label="${lines.find(item => item.id === line)?.label ?? line} ${rule === 3 ? "授权模式" : "加购策略"}">${options.map(([value, label]) => `<label><input type="radio" name="order-card-${rule}-${line}" data-order-card-mode="${rule}" data-line="${line}" value="${value}" ${selected === value ? "checked" : ""}><span>${label}</span></label>`).join("")}</div>`;
 }
-function dependentControls(attribute: string, controls: string, available: boolean): string {
-  return `<div ${attribute} ${available ? "" : "hidden"}>${controls}</div><span class="order-setting-empty" aria-label="不适用" ${available ? "hidden" : ""}>—</span>`;
+function dependentControls(attribute: string, controls: string, available: boolean, id: string, reason: string): string {
+  return `<div ${attribute} ${available ? "" : "hidden"}>${controls}</div>${renderUnavailableSetting(id, reason, available)}`;
 }
 type MatrixRow = { key: string; label: string; description: string; rule: number; seq: number; cell: (line: typeof lines[number]) => string; viewonly?: boolean };
 function renderFeature(i: number): string {
@@ -109,9 +109,9 @@ function renderFeature(i: number): string {
     rows = [
       {key:"interval", label:titles[0], description:help[0], rule:0, seq:588, cell:line => {
         const config = readInterval()[line.id];
-        return `<div class="order-matrix-interval"><label class="order-matrix-switch">${toggle(line.id, 0, config.enabled, `${line.label} ${titles[0]}`)}<span data-order-interval-state>${config.enabled ? "开启" : "关闭"}</span></label>${dependentControls("data-order-interval-controls", orderIntervalInput(line.id, config.seconds, `${line.label} 最小间隔`), config.enabled)}</div>`;
+        return `<div class="order-matrix-interval"><label class="order-matrix-switch">${toggle(line.id, 0, config.enabled, `${line.label} ${titles[0]}`)}<span data-order-interval-state>${config.enabled ? "开启" : "关闭"}</span></label>${dependentControls("data-order-interval-controls", orderIntervalInput(line.id, config.seconds, `${line.label} 最小间隔`), config.enabled, `interval-unavailable-${line.id}`, "请先开启订单下单时间间隔")}</div>`;
       }},
-      {key:"order-cart", label:titles[1], description:help[1], rule:1, seq:589, cell:line => dependentControls('data-order-rule="1"', choices(line.id,1,readOrder()[line.id].mode,[["allowed","允许加购"],["blocked","不允许加购"]]),readInterval()[line.id].enabled)},
+      {key:"order-cart", label:titles[1], description:help[1], rule:1, seq:589, cell:line => dependentControls('data-order-rule="1"', choices(line.id,1,readOrder()[line.id].mode,[["allowed","允许加购"],["blocked","不允许加购"]]),readInterval()[line.id].enabled, `cart-unavailable-${line.id}`, "请先开启订单下单时间间隔")},
     ];
   }
   if (i === 2) {
@@ -131,7 +131,7 @@ function renderFeature(i: number): string {
       {key:"direct",label:"加购方式",description:"允许直接加购时无需本项授权，其他适用规则仍需校验。不允许直接加购时，可独立设置授权放行。",rule:4,seq:595,viewonly:true,cell:line => `<div class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 可看不可点商品加购方式">${[["direct","允许直接加购"],["restricted","不允许直接加购"]].map(([value,text])=>`<label><input type="radio" name="viewonly-cart-${line.id}" data-order-viewonly-direct data-line="${line.id}" value="${value}" ${readView(595).includes(line.id)===(value==="direct")?"checked":""}><span>${text}</span></label>`).join("")}</div>`},
       {key:"view-validity",label:"授权有效范围",description:authValidityHelp,rule:5,seq:596,viewonly:true,cell:line => {
         const selected=readView(596).includes(line.id)?readViewValidity()[line.id]:"unsupported";
-        return dependentControls("data-order-viewonly-auth-row",`<div data-order-viewonly-validity-row class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 可看不可点商品授权有效范围">${[["unsupported","不支持授权"],...AUTHORIZATION_VALIDITY_OPTIONS].map(([value,text])=>`<label><input type="radio" name="viewonly-validity-${line.id}" data-order-viewonly-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,!readView(595).includes(line.id));
+        return dependentControls("data-order-viewonly-auth-row",`<div data-order-viewonly-validity-row class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 可看不可点商品授权有效范围">${[["unsupported","不支持授权"],...AUTHORIZATION_VALIDITY_OPTIONS].map(([value,text])=>`<label><input type="radio" name="viewonly-validity-${line.id}" data-order-viewonly-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,!readView(595).includes(line.id), `view-validity-unavailable-${line.id}`, "当前允许直接加购，无需设置授权有效范围");
       }},
     ];
   }
@@ -144,7 +144,7 @@ function renderFeature(i: number): string {
       }},
       {key:"points-validity",label:"兑换授权有效范围",description:"不支持授权：不要求本项服务员授权，仍校验积分及其他适用规则。"+POINTS_AUTHORIZATION_VALIDITY_HELP,rule:6,seq:594,cell:line => {
         const selected=readPoints().includes(line.id)?readPointsValidity()[line.id]:"unsupported";
-        return dependentControls("data-order-points-auth-controls",`<div class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 积分商品授权有效范围">${[["unsupported","不支持授权"],...AUTHORIZATION_VALIDITY_OPTIONS].map(([value,text])=>`<label><input type="radio" name="points-validity-${line.id}" data-order-points-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,readOnly(527).includes(line.id));
+        return dependentControls("data-order-points-auth-controls",`<div class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 积分商品授权有效范围">${[["unsupported","不支持授权"],...AUTHORIZATION_VALIDITY_OPTIONS].map(([value,text])=>`<label><input type="radio" name="points-validity-${line.id}" data-order-points-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,readOnly(527).includes(line.id), `points-validity-unavailable-${line.id}`, "请先允许仅含积分商品的订单下单");
       }},
     ];
   }
@@ -209,18 +209,23 @@ export function bindOrderSettingsCards(root: ParentNode): void {
     const help = button.closest<HTMLElement>(".order-authorization-help");
     const tooltip = help?.querySelector<HTMLElement>(".order-authorization-tooltip");
     if (!help || !tooltip) return;
-    const anchor = help.getBoundingClientRect();
-    const width = Math.min(340, innerWidth - 32);
-    const left = Math.max(16, Math.min(anchor.left - 100, innerWidth - width - 16));
-    tooltip.style.width = `${width}px`;
+    const anchor = button.getBoundingClientRect();
+    tooltip.style.width = "max-content";
+    tooltip.style.maxWidth = `${Math.min(340, innerWidth - 32)}px`;
+    tooltip.style.setProperty("--order-tooltip-max-height", "280px");
+    const natural = tooltip.getBoundingClientRect();
+    const above = anchor.top - 28;
+    const below = innerHeight - anchor.bottom - 28;
+    const placeBelow = above < natural.height && below > above;
+    tooltip.dataset.placement = placeBelow ? "bottom" : "top";
+    tooltip.style.setProperty("--order-tooltip-max-height", `${Math.max(40, Math.min(280, placeBelow ? below : above))}px`);
+    const { width, height } = tooltip.getBoundingClientRect();
+    const center = anchor.left + anchor.width / 2;
+    const left = Math.max(16, Math.min(center - width / 2, innerWidth - width - 16));
     tooltip.style.left = `${left}px`;
     tooltip.style.right = "auto";
-    const below = innerHeight - anchor.bottom - 24;
-    const above = anchor.top - 24;
-    const placeBelow = below >= Math.min(280, above);
-    tooltip.style.maxHeight = `${Math.max(40, Math.min(280, placeBelow ? below : above))}px`;
-    const height = tooltip.getBoundingClientRect().height;
-    tooltip.style.top = `${placeBelow ? anchor.bottom + 8 : anchor.top - height - 8}px`;
+    tooltip.style.top = `${placeBelow ? anchor.bottom + 12 : anchor.top - height - 12}px`;
+    tooltip.style.setProperty("--order-tooltip-arrow-x", `${Math.max(12, Math.min(width - 12, center - left))}px`);
   };
   categoryScroll?.addEventListener("scroll", () => {
     host.querySelectorAll<HTMLButtonElement>("[data-authorization-help]").forEach(button => {

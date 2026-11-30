@@ -1,4 +1,4 @@
-import { AUTHORIZATION_VALIDITY_OPTIONS, renderAuthorizationValidityLabel, RULE_AUTHORIZATION_VALIDITY_HELP } from "./authorization-validity-ui";
+import { AUTHORIZATION_VALIDITY_OPTIONS, renderAuthorizationValidityLabel, renderUnavailableSetting, RULE_AUTHORIZATION_VALIDITY_HELP } from "./authorization-validity-ui";
 /**
  * 前厅 · 下单规则：seq 646，按产线设置授权范围和有效范围。
  * 本模块维护后台配置，不执行点餐端的规则授权。
@@ -341,7 +341,7 @@ export function renderRuleHitPasswordAuthFields(
     const marker = field.key === "validity" ? "data-rule-hit-password-auth-validity" : "";
     const choices = `<div class="order-card-choices" role="radiogroup" aria-label="${escapeHtml(lineLabel)} ${field.label}">${field.options.map(([value, label]) => `<label class="inline-flex items-center gap-2 text-sm"><input type="radio" name="rule-auth-${field.key}-${line}" data-rule-hit-password-auth-field="${field.key}" data-line="${line}" value="${value}" class="${MODULE_SETTING_CHOICE_CONTROL_CLASS}" ${field.value === value ? "checked" : ""} ${disabled ? "disabled" : ""}><span>${label}</span></label>`).join("")}</div>`;
     if (options.layout === "cells" || options.layout === "controls") {
-      const content = `<div ${marker} ${hidden ? "hidden" : ""}>${choices}</div>${field.key === "validity" ? `<span class="order-setting-empty" aria-label="不适用" ${hidden ? "" : "hidden"}>—</span>` : ""}`;
+      const content = `<div ${marker} ${hidden ? "hidden" : ""}>${choices}</div>${field.key === "validity" ? renderUnavailableSetting(`rule-validity-unavailable-${line}`, "请先选择逐条规则授权或合并授权", !hidden) : ""}`;
       return options.layout === "cells" ? `<td>${content}</td>` : content;
     }
     const label = field.key === "validity" ? renderAuthorizationValidityLabel(`rule-validity-help-${line}`, RULE_AUTHORIZATION_VALIDITY_HELP) : `<span>${field.label}<button type="button" class="order-rule-help" aria-label="授权范围说明" title="${scopeHelp}">?</button></span>`;

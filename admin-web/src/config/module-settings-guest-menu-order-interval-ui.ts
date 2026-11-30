@@ -179,29 +179,20 @@ function renderRuleRow(rule: MenuOrderIntervalRule): string {
           data-menu-order-interval-products-view
           aria-label="查看已选商品，共 ${selectedCount} 个"
         >${selectedCount} 个商品 <span aria-hidden="true">›</span></button>`;
-  return `
-    <div
-      class="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3"
-      data-menu-order-interval-rule-row
-      data-rule-id="${escapeHtml(rule.id)}"
-    >
-      <div class="flex flex-wrap items-start justify-between gap-2">
-        <div class="min-w-0 space-y-1.5">
-          <p class="m-0 text-sm font-medium text-foreground">商品下单间隔 ${formatIntervalDuration(ruleSeconds(rule))}</p>
-          <p class="m-0 text-sm leading-relaxed">
-            <span class="text-muted-foreground">${escapeHtml(applicableLines)} · </span>${productHint}
-          </p>
-        </div>
-        <div class="flex shrink-0 flex-wrap items-center gap-3">
-          <button type="button" class="${BTN_LINK}" data-menu-order-interval-edit>编辑</button>
-          <button type="button" class="text-sm text-muted-foreground hover:text-destructive" data-menu-order-interval-remove aria-label="删除本条">删除</button>
-        </div>
-      </div>
-    </div>`;
+  return `<tr data-menu-order-interval-rule-row data-rule-id="${escapeHtml(rule.id)}" class="border-t border-border">
+    <td class="min-w-28 whitespace-nowrap px-4 py-4 align-middle font-medium tabular-nums text-foreground">${formatIntervalDuration(ruleSeconds(rule))}</td>
+    <td class="min-w-32 px-4 py-4 align-middle text-foreground">${escapeHtml(applicableLines)}</td>
+    <td class="min-w-32 px-4 py-4 align-middle">${productHint}</td>
+    <td class="min-w-28 px-4 py-4 align-middle"><div class="flex items-center justify-end gap-4 whitespace-nowrap"><button type="button" class="${BTN_LINK}" data-menu-order-interval-edit>编辑</button><button type="button" class="text-sm text-muted-foreground hover:text-destructive" data-menu-order-interval-remove aria-label="删除本条">删除</button></div></td>
+  </tr>`;
 }
 
 function renderEmptyHint(): string {
-  return `<p class="m-0 rounded-md border border-dashed border-border/70 bg-muted/10 px-3 py-6 text-center text-sm text-muted-foreground">暂无菜品下单时间间隔规则，请点击「新增规则」配置</p>`;
+  return `<p class="m-0 px-4 py-6 text-center text-sm text-muted-foreground">暂无商品下单间隔规则</p>`;
+}
+
+function renderRuleList(rules: MenuOrderIntervalRule[]): string {
+  return `<table class="w-full border-collapse text-left text-sm" data-menu-order-interval-rule-table aria-label="商品下单间隔规则"><thead class="bg-muted text-muted-foreground"><tr><th scope="col" class="px-4 py-3 font-medium">下单间隔</th><th scope="col" class="px-4 py-3 font-medium">适用产线</th><th scope="col" class="px-4 py-3 font-medium">适用商品</th><th scope="col" class="px-4 py-3 text-right font-medium">操作</th></tr></thead><tbody>${rules.length ? rules.map(renderRuleRow).join("") : `<tr><td colspan="4">${renderEmptyHint()}</td></tr>`}</tbody></table>`;
 }
 
 function renderSettingsDialog(): string {
@@ -285,10 +276,7 @@ function renderDialogBody(rule: MenuOrderIntervalRule | null): string {
 
 function renderRulesEditorHtml(): string {
   const rules = readGuestMenuOrderIntervalRules();
-  const rows =
-    rules.length > 0
-      ? rules.map((rule) => renderRuleRow(rule)).join("")
-      : renderEmptyHint();
+  const rows = renderRuleList(rules);
   return `
     <div
       class="space-y-3"
@@ -298,7 +286,7 @@ function renderRulesEditorHtml(): string {
       <div class="flex flex-wrap items-center justify-end gap-2">
         <button type="button" class="${BTN_PRIMARY}" data-menu-order-interval-add>新增规则</button>
       </div>
-      <div class="space-y-3" data-menu-order-interval-rule-list>${rows}</div>
+      <div class="overflow-x-auto rounded-xl border border-border bg-card" data-menu-order-interval-rule-list>${rows}</div>
       ${renderSettingsDialog()}
       ${renderProductsViewDialog()}
       ${renderDeleteConfirmDialog()}
@@ -347,10 +335,7 @@ function rerenderRuleList(editor: HTMLElement): void {
   );
   if (!list) return;
   const rules = readGuestMenuOrderIntervalRules();
-  list.innerHTML =
-    rules.length > 0
-      ? rules.map((rule) => renderRuleRow(rule)).join("")
-      : renderEmptyHint();
+  list.innerHTML = renderRuleList(rules);
 }
 
 function openSettingsDialog(
