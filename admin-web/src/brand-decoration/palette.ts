@@ -75,6 +75,10 @@ export function resolvePalette(id: PaletteId | undefined, primary: string) {
     };
 }
 
+export function resolveIndustryTemplatePalette(brandAccent: string, templateSeed: string) {
+    return resolvePalette('custom', mix(templateSeed, brandAccent, 0.72))!;
+}
+
 export function describePalette(id: PaletteId | undefined, primary: string): string {
     return id && id !== 'custom' ? PALETTES[id].name : id === 'custom' ? '自定义 · ' + primary : '原方案主色 · ' + primary;
 }

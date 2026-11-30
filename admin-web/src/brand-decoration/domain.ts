@@ -1,7 +1,7 @@
 import { INDUSTRY_DESIGNS, SUITE_INDUSTRIES, type SuiteIndustry } from './industry-suites';
 import { templateMatches, templateTarget, validHomeLayout, validHomeTemplate, type HomeLayout, type HomeTemplate } from './reference-template';
 import { validatePageContent, type PageContent } from './page-content';
-import { DEFAULT_PALETTE_ID, PALETTES, describePalette, type PaletteId } from './palette';
+import { DEFAULT_PALETTE_ID, PALETTES, describePalette, resolveIndustryTemplatePalette, type PaletteId } from './palette';
 import type { PlanRules } from './plans';
 import type { DecorationSchedule } from './schedule';
 export type Channel = 'kiosk' | 'emenu';
@@ -40,9 +40,37 @@ const INDUSTRY_LAYOUT_PRESETS = {
     framed: { name: '私享画框', note: '细框主图 · 独立结账面板', theme: 'jade', menuTheme: 'jade' },
 } as const satisfies Record<string, { name: string; note: string; theme: Theme; menuTheme: Theme }>;
 
-export const LAYOUT_PRESETS = { ...BASE_LAYOUT_PRESETS, ...INDUSTRY_LAYOUT_PRESETS };
+const SINGLE_PAGE_PRESETS = {
+    stacked: { name: '叠层窗格', note: '图文叠层 · 独立操作带', theme: 'terra', menuTheme: 'noir' },
+    spotlight: { name: '焦点橱台', note: '纵向焦点 · 反向分栏', theme: 'noir', menuTheme: 'jade' },
+} as const satisfies Record<string, { name: string; note: string; theme: Theme; menuTheme: Theme }>;
+
+const INDUSTRY_PAGE_PRESETS = { ...INDUSTRY_LAYOUT_PRESETS, ...SINGLE_PAGE_PRESETS };
+export const LAYOUT_PRESETS = { ...BASE_LAYOUT_PRESETS, ...INDUSTRY_PAGE_PRESETS };
+
+const INDUSTRY_PALETTE_SEEDS = {
+    marquee: '#af442c', counter: '#485c71', cards: '#b47533', board: '#314a9b',
+    journal: '#69452d', expressline: '#b93f50', plate: '#367557', sectioned: '#806541',
+    ledger: '#4a515c', framed: '#553b67', stacked: '#986341', spotlight: '#246b75',
+} as const satisfies Record<keyof typeof INDUSTRY_PAGE_PRESETS, string>;
+
+export function pageTemplatePresets(industry?: SuiteIndustry): LayoutPreset[] {
+    return Object.keys(industry ? INDUSTRY_PAGE_PRESETS : BASE_LAYOUT_PRESETS) as LayoutPreset[];
+}
+
+export function recommendedTemplatePalette(industry?: SuiteIndustry, preset?: LayoutPreset) {
+    if (!industry || !preset || !Object.hasOwn(INDUSTRY_PALETTE_SEEDS, preset)) return undefined;
+    return resolveIndustryTemplatePalette(INDUSTRY_DESIGNS[industry].accent,
+        INDUSTRY_PALETTE_SEEDS[preset as keyof typeof INDUSTRY_PALETTE_SEEDS]);
+}
+
+export function pageTemplatePalette(style: Style) {
+    if (style.mode !== 'custom' || style.templateColors !== 'template') return undefined;
+    return recommendedTemplatePalette(style.industry, style.preset);
+}
 
 export type LayoutPreset = keyof typeof LAYOUT_PRESETS;
+export type TemplateColors = 'template' | 'scheme';
 
 export function presetTheme(preset: LayoutPreset, page: string): Theme {
     const layout = LAYOUT_PRESETS[preset];
@@ -68,6 +96,7 @@ export interface Style {
     theme: Theme;
     preset?: LayoutPreset;
     industry?: SuiteIndustry;
+    templateColors?: TemplateColors;
     fromSuite?: true;
     referenceTemplate?: HomeTemplate;
     referenceLayout?: HomeLayout;
@@ -207,8 +236,8 @@ export const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 export function newScheme(channel: Channel, name: string, brandName: string): Scheme {
     return { id: crypto.randomUUID(), name, channel, brandName: brandName.slice(0, 20), primary: PALETTES[DEFAULT_PALETTE_ID].primary, paletteId: DEFAULT_PALETTE_ID, updatedAt: new Date().toISOString(), styles: Object.fromEntries(pages(channel).map(([id]) => [id, { mode: 'default', theme: 'jade' }])) };
 }
-function validPresetIndustry(preset?: LayoutPreset, industry?: SuiteIndustry) {
-    if (industry !== undefined) return Object.hasOwn(INDUSTRY_DESIGNS, industry) && !!preset && Object.hasOwn(INDUSTRY_LAYOUT_PRESETS, preset);
+function validPresetIndustry(preset?: LayoutPreset, industry?: SuiteIndustry, forSuite = false) {
+    if (industry !== undefined) return Object.hasOwn(INDUSTRY_DESIGNS, industry) && !!preset && Object.hasOwn(forSuite ? INDUSTRY_LAYOUT_PRESETS : INDUSTRY_PAGE_PRESETS, preset);
     return preset === undefined || Object.hasOwn(BASE_LAYOUT_PRESETS, preset);
 }
 
@@ -233,7 +262,7 @@ export function validateScheme(s: Scheme): void {
         throw Error('页面配置不完整');
     const suite = s.pageSuite;
     if (suite !== undefined && (!suite || typeof suite.id !== 'string' || typeof suite.name !== 'string' ||
-        !validPresetIndustry(suite.preset, suite.industry) || !Number.isInteger(suite.version) || suite.version < 1 || !suite.layouts ||
+        !validPresetIndustry(suite.preset, suite.industry, true) || !Number.isInteger(suite.version) || suite.version < 1 || !suite.layouts ||
         Object.keys(suite.layouts).length !== pages(s.channel).length))
         throw Error('页面套件无效');
     for (const [id] of pages(s.channel)) {
@@ -245,6 +274,9 @@ export function validateScheme(s: Scheme): void {
             (style.fromSuite !== undefined && (style.fromSuite !== true || !suite ||
                 style.mode !== 'custom' || style.theme !== suite.layouts[id] || style.preset !== suite.preset || style.industry !== suite.industry || style.referenceTemplate || style.referenceLayout)))
             throw Error('页面套件布局无效');
+        if (style.templateColors !== undefined && (!style.industry || style.fromSuite || style.referenceLayout ||
+            style.referenceTemplate || !['template', 'scheme'].includes(style.templateColors)))
+            throw Error('单页模板配色无效');
         if (style.referenceTemplate !== undefined &&
             (!validHomeTemplate(style.referenceTemplate) || !templateMatches(style.referenceTemplate, s.channel, id)))
             throw Error('参考图模板无效');
@@ -322,6 +354,10 @@ export function changes(before: Scheme | undefined, after: Scheme): Array<{
     const text = (s: Style | undefined) => s ? (s.mode === 'default' ? '项目默认' : (s.referenceTemplate?.name ?? (s.referenceLayout ? '参考图布局' : layoutName(s)))) : '未发布';
     for (const [id, label] of pages(after.channel)) {
         const prev = before?.styles[id], next = after.styles[id];
+        const previousColor = prev && pageTemplatePalette(prev)?.primary;
+        const currentColor = pageTemplatePalette(next)?.primary;
+        if (previousColor !== currentColor)
+            output.push({ label: label + ' · 配色', before: previousColor ?? '跟随方案主题', after: currentColor ?? '跟随方案主题' });
         const previousContent = before?.pageContent?.[id] ?? {};
         const content = after.pageContent?.[id] ?? {};
         const fields = new Set([...Object.keys(previousContent), ...Object.keys(content)]);

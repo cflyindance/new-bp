@@ -13,7 +13,7 @@ import { getAuthenticatedEmail } from '../auth/login';
 import { decorationScope } from './scope';
 import { readData, writeData } from './store';
 import { createDecorationDemo } from './demo-data';
-import { BASE_LAYOUT_PRESETS, LAYOUT_PRESETS, layoutName, presetTheme, type LayoutPreset, SHARED_HEADER_STYLES, sharedHeaderLayout, type SharedHeaderStyle, copy, newScheme, pages, changes, publish, validateScheme, type Channel, type Scheme, type Style, type DecorationData, type CatalogPageSuite, applyPageSuite, pageSuites, suitePageStyle, hasSuitePurchase, purchasePageSuite, requirePageSuitePurchase, paidSuiteForPreset, requireSchemeSuitePurchase } from './domain';
+import { LAYOUT_PRESETS, layoutName, presetTheme, pageTemplatePresets, recommendedTemplatePalette, pageTemplatePalette, type LayoutPreset, type TemplateColors, SHARED_HEADER_STYLES, sharedHeaderLayout, type SharedHeaderStyle, copy, newScheme, pages, changes, publish, validateScheme, type Channel, type Scheme, type Style, type DecorationData, type CatalogPageSuite, applyPageSuite, pageSuites, suitePageStyle, hasSuitePurchase, purchasePageSuite, requirePageSuitePurchase, paidSuiteForPreset, requireSchemeSuitePurchase } from './domain';
 const ROOT = '/brand-decoration';
 const PAGE_STAGES = [
     { id: 'start', label: '点餐前', pages: ['screensaver', 'home', 'orderType', 'waitList', 'phoneInput', 'enterName', 'partySizeSelection', 'login'] },
@@ -857,6 +857,13 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             <button type="button" class="bd-link" data-bd-action="choose-suite" aria-haspopup="dialog" ${writable()}>${esc(s.pageSuite?.name ?? '系统布局')}</button></section>`;
     }
 
+    function industryOptions(selected?: SuiteIndustry) {
+        return `<option value="" ${selected ? '' : 'selected'}>通用</option>
+            ${([['service-mode', '经营模式'], ['category', '餐饮品类']] as const).map(([kind, label]) =>
+                `<optgroup label="${label}">${SUITE_INDUSTRIES.filter(item => item.category === kind).map(item =>
+                    `<option value="${item.id}" ${item.id === selected ? 'selected' : ''}>${esc(item.label)}</option>`).join('')}</optgroup>`).join('')}`;
+    }
+
     function openSuitePicker(s: Scheme, pagePresetPurchase?: CatalogPageSuite) {
         const availableSuites = (industry?: SuiteIndustry) =>
             pageSuites(s.channel, industry).filter(suite => !legacy || !suite.priceUsdCents);
@@ -885,15 +892,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             </label>`;
         }).join('');
         const industryFilter = pagePresetPurchase ? '' : `<label class="bd-suite-industry">业态
-            <select data-bd-suite-industry>
-                <option value="">通用</option>
-                ${([
-                    ['service-mode', '经营模式'], ['category', '餐饮品类'],
-                ] as const).map(([kind, label]) => `<optgroup label="${label}">
-                    ${SUITE_INDUSTRIES.filter(item => item.category === kind).map(item =>
-                        `<option value="${item.id}" ${item.id === s.pageSuite?.industry ? 'selected' : ''}>${esc(item.label)}</option>`).join('')}
-                </optgroup>`).join('')}
-            </select>
+            <select data-bd-suite-industry>${industryOptions(s.pageSuite?.industry)}</select>
         </label>`;
         openModal(`<div class="bd-modal" role="dialog" aria-modal="true" aria-labelledby="bd-suite-title">
             <div class="bd-modal-backdrop" data-bd-modal-close aria-hidden="true"></div>
@@ -1067,8 +1066,10 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     let defaultCopyRequest = 0;
     let defaultCopyKey = '';
     let defaultCopy: Record<string, string> = {};
-    const copyKey = (s: Scheme, pageId: string) =>
-        [s.id, pageId, s.styles[pageId].mode, s.styles[pageId].theme, orientation].join(':');
+    const copyKey = (s: Scheme, pageId: string) => {
+        const style = s.styles[pageId];
+        return [s.id, pageId, style.mode, style.theme, style.preset, style.industry, orientation].join(':');
+    };
     type ContentRegion = ReturnType<typeof pageContentGroup>;
     let contentRegion: ContentRegion | undefined;
     let contentRegionPage = '';
@@ -1123,7 +1124,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         // Compare a generated layout without changing the saved plan or its page content.
         const previewStyle = comparison?.layout ? { ...style, mode: 'custom' as const } : style;
         const previewScheme = referenceLayout
-            ? { ...s, styles: { ...s.styles, [pageId]: { ...previewStyle, preset: undefined, industry: undefined,
+            ? { ...s, styles: { ...s.styles, [pageId]: { ...previewStyle, preset: undefined, industry: undefined, templateColors: undefined,
                 theme: s.channel === 'kiosk' && pageId === 'home' ? style.theme : referenceTheme(referenceLayout) } } }
             : s;
         const request = comparison ? undefined : ++defaultCopyRequest;
@@ -1134,6 +1135,8 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
                 defaultCopy = {};
             }
         }
+        const shownStyle = previewScheme.styles[pageId];
+        const templatePalette = pageTemplatePalette(shownStyle);
         const header = s.sharedHeaderAppearance;
         const headerColors = header?.background
             ? resolvePalette('custom', header.background)
@@ -1144,7 +1147,8 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         frame?.contentWindow?.postMessage({
             selection: selecting ? { region: highlightContent ? region : undefined, field: selectedField, request } : undefined,
             type: 'bd-render', defaultCopyRequest: root.querySelector('.bd-page-content') ? request : undefined, scheme: { ...previewScheme, brandName: scope.brandName },
-            palette: resolvePalette(s.paletteId, s.primary),
+            palette: templatePalette ?? resolvePalette(s.paletteId, s.primary),
+            usingTemplateColors: !!templatePalette,
             headerPalette: sharedHeaderLayout(s.sharedHeader) === 'custom' ? { ...headerColors, divider: header?.divider } : undefined,
             elements: pageElements(s.channel, pageId).flatMap(field => {
                 const selector = previewStyle.mode === 'custom' ? field.custom : field.native;
@@ -1153,7 +1157,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             }),
             referenceLayout,
             page: pageId, orientation: comparison?.orientation ?? orientation,
-            industryDesign: previewScheme.styles[pageId].industry ? INDUSTRY_DESIGNS[previewScheme.styles[pageId].industry!] : undefined,
+            industryDesign: shownStyle.industry ? INDUSTRY_DESIGNS[shownStyle.industry] : undefined,
             wheelPageNavigation: comparison?.wheelPageNavigation ?? (!comparison && !!editorId && !showSchedule),
             postPaymentScene: pageId === 'afterCreditCardPay' ? postPaymentScene : undefined,
         }, location.origin);
@@ -1318,21 +1322,42 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             updateEditorPreview(updated);
         }
     }
-    function templateCard(action: 'theme' | 'reference-template', id: string, name: string, selected: boolean, layout: string, note?: string) {
+    function templateCard(action: 'theme' | 'reference-template', id: string, name: string, selected: boolean, layout: string, note?: string, palette?: ReturnType<typeof recommendedTemplatePalette>) {
         return `<button type="button" class="bd-theme ${selected ? 'is-selected' : ''}" data-bd-action="${action}" data-value="${esc(id)}" aria-pressed="${selected}" ${writable()}>
             <i class="bd-template-mark" data-layout="${layout}" aria-hidden="true"></i>
             <span><b>${esc(name)}</b>${note ? `<small>${esc(note)}</small>` : ''}</span>
-            <span aria-hidden="true">${selected ? '✓' : ''}</span>
+            <span class="bd-template-choice" aria-hidden="true">${palette ? `<span class="bd-template-swatch" style="background:${palette.primary}"></span>` : ''}${selected ? '✓' : ''}</span>
         </button>`;
     }
-    function layoutPresetCards(channel: Channel, style: Style) {
-        return (Object.keys(BASE_LAYOUT_PRESETS) as LayoutPreset[]).map(id => {
+    const pageTemplateIndustries = new Map<string, SuiteIndustry | ''>();
+    const templateIndustry = (s: Scheme): SuiteIndustry | undefined =>
+        (pageTemplateIndustries.get(page) ?? s.styles[page].industry ?? s.pageSuite?.industry) || undefined;
+
+    function layoutPresetCards(s: Scheme) {
+        const style = s.styles[page];
+        const industry = templateIndustry(s);
+        return pageTemplatePresets(industry).map(id => {
             const { name, note } = LAYOUT_PRESETS[id];
-            const paid = paidSuiteForPreset(channel, id);
-            const locked = paid && !hasSuitePurchase(data, channel, paid.id);
-            const active = style.preset === id && !style.referenceTemplate && !style.referenceLayout;
-            return templateCard('theme', id, locked ? name + ' · 付费' : name, active, id, note);
+            const paid = paidSuiteForPreset(s.channel, id);
+            const locked = paid && !hasSuitePurchase(data, s.channel, paid.id);
+            const active = style.preset === id && style.industry === industry && !style.referenceTemplate && !style.referenceLayout;
+            return templateCard('theme', id, locked ? name + ' · 付费' : name, active, id, note, recommendedTemplatePalette(industry, id));
         }).join('');
+    }
+
+    function layoutPresetControls(s: Scheme) {
+        const style = s.styles[page];
+        return `<section class="bd-themes" aria-label="当前页面模板">
+            <h3>页面模板</h3>
+            <label class="bd-page-template-field">业态<select data-bd-field="template-industry">${industryOptions(templateIndustry(s))}</select></label>
+            ${style.industry && !style.fromSuite ? `<label class="bd-page-template-field">配色
+                <select data-bd-field="template-colors" ${writable()}>
+                    <option value="template" ${style.templateColors === 'template' ? 'selected' : ''}>模板配色</option>
+                    <option value="scheme" ${style.templateColors === 'template' ? '' : 'selected'}>跟随方案主题</option>
+                </select>
+            </label>` : ''}
+            <div class="bd-page-template-list" data-bd-layout-preset-cards>${layoutPresetCards(s)}</div>
+        </section>`;
     }
     function pageTemplates(channel: Channel, pageId: string, source = data) {
         return (source.homeTemplates ?? []).filter(item => templateMatches(item, channel, pageId));
@@ -1372,6 +1397,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             delete style.fromSuite;
             delete style.preset;
             delete style.industry;
+            delete style.templateColors;
             style.referenceTemplate = copy(template);
             if (current.rules?.kind === 'activity' && !current.rules.pageIds.includes(pageId))
                 current.rules.pageIds.push(pageId);
@@ -1640,7 +1666,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         if (previousGrid) pageCardsScroll = previousGrid.scrollTop;
         const samePage = previousGrid?.querySelector<HTMLElement>('[aria-pressed=true]')?.dataset.value === page;
         const scrollRegions = ['.bd-workbench', '.bd-workbench > .bd-config'];
-        if (samePage) scrollRegions.push('.bd-workbench > .bd-content-panel');
+        if (samePage) scrollRegions.push('.bd-workbench > .bd-content-panel', '[data-bd-layout-preset-cards]');
         const scrollOffsets = scrollRegions.map(selector => root.querySelector(selector)?.scrollTop ?? 0);
         const style = s.styles[page];
         const activity = s.rules?.kind === 'activity';
@@ -1667,7 +1693,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         const sidebar = components
             ? `<label>共用组件<select data-bd-component-picker><option value="top-navigation">顶部导航</option></select></label>
                 ${sharedComponentControls(s)}`
-            : `<h2>页面与布局</h2>${pagePicker(s)}<fieldset ${writable()}><legend>${esc(layoutTitle)}</legend>${modeControls}</fieldset>${selectedMode === 'custom' ? `<div class="bd-themes" role="group" aria-label="当前页面模板"><h3>页面模板</h3>${layoutPresetCards(s.channel, style)}</div>` : ''}${selectedMode === 'suite' ? `<p class="bd-help">${layoutName(style)}</p>` : ''}${referenceTemplateControls(s, currentMode === 'custom')} ${storePicker}${legacy ? `<label>方案名称<input data-bd-field="name" value="${esc(s.name)}" maxlength="40" ${writable()}></label>` : ''}`;
+            : `<h2>页面与布局</h2>${pagePicker(s)}<fieldset ${writable()}><legend>${esc(layoutTitle)}</legend>${modeControls}</fieldset>${selectedMode === 'custom' ? layoutPresetControls(s) : ''}${selectedMode === 'suite' ? `<p class="bd-help">${layoutName(style)}</p>` : ''}${referenceTemplateControls(s, currentMode === 'custom')} ${storePicker}${legacy ? `<label>方案名称<input data-bd-field="name" value="${esc(s.name)}" maxlength="40" ${writable()}></label>` : ''}`;
         root.innerHTML = (flow ? flowHeader.bind(null, 2) : renderStandalonePageHeader)({ titleHtml: esc(s.name), backHtml: `<a href="#${ROOT}/pages?channel=${channel}${legacy ? "&legacy=1" : ""}">返回方案列表</a>`, subtitleHtml: channel === 'kiosk' ? undefined : esc(label(channel)), actionsHtml: `${flow && scope.canWrite ? previousStep(s.id, "rules", "方案信息") : ""}<button data-bd-action="publish" class="bd-primary" ${writable()}>${flow ? "下一步：选择门店" : "发布演示版本"}</button>${flow && scope.canWrite ? draftButton() : ''}` }) + (flow ? `<div data-bd-notice class="bd-notice ${messageError ? 'bd-error' : ''}" role="${messageError ? 'alert' : 'status'}">${esc(message)}</div>` : tip()) + `<div class="bd-scheme-settings">${paletteControls(s)}${pageSuiteControls(s)}</div>` + `<div class="bd-workbench"><aside class="bd-card bd-config">${workbenchTabs()}<div class="bd-sidebar-panel" id="bd-workbench-panel" role="tabpanel" aria-labelledby="bd-workbench-${workbenchMode}-tab">${sidebar}</div></aside><section class="bd-preview"><div class="bd-preview-toolbar"><strong>顾客端效果预览</strong>${components ? `<select aria-label="预览页面" data-bd-field="page">${pageOptions}</select>${storePicker}` : ''}${postPaymentScenePicker()}${previewDirectionControls()}</div><div class="bd-preview-stage">${inherited && !previewStores.length ? '<p class="bd-help">选择门店后可预览日常装修</p>' : `<iframe title="${label(channel)}页面样式预览" src="${PREVIEW_URL}" data-bd-frame sandbox="allow-scripts allow-same-origin"></iframe>`}</div></section>${components ? componentProperties(s) : pageContentPanel(s, currentMode)}</div>`;
         if (!components) restorePagePicker();
         scrollRegions.forEach((selector, index) => {
@@ -1877,7 +1903,8 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         }
         if (action === 'theme') {
             const preset = el.dataset.value as LayoutPreset;
-            if (!Object.hasOwn(BASE_LAYOUT_PRESETS, preset)) return;
+            const industry = templateIndustry(s);
+            if (!pageTemplatePresets(industry).includes(preset)) return;
             const paid = paidSuiteForPreset(s.channel, preset);
             if (paid && !hasSuitePurchase(data, s.channel, paid.id)) {
                 openSuitePicker(s, paid);
@@ -1886,7 +1913,10 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             if (mutate(next => {
                 const current = next.schemes.find(s => s.id === editorId)!;
                 requirePageSuitePurchase(next, current.channel, paid);
-                current.styles[page] = { mode: 'custom', theme: presetTheme(preset, page), preset };
+                const previous = current.styles[page];
+                const templateColors = previous.templateColors ?? 'template';
+                current.styles[page] = { mode: 'custom', theme: presetTheme(preset, page), preset,
+                    ...(industry ? { industry, templateColors } : {}) };
                 current.updatedAt = new Date().toISOString();
                 validateScheme(current);
             })) draw();
@@ -1965,6 +1995,31 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     };
     const change = (event: Event) => { const input = event.target as HTMLInputElement; const field = input.dataset.bdField; if (!field)
         return;
+    if (field === 'template-industry' || field === 'template-colors') {
+        const selected = scheme();
+        if (!selected) return;
+        const style = selected.styles[page];
+        if (field === 'template-industry') {
+            const industry = SUITE_INDUSTRIES.find(item => item.id === input.value)?.id ?? '';
+            pageTemplateIndustries.set(page, industry);
+            const cards = root.querySelector<HTMLElement>('[data-bd-layout-preset-cards]');
+            if (cards) {
+                cards.innerHTML = layoutPresetCards(selected);
+                cards.scrollTop = 0;
+            }
+        } else if (style.mode === 'custom' && style.industry && !style.fromSuite &&
+            (input.value === 'scheme' || input.value === 'template')) {
+            const value: TemplateColors = input.value;
+            if (mutate(next => {
+                const current = next.schemes.find(item => item.id === selected.id)!;
+                current.styles[page].templateColors = value;
+                current.updatedAt = new Date().toISOString();
+                validateScheme(current);
+            })) updateEditorPreview(scheme()!);
+            else input.value = style.templateColors ?? 'scheme';
+        }
+        return;
+    }
     if (field === 'page-stage') {
         pageStage = input.value;
         updatePageCards();

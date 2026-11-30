@@ -53,6 +53,37 @@ try{
     }
     assert.equal(ids.size, 145);
   }
+  for (const { id } of SUITE_INDUSTRIES) {
+    const presets = D.pageTemplatePresets(id);
+    assert.equal(presets.length, 12);
+    const paletteColors = new Set();
+    for (const preset of presets) {
+      const colors = D.recommendedTemplatePalette(id, preset);
+      assert.ok(C.contrast(colors.primary, colors.onPrimary) >= 4.5);
+      assert.ok(C.contrast(colors.ink, colors.background) >= 4.5);
+      assert.ok(C.contrast(colors.selectedText, colors.selectedFill) >= 4.5);
+      paletteColors.add(colors.primary);
+      for (const channel of ['kiosk', 'emenu']) {
+        const start = D.newScheme(channel, '单页模板', '品牌');
+        for (const [page] of D.pages(channel)) {
+          const draft = D.copy(start);
+          draft.styles[page] = { mode: 'custom', theme: D.presetTheme(preset,page), preset, industry: id, templateColors: 'template' };
+          D.validateScheme(draft);
+          assert.equal(D.pageTemplatePalette(draft.styles[page]).primary, colors.primary);
+          assert.equal(draft.primary, start.primary);
+          assert.equal(Object.values(draft.styles).filter(style=>style.mode==='custom').length, 1);
+          const inherited = D.copy(draft);
+          inherited.styles[page].templateColors = 'scheme';
+          D.validateScheme(inherited);
+          assert.equal(D.pageTemplatePalette(inherited.styles[page]), undefined);
+          assert.ok(D.changes(draft, inherited).some(change=>change.label.endsWith(' · 配色')));
+        }
+      }
+    }
+    assert.equal(paletteColors.size, 12);
+  }
+  assert.equal(D.pageTemplatePresets().length, 5);
+  console.log('PASS: 12 page-only industry templates, isolated application and readable template palettes.');
   console.log('PASS: 14 industries, 10 distinct suite presets per industry and full channel page coverage.');
   for (const channel of ['kiosk', 'emenu']) {
     const draft = D.newScheme(channel, '套件方案', '品牌');
