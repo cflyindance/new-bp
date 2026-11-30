@@ -63,3 +63,88 @@
     max-height: calc(100vh - 24px) !important;
   }
 }
+
+/* Match the order-settings category rail and store-profile cards. */
+#addEmployeeModal .employee-form-layout {
+  gap: 24px;
+  padding: 24px;
+  background: var(--background, #f0f1f2);
+}
+
+#addEmployeeModal .employee-form-nav {
+  align-self: flex-start;
+  flex: 0 0 200px;
+  width: 200px;
+  gap: 4px;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--muted, #f0f1f2) 55%, var(--card, #fff));
+}
+
+#addEmployeeModal .employee-form-nav-item {
+  min-height: 48px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--muted-foreground, var(--text-secondary));
+}
+
+#addEmployeeModal .employee-form-nav-item::before {
+  display: none;
+}
+
+#addEmployeeModal .employee-form-nav-item:hover,
+#addEmployeeModal .employee-form-nav-item.is-active {
+  background: var(--card, #fff);
+}
+
+#addEmployeeModal .employee-form-nav-item.is-active {
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--foreground, #1f1f1f) 7%, transparent);
+}
+
+#addEmployeeModal .employee-form-scroll {
+  min-height: 0;
+  padding-inline-end: 4px;
+  overscroll-behavior: contain;
+}
+
+#addEmployeeModal .employee-form-section {
+  margin: 0 0 24px;
+  padding: 24px;
+  border: 1px solid var(--border, #ededed);
+  border-radius: 12px;
+  background: var(--card, #fff);
+}
+
+#addEmployeeModal .employee-form-section:last-child {
+  margin-bottom: 0;
+}
+
+#addEmployeeModal .employee-form-section-title {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+@media (max-width: 720px) {
+  #addEmployeeModal .employee-form-layout {
+    gap: 16px;
+    padding: 16px;
+  }
+
+  #addEmployeeModal .employee-form-nav {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  #addEmployeeModal .employee-form-nav-item {
+    padding-inline: 12px;
+  }
+
+  #addEmployeeModal .employee-form-section {
+    padding: 16px;
+  }
+}
