@@ -182,7 +182,7 @@ function renderMPlatformShell(_onMount: () => void, path: string): string {
     return `<main class="relative flex h-full min-h-0 w-full flex-col overflow-hidden p-4 md:p-6" data-brand-create-full-page data-m-platform-content>${renderEnterpriseMerchantPage(path)}</main>`;
   }
   if (parseMerchantDetailPath(path) && mCanVisit(path)) {
-    return `<div class="flex h-full min-h-0 w-full">
+    return `<div data-mb-shell-layout class="flex h-full min-h-0 w-full">
       ${renderMPlatformSidebar(ENTERPRISE_MERCHANT_ROUTE_PREFIX)}
       <main class="brand-detail-main" data-brand-detail-full-page data-m-platform-content>${renderEnterpriseMerchantPage(path)}</main>
     </div>`;
@@ -195,7 +195,7 @@ function renderMPlatformShell(_onMount: () => void, path: string): string {
   }
   return `
     <div class="relative h-full min-h-0 w-full overflow-hidden">
-      <div class="flex h-full min-h-0 w-full" ${isMPlatformPermissionCenterPath(path.split("?")[0])?'data-m-permission-layout':''}>
+      <div data-mb-shell-layout class="flex h-full min-h-0 w-full" ${isMPlatformPermissionCenterPath(path.split("?")[0])?'data-m-permission-layout':''}>
         ${renderMPlatformSidebar(path)}
         ${renderMPlatformMain(path)}
       </div>

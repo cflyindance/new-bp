@@ -1,6 +1,17 @@
 /* MB-NAV-UI-20261110-01: shared M/B navigation, scoped away from business pages. */
+[data-mb-shell-layout] {
+  --mb-shell-divider: #f0f1f2;
+  gap: 12px;
+  background-color: var(--mb-shell-divider);
+}
+.dark [data-mb-shell-layout] {
+  --mb-shell-divider: var(--color-background);
+}
+:where([data-mb-shell-layout] > [data-mb-navigation] + *) {
+  background-color: var(--color-card);
+}
 [data-mb-navigation] {
-  --color-sidebar: #f0f1f2;
+  --color-sidebar: var(--color-card);
   --color-sidebar-foreground: #1f1f1f;
   --color-sidebar-muted: #7a7a7a;
   --color-sidebar-active: #1677ff;

@@ -12467,7 +12467,7 @@ function mountInitializedPage(): void {
   ` : `
     <div class="relative flex h-dvh min-h-0 w-full flex-col overflow-hidden">
       ${renderImpersonationBanner()}
-      <div class="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+      <div data-mb-shell-layout class="flex min-h-0 min-w-0 flex-1 overflow-hidden">
         ${renderSidebar()}
         ${renderMain()}
       </div>
