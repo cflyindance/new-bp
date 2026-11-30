@@ -1,6 +1,58 @@
 # M 平台内部权限需求文档（个人规范版）
 
-2026-11-30 · V1.23 · 共同基线 b55cadf2 · M-STAFF-ACCOUNT-20261130-03。配对：[产品权威](M平台内部权限产品权威需求文档.md) · [研发交付](M平台内部权限业务规格说明书（研发交付版）.md) · [个人规范](M平台内部权限需求文档（个人规范版）.md)。
+2026-11-30 · V1.24 · 共同基线 260c8a11 · M-PERMISSION-WIDTH-20261130-04。配对：[产品权威](M平台内部权限产品权威需求文档.md) · [研发交付](M平台内部权限业务规格说明书（研发交付版）.md) · [个人规范](M平台内部权限需求文档（个人规范版）.md)。
+
+## 权限管理中心页面宽度
+
+页面按 M 平台内容区的可用宽度铺开。窄窗口下，导航移至上方，页头操作和筛选自然换行。需要更多空间的表格仅在表格区域横向滚动。权限树与详情按可用空间调整列宽，窄窗口下分行展示。
+
+在 2560、1440、1040、430 和 390 px 窗口中核对。以下为 430 px 窄窗口页面。员工与账号及平台角色编辑另附 2560 px 展示。
+
+### 权限总览
+
+![权限总览窄窗口](images/m-permission-responsive-20261130/overview-narrow.png)
+
+### 平台管理角色与商户访问角色
+
+![平台管理角色窄窗口](images/m-permission-responsive-20261130/roles-narrow.png)
+
+![商户访问角色窄窗口](images/m-permission-responsive-20261130/provider-narrow.png)
+
+### 员工与账号
+
+![员工与账号窄窗口](images/m-permission-responsive-20261130/staff-narrow.png)
+
+![员工与账号宽窗口](images/m-permission-responsive-20261130/staff-wide.png)
+
+### 平台管理角色编辑与只读查看
+
+![平台管理角色编辑窄窗口](images/m-permission-responsive-20261130/platform-editor-narrow.png)
+
+![平台管理角色只读窄窗口](images/m-permission-responsive-20261130/platform-view-narrow.png)
+
+![平台管理角色编辑与只读查看宽窗口](images/m-permission-responsive-20261130/platform-editor-wide.png)
+
+### 商户访问角色编辑与只读查看
+
+![商户访问角色编辑窄窗口](images/m-permission-responsive-20261130/provider-editor-narrow.png)
+
+![商户访问角色只读窄窗口](images/m-permission-responsive-20261130/provider-view-narrow.png)
+
+### 员工授权与生效权限
+
+![平台管理员工授权窄窗口](images/m-permission-responsive-20261130/staff-authorization-narrow.png)
+
+![员工商户访问授权窄窗口](images/m-permission-responsive-20261130/staff-merchant-narrow.png)
+
+![平台管理生效权限窄窗口](images/m-permission-responsive-20261130/staff-effective-narrow.png)
+
+![商户访问生效权限窄窗口](images/m-permission-responsive-20261130/staff-merchant-effective-narrow.png)
+
+### 全局与员工变更记录
+
+![全局变更记录窄窗口](images/m-permission-responsive-20261130/audit-narrow.png)
+
+![员工变更记录窄窗口](images/m-permission-responsive-20261130/staff-records-narrow.png)
 
 ## 权限管理中心页面与交互
 

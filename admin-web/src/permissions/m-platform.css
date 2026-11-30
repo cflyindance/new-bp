@@ -3,7 +3,7 @@
 .mp-submenu-slide{padding:0;overflow:hidden}
 
 /* Permission center lists use the same fluid card and toolbar layout as the merchant center. */
-.pc.mp-center { max-width:none; min-width:0; padding-inline:0; }
+.pc.mp-center { inline-size:100%; max-inline-size:none; min-inline-size:0; padding-inline:0; overflow-x:hidden; }
 .mp-center .mp-list-toolbar { margin-top:16px; }
 .mp-center .mp-list-toolbar input { width:min(280px,100%); }
 .mp-center .permission-role-list-card { margin-top:18px; }
@@ -65,3 +65,101 @@
 .mp-center[data-path$="/staff"] td:nth-child(3),
 .mp-center[data-path$="/staff"] td:nth-child(4) .pc-tag { white-space:nowrap; }
 .mp-center[data-path$="/staff"] td:last-child { width:29%; }
+
+/* Page width follows the permission center's shell. Keep overflow inside its own surfaces. */
+[data-m-permission-layout] > aside[data-mb-navigation="m"] {
+  inline-size:clamp(10rem,16vi,16rem);
+}
+[data-m-permission-layout] .mp-denied {
+  max-inline-size:none;
+  margin-inline:0;
+}
+.mp-center :is(.pc-card,.permission-role-table-scroll,.employee-stage,.employee-workbench-panel,.provider-access,.provider-body,.pc-rt,.pc-editor) {
+  min-inline-size:0;
+  max-inline-size:100%;
+}
+.mp-center .pc-card table { inline-size:100%; }
+.mp-center .pc-card,
+.mp-center .permission-role-table-scroll { overscroll-behavior-inline:contain; }
+.mp-center .pc-card :is(td,th) { overflow-wrap:anywhere; }
+.mp-center .mp-list-toolbar > input { flex:0 1 18rem; min-inline-size:0; }
+.mp-center .mp-list-toolbar :is(input,select,button),
+.mp-center .pc-audit-filters :is(input,select),
+.mp-center .pc-rt-control select { max-inline-size:100%; }
+.mp-center .pc-rt {
+  grid-template-columns:clamp(10rem,18%,16rem) minmax(0,1fr);
+}
+.mp-center .pc-rt-toolbar .pc-rt-search { flex:1 1 14rem; min-inline-size:0; }
+.mp-center :is(.pc-rt-table-head,.pc-rt-row) {
+  grid-template-columns:minmax(0,1fr) minmax(0,clamp(10rem,32%,18rem));
+}
+.pc.mp-center :is(.pc-editor,.employee-workbench .employee-effective-editor) {
+  grid-template-columns:clamp(10rem,24%,18rem) minmax(0,1fr);
+}
+.mp-center :is(.pc-tree,.pc-detail,.pc-setting-items,.employee-workbench-panel,.provider-body) {
+  overflow-wrap:anywhere;
+}
+.mp-center .employee-action-group ul {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));
+}
+
+@media(max-width:760px) {
+  [data-m-permission-layout] { flex-direction:column; }
+  [data-m-permission-layout] > aside[data-mb-navigation="m"] {
+    inline-size:100%;
+    block-size:6rem;
+    border-right:0;
+    border-bottom:1px solid var(--pc-line,#dce3ec);
+  }
+  [data-m-permission-layout] > aside[data-mb-navigation="m"] > .mb-nav-identity { display:none; }
+  [data-m-permission-layout] .mp-submenu-heading { block-size:2.5rem; }
+  [data-m-permission-layout] :is(.mp-submenu-slide > div,.mp-slide[data-m-nav-root]:not(.hidden)) {
+    display:flex;
+    align-items:center;
+    gap:4px;
+    overflow:auto hidden;
+    padding:4px 8px;
+  }
+  [data-m-permission-layout] :is(.mp-submenu-slide > div,.mp-slide[data-m-nav-root]) > :is(a,button) {
+    inline-size:auto;
+    flex:none;
+    white-space:nowrap;
+  }
+  .pc.mp-center :is(.pc-editor,.employee-workbench .employee-effective-editor) {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(5rem,34%) minmax(0,1fr);
+    overflow:hidden;
+  }
+  .mp-center .pc-editor > .pc-tree {
+    border-right:0;
+    border-bottom:1px solid var(--pc-line);
+  }
+  .mp-center .pc-detail { padding:16px; }
+  .mp-center .pc-settings { grid-template-columns:minmax(0,1fr); }
+  .mp-center .pc-rt-tree { min-inline-size:0; }
+  .mp-center .pc-rt-name { padding-inline-start:calc(var(--permission-depth) * .7rem); }
+  .mp-center .pc-rt-toolbar .pc-rt-search { flex-basis:100%; max-inline-size:none; }
+  .mp-center .pc-rt-expand { flex-wrap:wrap; margin-inline-start:0; }
+  .mp-center .pc-card { padding:12px; }
+  .mp-center .employee-stage { min-block-size:0; }
+}
+@media(max-width:560px) {
+  .mp-center .pc-rt-row {
+    grid-template-columns:minmax(0,1fr);
+    gap:0;
+  }
+  .mp-center .pc-rt-table-head {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:space-between;
+    gap:4px;
+  }
+  .mp-center .pc-rt-control {
+    padding-block:0 12px;
+    padding-inline-start:calc(var(--permission-depth) * .7rem + 2rem);
+  }
+  .mp-center .pc-rt-heading { padding-block:12px; }
+  .mp-center .pc-audit-filters > .pc-audit-search { max-inline-size:none; }
+  .mp-center[data-path$="/staff"] .mp-list-toolbar > .pc-actions { flex-basis:100%; }
+  .mp-center .employee-surface-tabs { flex-wrap:wrap; }
+}

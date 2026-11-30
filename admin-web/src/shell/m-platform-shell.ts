@@ -57,6 +57,7 @@ import { mountDemoSwitchFab } from "./demo-switch-control";
 export const M_PLATFORM_PRESET_PATH = "/m-platform/platform-preset";
 export const M_PLATFORM_PERMISSIONS_PATH = "/m-platform/permissions/overview";
 const isMPlatformPermissionsPath = (path: string) => path === "/m-platform/permissions" || path.startsWith("/m-platform/permissions/");
+const isMPlatformPermissionCenterPath = (path: string) => isMPlatformPermissionsPath(path) && !isAnySubscriptionAdminPath(path);
 
 export { NAV_BLUEPRINT_ROUTE_PREFIX } from "../config/nav-blueprint-ui";
 
@@ -148,7 +149,7 @@ function renderMPlatformMain(path: string): string {
   if(path.split("?")[0].replace(/\/$/,"")===ENTERPRISE_MERCHANT_ROUTE_PREFIX)return `<main class="brand-list-main"><div data-m-platform-content class="flex min-h-0 flex-1 flex-col">${renderMPlatformContent(path)}</div></main>`;
   const routePath = path.split("?")[0].replace(/\/+$/, "");
   const isFullWidthList = MENU_ROUTING_PAGES.some(page => page.path === routePath && (page.view === "projects" || page.view === "registry-log" || page.view === "menu-log"));
-  const fillContentWidth = isFullWidthList || routePath === `${ENTERPRISE_MERCHANT_ROUTE_PREFIX}/change-log`;
+  const fillContentWidth = isMPlatformPermissionCenterPath(routePath) || isFullWidthList || routePath === `${ENTERPRISE_MERCHANT_ROUTE_PREFIX}/change-log`;
   const activityScroll = isActivityPath(routePath) || isDeviceActivityPath(routePath) || routePath === notificationPath;
   const scrollPage = isFullWidthList || isDisplayRegionPath(routePath) || activityScroll;
   return `
@@ -194,7 +195,7 @@ function renderMPlatformShell(_onMount: () => void, path: string): string {
   }
   return `
     <div class="relative h-full min-h-0 w-full overflow-hidden">
-      <div class="flex h-full min-h-0 w-full">
+      <div class="flex h-full min-h-0 w-full" ${isMPlatformPermissionCenterPath(path.split("?")[0])?'data-m-permission-layout':''}>
         ${renderMPlatformSidebar(path)}
         ${renderMPlatformMain(path)}
       </div>
