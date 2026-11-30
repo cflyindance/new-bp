@@ -3,7 +3,7 @@
   --color-primary: #1677ff;
   --color-primary-foreground: #fff;
   --color-ring: #1677ff;
-  --store-canvas: #f0f1f2;
+  --store-canvas: var(--color-background);
   --store-surface: var(--color-card);
   --store-line: var(--color-border);
   color: var(--color-foreground);
@@ -102,3 +102,12 @@
 .store-information-workspace-page[data-store-information-page="profile"] { background:transparent; border-radius:0; }
 .store-information-workspace-page[data-store-information-page="profile"] > .order-settings-page-heading { padding:24px; background:var(--store-surface); border-radius:18px; }
 .store-information-workspace-page[data-store-information-page="profile"] .store-information-body { margin:24px 0 0; }
+
+/* Settings classification and configuration are separate surfaces on the canvas. */
+.store-information-page.store-settings-workspace { background:transparent; border-radius:0; }
+.store-information-page.store-settings-workspace > .order-settings-page-heading { padding:24px; background:var(--store-surface); border-radius:18px; }
+.store-information-page.store-settings-workspace.order-settings-with-nav > [data-settings-category-layout] { margin:24px 0 0; gap:24px; }
+.store-information-page.store-settings-workspace .module-settings-subnav { align-self:stretch; min-height:0; background:var(--store-surface); border:1px solid var(--store-line); border-radius:12px; }
+.store-information-page.store-settings-workspace [data-settings-category-scroll] { padding:24px; background:var(--store-surface); border:1px solid var(--store-line); border-radius:12px; }
+.store-information-page.store-settings-workspace [data-settings-category-link][aria-current="true"] { background:var(--color-muted); box-shadow:none; }
+@media(max-width:639px) { .store-information-page.store-settings-workspace.order-settings-with-nav > [data-settings-category-layout] { margin:16px 0 0; gap:16px; } .store-information-page.store-settings-workspace .module-settings-subnav { max-height:160px; } .store-information-page.store-settings-workspace [data-settings-category-scroll] { padding:16px; } }

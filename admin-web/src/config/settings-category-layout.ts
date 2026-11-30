@@ -42,7 +42,7 @@ export function bindSettingsCategoryLayouts(root: ParentNode = document): void {
       return;
     }
     let lockedUntil=0;
-    const scrollTo=(row:typeof panels[number])=>{activate(row.link);lockedUntil=performance.now()+300;host.scrollTo({top:Math.max(0,host.scrollTop+row.panel!.getBoundingClientRect().top-host.getBoundingClientRect().top),behavior:'auto'});};
+    const scrollTo=(row:typeof panels[number])=>{activate(row.link);lockedUntil=performance.now()+300;host.scrollTo({top:Math.max(0,host.scrollTop+row.panel!.getBoundingClientRect().top-host.getBoundingClientRect().top-host.clientTop-(parseFloat(getComputedStyle(host).paddingTop)||0)),behavior:'auto'});};
     for(const row of panels)row.link.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();history.replaceState(null,'',row.link.getAttribute('href')!);scrollTo(row);});
     host.addEventListener('scroll',()=>{
       if(performance.now()<lockedUntil)return;
