@@ -65,10 +65,10 @@ const help = [
   "两次订单提交的最小间隔。与商品下单间隔同时命中时保留两条结果，按当前产线的逐条规则授权或合并授权处理；不可授权的限制仍然阻断。",
   "设置订单下单间隔内是否直接允许加购；不设置加购授权或数量阈值。",
   "设置商品下单间隔内是否直接允许加购；不设置加购授权或数量阈值。",
-  "命中允许授权的规则后，可通过授权继续操作。关闭时不提供授权入口，规则仍然生效；不能覆盖规则本身禁止授权的限制。",
+  "授权范围默认不支持授权，命中限制后不提供授权入口；选择逐条规则授权或合并授权后设置有效范围，不能覆盖规则本身禁止授权的限制。",
   "关闭时，添加可看不可点菜需密码授权。",
   "设置可看不可点菜是否需要服务员授权。",
-  "兑换积分商品须服务员输入密码授权。",
+  "不支持授权：不启用服务员授权要求，兑换仍按积分及其他规则校验。仅本次操作：每次兑换须重新授权；本单内有效：当前订单当前产线后续兑换免重复授权。",
   "允许订单仅含积分商品时直接下单兑换。",
 ];
 const seqs = [588, 589, 591, 646, 595, 596, 594, 527];
@@ -100,7 +100,8 @@ function choices(
   return `<div class="order-card-choices" role="radiogroup" aria-label="${rule === 3 ? "授权模式" : "加购策略"}">${options.map(([value, label]) => `<label><input type="radio" name="order-card-${rule}-${line}" data-order-card-mode="${rule}" data-line="${line}" value="${value}" ${selected === value ? "checked" : ""}><span>${label}</span></label>`).join("")}</div>`;
 }
 function renderViewonlyDishCard(line: Line, label: string, direct: boolean, staff: boolean): string {
-  const validity = readViewValidity()[line];
+  const validity = staff ? readViewValidity()[line] : "unsupported";
+  const validityOptions = [["unsupported", "不支持授权"], ...AUTHORIZATION_VALIDITY_OPTIONS];
   return `<article class="order-rule-card order-feature-row" data-order-line="${line}" data-order-viewonly-card>
     <header><span class="order-line-name">${esc(label)}</span></header>
     <div class="order-rule-body">
@@ -108,8 +109,7 @@ function renderViewonlyDishCard(line: Line, label: string, direct: boolean, staf
         ${[["direct", "允许直接加购"], ["restricted", "不允许直接加购"]].map(([value, text]) => `<label><input type="radio" name="viewonly-cart-${line}" data-order-viewonly-direct data-line="${line}" value="${value}" ${direct === (value === "direct") ? "checked" : ""}><span>${text}</span></label>`).join("")}
       </div></div>
       <div data-module-setting-row-seq="596" data-order-viewonly-auth-row ${direct ? "hidden" : ""}>
-        <fieldset data-order-viewonly-auth-fieldset class="m-0 mt-5 border-0 p-0"><div class="order-card-field"><label for="viewonly-staff-${line}">允许服务员授权放行</label><input id="viewonly-staff-${line}" type="checkbox" role="switch" class="order-setting-switch" data-order-viewonly-staff data-line="${line}" aria-label="${esc(label)} 可看不可点菜允许服务员授权放行" ${staff ? "checked" : ""}></div></fieldset>
-        <div class="mt-5" data-order-viewonly-validity-row ${staff ? "" : "hidden"}><div class="order-card-field">${renderAuthorizationValidityLabel(`viewonly-validity-help-${line}`, VIEWONLY_AUTHORIZATION_VALIDITY_HELP)}<div class="order-card-choices" role="radiogroup" aria-label="${esc(label)} 可看不可点商品授权有效范围">${AUTHORIZATION_VALIDITY_OPTIONS.map(([value, text]) => `<label><input type="radio" name="viewonly-validity-${line}" data-order-viewonly-validity data-line="${line}" value="${value}" ${validity === value ? "checked" : ""}><span>${text}</span></label>`).join("")}</div></div></div>
+        <div class="mt-5" data-order-viewonly-validity-row><div class="order-card-field">${renderAuthorizationValidityLabel(`viewonly-validity-help-${line}`, "不支持授权：不提供服务员授权入口，该商品不能加购。" + VIEWONLY_AUTHORIZATION_VALIDITY_HELP)}<div class="order-card-choices" role="radiogroup" aria-label="${esc(label)} 可看不可点商品授权有效范围">${validityOptions.map(([value, text]) => `<label><input type="radio" name="viewonly-validity-${line}" data-order-viewonly-validity data-line="${line}" value="${value}" ${validity === value ? "checked" : ""}><span>${text}</span></label>`).join("")}</div></div></div>
       </div>
     </div>
   </article>`;
@@ -134,17 +134,20 @@ function renderFeatureRow(i: number, line: typeof lines[number]): string {
       ],
     )}</div>`;
   }
-  if (i === 6) body = `<div class="order-card-field">${renderAuthorizationValidityLabel(`points-validity-help-${id}`, POINTS_AUTHORIZATION_VALIDITY_HELP)}<div class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 积分商品授权有效范围">${AUTHORIZATION_VALIDITY_OPTIONS.map(([value, text]) => `<label><input type="radio" name="points-validity-${id}" data-order-points-validity data-line="${id}" value="${value}" ${readPointsValidity()[id] === value ? "checked" : ""}><span>${text}</span></label>`).join("")}</div></div>`;
-  if (i === 3) body = renderRuleHitPasswordAuthFields(id, auth[id]);
+  if (i === 6) {
+    const validity = selections[2].includes(id) ? readPointsValidity()[id] : "unsupported";
+    body = `<div class="order-card-field">${renderAuthorizationValidityLabel(`points-validity-help-${id}`, "不支持授权：不启用服务员授权要求，兑换仍按积分及其他规则校验。" + POINTS_AUTHORIZATION_VALIDITY_HELP)}<div class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 积分商品授权有效范围">${[["unsupported", "不支持授权"], ...AUTHORIZATION_VALIDITY_OPTIONS].map(([value, text]) => `<label><input type="radio" name="points-validity-${id}" data-order-points-validity data-line="${id}" value="${value}" ${validity === value ? "checked" : ""}><span>${text}</span></label>`).join("")}</div></div>`;
+  }
+  if (i === 3) body = renderRuleHitPasswordAuthFields(id, auth[id], false, { includeUnsupported: true });
 
   if (i === 0) body += `<div data-order-rule="1" data-module-setting-row-seq="589" ${interval[id].enabled ? "" : "hidden"}><div class="order-card-field"><span>间隔时间内允许加购</span>${choices(id, 1, order[id].mode, [["allowed", "允许加购"], ["blocked", "不允许加购"]])}</div></div>`;
   if (i === 7) return `<article class="order-rule-card order-feature-row" data-order-line="${id}" data-order-rule="7" data-module-setting-row-seq="527"><header><span class="order-line-name">${esc(line.label)}</span></header><div class="order-feature-toggle-cell">${toggle(id, i, states[i], `${line.label} ${titles[i]}`)}</div></article>`;
-  return `<article class="order-rule-card order-feature-row" data-order-line="${id}" data-order-rule="${i}" data-module-setting-row-seq="${seqs[i]}"><header><span class="order-line-name">${esc(line.label)}</span>${i === 2 ? "" : toggle(id, i, states[i], `${line.label} ${titles[i]}`)}</header>${body ? `<div class="order-rule-body" ${i === 2 || states[i] ? "" : "hidden"}>${body}</div>` : ""}</article>`;
+  return `<article class="order-rule-card order-feature-row" data-order-line="${id}" data-order-rule="${i}" data-module-setting-row-seq="${seqs[i]}"><header><span class="order-line-name">${esc(line.label)}</span>${i === 2 || i === 3 || i === 6 ? "" : toggle(id, i, states[i], `${line.label} ${titles[i]}`)}</header>${body ? `<div class="order-rule-body" ${i === 2 || i === 3 || i === 6 || states[i] ? "" : "hidden"}>${body}</div>` : ""}</article>`;
 }
 function renderFeature(i: number): string {
   const title = i === 4 ? "可看不可点商品加购设置" : titles[i];
   const description = i === 4 ? "先设置是否允许直接加购。不允许时可独立设置服务员授权放行，与命中规则后允许授权放行无关；其他规则仍需分别校验。" : help[i];
-  return `<section class="order-feature" data-order-feature="${i}"><header class="order-settings-heading"><h3>${title}<button type="button" class="order-rule-help" title="${esc(description)}" aria-label="${esc(title)}说明">?</button></h3></header><div class="order-feature-columns" aria-hidden="true"><span>产线${i === 2 || i === 4 || i === 7 ? "" : " / 启用"}</span><span>${i === 7 ? "允许兑换" : "设置"}</span></div><div class="order-feature-rows">${lines.map(line => renderFeatureRow(i, line)).join("")}</div></section>`;
+  return `<section class="order-feature" data-order-feature="${i}"><header class="order-settings-heading"><h3>${title}<button type="button" class="order-rule-help" title="${esc(description)}" aria-label="${esc(title)}说明">?</button></h3></header><div class="order-feature-columns" aria-hidden="true"><span>产线${i === 2 || i === 3 || i === 4 || i === 6 || i === 7 ? "" : " / 启用"}</span><span>${i === 7 ? "允许兑换" : "设置"}</span></div><div class="order-feature-rows">${lines.map(line => renderFeatureRow(i, line)).join("")}</div></section>`;
 }
 function renderCategoryCards(category: string): string {
   const indices = category === "interval" ? [0] : category === "product" ? [2] : category === "auth" ? [3] : category === "viewonly" ? [4] : [6, 7];
@@ -173,16 +176,15 @@ export function bindOrderSettingsCards(root: ParentNode): void {
   }, { passive: true });
   const refreshDependencies = () => {
     const intervals = readInterval();
-    const directLines = readView(595), staffLines = readView(596);
+    const directLines = readView(595);
     host.querySelectorAll<HTMLElement>("[data-order-line]").forEach(card => {
       const line = card.dataset.orderLine as Line;
       const addOn = card.querySelector<HTMLElement>('[data-order-rule="1"]');
       if (addOn) addOn.hidden = !intervals[line].enabled;
       const flow = card.matches("[data-order-viewonly-card]") ? card : null;
       if (flow) {
-        const direct = directLines.includes(line), staff = staffLines.includes(line);
+        const direct = directLines.includes(line);
         flow.querySelector<HTMLElement>("[data-order-viewonly-auth-row]")!.hidden = direct;
-        flow.querySelector<HTMLElement>("[data-order-viewonly-validity-row]")!.hidden = !staff;
       }
     });
   };
@@ -219,38 +221,51 @@ export function bindOrderSettingsCards(root: ParentNode): void {
     const input = e.target as HTMLInputElement;
     if (input.matches("[data-order-points-validity]")) {
       const line = input.dataset.line as Line;
-      if (!lines.some(item => item.id === line) || !readPoints().includes(line)) return;
-      if (input.value !== "operation" && input.value !== "order") return;
-      const validity = readPointsValidity(); validity[line] = input.value;
-      writePointsValidity(validity); refreshDependencies(); return;
+      if (!lines.some(item => item.id === line)) return;
+      if (!["unsupported", "operation", "order"].includes(input.value)) return;
+      const current = readPoints();
+      writePoints(lines.map(item => item.id).filter(id => id === line ? input.value !== "unsupported" : current.includes(id)));
+      if (input.value === "operation" || input.value === "order") {
+        const validity = readPointsValidity(); validity[line] = input.value; writePointsValidity(validity);
+      }
+      refreshDependencies(); return;
     }
     if (input.matches("[data-order-viewonly-validity]")) {
       const line = input.dataset.line as Line;
-      if (!lines.some(item => item.id === line) || readView(595).includes(line) || !readView(596).includes(line)) return;
-      if (input.value !== "operation" && input.value !== "order") return;
-      const validity = readViewValidity(); validity[line] = input.value;
-      writeViewValidity(validity); refreshDependencies(); return;
+      if (!lines.some(item => item.id === line) || readView(595).includes(line)) return;
+      if (!["unsupported", "operation", "order"].includes(input.value)) return;
+      const current = readView(596);
+      writeView(596, lines.map(item => item.id).filter(id => id === line ? input.value !== "unsupported" : current.includes(id)));
+      if (input.value === "operation" || input.value === "order") {
+        const validity = readViewValidity(); validity[line] = input.value; writeViewValidity(validity);
+      }
+      refreshDependencies(); return;
     }
-    if (input.matches("[data-order-viewonly-direct],[data-order-viewonly-staff]")) {
+    if (input.matches("[data-order-viewonly-direct]")) {
       const line = input.dataset.line as Line;
       if (!lines.some(item => item.id === line)) return;
-      const directChange = input.hasAttribute("data-order-viewonly-direct");
-      if (!directChange && readView(595).includes(line)) return;
-      const seq = directChange ? 595 : 596;
-      const current = readView(seq);
-      const on = directChange ? input.value === "direct" : input.checked;
-      writeView(seq, lines.map(item => item.id).filter(id => id === line ? on : current.includes(id)));
+      const current = readView(595);
+      writeView(595, lines.map(item => item.id).filter(id => id === line ? input.value === "direct" : current.includes(id)));
       refreshDependencies(); return;
     }
     if (input.matches("[data-rule-hit-password-auth-field]")) {
       const line = input.dataset.line as Line;
       if (!lines.some(item => item.id === line)) return;
       const config = readAuth();
-      if (!config[line].enabled) return;
-      if (input.dataset.ruleHitPasswordAuthField === "authorizationScope" && (input.value === "per-rule" || input.value === "combined")) config[line].authorizationScope = input.value;
-      if (input.dataset.ruleHitPasswordAuthField === "validity" && (input.value === "operation" || input.value === "order")) config[line].validity = input.value;
+      if (input.dataset.ruleHitPasswordAuthField === "authorizationScope") {
+        if (input.value === "unsupported") config[line].enabled = false;
+        else if (input.value === "per-rule" || input.value === "combined") {
+          config[line].enabled = true; config[line].authorizationScope = input.value;
+        } else return;
+      } else if (input.dataset.ruleHitPasswordAuthField === "validity") {
+        if (!config[line].enabled || (input.value !== "operation" && input.value !== "order")) return;
+        config[line].validity = input.value;
+      } else return;
       writeAuth(config);
-      const note = input.closest("article")?.querySelector("[data-rule-hit-password-auth-note]");
+      const card = input.closest("article");
+      const validityRow = card?.querySelector<HTMLElement>("[data-rule-hit-password-auth-validity]");
+      if (validityRow) validityRow.hidden = !config[line].enabled;
+      const note = card?.querySelector("[data-rule-hit-password-auth-note]");
       if (note) note.textContent = ruleHitPasswordAuthExplanation(config[line]);
       refreshDependencies(); return;
     }
