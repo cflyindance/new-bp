@@ -421,6 +421,9 @@ function humanizeFieldSuffix(fieldId: string, seq?: number): string | undefined 
 }
 
 function resolveSubFieldLabel(fieldId: string, seq?: number): string | undefined {
+  // 店中店两项配置按渠道独立修改；变更对照必须能识别具体渠道。
+  const brandChannel = /^(?:530|531)-c-line-(kiosk|emenu|sdi)$/.exec(fieldId);
+  if (brandChannel) return PRODUCT_LINE_LABELS[brandChannel[1]];
   const fromDescriptor = ensureFieldLabelCache().get(fieldId);
   if (fromDescriptor && fromDescriptor !== fieldId) return fromDescriptor;
   return humanizeFieldSuffix(fieldId, seq);

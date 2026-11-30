@@ -1,3 +1,5 @@
+import { openConfirmDialog } from "../ui/app-confirm-dialog";
+import { activateShopDialog, releaseShopDialog } from "./shop-in-shop-dialog";
 /**
  * 前厅管理中心 · 店中店管理（/operations/queue-call/brand-menu）· 品牌管理（seq 547）。
  * 本店品牌列表、新增/编辑品牌；品牌营业时间引用 seq 418；展示渠道控制品牌可见产线；品牌菜单为产线 + 组/类/菜选择。
@@ -234,48 +236,44 @@ function renderBrandImageCell(brand: StoreBrandRecord): string {
   if (brand.imageDataUrl) {
     return `<img src="${escapeHtml(brand.imageDataUrl)}" alt="" class="size-12 rounded border border-border object-cover" />`;
   }
-  return `<div class="flex size-12 items-center justify-center rounded border border-dashed border-border bg-muted/40 text-[10px] text-muted-foreground">NO IMAGE</div>`;
+  return `<div class="flex size-12 items-center justify-center rounded border border-dashed border-border bg-muted/40 text-[10px] text-muted-foreground">未上传</div>`;
 }
 
-function renderBrandTable(brands: StoreBrandRecord[]): string {
-  if (brands.length === 0) {
-    return `<p class="rounded-md border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground">暂无品牌，请点击「新增品牌」</p>`;
-  }
-  const rows = brands
-    .map((brand) => {
-      const menuCount = countBrandMenuStructureDishesByLine(brand.menuStructureByLine);
-      return `
-      <tr class="border-t border-border" data-brand-row data-brand-id="${escapeHtml(brand.id)}">
-        <td class="py-3 pr-3 text-sm text-foreground">${escapeHtml(brand.name)}</td>
-        <td class="py-3 pr-3">${renderBrandImageCell(brand)}</td>
-        <td class="py-3 pr-3 text-sm text-muted-foreground">${escapeHtml(formatBrandBusinessHoursSummary(brand))}</td>
-        <td class="py-3 pr-3 text-sm text-muted-foreground">${escapeHtml(formatBrandDisplayChannelsSummary(brand))}</td>
-        <td class="py-3 pr-3 text-sm">
-          <button type="button" class="${BTN_LINK}" data-brand-menu-detail data-brand-id="${escapeHtml(brand.id)}">${formatBrandMenuDetailButtonLabel(menuCount)}</button>
-        </td>
-        <td class="py-3 text-right text-sm whitespace-nowrap">
-          <button type="button" class="${BTN_LINK} mr-3" data-brand-edit data-brand-id="${escapeHtml(brand.id)}">编辑</button>
-          <button type="button" class="text-sm font-medium text-destructive hover:underline" data-brand-delete data-brand-id="${escapeHtml(brand.id)}">删除</button>
-        </td>
-      </tr>`;
-    })
-    .join("");
-  return `
-    <div class="overflow-x-auto rounded-md border border-border">
-      <table class="w-full min-w-[36rem] border-collapse text-left text-sm">
-        <thead class="bg-muted/40 text-xs text-muted-foreground">
-          <tr>
-            <th class="px-3 py-2 font-medium">品牌名称</th>
-            <th class="px-3 py-2 font-medium">品牌图片</th>
-            <th class="px-3 py-2 font-medium">品牌营业时间</th>
-            <th class="px-3 py-2 font-medium">展示渠道</th>
-            <th class="px-3 py-2 font-medium">品牌菜单</th>
-            <th class="px-3 py-2 text-right font-medium">操作</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>`;
+function renderBrandTable(brands: StoreBrandRecord[], filtered = false): string {
+  const rows = brands.map((brand) => {
+    const menuCount = countBrandMenuStructureDishesByLine(brand.menuStructureByLine);
+    return `<tr data-brand-row data-brand-id="${escapeHtml(brand.id)}">
+      <td><div class="shop-brand-identity">${renderBrandImageCell(brand)}<span title="${escapeHtml(brand.name)}">${escapeHtml(brand.name)}</span></div></td>
+      <td>${escapeHtml(formatBrandBusinessHoursSummary(brand))}</td>
+      <td><div class="shop-channel-tags">${BRAND_MENU_LINE_OPTIONS.filter((line) => brand.displayChannels.includes(line.id)).map((line) => `<span>${line.label}</span>`).join("") || "—"}</div></td>
+      <td><button type="button" class="shop-link" data-brand-menu-detail data-brand-id="${escapeHtml(brand.id)}">${formatBrandMenuDetailButtonLabel(menuCount)}</button></td>
+      <td class="shop-row-actions"><button type="button" class="shop-link" data-brand-edit data-brand-id="${escapeHtml(brand.id)}">编辑</button><button type="button" class="shop-link shop-danger-link" data-brand-delete data-brand-id="${escapeHtml(brand.id)}">删除</button></td>
+    </tr>`;
+  }).join("");
+  return `<table class="shop-brand-table"><thead><tr><th scope="col">品牌</th><th scope="col">营业时间</th><th scope="col">展示渠道</th><th scope="col">品牌菜单</th><th scope="col" class="shop-row-actions">操作</th></tr></thead><tbody>${rows || `<tr><td colspan="5"><div class="shop-empty"><strong>${filtered ? "没有匹配的品牌" : "暂无品牌"}</strong><p>${filtered ? "尝试其他关键词或清除筛选。" : "新增品牌，配置营业时间、展示渠道和菜单。"}</p><button type="button" class="shop-link" ${filtered ? "data-brand-filter-reset" : "data-brand-create"}>${filtered ? "清除筛选" : "新增品牌"}</button></div></td></tr>`}</tbody></table>`;
+}
+
+function refreshBrandList(panel: HTMLElement): void {
+  const query = panel.querySelector<HTMLInputElement>("[data-brand-list-search]")?.value.trim().toLocaleLowerCase() ?? "";
+  const channel = panel.querySelector<HTMLSelectElement>("[data-brand-list-channel]")?.value ?? "";
+  const brands = readStoreBrands();
+  const filtered = brands.filter((brand) => (!query || brand.name.toLocaleLowerCase().includes(query)) && (!channel || brand.displayChannels.some((id) => id === channel)));
+  const size = Number(panel.querySelector<HTMLSelectElement>("[data-brand-page-size]")?.value) || 10;
+  const pages = Math.max(1, Math.ceil(filtered.length / size));
+  const page = Math.min(pages, Math.max(1, Number(panel.dataset.brandPage) || 1));
+  panel.dataset.brandPage = String(page);
+  const wrap = panel.querySelector<HTMLElement>("[data-brand-table-wrap]");
+  if (wrap) wrap.innerHTML = renderBrandTable(filtered.slice((page - 1) * size, page * size), !!query || !!channel);
+  const total = panel.querySelector<HTMLElement>("[data-brand-total]");
+  if (total) total.textContent = `共 ${filtered.length} 个品牌`;
+  const pageLabel = panel.querySelector<HTMLElement>("[data-brand-page-label]");
+  if (pageLabel) pageLabel.textContent = `${page} / ${pages}`;
+  const prev = panel.querySelector<HTMLButtonElement>("[data-brand-page-prev]");
+  const next = panel.querySelector<HTMLButtonElement>("[data-brand-page-next]");
+  if (prev) prev.disabled = page === 1;
+  if (next) next.disabled = page === pages;
+  const reset = panel.querySelector<HTMLButtonElement>("[data-brand-filter-reset]");
+  if (reset) reset.hidden = !query && !channel;
 }
 
 function renderScheduleOption(schedule: StoreBusinessHourSchedule, selectedIds: string[]): string {
@@ -342,14 +340,14 @@ function renderBrandDialog(brands: StoreBrandRecord[], editingId: string | null)
   const name = editing?.name ?? "";
   const imagePreview = editing?.imageDataUrl
     ? `<img src="${escapeHtml(editing.imageDataUrl)}" alt="" class="mx-auto max-h-24 rounded border border-border object-contain" data-brand-image-preview />`
-    : `<div class="mx-auto flex h-24 w-24 items-center justify-center rounded border border-dashed border-border bg-muted/30 text-xs text-muted-foreground" data-brand-image-preview>NO IMAGES</div>`;
+    : `<div class="mx-auto flex h-24 w-24 items-center justify-center rounded border border-dashed border-border bg-muted/30 text-xs text-muted-foreground" data-brand-image-preview>未上传</div>`;
   const selectedScheduleIds = editing?.scheduleIds ?? [];
   const selectedChannels = editing?.displayChannels ?? [...ALL_DISPLAY_CHANNELS];
   const selectedByLine = editing?.menuStructureByLine ?? emptyBrandMenuStructureByLine();
 
   return `
     <div
-      class="fixed inset-0 z-[100] hidden items-center justify-center p-4"
+      class="product-picker-dialog shop-brand-dialog fixed inset-0 z-[100] hidden items-center justify-center p-4"
       data-brand-dialog
       data-editing-id="${escapeHtml(editingId ?? "")}"
       role="dialog"
@@ -357,24 +355,23 @@ function renderBrandDialog(brands: StoreBrandRecord[], editingId: string | null)
       aria-labelledby="brand-dialog-title"
     >
       <button type="button" class="absolute inset-0 bg-black/40" data-brand-dialog-backdrop aria-label="关闭"></button>
-      <div class="relative z-10 flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
-        <div class="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
-          <h3 id="brand-dialog-title" class="text-base font-semibold text-card-foreground">${title}</h3>
-          <button type="button" class="text-muted-foreground hover:text-foreground" data-brand-dialog-close aria-label="关闭">×</button>
-        </div>
-        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+      <div class="product-picker-surface relative z-10 flex flex-col overflow-hidden">
+        <header class="product-picker-header"><div class="product-picker-title"><button type="button" class="product-picker-close" data-brand-dialog-close aria-label="关闭${title}" title="关闭">×</button><h3 id="brand-dialog-title">${title}</h3></div><button type="button" class="product-picker-confirm" data-brand-dialog-save>保存品牌</button></header>
+        <div class="shop-brand-form min-h-0 flex-1 overflow-y-auto">
+        <section class="shop-form-section"><h4>品牌资料</h4><div class="shop-brand-profile">
           <div class="space-y-1.5">
-            <label class="block text-sm font-medium text-foreground" for="brand-create-name">品牌名称</label>
-            <input id="brand-create-name" type="text" maxlength="50" class="${INPUT_CLASS}" data-brand-name value="${escapeHtml(name)}" />
+            <label class="block text-sm font-medium text-foreground" for="brand-create-name">品牌名称 <span class="shop-required" aria-hidden="true">*</span></label>
+            <input id="brand-create-name" type="text" maxlength="50" class="${INPUT_CLASS}" data-brand-name required aria-describedby="brand-name-error" value="${escapeHtml(name)}" /><p id="brand-name-error" class="shop-field-error" role="alert" hidden>请输入品牌名称</p>
           </div>
           <div class="space-y-1.5">
             <label class="block text-sm font-medium text-foreground">品牌图片</label>
             <p class="text-xs text-muted-foreground">支持 PNG、JPG、JPEG；1MB 以内</p>
             <div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
-              ${imagePreview}
+              <div class="shop-image-preview">${imagePreview}</div>
               <button type="button" class="${BTN_GHOST}" data-brand-image-pick>选择图片</button>
             </div>
           </div>
+        </div></section><section class="shop-form-section"><h4>营业与展示</h4><div class="shop-brand-profile">
           <div class="space-y-2">
             <p class="text-sm font-medium text-foreground">品牌营业时间</p>
             ${renderSchedulePicker(selectedScheduleIds)}
@@ -384,19 +381,13 @@ function renderBrandDialog(brands: StoreBrandRecord[], editingId: string | null)
             <p class="text-xs text-muted-foreground">勾选后，本品牌仅在对应渠道展示</p>
             ${renderDisplayChannelPicker(selectedChannels)}
           </div>
-          <div class="space-y-2">
-            <p class="text-sm font-medium text-foreground">品牌菜单</p>
-            <p class="text-xs text-muted-foreground">先选产线，再勾选该产线对应的组 / 类 / 菜</p>
+        </div></section><section class="shop-form-section"><h4>品牌菜单</h4>
             ${renderBrandMenuStructurePickerHtml([], undefined, undefined, {
               enableLines: true,
               selectionByLine: selectedByLine,
+              searchable: true,
             })}
-          </div>
-        </div>
-        <div class="flex shrink-0 justify-end gap-2 border-t border-border bg-card px-5 py-4">
-          <button type="button" class="${BTN_GHOST}" data-brand-dialog-cancel>取消</button>
-          <button type="button" class="${BTN_PRIMARY}" data-brand-dialog-save>确定</button>
-        </div>
+        </section></div>
       </div>
     </div>`;
 }
@@ -457,11 +448,10 @@ export function isStoreBrandManagementSeq(seq: number): boolean {
 export function renderStoreBrandManagementHtml(): string {
   const brands = readStoreBrands();
   return `
-    <div class="space-y-3 p-4" data-store-brand-management>
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <button type="button" class="${BTN_PRIMARY}" data-brand-create>新增品牌</button>
-      </div>
-      <div data-brand-table-wrap>${renderBrandTable(brands)}</div>
+    <div class="shop-list" data-store-brand-management data-brand-page="1">
+      <div class="shop-list-toolbar"><div class="shop-list-filters"><label class="shop-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" data-brand-list-search aria-label="搜索品牌名称" placeholder="搜索品牌名称" /></label><select data-brand-list-channel aria-label="筛选展示渠道"><option value="">全部渠道</option>${BRAND_MENU_LINE_OPTIONS.map((line) => `<option value="${line.id}">${line.label}</option>`).join("")}</select><button type="button" class="shop-reset" data-brand-filter-reset hidden>↻ 重置</button></div><button type="button" class="shop-primary" data-brand-create><span aria-hidden="true">＋</span> 新增品牌</button></div>
+      <div class="shop-table-scroll" data-brand-table-wrap>${renderBrandTable(brands.slice(0,10))}</div>
+      <footer class="shop-list-pagination"><span data-brand-total role="status" aria-live="polite">共 ${brands.length} 个品牌</span><div><label>每页 <select data-brand-page-size aria-label="每页品牌数"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label><button type="button" data-brand-page-prev aria-label="上一页" disabled>‹</button><span data-brand-page-label>1 / ${Math.max(1,Math.ceil(brands.length/10))}</span><button type="button" data-brand-page-next aria-label="下一页" ${brands.length<=10 ? "disabled" : ""}>›</button></div></footer>
       ${renderBrandDialog(brands, null)}
       ${renderDeleteConfirmDialog()}
       ${renderBrandMenuViewDialog()}
@@ -473,18 +463,19 @@ function showDialog(dialog: HTMLElement | null): void {
   if (!dialog) return;
   dialog.classList.remove("hidden");
   dialog.classList.add("flex");
+  activateShopDialog(dialog);
 }
 
 function hideDialog(dialog: HTMLElement | null): void {
   if (!dialog) return;
   dialog.classList.add("hidden");
   dialog.classList.remove("flex");
+  releaseShopDialog(dialog);
 }
 
 function refreshBrandPanel(panel: HTMLElement, editingId: string | null = null): void {
   const brands = readStoreBrands();
-  const tableWrap = panel.querySelector<HTMLElement>("[data-brand-table-wrap]");
-  if (tableWrap) tableWrap.innerHTML = renderBrandTable(brands);
+  refreshBrandList(panel);
   const oldDialog = panel.querySelector("[data-brand-dialog]");
   oldDialog?.remove();
   panel.insertAdjacentHTML("beforeend", renderBrandDialog(brands, editingId));
@@ -498,6 +489,7 @@ function refreshBrandPanel(panel: HTMLElement, editingId: string | null = null):
 
 function showBrandDialog(panel: HTMLElement, editingId: string | null): void {
   // 先按当前列表数据打开，保证预设品牌 id 稳定且表单回填完整
+  const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const brands = readStoreBrands();
   const editing = editingId ? brands.find((b) => b.id === editingId) : null;
   if (editingId && !editing) {
@@ -515,15 +507,33 @@ function showBrandDialog(panel: HTMLElement, editingId: string | null): void {
   dialog?.querySelectorAll<HTMLElement>("[data-brand-menu-structure-picker]").forEach((picker) => {
     bindBrandMenuStructurePicker(picker);
   });
-  dialog?.querySelector<HTMLInputElement>("[data-brand-name]")?.focus();
+  if (dialog) {
+    dialog.dataset.initialForm = brandFormSnapshot(dialog);
+    activateShopDialog(dialog, trigger);
+    dialog.querySelector<HTMLInputElement>("[data-brand-name]")?.focus({ preventScroll: true });
+  }
 }
 
-function hideBrandDialog(panel: HTMLElement): void {
+function brandFormSnapshot(dialog: HTMLElement): string {
+  return JSON.stringify({ name: dialog.querySelector<HTMLInputElement>("[data-brand-name]")?.value ?? "", image: dialog.querySelector<HTMLImageElement>("img[data-brand-image-preview]")?.getAttribute("src") ?? "", schedules: collectScheduleIdsFromDialog(dialog), channels: collectDisplayChannelsFromDialog(dialog), menus: collectMenuStructureByLineFromDialog(dialog) });
+}
+
+async function hideBrandDialog(panel: HTMLElement, confirmed = false): Promise<void> {
   const dialog = panel.querySelector<HTMLElement>("[data-brand-dialog]");
   if (!dialog) return;
+  if (!confirmed && dialog.dataset.initialForm !== brandFormSnapshot(dialog)) {
+    if (dialog.dataset.confirmingClose === "1") return;
+    dialog.dataset.confirmingClose = "1";
+    const decision = openConfirmDialog({ title: "放弃品牌修改？", message: "未保存的品牌修改将丢失。", confirmLabel: "放弃修改" });
+    document.getElementById("app-confirm-dialog")?.classList.add("shop-discard-confirm");
+    const discard = await decision;
+    delete dialog.dataset.confirmingClose;
+    if (!discard) return;
+  }
   dialog.classList.add("hidden");
   dialog.classList.remove("flex");
   dialog.setAttribute("data-editing-id", "");
+  releaseShopDialog(dialog);
 }
 
 function collectScheduleIdsFromDialog(dialog: HTMLElement): string[] {
@@ -550,7 +560,13 @@ function saveBrandFromDialog(panel: HTMLElement): void {
   if (!dialog) return;
   const name = dialog.querySelector<HTMLInputElement>("[data-brand-name]")?.value.trim() ?? "";
   if (!name) {
-    dialog.querySelector<HTMLInputElement>("[data-brand-name]")?.focus();
+    const input = dialog.querySelector<HTMLInputElement>("[data-brand-name]");
+    input?.setAttribute("aria-invalid", "true");
+    const error = dialog.querySelector<HTMLElement>("#brand-name-error");
+    if (error) error.hidden = false;
+    const form = dialog.querySelector<HTMLElement>(".shop-brand-form");
+    if (form) form.scrollTop = 0;
+    input?.focus({ preventScroll: true });
     return;
   }
   const editingId = dialog.getAttribute("data-editing-id") || "";
@@ -580,7 +596,7 @@ function saveBrandFromDialog(panel: HTMLElement): void {
     brands.push({ ...nextRecord, id: newBrandId() });
   }
   writeStoreBrands(brands);
-  hideBrandDialog(panel);
+  void hideBrandDialog(panel, true);
   refreshBrandPanel(panel, null);
 }
 
@@ -672,11 +688,31 @@ function clearBrandImagePickError(panel: HTMLElement): void {
   panel.querySelector("[data-brand-image-error]")?.remove();
 }
 
+function prepareShopImagePicker(panel: HTMLElement): void {
+  panel.querySelectorAll<HTMLElement>("[data-image-source-upload-modal], [data-image-source-library-modal]").forEach((modal) => {
+    const header = modal.querySelector<HTMLElement>("h3")?.parentElement;
+    const close = modal.querySelector<HTMLElement>("[data-image-source-upload-close], [data-image-source-library-close]");
+    if (header && close) header.prepend(close);
+    const confirm = modal.querySelector<HTMLButtonElement>("[data-image-source-library-confirm]");
+    if (header && confirm) { confirm.textContent = "使用图片"; header.append(confirm); }
+    modal.querySelector("[data-image-source-library-cancel]")?.remove();
+    const sync = () => {
+      if (confirm) confirm.disabled = modal.querySelector("[data-image-source-library-selected-count]")?.textContent === "0";
+      if (modal.classList.contains("hidden")) releaseShopDialog(modal);
+      else activateShopDialog(modal);
+    };
+    const observer = new MutationObserver(sync);
+    observer.observe(modal, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true, characterData: true });
+    sync();
+  });
+}
+
 export function bindStoreBrandManagementControls(): void {
   document.querySelectorAll<HTMLElement>("[data-store-brand-management]").forEach((panel) => {
     if (panel.dataset.storeBrandBound === "1") return;
     panel.dataset.storeBrandBound = "1";
 
+    prepareShopImagePicker(panel);
     bindImageSourcePicker(panel, {
       onSelect: (result) => {
         clearBrandImagePickError(panel);
@@ -685,8 +721,31 @@ export function bindStoreBrandManagementControls(): void {
       onError: (message) => setBrandImagePickError(panel, message),
     });
 
+    panel.addEventListener("input", (event) => {
+      const input = event.target as HTMLInputElement;
+      if (input.matches("[data-brand-list-search]")) { panel.dataset.brandPage = "1"; refreshBrandList(panel); }
+      if (input.matches("[data-brand-name]") && input.value.trim()) { input.removeAttribute("aria-invalid"); const error = panel.querySelector<HTMLElement>("#brand-name-error"); if (error) error.hidden = true; }
+    });
+    panel.addEventListener("change", (event) => {
+      if ((event.target as HTMLElement).matches("[data-brand-list-channel], [data-brand-page-size]")) { panel.dataset.brandPage = "1"; refreshBrandList(panel); }
+    });
     panel.addEventListener("click", (e) => {
       const target = e.target as HTMLElement;
+      const browse = target.closest<HTMLElement>("[data-brand-menu-line-select], [data-brand-menu-col-select]");
+      if (browse && !target.closest("[data-brand-menu-enable]")) {
+        const attribute = browse.hasAttribute("data-brand-menu-line-select") ? "data-brand-menu-line-select" : "data-brand-menu-col-select";
+        const value = browse.getAttribute(attribute) ?? "";
+        queueMicrotask(() => panel.querySelector<HTMLElement>(`[data-brand-dialog] [${attribute}="${CSS.escape(value)}"]`)?.focus());
+      }
+      if (target.closest("[data-brand-filter-reset]")) {
+        const search = panel.querySelector<HTMLInputElement>("[data-brand-list-search]");
+        const channel = panel.querySelector<HTMLSelectElement>("[data-brand-list-channel]");
+        if (search) search.value = ""; if (channel) channel.value = "";
+        panel.dataset.brandPage = "1"; refreshBrandList(panel); search?.focus(); return;
+      }
+      if (target.closest("[data-brand-page-prev], [data-brand-page-next]")) {
+        panel.dataset.brandPage = String((Number(panel.dataset.brandPage) || 1) + (target.closest("[data-brand-page-prev]") ? -1 : 1)); refreshBrandList(panel); return;
+      }
       if (target.closest("[data-brand-create]")) {
         showBrandDialog(panel, null);
         return;
@@ -701,7 +760,9 @@ export function bindStoreBrandManagementControls(): void {
         const id = menuDetailBtn.getAttribute("data-brand-id");
         if (id) {
           showBrandDialog(panel, id);
-          panel.querySelector<HTMLElement>("[data-brand-dialog] [data-brand-menu-structure-picker]")?.scrollIntoView({ block: "start" });
+          const form = panel.querySelector<HTMLElement>("[data-brand-dialog] .shop-brand-form");
+          const picker = form?.querySelector<HTMLElement>("[data-brand-menu-structure-picker]");
+          if (form && picker) form.scrollTop = picker.offsetTop - form.offsetTop - 24;
         }
         return;
       }

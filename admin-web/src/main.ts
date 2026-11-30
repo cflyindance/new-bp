@@ -6379,23 +6379,17 @@ function renderStoreBrandChannelSettings(items: ModuleSettingCatalogItem[]): str
   const ordered = [531, 530].map((seq) => items.find((item) => item.seq === seq))
     .filter((item): item is ModuleSettingCatalogItem => Boolean(item));
   const lines = [{ id: "kiosk", label: "Kiosk" }, { id: "emenu", label: "eMenu" }, { id: "sdi", label: "SDI" }];
-  return `<section class="rounded-xl border border-border bg-card p-4 space-y-4" aria-label="渠道展示设置">
-    <h3 class="text-sm font-semibold">渠道展示设置</h3>
-    <p class="text-sm text-muted-foreground">按渠道设置品牌点餐方式和首页入口；单个品牌的展示渠道在品牌管理中维护。</p>
-    <div class="overflow-x-auto"><table class="w-full text-sm" data-brand-channel-settings>
-      <thead><tr class="border-b border-border text-left"><th class="p-3 font-medium">渠道</th>
-        ${ordered.map((item) => `<th class="p-3 font-medium" id="${escapeHtml(item.id)}">${escapeHtml(item.title)}</th>`).join("")}
-      </tr></thead>
-      <tbody>${lines.map((line) => `<tr class="border-b border-border last:border-0"><th scope="row" class="p-3 text-left font-medium">${line.label}</th>
-        ${ordered.map((item) => {
-          const fieldId = `${item.seq}-c-line-${line.id}`;
-          const checked = readModuleSettingCheckbox(fieldId, true);
-          return `<td class="p-0"><label class="flex min-h-12 cursor-pointer items-center gap-2 p-3">
-            <input type="checkbox" role="switch" aria-label="${line.label} ${escapeHtml(item.title)}" class="${MODULE_SETTING_CONTROL_CLASS} rounded-sm" data-module-setting-checkbox="${fieldId}" ${checked ? "checked" : ""} />
-            <span class="text-muted-foreground">启用</span></label></td>`;
-        }).join("")}</tr>`).join("")}</tbody>
+  return `<section class="shop-settings-card" aria-label="渠道展示设置">
+    <header><h3>渠道展示</h3><p>设置各渠道的品牌点餐方式和首页入口。</p></header>
+    <div class="shop-table-scroll"><table class="shop-channel-table" data-brand-channel-settings>
+      <thead><tr><th scope="col">渠道</th>${ordered.map((item) => `<th scope="col" id="${escapeHtml(item.id)}">${escapeHtml(item.title)}</th>`).join("")}</tr></thead>
+      <tbody>${lines.map((line) => `<tr><th scope="row">${line.label}</th>${ordered.map((item) => {
+        const fieldId = `${item.seq}-c-line-${line.id}`;
+        const checked = readModuleSettingCheckbox(fieldId, true);
+        return `<td><label class="shop-switch"><input type="checkbox" role="switch" aria-label="${line.label} ${escapeHtml(item.title)}" data-module-setting-checkbox="${fieldId}" ${checked ? "checked" : ""} /><span aria-hidden="true"></span></label></td>`;
+      }).join("")}</tr>`).join("")}</tbody>
     </table></div>
-    ${ordered.map((item) => `<p class="text-xs text-muted-foreground">${escapeHtml(item.title)}：${escapeHtml(item.sceneDesc)}</p>`).join("")}
+    <dl class="shop-settings-help">${ordered.map((item) => `<div><dt>${escapeHtml(item.title)}</dt><dd>${escapeHtml(item.sceneDesc)}</dd></div>`).join("")}</dl>
   </section>`;
 }
 
@@ -11673,7 +11667,7 @@ function renderMain(): string {
     ? "w-full min-w-0"
     : isFullBleedEmbeddedIframe
     ? "flex w-full min-h-0 min-w-0 flex-1 flex-col"
-    : isOrderSettingsPage
+    : isOrderSettingsPage || isFohBrandMenu
       ? "flex w-full min-w-0 min-h-0 flex-1 flex-col"
     : wideContentLayout
         ? "mx-auto flex w-full min-h-0 flex-1 flex-col max-w-[90rem]"
@@ -11896,7 +11890,7 @@ function renderMain(): string {
   return `
     <div data-b-merchant-content class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       ${appHeaderHtml}
-      <main data-b-merchant-list-host class="${mainTagClass}">
+      <main data-b-merchant-list-host class="${mainTagClass} ${isFohBrandMenu ? "shop-in-shop-main" : ""}">
         <div data-b-merchant-list-width class="${innerWrapperClass}">
           ${tabsSection}
           <div role="tabpanel" aria-label="${title.replace(/"/g, "&quot;")}" id="module-tab-panel"${tabPanelAttrs}>
