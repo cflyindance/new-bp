@@ -111,11 +111,13 @@ function dateControls(): string {
   const dateFields = `<label>开始日期<input aria-label="开始日期" name="start" type="date" min="${shiftDate(data.asOf,-89)}" max="${data.asOf}" value="${state.period.start}" required></label>
     <span class="ma-date-separator" aria-hidden="true">至</span><label>结束日期<input aria-label="结束日期" name="end" type="date" min="${shiftDate(data.asOf,-89)}" max="${data.asOf}" value="${state.period.end}" required></label>
     <button class="ma-primary" type="submit">${brandUsage()?'应用':'查询'}</button><p class="ma-form-error" data-ma-date-error role="alert" hidden></p>`;
+  const dateMenu = (className: string) => `<details class="${className}" data-ma-date-details>
+    <summary aria-label="统计期间 ${state.period.start} 至 ${state.period.end}">${usageCalendarIcon}<span>${state.period.start}</span><span aria-hidden="true">→</span><span>${state.period.end}</span></summary>
+    <form class="ma-period" data-ma-form>${dateFields}</form>
+  </details>`;
+  if (!activeEmbedded) return dateMenu('ma-date-menu') + quickButtons;
   if (brandUsage()) return `<div class="brand-usage-filters" data-activity-browse>
-    <details class="brand-usage-date" data-ma-date-details>
-      <summary aria-label="统计期间 ${state.period.start} 至 ${state.period.end}">${usageCalendarIcon}<span>${state.period.start}</span><span aria-hidden="true">→</span><span>${state.period.end}</span></summary>
-      <form class="ma-period" data-ma-form>${dateFields}</form>
-    </details>
+    ${dateMenu('brand-usage-date')}
     ${quickButtons}
     <form id="brand-usage-filter-form" data-ma-filter-form>${storeBusinessStatusFilter(state.operatingStatus)}</form>
     <button type="button" class="brand-usage-reset" data-ma-reset><span aria-hidden="true">⟳</span> 重置</button>
@@ -129,14 +131,14 @@ function filterControls(): string {
   const search = activeEmbedded
     ? `<label class="ma-search">门店／品牌${searchInput}</label>`
     : `<label class="brand-list-search ma-search">${brandListSearchIcon}${searchInput}</label>`;
-  const brand = activeContext ? '' : `<label>所属品牌<select name="merchant" aria-label="所属品牌">
+  const brand = activeContext ? '' : `<label>${activeEmbedded ? '所属品牌' : ''}<select name="merchant" aria-label="所属品牌">
     <option value="">全部品牌</option>${merchants.map(([id, name]) =>
       `<option value="${esc(id)}"${state.merchant === id ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>`;
   const actions = `<button type="submit"${activeEmbedded ? '' : ' class="ma-primary"'}>筛选</button>
     <button type="button" data-ma-reset${activeEmbedded ? '' : ' class="brand-list-reset"'}>${activeEmbedded ? '' : brandListResetIcon}<span>重置筛选</span></button>`;
   return `<form class="ma-filters" data-ma-filter-form data-activity-browse>
     ${activeEmbedded ? '' : search}${brand}
-    <label>活跃状态<select name="status" aria-label="活跃状态">${usageStatusOptions()}</select></label>
+    <label>${activeEmbedded ? '活跃状态' : ''}<select name="status" aria-label="活跃状态">${usageStatusOptions()}</select></label>
     ${activeEmbedded ? search + actions : `<div class="ma-filter-actions">${actions}</div>`}
   </form>`;
 }
@@ -173,7 +175,11 @@ function brandUsageCharts(storeIds: Set<string>): string {
 function rootPage(): string {
   const brandSummary = brandUsage();
   const candidates = scopedActivityStores(data, activeContext);
-  if (activeContext && !candidates.length) return '<section class="ma-panel ma-empty" data-usage-empty><h3>暂无使用数据</h3><p>当前品牌或门店暂无使用数据。数据接入后，可在此查看活跃情况。</p></section>';
+  const emptyContext = activeContext && !candidates.length;
+  const controls = activeEmbedded
+    ? (!brandSummary && !emptyContext ? filterControls() : '')
+    : `<div class="ma-toolbar" data-activity-browse>${dateControls()}${emptyContext ? '' : filterControls()}</div>`;
+  if (emptyContext) return controls + '<section class="ma-panel ma-empty" data-usage-empty><h3>暂无使用数据</h3><p>当前品牌或门店暂无使用数据。数据接入后，可在此查看活跃情况。</p></section>';
   const operatingStatus = (id:string) => {
     const profile=getStoreById(id);
     return profile?getStoreOperatingStatus(profile).status:'unknown';
@@ -218,7 +224,7 @@ function rootPage(): string {
   ]);
   const storeFilters = `<div class="brand-usage-store-filters" data-activity-browse><select form="brand-usage-filter-form" name="status" aria-label="活跃状态">${usageStatusOptions()}</select><div class="brand-usage-search"><button type="submit" form="brand-usage-filter-form" aria-label="搜索门店">${usageSearchIcon}</button><input type="search" form="brand-usage-filter-form" name="query" aria-label="搜索门店名称或 MID" placeholder="搜索门店名称或 MID" maxlength="80" value="${esc(state.query)}"></div></div>`;
   const headers = brandSummary ? '<th>点单数</th><th>支付 / 取消</th><th>有订单天数</th><th>日均点单</th><th>最近点单</th>' : metricHeaders;
-  return (brandSummary?'':filterControls())+brandMetrics+`<section class="ma-panel${brandSummary?' brand-usage-table':''}"><div class="ma-panel-title"><div><h3 data-ma-list-title tabindex="-1">门店使用情况</h3></div>${brandSummary?storeFilters:`<span>${rows.length} 家门店</span>`}</div>
+  return controls+brandMetrics+`<section class="ma-panel${brandSummary?' brand-usage-table':''}"><div class="ma-panel-title"><div><h3 data-ma-list-title tabindex="-1">门店使用情况</h3></div>${brandSummary?storeFilters:`<span>${rows.length} 家门店</span>`}</div>
     <div class="ma-table-wrap"><table><thead><tr><th>${brandSummary?'门店':'门店／品牌'}</th>${brandSummary?'<th scope="col">地址 / 邮编</th>':''}<th>当前活跃状态</th>${headers}<th class="ma-number ma-wrap-header">绑定 / 有订单设备</th>${brandSummary?'':'<th>操作</th>'}</tr></thead>
     <tbody>${table||`<tr><td colspan="${brandSummary?9:11}" class="ma-empty">没有符合筛选条件的门店，请调整条件或重置筛选。</td></tr>`}</tbody></table></div></section>`;
 
@@ -289,7 +295,7 @@ export function renderActivityPage(path: string, embedded = false): string {
     scope = state.inlineScope;
   }
   if (scope === undefined) return '<section class="ma-page"><h2>未找到演示页面</h2><a class="ma-link" href="' + (route ? href() : '#' + ACTIVITY_PATH) + '">返回分析列表</a></section>';
-  return '<div class="ma-page" data-ma-page' + (embedded ? ' data-activity-embedded="true"' : '') + '><div data-ma-background' + (scope ? ' inert' : '') + '>' + contextHeader(embedded) + dateControls() + rootPage() +
+  return '<div class="ma-page" data-ma-page' + (embedded ? ' data-activity-embedded="true"' : '') + '><div data-ma-background' + (scope ? ' inert' : '') + '>' + contextHeader(embedded) + (embedded ? dateControls() : '') + rootPage() +
     (brandUsage() ? '' : '<section class="ma-rules"><strong>活跃判定</strong><p>最近点单距今 0～6 天：活跃；7～13 天：近期未使用；14～29 天：疑似停用；≥30 天：长期未使用。从未点单：尚未使用。</p>' +
     '<p>点单量按成功提交的业务订单去重，取消单仍计入；草稿不计入。跨设备收款不改变点单来源。状态按截至日期判断，查询期间只影响订单及使用频率指标。</p><p>绑定设备按截至日期统计；有订单设备按查询期间统计，可能包含历史绑定设备。不同产线的设备数可能包含同一台跨产线使用设备，门店总设备数按设备 ID 去重。</p></section>') + '</div>' + (scope ? storeDrawer(scope) : '') + '</div>';
 }
