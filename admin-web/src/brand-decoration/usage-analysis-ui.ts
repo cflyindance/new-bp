@@ -1,6 +1,7 @@
 import {
   brandListBuildingIcon, brandListResetIcon, brandListSearchIcon, renderBrandListThemeButton,
 } from '../config/brand-management-list';
+import { NAV_MODULE_ICONS } from '../config/nav-module-icons';
 import './usage-analysis.css';
 import { decorationUsageDemo } from './usage-analysis-demo';
 import {
@@ -42,7 +43,6 @@ function renderFilters(keys: readonly VisibleFilter[]): string {
 export function renderDecorationUsage(): string {
   return `<section class="brand-list-card du-page" data-decoration-usage aria-label="${DECORATION_USAGE_TITLE}">
     <h1 id="main-content" tabindex="-1" class="sr-only">${DECORATION_USAGE_TITLE}</h1>
-    ${renderUsageTabs('品牌装修视角', [['du-brand-view', '品牌门店'], ['du-asset-view', '套件模板']])}
     <div class="du-view" id="du-brand-view" role="tabpanel" aria-labelledby="du-brand-view-tab">
     <form class="brand-list-filters" aria-label="装修使用筛选">
       <div class="brand-list-toolbar du-brand-toolbar">
@@ -57,6 +57,10 @@ export function renderDecorationUsage(): string {
         <button type="reset" class="brand-list-reset">${brandListResetIcon}<span>重置</span></button>
         <div class="brand-toolbar-actions">
           ${renderBrandListThemeButton()}<button type="submit" class="brand-create-button">查询</button>
+          ${renderUsageTabs('品牌装修视角', [
+            ['du-brand-view', '品牌门店', NAV_MODULE_ICONS.storeMgmt],
+            ['du-asset-view', '套件模板', NAV_MODULE_ICONS.inventory],
+          ])}
         </div>
       </div>
       <div id="du-advanced-filters" class="brand-list-filter-row du-advanced-filters" role="group" aria-label="更多筛选条件" hidden>
@@ -314,7 +318,11 @@ export function bindDecorationUsage(): void {
     } else if (target.closest('[data-du-close]') || target === drawer) drawer.close();
   });
   drawer.addEventListener('close', () => { backToAssets = undefined; });
-  bindUsageTabs(root.querySelector('[role="tablist"]')!);
+  const viewSwitch = root.querySelector<HTMLElement>('.du-view-switch')!;
+  bindUsageTabs(viewSwitch, id => {
+    const actions = root.querySelector(`#${id} .brand-toolbar-actions`)!;
+    if (viewSwitch.parentElement !== actions) actions.append(viewSwitch);
+  });
   bindAssetView(root.querySelector<HTMLElement>('#du-asset-view')!, drawer, rows, openStore);
   query(applied);
 }

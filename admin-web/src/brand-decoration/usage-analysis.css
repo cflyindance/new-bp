@@ -4,7 +4,7 @@
 }
 
 .du-page .brand-list-toolbar { flex-wrap: wrap; gap: 12px; }
-.du-page .du-brand-toolbar { justify-content: flex-start; padding-bottom: 20px; }
+.du-page .du-brand-toolbar { justify-content: flex-start; gap: 8px; padding-bottom: 20px; }
 .du-brand-toolbar > .brand-list-search {
   flex: 1 1 184px;
   min-width: min(100%, 184px);
@@ -206,7 +206,33 @@
 
 .du-tabs button:hover, .du-tabs button[aria-selected="true"] { color: var(--du-accent); }
 .du-tabs button[aria-selected="true"] { border-color: var(--du-accent); font-weight: 600; }
-.du-page > .du-tabs { margin-bottom: 16px; }
+
+.du-view-switch {
+  display: inline-flex;
+  flex: none;
+  padding: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand-text) 8%, var(--brand-surface));
+}
+
+.du-view-switch button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--brand-text);
+  cursor: pointer;
+}
+
+.du-view-switch button[aria-selected="true"] {
+  background: var(--brand-surface);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 15%);
+}
+
+.du-view-switch button:focus-visible { outline: 2px solid var(--du-accent); outline-offset: 1px; }
 
 .du-view:not([hidden]) {
   display: flex;

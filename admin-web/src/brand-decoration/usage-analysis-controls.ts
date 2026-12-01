@@ -13,18 +13,23 @@ export function renderUsageFilter(name: string, label: string): string {
   </label>`;
 }
 
-export function renderUsageTabs(label: string, tabs: readonly (readonly [string, string])[]): string {
-  return `<div class="du-tabs" role="tablist" aria-label="${label}">
-    ${tabs.map(([id, text], index) =>
+type UsageTab = readonly [id: string, label: string, icon?: string];
+
+export function renderUsageTabs(label: string, tabs: readonly UsageTab[]): string {
+  const className = tabs.some(([, , icon]) => icon) ? 'du-view-switch' : 'du-tabs';
+  return `<div class="${className}" role="tablist" aria-label="${label}">
+    ${tabs.map(([id, text, icon], index) =>
       `<button type="button" id="${id}-tab" role="tab" aria-selected="${index === 0}"
-        aria-controls="${id}" tabindex="${index === 0 ? 0 : -1}">${text}</button>`).join('')}
+        aria-controls="${id}" tabindex="${index === 0 ? 0 : -1}"${icon ? ` title="${esc(text)}"` : ''}>
+        ${icon ? `${icon}<span class="sr-only">${esc(text)}</span>` : esc(text)}</button>`).join('')}
   </div>`;
 }
 
-export function bindUsageTabs(tablist: HTMLElement) {
+export function bindUsageTabs(tablist: HTMLElement, onActivate?: (id: string) => void) {
   const tabs = [...tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
   const targetId = (tab: HTMLButtonElement) => tab.getAttribute('aria-controls')!;
   const activate = (id: string, focus = false) => {
+    const restoreFocus = focus || (onActivate && tablist.contains(tablist.ownerDocument.activeElement));
     for (const tab of tabs) {
       const tabTarget = targetId(tab);
       const selected = tabTarget === id;
@@ -32,8 +37,9 @@ export function bindUsageTabs(tablist: HTMLElement) {
       tab.tabIndex = selected ? 0 : -1;
       const panel = tab.ownerDocument.getElementById(tabTarget);
       if (panel) panel.hidden = !selected;
-      if (selected && focus) tab.focus();
     }
+    onActivate?.(id);
+    if (restoreFocus) tabs.find(tab => targetId(tab) === id)?.focus();
   };
 
   tablist.addEventListener('click', event => {
