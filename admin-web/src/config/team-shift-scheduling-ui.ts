@@ -21,17 +21,18 @@ import {
   registerPageSaveDirtyProbe,
   registerPageSavePreCommit,
 } from "./page-save-registry";
-import { parseRosterStoreScopeId } from "./team-employee-roster-scope";
+import { readTeamRosterPeople, rosterEmployeeMatchesStores, type TeamRosterPerson } from "./team-employee-roster-scope";
+import type { DemoScenario } from "../demo-scenario/demo-scenario-types";
 
 export const TEAM_SHIFT_SCHEDULING_PATH = "/team/shift-scheduling";
 
 const SHIFT_TYPES_STORAGE_KEY = "bplant-team-shift-types-v1";
 const ASSIGNMENTS_STORAGE_KEY = "bplant-team-shift-assignments-v1";
 const SCHEDULE_DRAFT_BASELINE_KEY = "bplant-team-shift-draft-baseline-v1";
+const DEMO_SCHEDULE_COVERAGE_KEY = "bplant-team-demo-schedule-coverage-v1";
 function captureScheduleBaselineIfNeeded(): void {
   if (!localStorage.getItem(SCHEDULE_DRAFT_BASELINE_KEY)) localStorage.setItem(SCHEDULE_DRAFT_BASELINE_KEY,JSON.stringify({shifts:readShiftTypes(),assignments:readAssignments()}));
 }
-const EMPLOYEES_STORAGE_KEY = "tipout-employees-roster-v1";
 const BREAKS_OVERTIME_STORAGE_KEY = "bplant-team-breaks-overtime-v1";
 
 const DEFAULT_CUSTOM_BREAKS: CustomBreakOption[] = [
@@ -121,12 +122,7 @@ type CustomBreakOption = {
   mandatory: boolean;
 };
 
-type RosterEmployee = {
-  id: string;
-  name: string;
-  role?: string;
-  store?: string;
-};
+type RosterEmployee = TeamRosterPerson;
 
 type PageState = {
   dateFrom: string;
@@ -169,13 +165,6 @@ const DEFAULT_SHIFT_TYPES: ShiftType[] = [
   },
 ];
 
-const DEFAULT_EMPLOYEES: RosterEmployee[] = [
-  { id: "emp-boss", name: "Boss", role: "Owner" },
-  { id: "emp-demo-1", name: "Maria Garcia", role: "Server" },
-  { id: "emp-demo-2", name: "Jason Chen", role: "Server" },
-  { id: "emp-demo-3", name: "Mike Johnson", role: "Bartender" },
-  { id: "emp-demo-4", name: "Tom Wilson", role: "Kitchen" },
-];
 
 const pageState: PageState = {
   dateFrom: "",
@@ -724,48 +713,47 @@ function readAssignments(): ShiftAssignment[] {
   }
 }
 
-function readEmployees(): RosterEmployee[] {
+export function synchronizeDemoTeamSchedule(scenario: DemoScenario): void {
+  if (shiftSchedulingDirty || localStorage.getItem(SCHEDULE_DRAFT_BASELINE_KEY)) return;
+  const morning = readShiftTypes().find((shift) => shift.id === "shift-morning");
+  if (!morning) return;
+  const raw = localStorage.getItem(DEMO_SCHEDULE_COVERAGE_KEY);
+  let coverage: Record<string, string> = {};
   try {
-    const raw = localStorage.getItem(EMPLOYEES_STORAGE_KEY);
-    if (!raw) return [...DEFAULT_EMPLOYEES];
-    const parsed = JSON.parse(raw) as RosterEmployee[];
-    if (!Array.isArray(parsed) || parsed.length === 0) return [...DEFAULT_EMPLOYEES];
-    return parsed.map((e) => ({
-      id: e.id,
-      name: e.name,
-      role: e.role,
-      store: e.store,
-    }));
+    if (raw) coverage = JSON.parse(raw) ?? {};
   } catch {
-    return [...DEFAULT_EMPLOYEES];
+    // Older or invalid seed metadata is safe to rebuild against the saved assignments.
   }
+  const anchorDate = scenario.metadata.anchorDate;
+  const storeIds = scenario.scopeIndex.storeIds;
+  if (storeIds.every((storeId) => coverage[storeId] === anchorDate)) return;
+  const saved = readAssignments();
+  const assigned = new Set(saved.map((row) => `${row.employeeId}:${row.date}`));
+  const additions: ShiftAssignment[] = [];
+  for (const shift of Object.values(scenario.shifts)) {
+    const previousAnchor = coverage[shift.storeId];
+    if ((previousAnchor && shift.businessDate <= previousAnchor) || assigned.has(`${shift.employeeId}:${shift.businessDate}`)) continue;
+    additions.push({
+      employeeId: shift.employeeId,
+      date: shift.businessDate,
+      shiftId: morning.id,
+      overrideStartTime: shift.startsAt.slice(11, 16),
+      overrideEndTime: shift.endsAt.slice(11, 16),
+    });
+  }
+  if (additions.length) localStorage.setItem(ASSIGNMENTS_STORAGE_KEY, JSON.stringify([...saved, ...additions]));
+  for (const storeId of storeIds) coverage[storeId] = anchorDate;
+  localStorage.setItem(DEMO_SCHEDULE_COVERAGE_KEY, JSON.stringify(coverage));
 }
 
-function normalizeStoreText(value: string): string {
-  return value.trim().toLowerCase();
-}
-
-function employeeMatchesSelectedStore(emp: RosterEmployee): boolean {
-  if (!usesInPageStorePicker()) return true;
-  const scope = readScopeFilters();
-  if (!scope.store) return true;
-  const storeOpt = getScopedFilterOptions().stores.find((o) => o.value === scope.store);
-  const matchers = [
-    storeOpt?.labelZh,
-    storeOpt?.labelEn,
-    parseRosterStoreScopeId(scope.store) ?? undefined,
-    scope.store,
-  ]
-    .map((v) => normalizeStoreText(String(v || "")))
-    .filter(Boolean);
-  if (!matchers.length) return true;
-  const empStore = normalizeStoreText(emp.store || "");
-  if (!empStore) return true;
-  return matchers.some((m) => empStore === m || empStore.includes(m) || m.includes(empStore));
+function readEmployees(): RosterEmployee[] {
+  return readTeamRosterPeople();
 }
 
 function readScopedEmployees(): RosterEmployee[] {
-  return readEmployees().filter(employeeMatchesSelectedStore);
+  const stores = getScopedFilterOptions().stores;
+  const { store } = readScopeFilters();
+  return readEmployees().filter((employee) => rosterEmployeeMatchesStores(employee, stores, store));
 }
 
 /** 精简门店筛选：仅标签 + 下拉，置于日期选择器左侧 */

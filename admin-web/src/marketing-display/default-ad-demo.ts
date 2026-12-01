@@ -3,22 +3,47 @@ import {enable,isDefault,sameScope,stores} from './default-ads';
 import {defaultAdDemoAssets as assets} from './default-ad-demo-assets';
 
 type Ad=Record<string,any>;
-export const DEFAULT_DEMO_VERSION='menusifu:display-default-demo:v1:';
-export function ensureDefaultAdDemo(storage:Pick<Storage,'getItem'|'setItem'>,catalog:AdSlot[],context:{demo:boolean;scope:string;canWrite:boolean;assetBase:string}):void {
-  if(!context.demo||!context.scope||!context.canWrite||storage.getItem(DEFAULT_DEMO_VERSION+context.scope))return;
+export interface DefaultDemoStore { mid: string; name: string }
+const LEGACY_DEMO_VERSION='menusifu:display-default-demo:v1:';
+export const DEFAULT_DEMO_VERSION='menusifu:display-default-demo:v2:';
+const legacyStoreIds=['N789234560','K567890123','P901234567','R123456789','T345678901'];
+export function ensureDefaultAdDemo(storage:Pick<Storage,'getItem'|'setItem'>,catalog:AdSlot[],context:{demo:boolean;scope:string;canWrite:boolean;assetBase:string;stores:readonly DefaultDemoStore[]}):void {
+  if(!context.demo||!context.scope||!context.canWrite||!context.stores.length||storage.getItem(DEFAULT_DEMO_VERSION+context.scope))return;
   const raw=storage.getItem('kiosk_themes'),records:unknown=raw?JSON.parse(raw):[];
   if(!Array.isArray(records))throw Error('广告数据格式无效，原数据已保留');
-  const result=buildDefaultDemo(records,catalog,context.scope,context.assetBase);
+  const migrated=migrateDefaultDemoStores(records,context.scope,context.stores);
+  const result=storage.getItem(LEGACY_DEMO_VERSION+context.scope) ? migrated
+    : buildDefaultDemo(migrated,catalog,context.scope,context.assetBase,context.stores);
   storage.setItem('kiosk_themes',JSON.stringify(result));
   storage.setItem(DEFAULT_DEMO_VERSION+context.scope,'1');
 }
-export const defaultDemoStores=[
-  {mid:'N789234560',name:'Old Neighbourhood Traditional Snack Shop'},
-  {mid:'K567890123',name:"Li's Roast Meat Rice Bowl"},
-  {mid:'P901234567',name:'Menusifu Test'},
-  {mid:'R123456789',name:'Three Visits Spicy Noodles (Technology Road Branch)'},
-  {mid:'T345678901',name:'Menusifu'},
-];
+function selectDemoStores(storeIndices:readonly number[], available:readonly DefaultDemoStore[]): DefaultDemoStore[] {
+  return [...new Map(storeIndices.map(index => {
+    const store=available[index % available.length];
+    return [store.mid,store];
+  })).values()];
+}
+
+function migrateDefaultDemoStores(records:Ad[], scope:string, available:readonly DefaultDemoStore[]): Ad[] {
+  const legacyTargets=new Map(legacyStoreIds.map((id,index)=>[id,available[index % available.length]]));
+  return records.map(ad=>{
+    if(ad.interactionScope!==scope||!isDefault(ad)||!String(ad.id).startsWith('display-default-demo-'+scope+'-'))return ad;
+    const targetIds=stores(ad);
+    if(!targetIds.some(id=>legacyTargets.has(id)))return ad;
+    const occupied=new Set(records.filter(other=>other!==ad&&isDefault(other)&&other.publishStatus==='published'&&sameScope(other,ad)).flatMap(stores));
+    const newTargets=targetIds.flatMap(id=>{
+      const replacement=legacyTargets.get(id);
+      if(replacement&&ad.publishStatus==='published'&&occupied.has(replacement.mid))return [];
+      const current=(ad.distributedStores??[]).find((store:Ad)=>store.mid===id);
+      return [replacement??{mid:id,name:current?.name??id}];
+    });
+    const selected=[...new Map(newTargets.map(store=>[store.mid,store])).values()];
+    return {...ad,defaultStoreIds:selected.map(store=>store.mid),
+      distributedStores:selected.map(store=>({...store,channelStatuses:[{channel:ad.adSlot.productLine}]})),
+      lastDistributePrefs:{...ad.lastDistributePrefs,stores:selected},
+      publishStatus:selected.length===0&&ad.publishStatus==='published'?'draft':ad.publishStatus};
+  });
+}
 const cases=[
   {key:'kiosk-idle',slot:'ad-kiosk-screensaver',name:'Kiosk · 待机招牌推荐',art:['kiosk-idle-p','kiosk-idle-l'],store:[0,1,2]},
   {key:'kiosk-home',slot:'ad-kiosk-home',name:'Kiosk · 首页常驻推荐',art:['kiosk-home-p','kiosk-home-l'],store:[0,1]},
@@ -32,8 +57,8 @@ const cases=[
 ] as const;
 
 /** No writes here. Existing advertisements, including overlapping defaults, remain untouched. */
-export function buildDefaultDemo(existing:Ad[],catalog:AdSlot[],scope:string,assetBase:string,now=new Date().toISOString()):Ad[] {
-  if(!scope)return existing;
+export function buildDefaultDemo(existing:Ad[],catalog:AdSlot[],scope:string,assetBase:string,available:readonly DefaultDemoStore[],now=new Date().toISOString()):Ad[] {
+  if(!scope||!available.length)return existing;
   let result=existing.slice();
   for(const item of cases){
     const id='display-default-demo-'+scope+'-'+item.key;
@@ -57,8 +82,8 @@ export function buildDefaultDemo(existing:Ad[],catalog:AdSlot[],scope:string,ass
       bySpec[spec.id]=list;(spec.height>spec.width?portrait:landscape).push(...list);
     }
     if(invalid)continue;
-    let selected=item.store.map(index=>defaultDemoStores[index]);
-    const ad:Ad={id,name:item.name+'（演示）',adPurpose:'default',interactionScope:scope,createTime:new Date(now).toLocaleString('sv-SE'),
+    let selected=selectDemoStores(item.store,available);
+    const ad:Ad={id,name:item.name,adPurpose:'default',interactionScope:scope,createTime:new Date(now).toLocaleString('sv-SE'),
       publishStatus:'draft',publicationHistory:'never',effectTime:'--',adSlot:ref,adSlotAssets:bySpec,
       portraitImages:portrait,landscapeImages:landscape,idleTimeoutSec:60,carouselIntervalSec:5,transitionEffect:'fade',
       distributeChannels:[ref.productLine],distributePositions:[ref.code]};

@@ -6,7 +6,9 @@ const canonical = (value: string) => canonicalRosterStoreDisplayName(parseRoster
 export function projectTipOutSchedule(store: string, dateKey: string, data: ReturnType<typeof readCommittedTeamSchedule>, aliases: string[] = []) {
   if (!store) throw new Error("请先选择门店");
   const stores = new Set([store,...aliases].filter(Boolean).map(canonical));
-  const employees = new Map(data.employees.filter(e=>!!e.store && stores.has(canonical(e.store))).map(e=>[String(e.id),e]));
+  const employees = new Map(data.employees.filter((employee) =>
+    [employee.storeId, employee.store].some((value) => value && stores.has(canonical(value))),
+  ).map((employee) => [String(employee.id), employee]));
   const templates = new Map(data.shifts.map(s=>[s.id,s]));
   const groups = new Map<string,{id:string;name:string;start:string;end:string;employeeIds:string[];minClockMinutes:number;maxClockMinutes:number;source:string;dateKey:string}>();
   for (const assignment of data.assignments) {

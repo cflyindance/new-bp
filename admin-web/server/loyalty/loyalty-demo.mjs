@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { channels, couponTypes, emptyState, memberSources, orderTypes, payments, pricePayments } from '../../src/loyalty/domain.ts';
 import { validateState } from './loyalty-validation.mjs';
 
@@ -21,10 +22,10 @@ export function buildDemoLoyaltyScenarios(storeIds, at = new Date()) {
   const primary = storeIds[0];
 
   Object.assign(state.plan, {
-    name: '张记火锅会员计划', displayEn: 'Hot Pot Rewards', displayZh: '张记火锅会员',
+    name: '会员奖励计划', displayEn: 'Member Rewards', displayZh: '会员奖励',
     detailsEn: '<p>Earn points when you dine and redeem them for rewards.</p>',
     detailsZh: '<p>每次消费累计积分，可兑换门店优惠券。每月有专属会员权益。</p>',
-    storyEn: '<p>Good food brings people together.</p>', storyZh: '<p>一锅好味道，和朋友一起分享。</p>',
+    storyEn: '<p>Good food brings people together.</p>', storyZh: '<p>与朋友相聚，分享好味道。</p>',
     storeIds, theme: '#1677ff',
   });
   Object.assign(state.pointsSettings, { enabled: true, amount: 1, points: 2, minimum: 10, expiry: 1, expiryUnit: 'year' });
@@ -43,7 +44,8 @@ export function buildDemoLoyaltyScenarios(storeIds, at = new Date()) {
   });
   Object.assign(state.frequency, { enabled: true, quiet: true });
 
-  state.members = names.map((name, i) => {
+  state.members = Array.from({ length: Math.max(names.length, storeIds.length * 3) }, (_, i) => {
+    const name = names[i % names.length];
     const memberId = 'member-' + (i + 1);
     const visits = i === 0 ? 0 : (i % 11) + 1;
     const growth = visits ? visits * 36 : 0;
@@ -199,18 +201,68 @@ export function buildDemoLoyaltyScenarios(storeIds, at = new Date()) {
   return { state, runs };
 }
 
-export function seedDemoLoyaltyScope(database, scope, at) {
+function addDemoStoreCoverage(database, scope, current, storeIds, at) {
+  const initial = database.db.prepare("SELECT 1 FROM loyalty_audit WHERE scope_key=? AND action='demo.scenarios.initialize'").get(scope.key);
+  if (!initial) return false;
+  const state = structuredClone(current.state);
+  const covered = new Set(state.members.map(member => member.storeId));
+  const missing = storeIds.filter(id => !covered.has(id));
+  if (!missing.length) return false;
+  const { state: extra } = buildDemoLoyaltyScenarios(missing, at);
+  const demoMemberIds = new Map(extra.members.map(member => [member.id, 'member:' + member.storeId + ':' + member.id]));
+  const tiers = new Set(state.tierSettings.tiers.map(tier => tier.id));
+  const defaultTier = state.tierSettings.tiers.find(tier => tier.isDefault)?.id ?? '';
+  const phones = new Set(state.members.map(member => member.phone.replace(/\D/g, '')));
+  for (const member of extra.members) {
+    const id = demoMemberIds.get(member.id);
+    let number = Number.parseInt(createHash('sha256').update(id).digest('hex').slice(0, 7), 16);
+    while (phones.has('1202' + String(number).padStart(9, '0'))) number++;
+    const phone = '1202' + String(number).padStart(9, '0');
+    phones.add(phone);
+    const tierId = tiers.has(member.tierId) ? member.tierId : defaultTier;
+    state.members.push({ ...member, id, phone: '+' + phone, email: id.replaceAll(':', '.') + '@example.com', cardNo: id, tierId, tierExpiresAt: tierId === member.tierId ? member.tierExpiresAt : '' });
+  }
+  const memberEntry = entry => {
+    const memberId = demoMemberIds.get(entry.memberId);
+    return { ...entry, id: memberId + ':' + entry.id, memberId };
+  };
+  const packageIds = new Set(state.packages.map(item => item.id));
+  const templates = new Set(state.templates.map(item => item.id));
+  const pointEntries = new Map(extra.pointEntries.map(entry => [entry.id, memberEntry(entry)]));
+  const couponEntries = new Map(extra.coupons.filter(entry => templates.has(entry.templateId)).map(entry => {
+    const row = memberEntry(entry);
+    return [entry.id, { ...row, code: row.memberId + ':' + entry.code }];
+  }));
+  state.pointEntries.push(...pointEntries.values());
+  state.coupons.push(...couponEntries.values());
+  state.grants.push(...extra.grants.filter(grant => packageIds.has(grant.packageId)).map(grant => ({
+    ...memberEntry(grant), pointEntryId: pointEntries.get(grant.pointEntryId)?.id ?? '',
+    couponIds: grant.couponIds.flatMap(id => couponEntries.has(id) ? [couponEntries.get(id).id] : []),
+  })));
+  state.growthEntries.push(...extra.growthEntries.map(memberEntry));
+  state.tierChanges.push(...extra.tierChanges.filter(entry => tiers.has(entry.fromTierId) && tiers.has(entry.toTierId)).map(memberEntry));
+  state.priceUsages.push(...extra.priceUsages.filter(entry => state.pricePlans.some(plan => plan.id === entry.planId)).map(memberEntry));
+  validateState(state, { ...scope, stores: storeIds }, current.state);
+  database.writeScope(scope.key, scope.tenant, state, current.revision, 'local-fixtures', 'demo.scenarios.extend-stores');
+  return true;
+}
+
+export function seedDemoLoyaltyScope(database, scope, at, demoStores = []) {
   if (!scope.stores.length) return false;
+  const storeIds = [...new Set([...(demoStores.length ? demoStores : scope.stores), ...scope.stores])];
   return database.transaction(() => {
-    if (database.readScope(scope.key, scope.tenant, emptyState).revision !== 0) return false;
-    const { state, runs } = buildDemoLoyaltyScenarios(scope.stores, at);
-    validateState(state, scope);
+    const current = database.readScope(scope.key, scope.tenant, emptyState);
+    if (current.revision) return demoStores.length > 0 && addDemoStoreCoverage(database, scope, current, storeIds, at);
+    const { state, runs } = buildDemoLoyaltyScenarios(storeIds, at);
+    validateState(state, { ...scope, stores: storeIds });
     database.writeScope(scope.key, scope.tenant, state, 0, 'local-fixtures', 'demo.scenarios.initialize');
+    const runPrefix = createHash('sha256').update(scope.key).digest('hex').slice(0, 16);
     for (const run of runs) {
+      const runId = runPrefix + ':' + run.id;
       const result = { matched: 1, success: 1, skipped: 0, delivered: 0, results: [{ memberId: run.memberId, status: 'success', reason: '' }] };
-      database.db.prepare('INSERT INTO loyalty_runs VALUES(?,?,?,?,?,?,?)').run(run.id, scope.key, run.activityId, run.id, 'completed', JSON.stringify(result), run.createdAt);
+      database.db.prepare('INSERT INTO loyalty_runs VALUES(?,?,?,?,?,?,?)').run(runId, scope.key, run.activityId, run.id, 'completed', JSON.stringify(result), run.createdAt);
       database.db.prepare('INSERT INTO loyalty_deliveries VALUES(?,?,?,?,?,?,?,?,?)').run(
-        'delivery-' + run.id, scope.key, run.activityId, run.memberId, run.id, 'success', '',
+        'delivery-' + runId, scope.key, run.activityId, run.memberId, runId, 'success', '',
         JSON.stringify({ issued: [{ couponIds: [run.couponId], pointEntryId: run.pointEntryId }] }), run.createdAt,
       );
     }

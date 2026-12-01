@@ -1261,6 +1261,10 @@
   }
 
   function getFormStoreOptions() {
+    const scopeApi = window.TipOutGlobalScopeFilter;
+    if (typeof scopeApi?.resolveRosterStoreId === "function") {
+      return scopeApi.listScopedStoreOptions().map((option) => option.labelZh || option.labelEn || option.value);
+    }
     const seen = {};
     const stores = [];
     const push = (name) => {
@@ -1501,6 +1505,7 @@
     const payload = {
       name,
       store,
+      storeId: window.TipOutGlobalScopeFilter?.resolveRosterStoreId?.(store),
       role,
       tipType: tipOut.tipType,
       baseTip: tipOut.baseTip,

@@ -12,11 +12,7 @@ export const cloudTypes = {
 export type CloudType = keyof typeof cloudTypes;
 export const typeKeys = Object.keys(cloudTypes) as CloudType[];
 export const statuses = ["草稿", "进行中", "已排期", "已取消", "已完成"] as const;
-export const cloudStores = [
-  { id: "ny-downtown", name: "纽约市中心店", address: "New York, NY" },
-  { id: "ny-flushing", name: "法拉盛店", address: "Flushing, NY" },
-  { id: "ny-brooklyn", name: "布鲁克林店", address: "Brooklyn, NY" },
-];
+export interface CloudStore { id: string; name: string; address: string }
 export const offline = ["POS", "Kiosk", "E-menu"];
 export const online = ["Mealkeyway APP", "Mealkeyway Website", "Branded App"];
 export const orderTypes = ["Dine In", "Delivery", "Pick Up", "To GO"];
@@ -54,13 +50,13 @@ export const priceCatalog: Record<string, string> = {
 export const maxTimeSlots = 10;
 export const isPriced = (type: CloudType) => type === "special" || type === "member";
 
-export function newCampaign(type: CloudType): Campaign {
+export function newCampaign(type: CloudType, stores: readonly CloudStore[]): Campaign {
   return {
     id: "", type, lifecycle: "draft",
     values: { name: "", description: "", english: "", chinese: "", trigger: "amount", capMode: "unlimited", crossProduct: "different",
       pricePriority: "high", addons: "excluded", cycle: "daily", timeMode: "all", audience: type === "member" ? "members" : "all",
       limitMode: "unlimited", memberLimitMode: "unlimited", dailyMemberLimitMode: "unlimited", productSource: "local", specialThreshold: "amount", specialLimitMode: "limited", specialLimit: "1", discountUnits: "1", quantityLimitMode: "limited", quantityLimit: "1" },
-    tiers: [emptyTier()], products: emptyScope(), stores: isPriced(type) ? [] : cloudStores.map(store => store.id), pricing: {},
+    tiers: [emptyTier()], products: emptyScope(), stores: isPriced(type) ? [] : stores.map(store => store.id), pricing: {},
     weekdays: [], monthdays: [], slots: [{ start: "00:00", end: "23:59" }], channels: [...offline, ...online], orders: [...orderTypes],
     benefits: ["会员权益价"], codes: [],
   };

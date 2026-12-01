@@ -1,5 +1,7 @@
-import { getDemoScopeStores } from '../auth/session-scope';
+import { brandStoresForPath } from '../auth/brand-access-runtime';
+import { getDemoScopeStores, getScopedFilterOptions, isViewSwitchRestricted } from '../auth/session-scope';
 import { resolveEffectiveScope } from '../auth/effective-scope-api';
+import { loadChainBrandOrgForContext } from '../config/merchant-chain-brand-sync';
 import { currentBrandAccess } from '../config/brand-access-store';
 import { pageKey } from '../permissions/center-catalog';
 import { createMembersView, createSegmentsView, type LoyaltyView } from './members';
@@ -68,13 +70,13 @@ async function signInWithLocalDemo(account: string): Promise<boolean> {
   return localDemoSignIn;
 }
 
-async function openLoyaltyData(key: string, account: string): Promise<RemoteLoyaltyRepository> {
+async function openLoyaltyData(key: string, account: string, demoStoreIds: readonly string[]): Promise<RemoteLoyaltyRepository> {
   try {
-    return await RemoteLoyaltyRepository.open(key, account);
+    return await RemoteLoyaltyRepository.open(key, account, demoStoreIds);
   } catch (error) {
     if (!(error instanceof LoyaltyApiError) || error.status !== 401 || !await signInWithLocalDemo(account)) throw error;
     try {
-      return await RemoteLoyaltyRepository.open(key, account);
+      return await RemoteLoyaltyRepository.open(key, account, demoStoreIds);
     } catch (retryError) {
       if (retryError instanceof LoyaltyApiError && retryError.status === 401) throw new Error('本地示例会话无法建立，请重试。');
       throw retryError;
@@ -87,12 +89,20 @@ export async function bindLoyaltyPage(mount: ParentNode): Promise<void> {
   const root = mount.querySelector<HTMLElement>('[data-loyalty-page]'); if (!root) return;
   const path = root.dataset.path!.split('?')[0];
   const scope = resolveEffectiveScope();
-  const key = JSON.stringify([scope.perspective, scope.groupId, [...scope.brandIds].sort(), [...scope.storeIds].sort()]);
-  root.innerHTML = '<section class="loyalty-panel" role="status">正在读取会员数据…</section>';
   const account = getAuthenticatedEmail()?.trim() || '';
+  const demo = account.toLowerCase() === DEMO_LOGIN_ACCOUNT && !isViewSwitchRestricted();
+  const demoBrandView = demo && scope.perspective === 'brand';
+  const storeOptions = demoBrandView ? getScopedFilterOptions().stores : getDemoScopeStores();
+  const storeIds = demoBrandView ? brandStoresForPath(storeOptions.map(store => store.value), path) : scope.storeIds;
+  const key = JSON.stringify([scope.perspective, scope.groupId, [...scope.brandIds].sort(), [...storeIds].sort()]);
+  root.innerHTML = '<section class="loyalty-panel" role="status">正在读取会员数据…</section>';
   let repository: RemoteLoyaltyRepository;
   try {
-    repository = await openLoyaltyData(key, account);
+    const org = demo ? loadChainBrandOrgForContext() : null;
+    const demoStoreIds = org && org.groupId === scope.groupId
+      ? [...new Set(org.brands.flatMap(brand => brand.stores.filter(store => store.status !== 'archived').map(store => store.storeId)))].sort()
+      : [];
+    repository = await openLoyaltyData(key, account, demoStoreIds);
   } catch (error) {
     if (!root.isConnected) return;
     if (account && error instanceof LoyaltyApiError && error.status === 401) {
@@ -129,12 +139,12 @@ export async function bindLoyaltyPage(mount: ParentNode): Promise<void> {
   let view: LoyaltyView;
   const access = currentBrandAccess(pageKey(path));
   const scopedState = () => {
-    const full = repository.read(), allowed = new Set(scope.storeIds), memberIds = new Set(full.members.filter(m => allowed.has(m.storeId)).map(m => m.id));
+    const full = repository.read(), allowed = new Set(storeIds), memberIds = new Set(full.members.filter(m => allowed.has(m.storeId)).map(m => m.id));
     return { ...full, priceUsages: (full.priceUsages ?? []).filter(row => allowed.has(row.storeId)), members: full.members.filter(m => memberIds.has(m.id)), pointEntries: full.pointEntries.filter(e => allowed.has(e.storeId)), coupons: full.coupons.filter(c => memberIds.has(c.memberId)), grants: full.grants.filter(g => allowed.has(g.storeId)), paidCards: full.paidCards.filter(c => memberIds.has(c.memberId)), tierChanges: full.tierChanges.filter(c => memberIds.has(c.memberId)), growthEntries: full.growthEntries.filter(c => memberIds.has(c.memberId)) };
   };
   const ctx: LoyaltyContext = {
     root, repository, state: scopedState(), canEdit: repository.user.role === 'admin' && (access === undefined || access === 'edit'),
-    stores: getDemoScopeStores().filter(s => scope.storeIds.includes(s.value)).map(s => ({ id: s.value, name: s.labelZh })),
+    stores: storeOptions.filter(s => storeIds.includes(s.value)).map(s => ({ id: s.value, name: s.labelZh })),
     draw() {
       root.innerHTML = `<div class="loyalty-message ${failure ? 'loyalty-error' : ''}" role="status">${esc(message)}</div>${view.render()}`;
       view.bind();

@@ -104,7 +104,16 @@ function resetStoreSummaryFilters(){['dateBusinessStatusFilter','dateAllocationS
 function initializeDashboardPage(){
  var storeMode=isStoreSummaryRoute(),root=document.querySelector('.tipout-page-summary');root.classList.toggle('is-dashboard',!storeMode);root.classList.toggle('is-store-summary',storeMode);document.getElementById('allocationDashboard').hidden=storeMode;document.getElementById('storeSummaryPage').hidden=!storeMode;document.getElementById('summaryActionBar').hidden=!storeMode;
  root.style.setProperty('--dashboard-light','url("'+dashboardAssetBase+'allocation-light-panel.png")');root.style.setProperty('--dashboard-dark','url("'+dashboardAssetBase+'allocation-dark-panel.png")');root.querySelectorAll('[data-dashboard-asset]').forEach(function(img){img.src=dashboardAssetUrl(img.dataset.dashboardAsset);});
- var select=document.getElementById('storeSelect'),allowed=dashboardAllowedStores();allowed.forEach(function(s){if(!Array.from(select.options).some(function(o){return o.value===s.store;})){var option=document.createElement('option');option.value=s.store;option.textContent=s.label;select.appendChild(option);}});
+ var select=document.getElementById('storeSelect'),allowed=dashboardAllowedStores();allowed.forEach(function(s){
+  var key=canonicalEmployeeStore(s.store);
+  var matches=Array.from(select.options).filter(function(option){return option.value&&canonicalEmployeeStore(option.value)===key;});
+  var option=matches.shift()||document.createElement('option');
+  var selected=option.selected||matches.some(function(duplicate){return duplicate.selected;});
+  option.value=s.store;option.textContent=s.label;
+  if(!option.parentNode)select.appendChild(option);
+  matches.forEach(function(duplicate){duplicate.remove();});
+  if(selected)option.selected=true;
+ });
  var p=new URLSearchParams(window.location.search),desired=p.get('store'),match=allowed.find(function(s){return s.store===desired||canonicalEmployeeStore(s.store)===canonicalEmployeeStore(desired);});
  if(storeMode){if(desired&&!match){showNotification('当前门店不在可访问范围','error');window.location.href='index.html';return false;}if(match)select.value=match.store;else if(allowed.length)select.value=allowed[0].store;else{window.location.href='index.html';return false;}}
  if(p.get('startDate')&&p.get('endDate')&&TipOutSummaryDateSort.isValidDateRange(p.get('startDate'),p.get('endDate'))){document.getElementById('dateStart').value=p.get('startDate');document.getElementById('dateEnd').value=p.get('endDate');activeSummaryDatePreset=TipOutSummaryDateSort.resolveQuickDatePreset(p.get('startDate'),p.get('endDate'),p.get('datePreset'));}

@@ -1,5 +1,5 @@
 import { selectedBrandMenuDishesByLine } from "../config/brand-menu-structure-picker-ui";
-import { cloudStores, isPriced, maxTimeSlots, offline, online, orderTypes, priceCatalog, pricingSource, weekdays, type Campaign, type ProductRule } from "./domain";
+import { isPriced, maxTimeSlots, offline, online, orderTypes, priceCatalog, pricingSource, weekdays, type Campaign, type CloudStore, type ProductRule } from "./domain";
 
 export const esc = (x: string | number = "") => String(x).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
 export const btn = (label: string, action: string, attrs = "") => `<button type="button" data-cloud-action="${action}" ${attrs}>${label}</button>`;
@@ -45,7 +45,7 @@ function priceRows(c: Campaign, key: string) {
     }).join("")}</tbody></table></div>`;
 }
 
-function storePricing(c: Campaign): string {
+function storePricing(c: Campaign, stores: readonly CloudStore[]): string {
   const source = pricingSource(c);
   const sourceSelect = select("productSource", "商品来源", source, [["center", "商品中心"], ["local", "门店本地菜单"]], "data-cloud-conditional");
   if (source === "center") {
@@ -56,13 +56,13 @@ function storePricing(c: Campaign): string {
   return `<div class="cloud-inline cloud-source">${sourceSelect}
     <label class="cloud-store-search">门店名称／ID<input type="search" data-cloud-store-search></label></div>
     <div class="cloud-table"><table><thead><tr><th>参与门店</th><th>点餐渠道</th><th>指定商品数量</th><th>操作</th></tr></thead><tbody>
-    ${cloudStores.map(store => {
+    ${stores.map(store => {
       const lines = pricedProducts(c, store.id);
-      return `<tr data-cloud-pricing-store="${store.id} ${store.name}"><td>${store.name}<small class="cloud-store-id">${store.id}</small></td>
+      return `<tr data-cloud-pricing-store="${esc(store.id)} ${esc(store.name)}"><td>${esc(store.name)}<small class="cloud-store-id">${esc(store.id)}</small></td>
         <td>${[...new Set(lines.map(line => line.lineName))].join("、") || "未选择"}</td><td>${lines.length}</td>
-        <td>${btn(lines.length ? "修改商品" : "添加商品", "pricing", `data-target="${store.id}"`)}</td></tr>`;
+        <td>${btn(lines.length ? "修改商品" : "添加商品", "pricing", `data-target="${esc(store.id)}"`)}</td></tr>`;
     }).join("")}<tr data-cloud-no-pricing-store hidden><td colspan="4" class="cloud-empty">没有匹配的门店</td></tr></tbody></table></div>
-    ${cloudStores.map(store => pricedProducts(c, store.id).length ?
+    ${stores.map(store => pricedProducts(c, store.id).length ?
       `<div class="cloud-store-prices"><h3>${esc(store.name)}</h3>${priceRows(c, store.id)}</div>` : "").join("")}`;
 }
 
@@ -86,7 +86,7 @@ function ruleRows(c: Campaign, detail: boolean): string {
   ${!detail && c.type !== "quantity" ? smallAction("添加梯度", "add-tier") : ""}`;
 }
 
-export function basicFields(c: Campaign, detail = false): string {
+export function basicFields(c: Campaign, stores: readonly CloudStore[], detail = false): string {
   const v = c.values;
   const choices = (name: string, label: string, options: Choice[]) => select(name, label, v[name], options, "data-cloud-conditional");
   const limit = (mode: string, name: string, title: string, units: string, step = "1") =>
@@ -101,7 +101,7 @@ export function basicFields(c: Campaign, detail = false): string {
       (v.specialThreshold === "amount" ? number("minimum", "消费满（$）", v.minimum) : "") +
       limit("specialLimitMode", "specialLimit", "购买上限", "每笔订单最多购买件数") +
       choices("pricePriority", "优先购入商品规则", [["high", "优先购入折扣高的特价商品"], ["low", "优先购入折扣低的特价商品"]]) : "";
-    return info + section("活动规则", grid(settings + addonField(c)) + storePricing(c));
+    return info + section("活动规则", grid(settings + addonField(c)) + storePricing(c, stores));
   }
   const settings =
     (c.type === "discount" ? choices("trigger", "规则设置", [["amount", "满金额折扣"], ["units", "满件数折扣"]]) : "") +
@@ -119,11 +119,11 @@ function addonField(c: Campaign) {
   return select("addons", "商品子菜／小料计价规则", c.values.addons, [["excluded", "商品子菜价格和小料价格不参与优惠"], ["included", "商品子菜价格和小料价格参与优惠"]]);
 }
 
-export function timeFields(c: Campaign, detail = false) {
+export function timeFields(c: Campaign, stores: readonly CloudStore[], detail = false) {
   const v = c.values;
   const priced = isPriced(c.type);
   const hasStoreProducts = (key: string) => pricedProducts(c, pricingSource(c) === "center" ? "center" : key).length > 0;
-  const visibleStores = detail ? cloudStores.filter(store => c.stores.includes(store.id)) : cloudStores;
+  const visibleStores = detail ? stores.filter(store => c.stores.includes(store.id)) : stores;
   const week = weekdays.map((_, i) => String(i + 1));
   const month = Array.from({ length: 31 }, (_, i) => String(i + 1));
   return section("活动时间", grid(input("startDate", "开始日期", v.startDate, "date", "required") + input("endDate", "结束日期", v.endDate, "date", "required") +
@@ -137,11 +137,11 @@ export function timeFields(c: Campaign, detail = false) {
       ${!detail && c.slots.length > 1 ? smallAction("移除时段", "remove-slot", `data-target="${i}"`) : ""}
     </div>`).join("")}${detail ? "" : smallAction("添加时段", "add-slot", c.slots.length >= maxTimeSlots ? "disabled" : "")}</div>` : "")) +
     section("参与门店", `<div class="cloud-table"><table><thead><tr>${detail ? "" : '<th><input type="checkbox" data-cloud-all-stores aria-label="选择全部门店"></th>'}<th>门店名</th><th>MID</th><th>地址</th><th>参与活动商品</th></tr></thead><tbody>
-      ${visibleStores.map(store => `<tr>${detail ? "" : `<td><input type="checkbox" name="stores" value="${store.id}" aria-label="${store.name}" ${c.stores.includes(store.id) ? "checked" : ""} ${priced && !hasStoreProducts(store.id) ? "disabled" : ""}></td>`}
-        <td>${store.name}</td><td>${store.id}</td><td>${store.address}</td><td>${priced && !hasStoreProducts(store.id) ? "未添加" : "已添加"}</td></tr>`).join("")}</tbody></table></div>`);
+      ${visibleStores.map(store => `<tr>${detail ? "" : `<td><input type="checkbox" name="stores" value="${esc(store.id)}" aria-label="${esc(store.name)}" ${c.stores.includes(store.id) ? "checked" : ""} ${priced && !hasStoreProducts(store.id) ? "disabled" : ""}></td>`}
+        <td>${esc(store.name)}</td><td>${esc(store.id)}</td><td>${esc(store.address)}</td><td>${priced && !hasStoreProducts(store.id) ? "未添加" : "已添加"}</td></tr>`).join("")}</tbody></table></div>`);
 }
 
-export function advancedFields(c: Campaign, detail = false) {
+export function advancedFields(c: Campaign, _stores: readonly CloudStore[], detail = false) {
   const v = c.values;
   return section("适用渠道", `<div class="cloud-channel-grid">
     ${checkboxes("线下渠道", "channels", offline, c.channels)}${checkboxes("线上渠道", "channels", online, c.channels)}

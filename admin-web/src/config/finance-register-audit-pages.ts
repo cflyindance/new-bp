@@ -13,6 +13,9 @@ import {
   writeScopeFilters,
 } from "../auth/session-scope";
 import { getUiLocale, t } from "../i18n";
+import { resolveEffectiveScope } from "../auth/effective-scope-api";
+import { ensureDemoScenario, isMerchantDemoAccount } from "../demo-scenario/demo-scenario-browser";
+import { readTeamRosterPeople } from "./team-employee-roster-scope";
 
 export const FINANCE_REGISTER_AUDIT_PAYMENTS_PATH = "/finance/register-audit/payments";
 export const FINANCE_REGISTER_AUDIT_CASH_DRAWER_PATH = "/finance/register-audit/cash-drawer";
@@ -265,11 +268,64 @@ let cashDrawerSessions: CashDrawerSessionRecord[] = [
   },
 ];
 
+function readDemoAuditRecords() {
+  const scenario = ensureDemoScenario();
+  const storeIds = new Set(resolveEffectiveScope().storeIds);
+  const employees = Object.values(scenario.employees).filter((row) => storeIds.has(row.storeId));
+  const rosterNames = new Map(readTeamRosterPeople().map((row) => [row.id, row.name]));
+  const employeeNames = new Map(employees.map((row) => [row.employeeId, rosterNames.get(row.employeeId) ?? row.name]));
+  const payments: PaymentRecord[] = [];
+  const refundByPayment = new Map(Object.values(scenario.refunds).map((refund) => [refund.paymentId, refund]));
+  for (const order of Object.values(scenario.orders)) {
+    if (order.status !== "voided" || !storeIds.has(order.storeId)) continue;
+    const employee = employeeNames.get(order.employeeId) ?? "";
+    payments.push({
+      id: order.orderId, payee: employee, operator: employee, date: order.businessDate, amount: 0,
+      drawer: MOCK_DRAWERS[0], voided: true, storeId: order.storeId,
+    });
+  }
+  for (const payment of Object.values(scenario.payments)) {
+    if (!storeIds.has(payment.storeId)) continue;
+    const order = scenario.orders[payment.orderId];
+    const employee = employeeNames.get(order.employeeId) ?? "";
+    const refund = refundByPayment.get(payment.paymentId);
+    const drawer = MOCK_DRAWERS[payment.method === "cash" ? 0 : 1];
+    const base = { payee: employee, operator: employee, date: payment.businessDate, drawer, voided: false, storeId: payment.storeId };
+    payments.push({ ...base, id: payment.paymentId, amount: (payment.amountMinor + (refund?.amountMinor ?? 0)) / 100 });
+    if (refund) payments.push({ ...base, id: refund.refundId, date: refund.businessDate, amount: -refund.amountMinor / 100 });
+  }
+
+  const sessions: CashDrawerSessionRecord[] = [];
+  const dates = [...new Set(Object.values(scenario.orders).map((order) => order.businessDate))].sort().reverse();
+  const cashierAttendance = new Map(Object.values(scenario.attendance).map((row) => [`${row.employeeId}:${row.businessDate}`, row]));
+  for (const employee of employees) {
+    if (employee.jobCode !== "cashier") continue;
+    const name = employeeNames.get(employee.employeeId) ?? employee.name;
+    for (const [index, date] of dates.entries()) {
+      const isToday = date === scenario.metadata.anchorDate;
+      if (isToday && scenario.storeProfiles[employee.storeId].archived) continue;
+      const attendance = cashierAttendance.get(`${employee.employeeId}:${date}`);
+      const hasMismatch = index > 0 && index % 3 === 1;
+      sessions.push({
+        id: `drawer-${employee.employeeId}-${date}`, name, drawer: MOCK_DRAWERS[0], loginAmount: 150,
+        logoutAmount: isToday ? null : hasMismatch ? 155 : 150,
+        from: attendance?.clockInAt ?? `${date}T09:00:00`,
+        to: isToday ? null : attendance?.clockOutAt ?? `${date}T18:00:00`,
+        amountMismatchRemark: hasMismatch ? "交班盘点发现现金差额" : null,
+        storeId: employee.storeId,
+      });
+    }
+  }
+  return { payments, sessions, employees: [...new Set(employeeNames.values())] };
+}
+
 function selectedStoreId(): string {
+  if (isMerchantDemoAccount()) return resolveEffectiveScope().storeIds[0] ?? "";
   return readScopeFilters().store?.trim() || "";
 }
 
 function recordMatchesSelectedStore(storeId: string): boolean {
+  if (isMerchantDemoAccount()) return resolveEffectiveScope().storeIds.includes(storeId);
   if (!usesInPageStorePicker()) return true;
   const selected = selectedStoreId();
   if (!selected) return false;
@@ -348,9 +404,12 @@ export function findFinanceRegisterAuditTitle(
   };
 }
 
-function filterPayments(): PaymentRecord[] {
-  return paymentRecords.filter((r) => {
-    if (!recordMatchesSelectedStore(r.storeId)) return false;
+function filterPayments(demoData: ReturnType<typeof readDemoAuditRecords> | null): PaymentRecord[] {
+  const demo = demoData !== null;
+  const stored = paymentRecords.filter((record) => !demo || !!record.storeId && recordMatchesSelectedStore(record.storeId));
+  const records = demoData ? [...stored, ...demoData.payments] : stored;
+  return records.filter((r) => {
+    if (!demo && !recordMatchesSelectedStore(r.storeId)) return false;
     if (r.date < filterState.dateFrom || r.date > filterState.dateTo) return false;
     if (filterState.employee && r.payee !== filterState.employee) return false;
     if (!filterState.showVoided && r.voided) return false;
@@ -358,9 +417,12 @@ function filterPayments(): PaymentRecord[] {
   });
 }
 
-function filterCashDrawerSessions(): CashDrawerSessionRecord[] {
-  return cashDrawerSessions.filter((r) => {
-    if (!recordMatchesSelectedStore(r.storeId)) return false;
+function filterCashDrawerSessions(demoData: ReturnType<typeof readDemoAuditRecords> | null): CashDrawerSessionRecord[] {
+  const demo = demoData !== null;
+  const stored = cashDrawerSessions.filter((record) => !demo || !!record.storeId && recordMatchesSelectedStore(record.storeId));
+  const records = demoData ? [...stored, ...demoData.sessions] : stored;
+  return records.filter((r) => {
+    if (!demo && !recordMatchesSelectedStore(r.storeId)) return false;
     const day = r.from.slice(0, 10);
     if (day < filterState.dateFrom || day > filterState.dateTo) return false;
     if (filterState.employee && r.name !== filterState.employee) return false;
@@ -368,11 +430,11 @@ function filterCashDrawerSessions(): CashDrawerSessionRecord[] {
   });
 }
 
-function renderEmployeeOptions(selected: string, paymentsMode: boolean): string {
+function renderEmployeeOptions(selected: string, paymentsMode: boolean, employees: string[]): string {
   const label = paymentsMode ? "根据支付员工筛选" : "按收银员筛选";
   const opts = [
     `<option value="">${escapeHtml(label)}</option>`,
-    ...MOCK_EMPLOYEES.map(
+    ...employees.map(
       (e) =>
         `<option value="${escapeHtml(e)}"${e === selected ? " selected" : ""}>${escapeHtml(e)}</option>`,
     ),
@@ -453,12 +515,12 @@ function renderAddDialogShell(title: string, formBody: string, formMode: string)
     </div>`;
 }
 
-function renderAddDialog(activePath: string): string {
+function renderAddDialog(activePath: string, employees: string[]): string {
   const isPayments = activePath === FINANCE_REGISTER_AUDIT_PAYMENTS_PATH;
   const drawerOpts = MOCK_DRAWERS.map(
     (d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`,
   ).join("");
-  const employeeOpts = MOCK_EMPLOYEES.map(
+  const employeeOpts = employees.map(
     (e) => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`,
   ).join("");
 
@@ -555,8 +617,10 @@ function closeRegisterAuditAddDialog(): void {
 export function renderFinanceRegisterAuditPageContent(path: string): string {
   const active = getActiveFinanceRegisterAuditSubPath(path);
   const isPayments = active === FINANCE_REGISTER_AUDIT_PAYMENTS_PATH;
-  const paymentRows = filterPayments();
-  const drawerRows = filterCashDrawerSessions();
+  const demoData = isMerchantDemoAccount() ? readDemoAuditRecords() : null;
+  const employeeNames = demoData?.employees ?? MOCK_EMPLOYEES;
+  const paymentRows = isPayments ? filterPayments(demoData) : [];
+  const drawerRows = isPayments ? [] : filterCashDrawerSessions(demoData);
   const needsStore = usesInPageStorePicker() && !selectedStoreId();
 
   const tableHead = isPayments
@@ -600,7 +664,7 @@ export function renderFinanceRegisterAuditPageContent(path: string): string {
         <label class="text-sm">
           <span class="sr-only">员工</span>
           <select data-register-audit-employee data-mb-list-filter class="h-9 min-w-[10rem] rounded-md border border-input bg-background px-3 text-sm">
-            ${renderEmployeeOptions(filterState.employee, isPayments)}
+            ${renderEmployeeOptions(filterState.employee, isPayments, employeeNames)}
           </select>
         </label>
         ${
@@ -624,7 +688,7 @@ export function renderFinanceRegisterAuditPageContent(path: string): string {
         </table>
       </div>
 
-      ${needsStore ? "" : renderAddDialog(active)}
+      ${needsStore ? "" : renderAddDialog(active, employeeNames)}
     </div>`;
 }
 

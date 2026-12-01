@@ -3,6 +3,7 @@
  * 并为每个门店确保默认预设员工数量。
  */
 import type { ScopeOption } from "../auth/session-scope";
+import type { DemoScenario, DemoStoreProfile } from "../demo-scenario/demo-scenario-types";
 
 export const TEAM_EMPLOYEE_ROSTER_STORAGE_KEY = "tipout-employees-roster-v1";
 export const ROSTER_STORE_SCOPE_PREFIX = "roster-store:";
@@ -127,10 +128,11 @@ const GOLDEN_TIP_RECEIVER_EMPLOYEES: readonly (PresetEmployeeTemplate & { id: st
 ];
 const GOLDEN_TIP_RECEIVER_SEED_MARKER = "tipout-golden-receiver-seeds-v2";
 
-interface RosterEmployeeRow {
+export interface RosterEmployeeRow {
   id?: string;
   name?: string;
   store?: string;
+  storeId?: string;
   role?: string;
   tipType?: string;
   baseTip?: number;
@@ -175,16 +177,93 @@ function presetEmployeeId(storeName: string, index: number): string {
   return `roster-preset-${storeSlugForPresetId(storeName)}-${index}`;
 }
 
-function readRosterRows(): RosterEmployeeRow[] {
-  if (typeof window === "undefined") return [];
+export function readTeamEmployeeRoster(storage?: Pick<Storage, "getItem">): RosterEmployeeRow[] {
   try {
-    const raw = localStorage.getItem(TEAM_EMPLOYEE_ROSTER_STORAGE_KEY);
+    const raw = (storage ?? localStorage).getItem(TEAM_EMPLOYEE_ROSTER_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as RosterEmployeeRow[]) : [];
+    return Array.isArray(parsed) ? parsed.filter((row): row is RosterEmployeeRow => Boolean(row) && typeof row === "object") : [];
   } catch {
     return [];
   }
+}
+
+export type TeamRosterPerson = RosterEmployeeRow & { id: string; name: string };
+
+export function readTeamRosterPeople(): TeamRosterPerson[] {
+  return readTeamEmployeeRoster().filter((row): row is TeamRosterPerson => Boolean(row.id && row.name));
+}
+
+type TeamStoreOption = Pick<ScopeOption, "labelZh" | "labelEn"> & ({ value: string } | { id: string });
+
+/** A saved store ID takes precedence over labels saved before the directory had stable IDs. */
+export function rosterEmployeeMatchesStores(
+  employee: Pick<RosterEmployeeRow, "store" | "storeId">,
+  stores: readonly TeamStoreOption[],
+  selectedStoreId = "",
+): boolean {
+  const normalizedStore = normalizeRosterStoreLabel(canonicalRosterStoreDisplayName(employee.store || ""));
+  return stores.some((store) => {
+    const id = "value" in store ? store.value : store.id;
+    if (!id || (selectedStoreId && selectedStoreId !== id)) return false;
+    if (employee.storeId) return employee.storeId === id;
+    if (!normalizedStore) return false;
+    return [id, store.labelZh, store.labelEn].some((value) =>
+      normalizeRosterStoreLabel(canonicalRosterStoreDisplayName(value)) === normalizedStore,
+    );
+  });
+}
+
+/** Project the shared scenario's people into the roster used by the Team pages. */
+export function synchronizeDemoEmployeeRoster(scenario: DemoScenario): number {
+  const roster = readTeamEmployeeRoster();
+  const knownIds = new Set(roster.map((employee) => employee.id));
+  const storesByName = new Map<string, DemoStoreProfile[]>();
+  for (const store of Object.values(scenario.storeProfiles)) {
+    const name = normalizeRosterStoreLabel(canonicalRosterStoreDisplayName(store.name));
+    const stores = storesByName.get(name) ?? [];
+    stores.push(store);
+    storesByName.set(name, stores);
+  }
+  let changed = false;
+  for (const employee of roster) {
+    const store = employee.storeId ? scenario.storeProfiles[employee.storeId] : undefined;
+    if (store && employee.store !== store.name) {
+      employee.store = store.name;
+      changed = true;
+    } else if (!employee.storeId) {
+      const matches = storesByName.get(normalizeRosterStoreLabel(canonicalRosterStoreDisplayName(employee.store || "")));
+      if (matches?.length === 1) {
+        employee.storeId = matches[0].storeId;
+        employee.store = matches[0].name;
+        changed = true;
+      }
+    }
+  }
+  let added = 0;
+  for (const employee of Object.values(scenario.employees)) {
+    if (knownIds.has(employee.employeeId)) continue;
+    const store = scenario.storeProfiles[employee.storeId];
+    const template = PRESET_EMPLOYEE_TEMPLATES.find((row) => row.role.toLowerCase() === employee.jobCode);
+    if (!store || !template) continue;
+    roster.push({
+      ...template,
+      id: employee.employeeId,
+      name: employee.name,
+      storeId: store.storeId,
+      store: store.name,
+      rate: employee.wageMinorPerHour / 100,
+      otRate: employee.wageMinorPerHour * 1.5 / 100,
+      ot2Rate: employee.wageMinorPerHour * 2 / 100,
+      requireClockIn: true,
+      requireBatchClose: false,
+      requireCashTipReport: false,
+    });
+    added += 1;
+  }
+  if (added || changed) writeRosterRows(roster);
+  const goldenStore = Object.values(scenario.storeProfiles).find((store) => store.name === "上海陆家嘴店");
+  return added + (goldenStore ? ensurePresetEmployeesPerStore([goldenStore.name]) : 0);
 }
 
 function writeRosterRows(rows: RosterEmployeeRow[]): void {
@@ -236,7 +315,7 @@ export function ensurePresetEmployeesPerStore(storeNames: string[]): number {
   const stores = uniqueStoreNames(storeNames);
   if (!stores.length) return 0;
 
-  const list = readRosterRows();
+  const list = readTeamEmployeeRoster();
   const idSet = new Set(list.map((e) => String(e.id || "")));
   const seedGoldenReceivers = !localStorage.getItem(GOLDEN_TIP_RECEIVER_SEED_MARKER);
   let added = 0;
@@ -331,7 +410,7 @@ export function readEmployeeRosterStoreNames(): string[] {
     out.push(canonical);
   };
 
-  for (const row of readRosterRows()) {
+  for (const row of readTeamEmployeeRoster()) {
     push(String(row.store ?? ""));
   }
 

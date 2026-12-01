@@ -33,7 +33,6 @@ import {
 import { loadChainBrandOrgForContext, syncChainBrandOrgForGroup, clearActiveMerchantGroupOverride, syncAllActiveMPlatformGroups, listMPlatformGroupsForMerchantBackend, resolveChainBrandContext, type ChainBrandOrgSnapshot, type ChainBrandView, type ChainStoreView } from "../config/merchant-chain-brand-sync";
 import { readActiveImpersonation } from "../config/enterprise-merchant-impersonate";
 import { buildDemoScopeStoreOptions, DEFAULT_DEMO_STORE_ID } from "../permissions/m-platform-store-scope";
-import { mergeEmployeeRosterStoresIntoScopeOptions } from "../config/team-employee-roster-scope";
 import {
   clearChainDataPerspectiveState,
   ensureChainPerspectiveForCurrentLayout,
@@ -97,8 +96,6 @@ export const DEMO_SCOPE_REGIONS: ScopeOption[] = [
   { value: "us-west", labelZh: "美国西海岸", labelEn: "US West" },
   { value: "us-east", labelZh: "美国东海岸", labelEn: "US East" },
 ];
-
-export const DEMO_SCOPE_STORES: ScopeOption[] = buildDemoScopeStoreOptions();
 
 /** 门店版等非连锁 scope 下拉（随 M 平台快照刷新） */
 export function getDemoScopeStores(): ScopeOption[] {
@@ -424,7 +421,7 @@ export function refreshSessionOnMount(): void {
   syncScopeFilterMetaForEmbeddedPages();
 }
 
-function buildScopeOptionsFromChainSnapshot(snapshot: ChainBrandOrgSnapshot): {
+function buildScopeOptionsFromChainSnapshot(snapshot: ChainBrandOrgSnapshot, filters: Pick<ScopeFilterState, "brand" | "region">): {
   brands: ScopeOption[];
   regions: ScopeOption[];
   stores: ScopeOption[];
@@ -436,6 +433,7 @@ function buildScopeOptionsFromChainSnapshot(snapshot: ChainBrandOrgSnapshot): {
   const regionMap = new Map<string, ScopeOption>();
   const stores: ScopeOption[] = [];
   for (const brand of snapshot.brands) {
+    if (filters.brand && brand.merchantId !== filters.brand) continue;
     for (const store of brand.stores) {
       if (store.regionName) {
         const key = store.regionName;
@@ -443,7 +441,9 @@ function buildScopeOptionsFromChainSnapshot(snapshot: ChainBrandOrgSnapshot): {
           regionMap.set(key, { value: key, labelZh: store.regionName, labelEn: store.regionName });
         }
       }
-      stores.push({ value: store.storeId, labelZh: store.name, labelEn: store.name });
+      if (!filters.region || store.regionName === filters.region) {
+        stores.push({ value: store.storeId, labelZh: store.name, labelEn: store.name });
+      }
     }
   }
   const regions: ScopeOption[] = [
@@ -456,8 +456,9 @@ function buildScopeOptionsFromChainSnapshot(snapshot: ChainBrandOrgSnapshot): {
 function cropScopeOptionsByPerspective(
   snapshot: ChainBrandOrgSnapshot,
   perspective: ChainDataPerspective,
+  filters: Pick<ScopeFilterState, "brand" | "region">,
 ): { brands: ScopeOption[]; regions: ScopeOption[]; stores: ScopeOption[] } {
-  const base = buildScopeOptionsFromChainSnapshot(snapshot);
+  const base = buildScopeOptionsFromChainSnapshot(snapshot, filters);
 
   if (perspective === "group-hq") return base;
 
@@ -475,7 +476,9 @@ function cropScopeOptionsByPerspective(
           regionMap.set(key, { value: key, labelZh: store.regionName, labelEn: store.regionName });
         }
       }
-      stores.push({ value: store.storeId, labelZh: store.name, labelEn: store.name });
+      if (!filters.region || store.regionName === filters.region) {
+        stores.push({ value: store.storeId, labelZh: store.name, labelEn: store.name });
+      }
     }
     return {
       brands: [{ value: brand.merchantId, labelZh: brand.name, labelEn: brand.name }],
@@ -537,7 +540,9 @@ function buildBrandPerspectiveMultiBrandScopeOptions(
           regionMap.set(key, { value: key, labelZh: store.regionName, labelEn: store.regionName });
         }
       }
-      stores.push({ value: store.storeId, labelZh: store.name, labelEn: store.name });
+      if (!filters.region || store.regionName === filters.region) {
+        stores.push({ value: store.storeId, labelZh: store.name, labelEn: store.name });
+      }
     }
   }
 
@@ -550,7 +555,7 @@ function buildBrandPerspectiveMultiBrandScopeOptions(
 }
 
 /** 顶栏 scope 下拉选项（按数据视角与员工 storeAccess 过滤） */
-export function getScopedFilterOptions(): {
+export function getScopedFilterOptions(overrides: Partial<Pick<ScopeFilterState, "brand" | "region">> = {}): {
   brands: ScopeOption[];
   regions: ScopeOption[];
   stores: ScopeOption[];
@@ -561,42 +566,43 @@ export function getScopedFilterOptions(): {
     const stores=brandStores(principal.merchantId).filter(s=>allowed.has(s.id));
     return {brands:[{value:principal.merchantId,labelZh:brandIdentity(principal.merchantId)?.name??'当前品牌',labelEn:'Current brand'}],regions:[{value:'',labelZh:'全部区域',labelEn:'All regions'},...(brandIdentity(principal.merchantId)?.regions??[]).map(r=>({value:r.regionId,labelZh:r.name,labelEn:r.name}))],stores:stores.map(s=>({value:s.id,labelZh:s.title,labelEn:s.title}))};
   }
-  const withRosterStores = (result: {
+  const distinctStores = (result: {
     brands: ScopeOption[];
     regions: ScopeOption[];
     stores: ScopeOption[];
   }) => ({
     ...result,
-    stores: mergeEmployeeRosterStoresIntoScopeOptions(result.stores).filter((o) => !!o.value),
+    stores: [...new Map(result.stores.filter((option) => !!option.value).map((option) => [option.value, option])).values()],
   });
 
   const chainOrg = isChainScopeMode() ? loadChainBrandOrgForContext() : null;
   const perspective = resolveChainDataPerspective();
+  const filters = normalizeScopeFilters({ ...readScopeFilters(), ...overrides });
   const base = chainOrg
-    ? cropScopeOptionsByPerspective(chainOrg, perspective)
+    ? cropScopeOptionsByPerspective(chainOrg, perspective, filters)
     : {
         brands: DEMO_SCOPE_BRANDS,
         regions: DEMO_SCOPE_REGIONS,
         stores: getDemoScopeStores(),
       };
   const ctx = getUserSessionContext();
-  if (!ctx) return withRosterStores(base);
+  if (!ctx) return distinctStores(base);
 
   if (
     perspective === "brand" &&
     countAuthorizedBrands(ctx.storeAccess) > 1 &&
     chainOrg
   ) {
-    return withRosterStores(
+    return distinctStores(
       buildBrandPerspectiveMultiBrandScopeOptions(
         chainOrg,
         ctx.storeAccess,
-        readScopeFilters(),
+        filters,
       ),
     );
   }
 
-  return withRosterStores(filterScopeOptionsForAccess(ctx.storeAccess, base.brands, base.regions, base.stores));
+  return distinctStores(filterScopeOptionsForAccess(ctx.storeAccess, base.brands, base.regions, base.stores));
 }
 
 /** 业务页统一数据范围（集团 / 视角 / 品牌·门店 ID） */
@@ -624,15 +630,17 @@ function collectIdsFromChainSnapshot(snapshot: ChainBrandOrgSnapshot): {
 } {
   return {
     brandIds: snapshot.brands.map((b) => b.merchantId),
-    storeIds: snapshot.brands.flatMap((b) => b.stores.map((s) => s.storeId)),
+    storeIds: [...new Set(snapshot.brands.flatMap((b) => b.stores.map((s) => s.storeId)))],
   };
 }
 
 function findStoreInChainSnapshot(
   snapshot: ChainBrandOrgSnapshot,
   storeId: string,
+  brandIds?: ReadonlyArray<string>,
 ): { brand: ChainBrandView; store: ChainStoreView } | null {
   for (const brand of snapshot.brands) {
+    if (brandIds && !brandIds.includes(brand.merchantId)) continue;
     const store = brand.stores.find((s) => s.storeId === storeId);
     if (store) return { brand, store };
   }
@@ -651,9 +659,9 @@ function restrictBrandsToStores(
 }
 
 /** 解析当前有效数据范围（供业务页过滤与聚合） */
-export function resolveEffectiveScope(): EffectiveScope {
+export function resolveEffectiveScope(overrides: Partial<Pick<ScopeFilterState, "store">> = {}): EffectiveScope {
   const perspective = resolveChainDataPerspective();
-  const filters = normalizeScopeFilters(readScopeFilters());
+  const filters = normalizeScopeFilters({ ...readScopeFilters(), ...overrides });
   const principal=currentBrandPrincipal();
   if(principal){
     const allowed=new Set(getUserSessionContext()?.storeAccess.ids??[]);
@@ -683,7 +691,7 @@ export function resolveEffectiveScope(): EffectiveScope {
     if (anchorBrand) {
       brandIds = brandIds.filter((id) => id === anchorBrand);
       if (snapshot) {
-        storeIds = storeIds.filter((sid) => findStoreInChainSnapshot(snapshot, sid)?.brand.merchantId === anchorBrand);
+        storeIds = storeIds.filter((sid) => findStoreInChainSnapshot(snapshot, sid, brandIds));
       }
     }
   } else if (perspective === "store") {
@@ -691,7 +699,7 @@ export function resolveEffectiveScope(): EffectiveScope {
       filters.store || readChainAnchorStoreId() || getLayoutContextStoreId() || DEFAULT_LOCKED_STORE_ID;
     storeIds = storeIds.filter((id) => id === storeId);
     if (snapshot) {
-      const hit = findStoreInChainSnapshot(snapshot, storeId);
+      const hit = findStoreInChainSnapshot(snapshot, storeId, filters.brand ? [filters.brand] : undefined);
       brandIds = hit ? [hit.brand.merchantId] : brandIds;
     } else {
       const meta = getMPlatformStoreScopeMeta(storeId);
@@ -703,20 +711,20 @@ export function resolveEffectiveScope(): EffectiveScope {
     brandIds = brandIds.filter((id) => id === filters.brand);
     if (snapshot) {
       storeIds = storeIds.filter(
-        (sid) => findStoreInChainSnapshot(snapshot, sid)?.brand.merchantId === filters.brand,
+        (sid) => findStoreInChainSnapshot(snapshot, sid, brandIds),
       );
     }
   }
   if (filters.region) {
     if (snapshot) {
-      storeIds = storeIds.filter((sid) => findStoreInChainSnapshot(snapshot, sid)?.store.regionName === filters.region);
+      storeIds = storeIds.filter((sid) => findStoreInChainSnapshot(snapshot, sid, brandIds)?.store.regionName === filters.region);
       brandIds = restrictBrandsToStores(snapshot, brandIds, storeIds);
     }
   }
   if (filters.store && perspective !== "store") {
     storeIds = storeIds.filter((id) => id === filters.store);
     if (snapshot && storeIds.length) {
-      const hit = findStoreInChainSnapshot(snapshot, filters.store);
+      const hit = findStoreInChainSnapshot(snapshot, filters.store, brandIds);
       if (hit) brandIds = [hit.brand.merchantId];
     }
   }

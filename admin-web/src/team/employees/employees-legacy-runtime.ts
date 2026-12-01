@@ -4,6 +4,7 @@ import ruleDataCode from "./legacy/ruleData.js.txt?raw";
 import fieldHelpCode from "./legacy/employees-field-help.js.txt?raw";
 import employeesCode from "./legacy/employees.js.txt?raw";
 import type { EmployeesPageContext, EmployeesScopeSnapshot } from "./employees-context";
+import { rosterEmployeeMatchesStores, type RosterEmployeeRow } from "../../config/team-employee-roster-scope";
 
 export interface EmployeesRuntimeHandle {
   destroy(): void;
@@ -18,19 +19,9 @@ export class EmployeesRuntimeInitializationError extends Error {
 
 type LegacyGlobal = Record<PropertyKey, unknown>;
 
-function normalize(value: unknown): string {
-  return String(value ?? "").trim().toLowerCase();
-}
-
 function createScopeAdapter(context: EmployeesPageContext, cleanups: Set<() => void>) {
-  const matches = (store: unknown, scope: EmployeesScopeSnapshot): boolean => {
-    if (scope.isAllStores) return true;
-    const employeeStore = normalize(store);
-    return [scope.storeId, scope.storeLabel, scope.storeLabelEn]
-      .map(normalize)
-      .filter(Boolean)
-      .some((candidate) => employeeStore === candidate || employeeStore.includes(candidate) || candidate.includes(employeeStore));
-  };
+  const matches = (employee: RosterEmployeeRow, scope: EmployeesScopeSnapshot): boolean =>
+    rosterEmployeeMatchesStores(employee, scope.stores, scope.storeId);
 
   return {
     readGlobalScopeFilter: () => context.getScope(),
@@ -38,9 +29,13 @@ function createScopeAdapter(context: EmployeesPageContext, cleanups: Set<() => v
     usesInPageStorePicker: () => context.getScope().usesInPageStorePicker,
     listScopedStoreOptions: () => context.getScope().stores.map((store) => ({ value: store.id, labelZh: store.labelZh, labelEn: store.labelEn })),
     writeGlobalStoreFilter: (storeId: unknown) => context.setStoreScope(String(storeId ?? "")),
-    rosterStoreMatchesGlobalScope: (store: unknown, scope = context.getScope()) => matches(store, scope),
+    rosterStoreMatchesGlobalScope: (store: unknown, scope = context.getScope()) =>
+      matches({ store: String(store ?? "") }, scope),
     filterRosterByGlobalScope: (list: unknown[], scope = context.getScope()) =>
-      Array.isArray(list) ? list.filter((employee) => matches((employee as { store?: unknown })?.store, scope)) : [],
+      Array.isArray(list) ? list.filter((employee) => employee && matches(employee as RosterEmployeeRow, scope)) : [],
+    resolveRosterStoreId: (name: string) => context.getScope().stores.find(
+      (store) => rosterEmployeeMatchesStores({ store: name }, [store]),
+    )?.id,
     scopeFromStoreSelection: (storeId: unknown, storeLabel: unknown) => ({
       ...context.getScope(),
       storeId: String(storeId ?? ""),

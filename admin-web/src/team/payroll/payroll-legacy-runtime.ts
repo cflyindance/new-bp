@@ -18,6 +18,7 @@ import { resolveEmployeeDeclarationPresentation, renderDeclarationPartHtml } fro
 import type { DeclarationVariables, DeclarationSnapshot } from "./payroll-declaration-types";
 import type { PayrollEmployee, PayrollPeriod } from "./payroll-types";
 import { createCaliforniaPayrollBridge } from './payroll-ca-bridge';
+import { rosterEmployeeMatchesStores, type RosterEmployeeRow } from "../../config/team-employee-roster-scope";
 
 export interface PayrollRuntimeHandle {
   getDeclarationEmployees(): PayrollEmployee[];
@@ -75,20 +76,8 @@ function createDeclarationBridge(context: PayrollPageContext, repository: Payrol
 
 type LegacyGlobal = Record<PropertyKey, unknown>;
 
-function normalizeStore(value: unknown): string {
-  return String(value ?? "").trim().toLowerCase();
-}
-
 function storeMatches(store: unknown, scope: PayrollScopeSnapshot): boolean {
-  if (scope.isAllStores) return true;
-  const employeeStore = normalizeStore(store);
-  return [scope.storeId, scope.storeLabel, scope.storeLabelEn]
-    .map(normalizeStore)
-    .filter(Boolean)
-    .some((candidate) =>
-      employeeStore === candidate ||
-      (candidate.length >= 4 && (employeeStore.includes(candidate) || candidate.includes(employeeStore))),
-    );
+  return rosterEmployeeMatchesStores({ store: String(store ?? "") }, scope.stores, scope.storeId);
 }
 
 function createScopeAdapter(context: PayrollPageContext, cleanups: Set<() => void>) {
@@ -113,7 +102,7 @@ function createScopeAdapter(context: PayrollPageContext, cleanups: Set<() => voi
     writeGlobalStoreFilter: (storeId: unknown) => context.setStoreScope(String(storeId ?? "")),
     rosterStoreMatchesGlobalScope: (store: unknown, scope = context.getScope()) => storeMatches(store, scope),
     filterRosterByGlobalScope: (list: unknown[], scope = context.getScope()) =>
-      Array.isArray(list) ? list.filter((employee) => storeMatches((employee as { store?: unknown })?.store, scope)) : [],
+      Array.isArray(list) ? list.filter((employee) => employee && rosterEmployeeMatchesStores(employee as RosterEmployeeRow, scope.stores, scope.storeId)) : [],
     scopeFromStoreSelection: scopeFromSelection,
     canonicalRosterStoreDisplayName: (store: unknown) => String(store ?? "").trim(),
     isSuppressedRosterStoreAlias: () => false,

@@ -29,4 +29,20 @@ if (ids.join() !== "active,stable") throw new Error(`unexpected rolling override
 const repoV2 = createDemoScenarioRepository({ storage, getSnapshot: () => snapshot, now: () => now, scenarioId: "test", scenarioVersion: 2 });
 repoV2.ensureDemoScenario();
 if (repoV2.readRuntimeOverrides().length || storage.getItem("menusifu-admin-auth:v1") !== "1") throw new Error("version reset failed");
+
+const browserStorage = new MemoryStorage();
+browserStorage.setItem("tipout-payroll-state-v4", "saved edits");
+const browserRepo = createDemoScenarioRepository({
+  storage: browserStorage, getSnapshot: () => snapshot, now: () => now,
+  scenarioId: "browser", scenarioVersion: 1, cacheInMemory: true,
+});
+const first = browserRepo.ensureDemoScenario();
+if (first !== browserRepo.ensureDemoScenario()) throw new Error("browser cache is repeatedly rebuilt");
+if (browserStorage.getItem("tipout-payroll-state-v4") !== "saved edits") throw new Error("browser initialization cleared existing records");
+if (browserStorage.getItem("menusifu:demo-scenario:v1")) throw new Error("browser initialization stored a large generated snapshot");
+browserRepo.applyRuntimeOverride({ overrideId: "keep", kind: "product", entityId: "p1", patch: { enabled: false } });
+snapshot.stores[0].name = "更新后门店";
+const updated = browserRepo.ensureDemoScenario();
+if (updated === first || updated.storeProfiles["store-a"].name !== "更新后门店") throw new Error("same-day organization changes are stale");
+if (browserRepo.readRuntimeOverrides().map((row) => row.overrideId).join() !== "keep") throw new Error("organization refresh discarded edits");
 console.log("demo scenario storage: ok");

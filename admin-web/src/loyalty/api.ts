@@ -18,13 +18,15 @@ export async function loyaltyServiceHealth(): Promise<{ demoAccount: boolean }> 
 export interface ExecutionRow { id: string; activityId: string; createdAt: string; status: string; matched?: number; success?: number; skipped?: number; delivered?: number; visited?: number; error?: string; results?: { memberId: string; status: string; reason: string }[] }
 export class RemoteLoyaltyRepository {
   private constructor(readonly scope: string, private state: LoyaltyState, private revision: number, readonly user: ServiceUser) {}
-  static async open(scope: string, expectedUsername: string): Promise<RemoteLoyaltyRepository> {
+  static async open(scope: string, expectedUsername: string, demoStoreIds: readonly string[] = []): Promise<RemoteLoyaltyRepository> {
     session = await request<Session>('/session');
     if (session.user.username.toLowerCase() !== expectedUsername.trim().toLowerCase()) {
       await request('/session', 'DELETE'); session = null;
       throw new LoyaltyApiError('请使用当前系统账号登录会员数据服务。', 401);
     }
-    const result = await request<{ state: LoyaltyState; revision: number }>('/state?scope=' + encodeURIComponent(scope));
+    const params = new URLSearchParams({ scope });
+    for (const id of demoStoreIds) params.append('demoStore', id);
+    const result = await request<{ state: LoyaltyState; revision: number }>('/state?' + params);
     return new RemoteLoyaltyRepository(scope, result.state, result.revision, session.user);
   }
   read(): LoyaltyState { return structuredClone(this.state); }

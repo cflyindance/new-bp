@@ -2,14 +2,14 @@ import { createSeededRandom, seedFromParts, stableDemoId } from "./demo-scenario
 import type { DemoAttendance, DemoEmployee, DemoOrder, DemoPayrollEntry, DemoShift, DemoStoreProfile, LocalBusinessDate } from "./demo-scenario-types";
 
 const EMPLOYEE_NAMES = ["陈晨", "李敏", "王涛", "赵琳", "Alex Chen", "Jamie Lee"];
-const JOBS = ["manager", "server", "cashier", "kitchen"];
+const JOBS = ["manager", "server", "cashier", "kitchen", "bartender"];
 
 export function generateTeamBase(stores: DemoStoreProfile[], dates: LocalBusinessDate[], scenarioVersion: number) {
   const employees: Record<string, DemoEmployee> = {};
   const shifts: Record<string, DemoShift> = {};
   const attendance: Record<string, DemoAttendance> = {};
   for (const store of stores) {
-    const storeEmployees = Array.from({ length: 4 }, (_, index) => {
+    const storeEmployees = JOBS.map((jobCode, index) => {
       const employeeId = stableDemoId("employee", store.storeId, index + 1);
       const employee: DemoEmployee = {
         employeeId,
@@ -17,14 +17,15 @@ export function generateTeamBase(stores: DemoStoreProfile[], dates: LocalBusines
         brandId: store.brandId,
         groupId: store.groupId,
         name: EMPLOYEE_NAMES[(index + seedFromParts(store.storeId)) % EMPLOYEE_NAMES.length],
-        jobCode: JOBS[index],
+        jobCode,
         wageMinorPerHour: 1800 + index * 250,
         authorizedStoreIds: [store.storeId],
       };
       employees[employeeId] = employee;
       return employee;
     });
-    for (const date of dates) {
+    const businessDates = store.archived ? dates.slice(0, -1) : dates;
+    for (const date of businessDates) {
       for (let index = 0; index < 2; index += 1) {
         const employee = storeEmployees[(dates.indexOf(date) + index) % storeEmployees.length];
         const shiftId = stableDemoId("shift", store.storeId, date, index + 1);

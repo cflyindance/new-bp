@@ -1,9 +1,10 @@
+import type { DemoCampaign } from "../demo-scenario/demo-scenario-types";
 import { BRAND_MENU_STRUCTURE_BY_LINE, dishKey, emptyBrandMenuStructureByLine, selectedBrandMenuDishesByLine,
   type BrandMenuStructureByLine } from "../config/brand-menu-structure-picker-ui";
-import { cloudStores, emptyTier, localDate, newCampaign, type Campaign, type CloudType, type ProductRule, type StorePricing } from "./domain";
+import { emptyTier, localDate, newCampaign, type Campaign, type CloudStore, type CloudType, type ProductRule, type StorePricing } from "./domain";
 
 type Line = keyof BrandMenuStructureByLine;
-type Fixture = { name: string; english: string; setup: (campaign: Campaign) => void };
+type Fixture = { name: string; english: string; setup: (campaign: Campaign, stores: readonly CloudStore[]) => void };
 
 function picks(line: Line, ...products: string[]): BrandMenuStructureByLine {
   const selected = emptyBrandMenuStructureByLine();
@@ -24,15 +25,21 @@ const tier = (threshold: string, amount: string, method = "fixed") => ({ ...empt
 const details = (campaign: Campaign, description: string, values: Record<string, string> = {}) => {
   Object.assign(campaign.values, { description, ...values });
 };
-function localPrices(c: Campaign, store: number, pricing: StorePricing) {
-  const id = cloudStores[store].id;
-  c.pricing[id] = pricing;
-  c.stores.push(id);
+function localPrices(c: Campaign, stores: readonly CloudStore[], index: number, pricing: StorePricing) {
+  const id = stores[index % stores.length].id;
+  const previous = c.pricing[id];
+  if (previous) {
+    for (const line of Object.keys(pricing.picked) as Line[]) {
+      previous.picked[line] = [...new Set([...previous.picked[line], ...pricing.picked[line]])];
+    }
+    Object.assign(previous.prices, pricing.prices);
+  } else c.pricing[id] = pricing;
+  if (!c.stores.includes(id)) c.stores.push(id);
 }
-function centerPrices(c: Campaign, stores: number[], pricing: StorePricing) {
+function centerPrices(c: Campaign, stores: readonly CloudStore[], indices: number[], pricing: StorePricing) {
   c.values.productSource = "center";
   c.centerPricing = pricing;
-  c.stores = stores.map(i => cloudStores[i].id);
+  c.stores = [...new Set(indices.map(index => stores[index % stores.length].id))];
 }
 
 const fixtures: Record<CloudType, Fixture[]> = {
@@ -129,55 +136,56 @@ const fixtures: Record<CloudType, Fixture[]> = {
     } },
   ],
   special: [
-    { name: "下午茶美式 $3 · 无金额门槛", english: "Afternoon coffee", setup(c) {
+    { name: "下午茶美式 $3 · 无金额门槛", english: "Afternoon coffee", setup(c, stores) {
       c.values.specialThreshold = "none"; c.values.specialLimitMode = "unlimited";
-      localPrices(c, 0, prices("kiosk", { "d-coffee": "3", "d-tea": "2.5" }));
+      localPrices(c, stores, 0, prices("kiosk", { "d-coffee": "3", "d-tea": "2.5" }));
     } },
-    { name: "订单满 $50 · 饮品特价不限件数", english: "Order drink special", setup(c) {
+    { name: "订单满 $50 · 饮品特价不限件数", english: "Order drink special", setup(c, stores) {
       c.values.minimum = "50"; c.values.specialLimitMode = "unlimited";
-      centerPrices(c, [0, 2], prices("emenu", { "d-coffee": "2.99", "d-juice": "3.49" }));
+      centerPrices(c, stores, [0, 2], prices("emenu", { "d-coffee": "2.99", "d-juice": "3.49" }));
     } },
-    { name: "晚市热饮 · 每单限 1 件", english: "Dinner hot drinks", setup(c) {
+    { name: "晚市热饮 · 每单限 1 件", english: "Dinner hot drinks", setup(c, stores) {
       c.values.minimum = "35"; c.values.pricePriority = "low"; c.values.addons = "included";
-      localPrices(c, 0, prices("kiosk", { "d-tea": "1.99" }));
-      localPrices(c, 1, prices("emenu", { "d-coffee": "2.79" }));
+      localPrices(c, stores, 0, prices("kiosk", { "d-tea": "1.99" }));
+      localPrices(c, stores, 1, prices("emenu", { "d-coffee": "2.79" }));
     } },
-    { name: "指定门店 · 小食特价", english: "Side dish special", setup(c) {
+    { name: "指定门店 · 小食特价", english: "Side dish special", setup(c, stores) {
       c.values.specialThreshold = "none";
-      centerPrices(c, [1], prices("kiosk", { "d-tofu": "3", "d-mushroom": "2.99" }));
+      centerPrices(c, stores, [1], prices("kiosk", { "d-tofu": "3", "d-mushroom": "2.99" }));
     } },
-    { name: "月底堂食 · 订单满 $25 加购热茶", english: "Dine-in tea special", setup(c) {
+    { name: "月底堂食 · 订单满 $25 加购热茶", english: "Dine-in tea special", setup(c, stores) {
       c.values.minimum = "25"; c.orders = ["Dine In"];
-      localPrices(c, 2, prices("kiosk", { "d-tea": "2" }));
+      localPrices(c, stores, 2, prices("kiosk", { "d-tea": "2" }));
     } },
   ],
   member: [
-    { name: "会员热饮价 · 两店通用", english: "Member drinks", setup(c) {
-      centerPrices(c, [0, 1], prices("kiosk", { "d-coffee": "2.5", "d-tea": "2" }));
+    { name: "会员热饮价", english: "Member drinks", setup(c, stores) {
+      centerPrices(c, stores, [0, 1], prices("kiosk", { "d-coffee": "2.5", "d-tea": "2" }));
       c.values.memberLimitMode = "limited"; c.values.memberLimit = "5";
     } },
-    { name: "会员小食价 · 仅法拉盛店", english: "Member sides", setup(c) {
-      localPrices(c, 1, prices("kiosk", { "d-tofu": "2.5", "d-lettuce": "2" }));
+    { name: "会员小食价 · 指定门店", english: "Member sides", setup(c, stores) {
+      localPrices(c, stores, 1, prices("kiosk", { "d-tofu": "2.5", "d-lettuce": "2" }));
     } },
-    { name: "会员周末冷饮 · 每日限 1 次", english: "Weekend member drinks", setup(c) {
+    { name: "会员周末冷饮 · 每日限 1 次", english: "Weekend member drinks", setup(c, stores) {
       c.values.dailyMemberLimitMode = "limited"; c.values.dailyMemberLimit = "1";
-      localPrices(c, 0, prices("kiosk", { "d-cola": "2", "d-juice": "3" }));
+      localPrices(c, stores, 0, prices("kiosk", { "d-cola": "2", "d-juice": "3" }));
     } },
-    { name: "会员夜宵 · 指定门店热饮价", english: "Late night member tea", setup(c) {
-      centerPrices(c, [2], prices("emenu", { "d-coffee": "2.5" }));
+    { name: "会员夜宵 · 指定门店热饮价", english: "Late night member tea", setup(c, stores) {
+      centerPrices(c, stores, [2], prices("emenu", { "d-coffee": "2.5" }));
       c.values.addons = "included";
     } },
-    { name: "会员堂食 · 单锅专享价", english: "Member hot pot", setup(c) {
-      localPrices(c, 2, prices("kiosk", { "d-pot-single": "6.5" }));
+    { name: "会员堂食 · 单锅专享价", english: "Member hot pot", setup(c, stores) {
+      localPrices(c, stores, 2, prices("kiosk", { "d-pot-single": "6.5" }));
       c.orders = ["Dine In"]; c.benefits = [];
     } },
   ],
 };
 
-export function sampleCampaigns(): Campaign[] {
+export function sampleCampaigns(stores: readonly CloudStore[]): Campaign[] {
+  if (!stores.length) return [];
   const scenarios = ["active", "draft", "scheduled", "cancelled", "completed"] as const;
   return scenarios.flatMap((scenario, index) => (Object.keys(fixtures) as CloudType[]).map(type => {
-    const c = newCampaign(type);
+    const c = newCampaign(type, stores);
     const example = fixtures[type][index];
     c.id = `cloud-experience-${type}-${scenario}`;
     c.lifecycle = scenario === "draft" || scenario === "cancelled" ? scenario : "published";
@@ -192,8 +200,55 @@ export function sampleCampaigns(): Campaign[] {
       c.slots = [{ start: "11:00", end: "14:00" }, { start: "17:00", end: "21:00" }];
     }
     if (index === 4) { c.values.cycle = "monthly"; c.monthdays = ["15", "28", "31"]; }
-    if (c.stores.length && index === 3) c.stores = [cloudStores[1].id];
-    example.setup(c);
+    if (c.stores.length && index === 3) c.stores = [stores[1 % stores.length].id];
+    example.setup(c, stores);
     return c;
   }));
+}
+
+export function sharedCampaign(campaign: DemoCampaign, stores: readonly CloudStore[]): Campaign {
+  const result = newCampaign("discount", stores);
+  const discount = String(campaign.discountBasisPoints / 100);
+  result.id = campaign.campaignId;
+  result.lifecycle = "published";
+  result.values = {
+    ...result.values,
+    name: campaign.name,
+    chinese: campaign.name,
+    english: discount + "% Member Day",
+    audience: "members",
+    startDate: campaign.startsOn,
+    endDate: campaign.endsOn,
+  };
+  result.tiers = [tier("0.01", discount, "percent")];
+  result.stores = stores.filter(store => campaign.storeIds.includes(store.id)).map(store => store.id);
+  return result;
+}
+
+const retiredFixtureStoreIds = ["ny-downtown", "ny-flushing", "ny-brooklyn"];
+
+export function normalizeLegacyCampaign(campaign: Campaign, stores: readonly CloudStore[]): Campaign {
+  if (!campaign.id.startsWith("cloud-experience-") || !stores.length) return campaign;
+  const targets = new Map(retiredFixtureStoreIds.map((id, i) => [id, stores[i % stores.length].id]));
+  if (!campaign.stores.some(id => targets.has(id)) && !Object.keys(campaign.pricing).some(id => targets.has(id))) return campaign;
+  const result = structuredClone(campaign);
+  result.pricing = {};
+  result.stores = [];
+  for (const [id, pricing] of Object.entries(campaign.pricing)) {
+    const storeId = targets.get(id) ?? id;
+    const previous = result.pricing[storeId];
+    if (!previous) result.pricing[storeId] = structuredClone(pricing);
+    else {
+      for (const line of Object.keys(pricing.picked) as Line[]) {
+        previous.picked[line] = [...new Set([...previous.picked[line], ...pricing.picked[line]])];
+      }
+      Object.assign(previous.prices, pricing.prices);
+    }
+  }
+  result.stores = [...new Set(campaign.stores.map(id => targets.get(id) ?? id))];
+  if (result.values.name === "会员小食价 · 仅法拉盛店") {
+    result.values.name = "会员小食价 · 指定门店";
+    result.values.chinese = "会员小食价 · 指定门店";
+  }
+  return result;
 }

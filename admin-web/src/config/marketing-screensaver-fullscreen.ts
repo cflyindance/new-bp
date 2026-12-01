@@ -1,3 +1,4 @@
+import {getStoreById} from './enterprise-merchant-store';
 import {currentAdActivityContext} from '../marketing-display/ad-activity-provider';
 import {ensureDefaultAdDemo} from '../marketing-display/default-ad-demo';
 import {readCatalog} from '../marketing-display/ad-slot-catalog';
@@ -47,7 +48,11 @@ function syncMarketingScreensaverFullscreen(frame: HTMLIFrameElement): void {
     if(activityApi){
       if(getPageFileName(currentUrl)==='kiosk-theme-list.html'){
         const context=currentAdActivityContext();
-        try{ensureDefaultAdDemo(localStorage,readCatalog(localStorage),{demo:(getAuthenticatedEmail()??'').trim().toLowerCase()===DEMO_LOGIN_ACCOUNT.toLowerCase(),scope:context.scope,canWrite:context.canWrite,assetBase:new URL('ad-default-demo/',document.baseURI).href});}catch(error){console.warn('默认广告演示数据未初始化',error);}
+        const stores=context.storeIds.flatMap(mid=>{
+          const store=getStoreById(mid);
+          return store?[{mid,name:store.name}]:[];
+        });
+        try{ensureDefaultAdDemo(localStorage,readCatalog(localStorage),{demo:(getAuthenticatedEmail()??'').trim().toLowerCase()===DEMO_LOGIN_ACCOUNT.toLowerCase(),scope:context.scope,canWrite:context.canWrite,assetBase:new URL('ad-default-demo/',document.baseURI).href,stores});}catch(error){console.warn('默认广告演示数据未初始化',error);}
       }
       activityApi.setContextResolver(currentAdActivityContext);
     }

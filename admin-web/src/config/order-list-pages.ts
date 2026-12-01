@@ -4,6 +4,10 @@
  * 支持列设置：勾选显示/隐藏，偏好写入 localStorage。
  */
 import { getUiLocale } from "../i18n";
+import { ensureDemoScenario, isMerchantDemoAccount } from "../demo-scenario/demo-scenario-browser";
+import { listDemoOrders } from "../demo-scenario/adapters/order-demo-adapter";
+import { readTeamRosterPeople } from "./team-employee-roster-scope";
+import { readDemoCommerceScope, renderDemoCommerceStoreFilter } from "./demo-commerce-pages";
 import { calcTotalCollected, calcTotalDue, formatUsd } from "./order-list-amounts";
 import {
   ORDER_LIST_COLUMNS,
@@ -42,6 +46,7 @@ export type MockOrderRow = {
   paymentMethodSummary: string;
   guestCount: number;
   storeName: string;
+  collected?: number;
 };
 
 /** 美国餐馆场景演示数据（非真实接口） */
@@ -255,7 +260,7 @@ function escapeHtml(s: string): string {
 
 function cellValue(row: MockOrderRow, key: OrderListColumnKey, en: boolean): string {
   const due = calcTotalDue(row);
-  const collected = calcTotalCollected(row);
+  const collected = row.collected ?? calcTotalCollected(row);
   switch (key) {
     case "orderNumber":
       return row.orderNumber;
@@ -327,7 +332,7 @@ function renderHead(cols: OrderListColumnDef[], en: boolean): string {
 
 function renderBody(rows: MockOrderRow[], cols: OrderListColumnDef[], en: boolean): string {
   if (!rows.length) {
-    return `<tr><td colspan="${cols.length}" class="px-4 py-10 text-center text-sm text-muted-foreground">${en ? "No mock orders" : "暂无模拟订单"}</td></tr>`;
+    return `<tr><td colspan="${cols.length}" class="px-4 py-10 text-center text-sm text-muted-foreground">${en ? "No orders" : "暂无订单"}</td></tr>`;
   }
   return rows
     .map((row) => {
@@ -380,21 +385,60 @@ function renderColumnSettingsPanel(visibleKeys: Set<OrderListColumnKey>, en: boo
     </div>`;
 }
 
+function getOrderRows(en: boolean): MockOrderRow[] {
+  if (!isMerchantDemoAccount()) return MOCK_ORDER_LIST;
+  const scenario = ensureDemoScenario();
+  const staffNames = new Map(readTeamRosterPeople().map((row) => [row.id, row.name]));
+  return listDemoOrders(scenario, readDemoCommerceScope()).map((order) => {
+    const employeeName = staffNames.get(order.employeeId) ?? order.employeeName;
+    const isCashTip = order.payments.every((payment) => payment.method === "cash");
+    const orderSequence = Number(order.orderId.split("-").at(-1)) || 1;
+    const orderChannel = (["POS", "EMENU", "KIOSK"] as const)[(orderSequence - 1) % 3];
+    const pickup = orderChannel === "KIOSK";
+    const refunded = order.refundMinor > 0;
+    const settled = order.payments.length > 0;
+    const amount = (cents: number) => cents / 100;
+    const methodNames = en ? { cash: "Cash", card: "Card", "gift-card": "Gift card" } : { cash: "现金", card: "银行卡", "gift-card": "礼品卡" };
+    const status = order.status === "voided" ? ["已作废", "Voided"] : refunded ? ["已退款", "Refunded"] : settled ? ["已结账", "Closed"] : ["开单中", "Open"];
+    return {
+      orderNumber: order.orderId,
+      statusZh: status[0], statusEn: status[1],
+      orderTypeZh: pickup ? "自取" : "堂食",
+      orderTypeEn: pickup ? "Pickup" : "Dine-in",
+      orderChannel,
+      tableOrPickupNo: pickup ? `P-${orderSequence}` : `T${orderSequence}`,
+      subtotal: amount(order.subtotalMinor),
+      discount: amount(order.discountMinor),
+      tax: amount(order.taxMinor),
+      serviceCharge: 0,
+      cardTip: isCashTip ? 0 : amount(order.tipMinor),
+      cashTip: isCashTip ? amount(order.tipMinor) : 0,
+      settled,
+      serverName: employeeName,
+      closerName: settled ? employeeName : "",
+      openedAt: order.placedAt.replace("T", " ").slice(0, 16),
+      closedAt: settled ? order.placedAt.replace("T", " ").slice(0, 16) : null,
+      paymentMethodSummary: [...new Set(order.payments.map((payment) => methodNames[payment.method]))].join(" + "),
+      guestCount: order.items.reduce((quantity, item) => quantity + item.quantity, 0),
+      storeName: order.storeName,
+      collected: amount(order.payments.reduce((total, payment) => total + payment.amountMinor, 0)),
+    };
+  });
+}
+
 export function renderOrderListPageContent(_path: string): string {
   const en = getUiLocale() === "en";
+  const rows = getOrderRows(en);
   const visibleKeys = readOrderListVisibleKeys();
   const cols = getVisibleOrderListColumns(visibleKeys);
   const minW = Math.max(720, cols.length * 88);
-  const note = en
-    ? "Mock data only · toggle columns via Column settings"
-    : "仅模拟数据 · 可通过「列设置」显示/隐藏表头字段";
 
   return `
     <div class="order-list-page flex min-h-0 flex-1 flex-col gap-3" data-order-list-page>
       <div class="flex shrink-0 flex-wrap items-center justify-between gap-2">
-        <p class="text-sm text-muted-foreground">${escapeHtml(note)}</p>
+        ${isMerchantDemoAccount() ? renderDemoCommerceStoreFilter() : ""}
         <div class="flex items-center gap-2">
-          <span class="rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">${MOCK_ORDER_LIST.length} ${en ? "orders" : "笔"} · ${cols.length}/${ORDER_LIST_COLUMNS.length} ${en ? "cols" : "列"}</span>
+          <span class="rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">${rows.length} ${en ? "orders" : "笔"} · ${cols.length}/${ORDER_LIST_COLUMNS.length} ${en ? "cols" : "列"}</span>
           <div class="relative" data-order-list-col-wrap>
             <button
               type="button"
@@ -413,7 +457,7 @@ export function renderOrderListPageContent(_path: string): string {
       <div class="min-h-0 flex-1 overflow-auto rounded-lg border border-border">
         <table class="w-full border-collapse" style="min-width:${minW}px">
           <thead class="sticky top-0 z-[1]">${renderHead(cols, en)}</thead>
-          <tbody>${renderBody(MOCK_ORDER_LIST, cols, en)}</tbody>
+          <tbody>${renderBody(rows, cols, en)}</tbody>
         </table>
       </div>
     </div>`;

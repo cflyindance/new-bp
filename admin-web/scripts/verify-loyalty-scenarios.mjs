@@ -61,6 +61,16 @@ try {
   const pending = structuredClone(stored);
   pending.coupons.find(coupon => memberCouponStatus(coupon, at.toISOString()) === 'pending').status = 'reclaimed';
   assert.throws(() => assertSnapshotChanges(pending, stored, scope, at), /回收/);
+  const siblingScope = parseScope(JSON.stringify(['brand', 'second-group', ['brand-a'], ['store-3']]));
+  assert.equal(seedDemoLoyaltyScope(database, siblingScope, at, ['store-3', 'store-4']), true);
+  const siblingState = database.readScope(siblingScope.key, siblingScope.tenant, emptyState).state;
+  assert.deepEqual(new Set(siblingState.members.map(member => member.storeId)), new Set(['store-3', 'store-4']));
+  assert.equal(database.db.prepare('SELECT COUNT(*) AS count FROM loyalty_runs').get().count, runs.length * 2);
+  assert.equal(seedDemoLoyaltyScope(database, scope, at, [...scope.stores, 'store-5']), true);
+  const expanded = read().state;
+  assert.equal(expanded.members[0].firstName, '修改后保留');
+  assert.ok(expanded.members.some(member => member.storeId === 'store-5'));
+  assert.equal(seedDemoLoyaltyScope(database, scope, at, [...scope.stores, 'store-5']), false);
 } finally {
   database.close();
 }

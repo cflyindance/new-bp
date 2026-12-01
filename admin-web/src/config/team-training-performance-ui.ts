@@ -3,12 +3,14 @@
  * 路径：/team/training-performance
  */
 
+import { getScopedFilterOptions, readScopeFilters } from "../auth/session-scope";
+import { readTeamRosterPeople, rosterEmployeeMatchesStores, type TeamRosterPerson } from "./team-employee-roster-scope";
+
 export const TEAM_TRAINING_PERFORMANCE_PATH = "/team/training-performance";
 
 const COURSES_STORAGE_KEY = "bplant-team-training-courses-v1";
 const COMPLETIONS_STORAGE_KEY = "bplant-team-training-completions-v1";
 const REVIEWS_STORAGE_KEY = "bplant-team-performance-reviews-v1";
-const EMPLOYEES_STORAGE_KEY = "tipout-employees-roster-v1";
 
 type TrainingTab = "courses" | "reviews" | "progress";
 
@@ -51,21 +53,7 @@ type PerformanceReview = {
   status: ReviewStatus;
 };
 
-type RosterEmployee = {
-  id: string;
-  name: string;
-  role?: string;
-};
-
 const COURSE_CATEGORIES = ["服务规范", "食品安全", "POS 操作", "管理技能"] as const;
-
-const DEFAULT_EMPLOYEES: RosterEmployee[] = [
-  { id: "emp-boss", name: "Boss", role: "Owner" },
-  { id: "emp-demo-1", name: "Maria Garcia", role: "Server" },
-  { id: "emp-demo-2", name: "Jason Chen", role: "Server" },
-  { id: "emp-demo-3", name: "Mike Johnson", role: "Bartender" },
-  { id: "emp-demo-4", name: "Tom Wilson", role: "Kitchen" },
-];
 
 const DEFAULT_COURSES: TrainingCourse[] = [
   {
@@ -132,16 +120,10 @@ function currentPeriod(): string {
   return `${d.getFullYear()}-Q${q}`;
 }
 
-function readEmployees(): RosterEmployee[] {
-  try {
-    const raw = localStorage.getItem(EMPLOYEES_STORAGE_KEY);
-    if (!raw) return [...DEFAULT_EMPLOYEES];
-    const parsed = JSON.parse(raw) as RosterEmployee[];
-    if (!Array.isArray(parsed) || parsed.length === 0) return [...DEFAULT_EMPLOYEES];
-    return parsed.map((e) => ({ id: e.id, name: e.name, role: e.role }));
-  } catch {
-    return [...DEFAULT_EMPLOYEES];
-  }
+function readEmployees(): TeamRosterPerson[] {
+  const stores = getScopedFilterOptions().stores;
+  const { store } = readScopeFilters();
+  return readTeamRosterPeople().filter((employee) => rosterEmployeeMatchesStores(employee, stores, store));
 }
 
 function normalizeCourse(raw: Partial<TrainingCourse> & Pick<TrainingCourse, "id" | "title">): TrainingCourse {
@@ -184,10 +166,9 @@ function writeCourses(courses: TrainingCourse[]): void {
 function readCompletions(): TrainingCompletion[] {
   try {
     const raw = localStorage.getItem(COMPLETIONS_STORAGE_KEY);
-    if (!raw) return seedCompletions();
-    const parsed = JSON.parse(raw) as Partial<TrainingCompletion>[];
+    const parsed = raw ? JSON.parse(raw) as Partial<TrainingCompletion>[] : [];
     if (!Array.isArray(parsed)) return [];
-    return parsed
+    const existing = parsed
       .filter((c) => c?.id && c?.employeeId && c?.courseId)
       .map((c) => ({
         id: String(c.id),
@@ -200,6 +181,9 @@ function readCompletions(): TrainingCompletion[] {
         completedAt: typeof c.completedAt === "string" ? c.completedAt : undefined,
         score: typeof c.score === "number" ? Math.min(100, Math.max(0, c.score)) : undefined,
       }));
+    const next = seedCompletions(existing);
+    if (next.length !== existing.length) writeCompletions(next);
+    return next;
   } catch {
     return [];
   }
@@ -209,33 +193,28 @@ function writeCompletions(items: TrainingCompletion[]): void {
   localStorage.setItem(COMPLETIONS_STORAGE_KEY, JSON.stringify(items));
 }
 
-function seedCompletions(): TrainingCompletion[] {
-  const demo: TrainingCompletion[] = [
-    {
-      id: "comp-1",
-      employeeId: "emp-demo-1",
-      courseId: "course-service-101",
-      status: "completed",
-      completedAt: todayIso(),
-      score: 92,
-    },
-    {
-      id: "comp-2",
-      employeeId: "emp-demo-1",
-      courseId: "course-pos-basic",
-      status: "in-progress",
-    },
-    {
-      id: "comp-3",
-      employeeId: "emp-demo-4",
-      courseId: "course-food-safety",
-      status: "completed",
-      completedAt: todayIso(),
-      score: 88,
-    },
-  ];
-  writeCompletions(demo);
-  return demo;
+function seedCompletions(existing: TrainingCompletion[]): TrainingCompletion[] {
+  const courses = new Set(readCourses().map((course) => course.id));
+  const keys = new Set(existing.map((row) => `${row.employeeId}:${row.courseId}`));
+  const seeds: TrainingCompletion[] = [];
+  for (const employee of readEmployees().filter((row) => row.id.startsWith("demo-employee-"))) {
+    const assignments = employee.role === "Server" || employee.role === "Bartender"
+      ? [ { courseId: "course-service-101", score: 92 }, { courseId: "course-pos-basic" } ]
+      : employee.role === "Kitchen" ? [ { courseId: "course-food-safety", score: 88 } ] : [];
+    for (const { courseId, score } of assignments) {
+      const key = `${employee.id}:${courseId}`;
+      if (!courses.has(courseId) || keys.has(key)) continue;
+      seeds.push({
+        id: `comp-${key}`,
+        employeeId: employee.id,
+        courseId,
+        status: score === undefined ? "in-progress" : "completed",
+        completedAt: score === undefined ? undefined : todayIso(),
+        score,
+      });
+    }
+  }
+  return [...existing, ...seeds];
 }
 
 function clampScore(n: number): number {
@@ -270,12 +249,14 @@ function normalizeReview(raw: Partial<PerformanceReview> & Pick<PerformanceRevie
 function readReviews(): PerformanceReview[] {
   try {
     const raw = localStorage.getItem(REVIEWS_STORAGE_KEY);
-    if (!raw) return seedReviews();
-    const parsed = JSON.parse(raw) as Partial<PerformanceReview>[];
+    const parsed = raw ? JSON.parse(raw) as Partial<PerformanceReview>[] : [];
     if (!Array.isArray(parsed)) return [];
-    return parsed
+    const existing = parsed
       .filter((r) => r?.id && r?.employeeId && r?.period)
       .map((r) => normalizeReview(r as PerformanceReview));
+    const next = seedReviews(existing);
+    if (next.length !== existing.length) writeReviews(next);
+    return next;
   } catch {
     return [];
   }
@@ -285,33 +266,25 @@ function writeReviews(reviews: PerformanceReview[]): void {
   localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(reviews));
 }
 
-function seedReviews(): PerformanceReview[] {
-  const demo: PerformanceReview[] = [
-    normalizeReview({
-      id: "review-1",
-      employeeId: "emp-demo-1",
+function seedReviews(existing: PerformanceReview[]): PerformanceReview[] {
+  const employeesWithReview = new Set(existing.map((review) => review.employeeId));
+  const seeds = readEmployees()
+    .filter((row) => row.id.startsWith("demo-employee-") && !employeesWithReview.has(row.id))
+    .filter((row) => row.role === "Server" || row.role === "Bartender")
+    .map((employee) => normalizeReview({
+      id: `review-${employee.id}`,
+      employeeId: employee.id,
       period: currentPeriod(),
       reviewDate: todayIso(),
       scores: { punctuality: 5, serviceQuality: 4, teamwork: 5, salesTarget: 4, overall: 4 },
-      note: "客诉处理及时，可加强 upsell。",
-      status: "completed",
-    }),
-    normalizeReview({
-      id: "review-2",
-      employeeId: "emp-demo-3",
-      period: currentPeriod(),
-      reviewDate: todayIso(),
-      scores: { punctuality: 4, serviceQuality: 4, teamwork: 3, salesTarget: 5, overall: 4 },
-      note: "",
-      status: "draft",
-    }),
-  ];
-  writeReviews(demo);
-  return demo;
+      status: employee.role === "Server" ? "completed" : "draft",
+    }));
+  return [...existing, ...seeds];
 }
 
 function completionCountForCourse(courseId: string): number {
-  return readCompletions().filter((c) => c.courseId === courseId && c.status === "completed").length;
+  const employeeIds = new Set(readEmployees().map((employee) => employee.id));
+  return readCompletions().filter((c) => employeeIds.has(c.employeeId) && c.courseId === courseId && c.status === "completed").length;
 }
 
 function getOrCreateCompletion(employeeId: string, courseId: string): TrainingCompletion {
@@ -347,7 +320,7 @@ function completionBadgeClass(status: TrainingCompletion["status"]): string {
   }
 }
 
-function renderEmployeeOptions(employees: RosterEmployee[], selected: string, allLabel: string): string {
+function renderEmployeeOptions(employees: TeamRosterPerson[], selected: string, allLabel: string): string {
   const opts = [`<option value="">${escapeHtml(allLabel)}</option>`];
   for (const e of employees) {
     const sel = e.id === selected ? " selected" : "";
@@ -441,13 +414,14 @@ function renderCoursesPanel(): string {
 function renderReviewsPanel(): string {
   const employees = readEmployees();
   const empMap = new Map(employees.map((e) => [e.id, e]));
-  const reviews = readReviews().filter((r) => {
+  const scopedReviews = readReviews().filter((review) => empMap.has(review.employeeId));
+  const reviews = scopedReviews.filter((r) => {
     if (reviewFilter.employeeId && r.employeeId !== reviewFilter.employeeId) return false;
     if (reviewFilter.period && r.period !== reviewFilter.period) return false;
     return true;
   });
 
-  const periods = [...new Set(readReviews().map((r) => r.period))].sort().reverse();
+  const periods = [...new Set(scopedReviews.map((r) => r.period))].sort().reverse();
   const periodOpts = [
     `<option value="">全部周期</option>`,
     ...periods.map((p) => {

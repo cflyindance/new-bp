@@ -12,6 +12,10 @@ const stages = [
   { code: 'linjiang-kitchen', name: '临江小厨', contactName: '顾思远' },
 ];
 
+export function listLifecycleDemoBrandIds(): string[] {
+  return stages.map((stage) => `demo-brand-${stage.code}`);
+}
+
 export function lifecycleDemoAdminEmail(id: string): string | undefined {
   if (id === 'demo-brand-gucheng-tea') return 'gucheng-tea@example.com';
   const fixture = stages.slice(1).find(stage => id === 'demo-brand-' + stage.code);

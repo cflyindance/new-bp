@@ -59,7 +59,10 @@ import {
   writeScopeFilters,
 } from "./auth/session-scope";
 import { bindPageStorePicker, wrapPageStoreConfigContent } from "./shell/page-store-picker";
-import { TEAM_EMPLOYEE_ROSTER_STORAGE_KEY, ensurePresetEmployeesForScopeStores } from "./config/team-employee-roster-scope";
+import { TEAM_EMPLOYEE_ROSTER_STORAGE_KEY, ensurePresetEmployeesForScopeStores, synchronizeDemoEmployeeRoster } from "./config/team-employee-roster-scope";
+import { ensureDemoScenario, isMerchantDemoAccount } from "./demo-scenario/demo-scenario-browser";
+import { bindOrderListUi, isOrderListPath, renderOrderListPageContent } from "./config/order-list-pages";
+import { bindDemoCommerceStoreFilter, readDemoDashboardValues, renderDemoCommercePage } from "./config/demo-commerce-pages";
 import { formatScopeAggregationNote, resolveScopeAggregationMeta } from "./auth/scope-aggregation";
 import { bindEffectiveScopeChangeListener, describeEffectiveScope, resolveEffectiveScope } from "./auth/effective-scope-api";
 import { resolveDefaultAnchorBrandId, isBrandDataPerspective, writeChainDataPerspective } from "./auth/merchant-scope-context";
@@ -176,6 +179,7 @@ import {
 } from "./config/foh-brand-menu-settings-ui";
 import {
   bindTeamShiftSchedulingUi,
+  synchronizeDemoTeamSchedule,
   isTeamShiftSchedulingPath,
   renderTeamShiftSchedulingPage,
 } from "./config/team-shift-scheduling-ui";
@@ -4404,7 +4408,8 @@ function normalizeTabModuleHashes(): void {
     "/orders/delivery",
     "/orders/pickup",
   ];
-  if (legacyOrderPaths.some((p) => raw === p || raw.startsWith(`${p}/`))) {
+  const isDemoOrderPage = isMerchantDemoAccount() && isOrderListPath(raw);
+  if (!isDemoOrderPage && legacyOrderPaths.some((p) => raw === p || raw.startsWith(`${p}/`))) {
     location.replace("#/orders/settings");
     return;
   }
@@ -4982,10 +4987,8 @@ function renderSidebarBrandControl(): string {
   </select>`;
 }
 
-function getHeaderStoreOptions(brand = readScopeFilters().brand) {
-  const stores = getScopedFilterOptions().stores;
-  if (!brand || isBrandDataPerspective() || !shouldShowBrandScopeFilter()) return stores;
-  return stores.filter((store) => getMPlatformStoreScopeMeta(store.value)?.brand === brand);
+function getHeaderStoreOptions(brand?: string) {
+  return (brand === undefined ? getScopedFilterOptions() : getScopedFilterOptions({ brand, region: "" })).stores;
 }
 
 function bindSidebarScopeSwitchers(): void {
@@ -11576,6 +11579,7 @@ function renderMain(): string {
   const isPlatformPreset = isPlatformPresetPath(path);
   const isLoginLogs = isLoginLogsPath(path);
   const isFinanceRegisterAudit = isFinanceRegisterAuditPath(path);
+  const isDemoOrderList = isMerchantDemoAccount() && isOrderListPath(path);
   const isTeamShiftScheduling = isTeamShiftSchedulingPath(path);
   const isTeamBreaksOvertime = isTeamBreaksOvertimePath(path);
   const isTeamClockIn = isTeamClockInPath(path);
@@ -11605,7 +11609,7 @@ function renderMain(): string {
     isTeamTipsManagementIframe ||
     isTeamPayrollReport ||
     isGiftCardsFactory ||
-    isFinanceRegisterAudit ||
+    isFinanceRegisterAudit || isDemoOrderList ||
     isTeamShiftScheduling ||
     isTeamBreaksOvertime ||
     isFohBrandMenu ||
@@ -11778,7 +11782,9 @@ function renderMain(): string {
                                                           ? renderTeamShiftSchedulingPageWithSettings()
                                                         : isFinanceRegisterAudit
                                                           ? renderFinanceRegisterAuditPageContent(path)
-                                                          : isNotificationsHubFeaturePath(path)
+                                                          : isDemoOrderList
+                                                            ? renderOrderListPageContent(path)
+                                                            : isNotificationsHubFeaturePath(path)
                                                             ? renderNotificationsHubPageContent(path)
                                                             : path === "/settings/overview"
                                                               ? renderSettingsOverview()
@@ -11861,6 +11867,7 @@ function renderDashboardPanel(path: string, title: string): string {
             "dashboard.todo.store.device",
             "dashboard.todo.store.staff",
           ] as const);
+  const values = readDemoDashboardValues();
   const kpiLabels = [t("placeholder.kpi.sales"), t("placeholder.kpi.orders"), t("placeholder.kpi.staff")];
   return `
     <div class="rounded-xl border border-border bg-card p-6 shadow-sm">
@@ -11879,8 +11886,8 @@ function renderDashboardPanel(path: string, title: string): string {
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       ${kpiLabels
         .map(
-          (label) =>
-            `<div class="rounded-lg border border-border bg-card p-4 shadow-sm"><p class="text-xs font-medium text-muted-foreground">${escapeHtml(label)}</p><p class="mt-2 text-2xl font-semibold tabular-nums text-card-foreground">—</p></div>`,
+          (label, index) =>
+            `<div class="rounded-lg border border-border bg-card p-4 shadow-sm"><p class="text-xs font-medium text-muted-foreground">${escapeHtml(label)}</p><p class="mt-2 text-2xl font-semibold tabular-nums text-card-foreground">${escapeHtml(values[index] ?? "—")}</p></div>`,
         )
         .join("")}
     </div>`;
@@ -11943,6 +11950,8 @@ function renderPlaceholder(
     </section>`;
   }
   if (isNativeLoyaltyPath(path)) return renderLoyaltyPage(path);
+  const demoCommercePage = renderDemoCommercePage(path);
+  if (demoCommercePage !== null) return demoCommercePage;
   if (path.startsWith("/members/loyalty/")) {
     return `<section class="loyalty-page"><div class="loyalty-panel" data-member-route-placeholder>
       <h2>${escapeHtml(title)}</h2>
@@ -12137,6 +12146,11 @@ function mountInitializedPage(): void {
     return;
   }
   if (consumeDelegatedBackendEntry()) return;
+  if (isMerchantDemoAccount()) {
+    const scenario = ensureDemoScenario();
+    synchronizeDemoEmployeeRoster(scenario);
+    synchronizeDemoTeamSchedule(scenario);
+  }
   ensureMvpDefaultPlatformPresetOnboardingSkipped();
   if (!shouldShowAiAssistantControl()) {
     setAiAssistantPanelOpen(false);
@@ -13169,7 +13183,7 @@ function mountInitializedPage(): void {
   bindHeaderScopeFilters();
   bindPageStorePicker(mount);
   bindEmployeeRosterScopeRefresh();
-  ensurePresetEmployeesForScopeStores(getScopedFilterOptions().stores);
+  if (!isMerchantDemoAccount()) ensurePresetEmployeesForScopeStores(getScopedFilterOptions().stores);
   syncScopeFilterMetaForEmbeddedPages();
   bindEffectiveScopeChangeListener(mount);
   bindSidebarScopeSwitchers();
@@ -13324,6 +13338,8 @@ function mountInitializedPage(): void {
   bindWaitlistModeUi();
   bindCashDrawerReconciliationUi();
   bindFinanceRegisterAuditUi(mount);
+  bindOrderListUi(mount);
+  bindDemoCommerceStoreFilter(mount);
   bindNotificationsHubUi(mount);
   bindTeamShiftSchedulingUi(mount);
   bindTeamBreaksOvertimeUi(mount);

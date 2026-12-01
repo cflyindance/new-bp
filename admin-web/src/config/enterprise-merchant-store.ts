@@ -6,6 +6,7 @@ import {currentMAccess} from '../permissions/m-platform-store';
 import {mPageKey,mActionKey} from '../permissions/m-platform-catalog';
 import {providerScopeActive,providerTargetAllowed,providerBrandListed,assertProviderTarget} from '../auth/provider-access-runtime';
 import {fillBrandStoreDemoPresets} from './brand-store-demo-presets';
+import {listLifecycleDemoBrandIds} from './brand-lifecycle-demo';
 import {listCustomBusinessTypes} from './enterprise-platform-preset-store';
 import { serviceStatus,serviceLabel } from './brand-service-policy';
 import { brandMenuChoices } from './brand-menu-choices';
@@ -372,6 +373,55 @@ function mergeSeedMerchants(snapshot: EnterpriseMerchantSnapshot): boolean {
     if ((snapshot.bidSeq ?? 0) < nextSeq) snapshot.bidSeq = nextSeq;
   }
   return changed;
+}
+
+export function listBuiltInDemoMerchantIds(): Set<string> {
+  return new Set([...buildSeedMerchants().map((merchant) => merchant.merchantId), ...listLifecycleDemoBrandIds()]);
+}
+
+function ensureDemoOrganizationStores(snapshot: EnterpriseMerchantSnapshot): boolean {
+  const version = snapshot.brandStoreDemoVersion === 2 ? 2 : 1;
+  if ((snapshot.demoOrganizationStoresVersion ?? 0) >= version) return false;
+  const fixtureIds = listBuiltInDemoMerchantIds();
+  const fixtureDate = "2025-08-01T00:00:00.000Z";
+  for (const merchant of snapshot.merchants) {
+    const id = merchant.merchantId;
+    if (!fixtureIds.has(id) || !merchant.groupId || !["active", "onboarding"].includes(merchant.status)) continue;
+    if (snapshot.stores.some((store) => store.merchantId === id || store.linkedMerchantId === id)) continue;
+    if (snapshot.changelog.some((entry) => entry.merchantId === id && entry.action === "org.store.remove")) continue;
+
+    let brand = snapshot.brands.find((item) => item.merchantId === id && item.status === "active");
+    if (!brand) {
+      brand = { brandId: `brand-${id}`, merchantId: id, name: merchant.name, code: merchant.code, status: "active" };
+      snapshot.brands.push(brand);
+    }
+    let region = snapshot.regions.find((item) => item.merchantId === id && item.brandId === brand.brandId);
+    if (!region) {
+      const name = merchant.locale === "en-US" ? "Default region" : "默认区域";
+      region = { regionId: `region-${id}`, merchantId: id, brandId: brand.brandId, name, code: "default" };
+      snapshot.regions.push(region);
+    }
+
+    const storeNames = merchant.orgType === "single-store" ? [merchant.name] : merchant.locale === "en-US"
+      ? [`${merchant.name} · Downtown`, `${merchant.name} · Uptown`]
+      : [`${merchant.name}中心店`, `${merchant.name}城西店`];
+    storeNames.forEach((name, index) => {
+      snapshot.stores.push({
+        storeId: generateNextMid(snapshot),
+        merchantId: id,
+        linkedMerchantId: id,
+        brandId: brand.brandId,
+        regionId: region.regionId,
+        name,
+        code: merchant.orgType === "single-store" ? merchant.code : `${merchant.code}-${index + 1}`,
+        status: merchant.status === "onboarding" ? "preparing" : "open",
+        mountedAt: fixtureDate,
+      });
+    });
+    deferChainBrandOrgSync(merchant.groupId);
+  }
+  snapshot.demoOrganizationStoresVersion = version;
+  return true;
 }
 
 function merchantIdsForEnterprise(snapshot: EnterpriseMerchantSnapshot, enterpriseId: string): Set<string> {
@@ -951,6 +1001,7 @@ function normalizeSnapshot(raw: EnterpriseMerchantSnapshot): EnterpriseMerchantS
   return {
     brandStoreDemoVersion:raw.brandStoreDemoVersion,
     brandStoreDemoFresh:raw.brandStoreDemoFresh,
+    demoOrganizationStoresVersion: raw.demoOrganizationStoresVersion,
     enterprises: raw.enterprises ?? [],
     groups: raw.groups ?? [],
     merchants: raw.merchants ?? [],
@@ -1299,7 +1350,7 @@ function normalizeOrgStoreLinks(snapshot: EnterpriseMerchantSnapshot): boolean {
     }
     const linkedMerchant = linked ? snapshot.merchants.find((m) => m.merchantId === linked) : undefined;
     const orgMount = linked ? findExternalOrgMount(snapshot, linked) : undefined;
-    if (linkedMerchant && !orgMount && store.name !== linkedMerchant.name) {
+    if (linkedMerchant?.orgType === "single-store" && !orgMount && store.name !== linkedMerchant.name) {
       store.name = linkedMerchant.name;
       changed = true;
     }
@@ -1313,7 +1364,11 @@ function normalizeOrgStoreLinks(snapshot: EnterpriseMerchantSnapshot): boolean {
 
 function storeDedupeKey(snapshot: EnterpriseMerchantSnapshot, store: MerchantOrgStore): string {
   const linked = resolveStoreLinkedMerchantId(snapshot, store);
-  if (linked) return `${store.merchantId}::${linked}`;
+  if (linked) {
+    const ownChainStore = linked === store.merchantId &&
+      snapshot.merchants.some((merchant) => merchant.merchantId === linked && merchant.orgType === "chain");
+    return ownChainStore ? `${store.merchantId}::${store.code}` : `${store.merchantId}::${linked}`;
+  }
   const name = store.name.trim().toLowerCase();
   const address = (store.address ?? "").trim().toLowerCase();
   return `${store.merchantId}::${name}::${address}`;
@@ -1401,7 +1456,7 @@ function migrateSnapshotP3(snapshot: EnterpriseMerchantSnapshot): boolean {
     if (snapshot.stores.some((x) => x.storeId === s.storeId)) continue;
     if (
       snapshot.stores.some(
-        (x) => x.merchantId === s.merchantId && x.linkedMerchantId === s.linkedMerchantId,
+        (x) => storeDedupeKey(snapshot, x) === storeDedupeKey(seed, s),
       )
     ) {
       continue;
@@ -1478,6 +1533,7 @@ function readSnapshot(): EnterpriseMerchantSnapshot {
           }
           if (dedupeMerchantOrgStores(parsed)) changed = true;
           if (migrateBrandDisplayNames(parsed)) changed = true;
+          if (ensureDemoOrganizationStores(parsed)) changed = true;
           enrichLicenseFields(parsed);
           if (changed) writeSnapshot(parsed);
           cachedSnapshot = parsed;
@@ -1488,6 +1544,7 @@ function readSnapshot(): EnterpriseMerchantSnapshot {
       /* ignore */
     }
     const seed = buildSeedSnapshot();
+    ensureDemoOrganizationStores(seed);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
     } catch {
@@ -1536,7 +1593,13 @@ export function recordMerchantFirstLogin(id:string):void {
 }
 
 export function ensureBrandStoreDemoPresets():void {
- const snap=readSnapshot();if(fillBrandStoreDemoPresets(snap,snap.brandStoreDemoFresh===true,getAuthenticatedEmail()?.toLowerCase()===DEMO_LOGIN_ACCOUNT)){delete snap.brandStoreDemoFresh;enrichLicenseFields(snap);writeSnapshot(snap);}
+  const snap = readSnapshot();
+  if (fillBrandStoreDemoPresets(snap, snap.brandStoreDemoFresh === true, getAuthenticatedEmail()?.toLowerCase() === DEMO_LOGIN_ACCOUNT)) {
+    delete snap.brandStoreDemoFresh;
+    ensureDemoOrganizationStores(snap);
+    enrichLicenseFields(snap);
+    writeSnapshot(snap);
+  }
 }
 
 export function getEnterpriseMerchantSnapshotForAuthorization():EnterpriseMerchantSnapshot{return readSnapshot();}

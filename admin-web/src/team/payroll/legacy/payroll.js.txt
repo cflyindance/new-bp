@@ -877,7 +877,8 @@
     list.forEach((emp, idx) => {
       if (!emp) return;
       if (emp.californiaOvertimeInput || emp.californiaOvertimeSnapshot) return;
-      emp.confirmed = idx < 4;
+      const rosterId = String(emp.__rosterId || "");
+      emp.confirmed = rosterId.startsWith("demo-employee-") ? /-000[12]$/.test(rosterId) : idx < 4;
     });
   }
 
@@ -916,7 +917,11 @@
 
   function findUnifiedRosterMatch(emp) {
     if (!emp) return null;
-    const roster = getUnifiedRoster();
+    const matchStore = String(emp.store || "").trim().toLowerCase();
+    const all = getUnifiedRoster();
+    const identified = all.find((row) => row.id === emp.__rosterId);
+    if (identified) return identified;
+    const roster = matchStore ? all.filter((row) => String(row.store || "").trim().toLowerCase() === matchStore) : all;
     const adp = String((emp.adpFile || "")).trim();
     const name = String((emp.name || "")).trim().toLowerCase();
     if (adp) {
@@ -1101,24 +1106,33 @@
     if (!Array.isArray(roster) || roster.length === 0) return;
     Object.keys(employeesMap).forEach((pid) => {
       const current = Array.isArray(employeesMap[pid]) ? employeesMap[pid] : [];
+      const dates = current.find((employee) => employee?.segments?.length)?.segments.map((segment) => segment.date) || [];
+      const byId = new Map();
       const byAdp = new Map();
       const byName = new Map();
       current.forEach((e) => {
         if (!e) return;
+        if (e.__rosterId) byId.set(e.__rosterId, e);
+        const store = String(e.store || "").trim().toLowerCase();
         const adp = String((e.adpFile || "")).trim();
         const name = String((e.name || "")).trim().toLowerCase();
-        if (adp && !byAdp.has(adp)) byAdp.set(adp, e);
-        if (name && !byName.has(name)) byName.set(name, e);
+        if (adp && !byAdp.has(store + ":" + adp)) byAdp.set(store + ":" + adp, e);
+        if (name && !byName.has(store + ":" + name)) byName.set(store + ":" + name, e);
       });
       const next = roster.map((r, idx) => {
         const rosterAdp = String((r.adpFile || "")).trim();
         const rosterName = String((r.name || "")).trim();
+        const store = String(r.store || "").trim().toLowerCase();
+        const generated = String(r.id || "").startsWith("demo-employee-");
         const existing =
-          (rosterAdp && byAdp.get(rosterAdp)) || byName.get(rosterName.toLowerCase()) || current[idx] || null;
+          byId.get(r.id) || (generated ? null :
+            (rosterAdp && byAdp.get(store + ":" + rosterAdp)) || byName.get(store + ":" + rosterName.toLowerCase())) || null;
         if (existing?.confirmed && existing.californiaOvertimeSnapshot) return cloneData(existing);
         return {
           ...(existing || {}),
-          id: (existing && existing.id) || `emp-roster-${idx + 1}`,
+          id: (existing && existing.id) || (r.id ? `emp-${String(r.id).replace(/^roster-seed-/, "seed-")}` : `emp-roster-${idx + 1}`),
+          __rosterId: r.id,
+          storeId: r.storeId,
           name: rosterName || ((existing && existing.name) || `员工${idx + 1}`),
           store: String((r.store || (existing && existing.store) || DEFAULT_STORE_NAME)).trim() || DEFAULT_STORE_NAME,
           adpFile: rosterAdp || String((existing && existing.adpFile) || "").trim(),
@@ -1135,7 +1149,9 @@
           ot2Rate: Number.isFinite(Number(r.ot2Rate)) ? Number(r.ot2Rate) : Number((existing && existing.ot2Rate) || 0),
           segments: Array.isArray(existing && existing.segments)
             ? existing.segments.map((s) => migrateLegacySegmentToDay(s))
-            : [],
+            : generated && dates.length
+              ? buildSeedSegments(idx + 2, dates, Number(r.rate)).map((segment) => ({ ...segment, role: r.role }))
+              : [],
           adjustments: {
             exempt: "",
             incentive: 0,
@@ -2774,6 +2790,10 @@
 
   /** 薪资门店筛选项：小费规则门店 + 员工主档/本期员工门店（去重） */
   function getPayrollStoreOptions(employeeList) {
+    const scopeApi = window.TipOutGlobalScopeFilter;
+    if (typeof scopeApi?.listScopedStoreOptions === "function") {
+      return scopeApi.listScopedStoreOptions().map((option) => option.labelZh || option.labelEn || option.value);
+    }
     const seen = {};
     const stores = [];
     const push = (s) => {
@@ -2826,7 +2846,9 @@
   function getEmployeesForActiveStore(periodId) {
     const pid = periodId != null ? periodId : state.periodId;
     const list = (state.data && state.data.employees && state.data.employees[pid]) || [];
-    return filterEmployeesByStore(list, state.employeeStoreFilter);
+    const scopeApi = window.TipOutGlobalScopeFilter;
+    const scoped = typeof scopeApi?.filterRosterByGlobalScope === "function" ? scopeApi.filterRosterByGlobalScope(list) : list;
+    return filterEmployeesByStore(scoped, state.employeeStoreFilter);
   }
 
   function syncEmployeeStoreFilterControls(employeeList) {

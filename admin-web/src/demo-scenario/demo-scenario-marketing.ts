@@ -9,13 +9,15 @@ export function generateCampaigns(
   const campaigns: Record<string, DemoCampaign> = {};
   for (const template of Object.values(templates)) {
     const campaignId = template.campaignIds[0] ?? stableDemoId("campaign", template.brandId, "welcome");
+    const campaignStores = Object.values(stores).filter((store) => store.brandId === template.brandId || store.linkedBrandId === template.brandId);
+    const lastDate = campaignStores.some((store) => !store.archived) ? dates.at(-1) : dates.at(-2);
     campaigns[campaignId] = {
       campaignId,
       brandId: template.brandId,
-      storeIds: Object.values(stores).filter((store) => store.brandId === template.brandId).map((store) => store.storeId),
+      storeIds: campaignStores.map((store) => store.storeId),
       name: `${template.name}会员日`,
       startsOn: dates[0],
-      endsOn: dates[dates.length - 1],
+      endsOn: lastDate ?? dates[0],
       discountBasisPoints: 1000,
     };
   }

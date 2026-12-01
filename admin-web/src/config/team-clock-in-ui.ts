@@ -14,7 +14,8 @@ import {
 } from "../auth/session-scope";
 import { getUiLocale, t } from "../i18n";
 import { type ClockTab } from './team-clock-in-navigation';
-import { parseRosterStoreScopeId } from "./team-employee-roster-scope";
+import { readTeamRosterPeople, rosterEmployeeMatchesStores, type TeamRosterPerson } from "./team-employee-roster-scope";
+import { readDemoScenario } from "../demo-scenario/demo-scenario-browser";
 import {
   moduleSettingToggleStorageKey,
   readModuleSettingToggleOn,
@@ -38,7 +39,6 @@ const PUNCHES_STORAGE_KEY = "bplant-team-clock-punches-v5";
 const SETTINGS_STORAGE_KEY = "bplant-team-clock-settings-v1";
 const SHIFT_TYPES_STORAGE_KEY = "bplant-team-shift-types-v1";
 const ASSIGNMENTS_STORAGE_KEY = "bplant-team-shift-assignments-v1";
-const EMPLOYEES_STORAGE_KEY = "tipout-employees-roster-v1";
 const BREAKS_STORAGE_KEY = "bplant-team-breaks-overtime-v1";
 
 type PunchType = "in" | "out" | "break-start" | "break-end";
@@ -57,12 +57,7 @@ type ClockSettings = {
   lateGraceMinutes: number;
 };
 
-type RosterEmployee = {
-  id: string;
-  name: string;
-  role?: string;
-  store?: string;
-};
+type RosterEmployee = TeamRosterPerson;
 
 type ShiftType = {
   id: string;
@@ -113,13 +108,6 @@ type AttendancePageState = {
 };
 
 
-const DEFAULT_EMPLOYEES: RosterEmployee[] = [
-  { id: "emp-boss", name: "Boss", role: "Owner" },
-  { id: "emp-demo-1", name: "Maria Garcia", role: "Server" },
-  { id: "emp-demo-2", name: "Jason Chen", role: "Server" },
-  { id: "emp-demo-3", name: "Mike Johnson", role: "Bartender" },
-  { id: "emp-demo-4", name: "Tom Wilson", role: "Kitchen" },
-];
 
 const DEFAULT_SHIFT_TYPES: ShiftType[] = [
   { id: "shift-morning", name: "早班", startTime: "09:00", endTime: "17:00", earlyClockInMinutes: 15 },
@@ -314,13 +302,11 @@ function readPunches(): PunchRecord[] {
           breakLabel: typeof p.breakLabel === "string" ? p.breakLabel : undefined,
         };
       });
-    if (punches.length === 0) return seedDemoPunches();
-    // 旧演示数据用 emp-demo-*，与花名册 roster-preset-* 对不上时重新灌入
-    const empIds = new Set(readEmployees().map((e) => e.id));
-    if (empIds.size > 0 && !punches.some((p) => empIds.has(p.employeeId))) {
-      return seedDemoPunches();
-    }
-    return punches;
+    const existingEmployees = new Set(punches.map((punch) => punch.employeeId));
+    const employees = pickSeedEmployees().filter((employee) =>
+      employee.id.startsWith("demo-employee-") && !existingEmployees.has(employee.id),
+    );
+    return employees.length ? seedDemoPunches(employees, punches) : punches;
   } catch {
     return seedDemoPunches();
   }
@@ -343,24 +329,23 @@ function dateOffsetIso(daysAgo: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** 用真实花名册员工生成演示打卡（无花名册时回退 DEFAULT_EMPLOYEES） */
 function pickSeedEmployees(): RosterEmployee[] {
-  const fromRoster = readEmployees().filter((e) => e.id && e.id !== "emp-boss");
-  if (fromRoster.length > 0) return fromRoster;
-  return DEFAULT_EMPLOYEES.filter((e) => e.id !== "emp-boss");
+  return readEmployees().filter((employee) => employee.id !== "emp-boss");
 }
 
 /**
  * 近 7 天考勤演示数据：历史日保留班次/休息/补卡样本；
  * 「打卡管理」当日显式覆盖 未打卡 / 在岗 / 休息中 / 已下班 四态（相对当前时刻写入）。
  */
-function seedDemoPunches(): PunchRecord[] {
-  const employees = pickSeedEmployees();
+function seedDemoPunches(employees = pickSeedEmployees(), existing: PunchRecord[] = []): PunchRecord[] {
   const demo: PunchRecord[] = [];
   let seq = 0;
   const now = new Date();
   const today = todayIso();
   const minsNow = now.getHours() * 60 + now.getMinutes();
+  const scenario = readDemoScenario();
+  const attendance = new Map(Object.values(scenario?.attendance ?? {})
+    .map((record) => [`${record.employeeId}:${record.businessDate}`, record]));
 
   const push = (
     employeeId: string,
@@ -375,7 +360,7 @@ function seedDemoPunches(): PunchRecord[] {
     // 今日不写入未来时刻，避免演示数据“穿越”
     if (date === today && new Date(ts).getTime() > now.getTime()) return;
     demo.push({
-      id: `demo-punch-${++seq}`,
+      id: `demo-punch-${employeeId}-${date}-${++seq}`,
       employeeId,
       timestamp: ts,
       type,
@@ -431,6 +416,19 @@ function seedDemoPunches(): PunchRecord[] {
     const isWeekend = weekday === 0 || weekday === 6;
 
     employees.forEach((emp, index) => {
+      if (scenario?.employees[emp.id]) {
+        const record = attendance.get(`${emp.id}:${date}`);
+        if (!record) return;
+        const inHour = Number(record.clockInAt.slice(11, 13));
+        const inMinute = Number(record.clockInAt.slice(14, 16));
+        const outHour = Number(record.clockOutAt.slice(11, 13));
+        const outMinute = Number(record.clockOutAt.slice(14, 16));
+        const manuallyCorrected = daysAgo === 2;
+        push(emp.id, date, inHour, inMinute, "in", manuallyCorrected ? "manager" : "terminal",
+          manuallyCorrected ? { note: "补卡" } : undefined);
+        push(emp.id, date, outHour, outMinute, "out");
+        return;
+      }
       const pattern = index % 4;
 
       if (pattern === 0) {
@@ -478,54 +476,27 @@ function seedDemoPunches(): PunchRecord[] {
     });
   }
 
-  employees.forEach((emp, index) => seedTodayByStatus(emp, index));
+  const countsByStore = new Map<string, number>();
+  for (const employee of employees) {
+    const store = employee.storeId || employee.store || "";
+    const slot = countsByStore.get(store) ?? 0;
+    seedTodayByStatus(employee, slot);
+    countsByStore.set(store, slot + 1);
+  }
 
-  writePunches(demo);
-  return demo;
+  const punches = [...existing, ...demo];
+  writePunches(punches);
+  return punches;
 }
 
 function readEmployees(): RosterEmployee[] {
-  try {
-    const raw = localStorage.getItem(EMPLOYEES_STORAGE_KEY);
-    if (!raw) return [...DEFAULT_EMPLOYEES];
-    const parsed = JSON.parse(raw) as RosterEmployee[];
-    if (!Array.isArray(parsed) || parsed.length === 0) return [...DEFAULT_EMPLOYEES];
-    return parsed.map((e) => ({
-      id: e.id,
-      name: e.name,
-      role: e.role,
-      store: e.store ? String(e.store) : undefined,
-    }));
-  } catch {
-    return [...DEFAULT_EMPLOYEES];
-  }
-}
-
-function normalizeStoreText(value: string): string {
-  return value.trim().toLowerCase();
-}
-
-function employeeMatchesSelectedStore(emp: RosterEmployee): boolean {
-  if (!usesInPageStorePicker()) return true;
-  const scope = readScopeFilters();
-  if (!scope.store) return true;
-  const storeOpt = getScopedFilterOptions().stores.find((o) => o.value === scope.store);
-  const matchers = [
-    storeOpt?.labelZh,
-    storeOpt?.labelEn,
-    parseRosterStoreScopeId(scope.store) ?? undefined,
-    scope.store,
-  ]
-    .map((v) => normalizeStoreText(String(v || "")))
-    .filter(Boolean);
-  if (!matchers.length) return true;
-  const empStore = normalizeStoreText(emp.store || "");
-  if (!empStore) return true;
-  return matchers.some((m) => empStore === m || empStore.includes(m) || m.includes(empStore));
+  return readTeamRosterPeople();
 }
 
 function readScopedEmployees(): RosterEmployee[] {
-  return readEmployees().filter(employeeMatchesSelectedStore);
+  const stores = getScopedFilterOptions().stores;
+  const { store } = readScopeFilters();
+  return readEmployees().filter((employee) => rosterEmployeeMatchesStores(employee, stores, store));
 }
 
 /** 精简门店筛选：仅标签 + 下拉 */

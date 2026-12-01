@@ -1,10 +1,16 @@
 import { bindBrandMenuStructurePicker, emptyBrandMenuStructureByLine, readBrandMenuStructureByLineFromPicker,
   renderBrandMenuStructurePickerHtml, selectedBrandMenuDishesByLine } from "../config/brand-menu-structure-picker-ui";
+import { brandStoresForPath } from "../auth/brand-access-runtime";
+import { getScopedFilterOptions } from "../auth/session-scope";
+import { resolveEffectiveScope, toDemoScenarioScope } from "../auth/effective-scope-api";
+import { getEnterpriseMerchantSnapshotForAuthorization } from "../config/enterprise-merchant-store";
+import { listDemoCampaignPerformance } from "../demo-scenario/adapters/marketing-demo-adapter";
+import { ensureDemoScenario } from "../demo-scenario/demo-scenario-browser";
 import { renderStandalonePageHeader } from "../ui/standalone-page-header";
-import { cloudStatus, cloudStores, cloudTypes, emptyTier, isPriced, newCampaign, maxTimeSlots, pricingSource, statuses, typeKeys,
-  type Campaign, type CloudType, type ProductRule, type ProductScope } from "./domain";
+import { cloudStatus, cloudTypes, emptyTier, isPriced, newCampaign, maxTimeSlots, pricingSource, statuses, typeKeys,
+  type Campaign, type CloudStore, type CloudType, type ProductRule, type ProductScope } from "./domain";
 import { btn, esc, option, pricedProducts, renderStep, steps } from "./form";
-import { sampleCampaigns } from "./demo";
+import { normalizeLegacyCampaign, sampleCampaigns, sharedCampaign } from "./demo";
 import { renderCloudDetail } from "./detail";
 import "./page.css";
 
@@ -27,18 +33,36 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
   const root = mount.querySelector<HTMLElement>("[data-cloud-promotions]");
   if (!root) return;
   const page = root;
+  const effectiveScope = resolveEffectiveScope();
+  const availableIds = effectiveScope.perspective === "store" ? effectiveScope.storeIds
+    : brandStoresForPath(getScopedFilterOptions().stores.map(store => store.value), CLOUD_PROMOTIONS_PATH);
+  const metadata = new Map(getEnterpriseMerchantSnapshotForAuthorization().stores.map(store => [store.storeId, store]));
+  const stores = [...new Set(availableIds)].flatMap((id): CloudStore[] => {
+    const store = metadata.get(id);
+    return store ? [{ id, name: store.name, address: store.address ?? "" }] : [];
+  });
+  const storeIds = new Set(stores.map(store => store.id));
+  const samples = provideSamples ? sampleCampaigns(stores) : [];
+  if (provideSamples && stores.length) {
+    const scenarioScope = { ...toDemoScenarioScope(effectiveScope), storeIds: [...storeIds] };
+    try {
+      samples.unshift(...listDemoCampaignPerformance(ensureDemoScenario(), scenarioScope).map(campaign => sharedCampaign(campaign, stores)));
+    } catch {
+      // The page examples remain available if the shared scenario cannot be read.
+    }
+  }
+  const sampleById = new Map(samples.map(sample => [sample.id, sample]));
   const storageKey = "merchant-cloud-promotions:prototype:v1:" + scope;
   let stored: string | null = null;
   let records: Campaign[] = [];
   let readError = false;
   try {
     stored = localStorage.getItem(storageKey);
-    records = stored === null ? (provideSamples ? sampleCampaigns() : []) : JSON.parse(stored);
+    records = stored === null ? [] : JSON.parse(stored);
     if (!Array.isArray(records)) throw new Error("Invalid promotion records");
-    if (stored !== null && provideSamples) {
-      const existing = new Set(records.map(record => record.id));
-      records.push(...sampleCampaigns().filter(record => !existing.has(record.id)));
-    }
+    records = records.map(record => normalizeLegacyCampaign(record, stores));
+    const existing = new Set(records.map(record => record.id));
+    records.push(...samples.filter(record => !existing.has(record.id)));
   } catch {
     readError = true;
     records = [];
@@ -64,7 +88,7 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
         notice = "活动已在其他页面更新，请刷新后重试。";
         return false;
       }
-      const value = JSON.stringify(next);
+      const value = JSON.stringify(next.filter(record => JSON.stringify(record) !== JSON.stringify(sampleById.get(record.id))));
       localStorage.setItem(storageKey, value);
       stored = value;
       records = next;
@@ -111,13 +135,13 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
     const controls = (name: string, label: string, choices: [string, string][]) =>
       `<label>${label}<select name="${name}">${[option("", "全部", filterInput[name as keyof Filter]), ...choices.map(([value, nameLabel]) => option(value, nameLabel, filterInput[name as keyof Filter]))].join("")}</select></label>`;
     const dateHeading = (field: "start" | "end", label: string) => `<th aria-sort="${sort === field ? direction === 1 ? "ascending" : "descending" : "none"}">${btn(label + (sort === field ? direction === 1 ? " ↑" : " ↓" : ""), "sort", `class="cloud-link" data-target="${field}"`)}</th>`;
-    const permitted = editable && !readError;
+    const permitted = editable && !readError && stores.length > 0;
     return `<div class="cloud-list"><form class="cloud-toolbar" data-cloud-filter><div class="cloud-filter-fields">
       ${controls("type", "活动类型", typeKeys.map(type => [type, cloudTypes[type][0]]))}
       <label>开始日期<input type="date" name="start" value="${esc(filterInput.start)}"></label>
       <label>结束日期<input type="date" name="end" value="${esc(filterInput.end)}"></label>
       ${controls("status", "活动状态", statuses.map(status => [status, status]))}
-      ${controls("store", "参与门店", cloudStores.map(store => [store.id, store.name]))}
+      ${controls("store", "参与门店", stores.map(store => [store.id, store.name]))}
       </div><div class="cloud-actions cloud-filter-actions"><button type="submit">确认筛选</button>${btn("清空条件", "clear", 'class="cloud-link"')}</div>
       ${permitted ? btn("创建促销", "create", 'class="cloud-primary cloud-create"') : ""}</form>
       <div class="cloud-table"><table><thead><tr><th>名称</th><th>类型</th>${dateHeading("start", "开始日期")}${dateHeading("end", "结束日期")}<th>状态</th><th>操作</th></tr></thead><tbody>
@@ -159,7 +183,7 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
       page.innerHTML = renderStandalonePageHeader({ titleHtml: esc(c.values.name || "未命名活动"), backHtml: backButton(),
         subtitleHtml: `${type} · ${cloudStatus(c)}`,
         actionsHtml: editable ? btn("复制", "copy", `data-id="${esc(c.id)}"`) + (c.lifecycle === "draft" ? btn("编辑", "edit", `data-id="${esc(c.id)}"`) : "") : "" }) +
-        `<div class="cloud-editor cloud-detail">${renderCloudDetail(c)}</div>`;
+        `<div class="cloud-editor cloud-detail">${renderCloudDetail(c, stores)}</div>`;
       return;
     }
     const progress = `<ol class="cloud-steps" aria-label="创建步骤">${steps.map((name, i) => {
@@ -173,7 +197,7 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
       ${progress}
       <form class="cloud-wizard-form" data-cloud-editor>
         <div class="cloud-stage-fields" data-cloud-step-body data-step="${step}" tabindex="-1" aria-label="${steps[step]}">
-          ${renderStep[step](c)}
+          ${renderStep[step](c, stores)}
         </div>
         <div class="cloud-step-actions">
           <p role="alert" data-cloud-notice class="cloud-error">${esc(notice)}</p>
@@ -199,6 +223,8 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
 
   function start(record: Campaign, copy = false) {
     editor = structuredClone(record);
+    editor.stores = editor.stores.filter(id => storeIds.has(id));
+    editor.pricing = Object.fromEntries(Object.entries(editor.pricing).filter(([id]) => storeIds.has(id)));
     if (copy) {
       editor.id = "";
       editor.lifecycle = "draft";
@@ -298,7 +324,7 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
         const hasProducts = selectedBrandMenuDishesByLine(picked).length > 0;
         if (target === "center") {
           c.centerPricing = pricing;
-          if (hasProducts && !c.stores.length) c.stores = cloudStores.map(store => store.id);
+          if (hasProducts && !c.stores.length) c.stores = stores.map(store => store.id);
           if (!hasProducts) c.stores = [];
         } else {
           c.pricing[target] = pricing;
@@ -361,7 +387,7 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
     if (control.name === "productSource" && editor) {
       selectedStoresBySource[visiblePricingSource] = [...editor.stores];
       visiblePricingSource = pricingSource(editor);
-      const available = cloudStores.filter(store => pricedProducts(editor!, visiblePricingSource === "center" ? "center" : store.id).length).map(store => store.id);
+      const available = stores.filter(store => pricedProducts(editor!, visiblePricingSource === "center" ? "center" : store.id).length).map(store => store.id);
       editor.stores = selectedStoresBySource[visiblePricingSource]?.filter(store => available.includes(store)) ?? available;
     }
     if (control.matches("[data-cloud-conditional]")) {
@@ -406,9 +432,9 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
       return;
     }
     if (action === "sort") { direction = sort === target ? -direction : 1; sort = target as typeof sort; render(); return; }
-    if (!editable || readError) return;
+    if (!editable || readError || !stores.length) return;
     if (action === "create") { view = "choose"; render(); return; }
-    if (action === "type" && typeKeys.includes(target as CloudType)) { start(newCampaign(target as CloudType)); return; }
+    if (action === "type" && typeKeys.includes(target as CloudType)) { start(newCampaign(target as CloudType, stores)); return; }
     if ((action === "edit" || action === "copy") && row) { start(row, action === "copy"); return; }
     if (action === "cancel" && row) {
       dialog("取消活动", `<p>取消「${esc(row.values.name)}」后，活动将停止参与促销。</p>`, "取消活动", () => {

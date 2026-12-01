@@ -45,11 +45,11 @@ export function buildDemoScenarioCatalog(snapshot: EnterpriseMerchantSnapshot): 
   const brandTemplates: Record<string, DemoBrandTemplate> = {};
   const storeProfiles: Record<string, DemoStoreProfile> = {};
   const products: Record<string, DemoProduct> = {};
-  const activeStores = snapshot.stores.filter((store) => store.status !== "archived");
 
   for (const merchant of snapshot.merchants) {
-    const merchantStores = activeStores.filter((store) => store.merchantId === merchant.merchantId);
-    if (!merchantStores.length || !merchant.groupId) continue;
+    const merchantStores = snapshot.stores.filter((store) => store.merchantId === merchant.merchantId);
+    const hasLinkedStores = snapshot.stores.some((store) => store.linkedMerchantId === merchant.merchantId);
+    if ((!merchantStores.length && !hasLinkedStores) || !merchant.groupId) continue;
     const productSeeds = productSeedsForBrand(merchant.name);
     const productIds = productSeeds.map((seed) => `demo-product-${safeId(merchant.merchantId)}-${seed.key}`);
     const basePrices: Record<string, number> = {};
@@ -84,7 +84,9 @@ export function buildDemoScenarioCatalog(snapshot: EnterpriseMerchantSnapshot): 
       storeProfiles[store.storeId] = {
         storeId: store.storeId,
         brandId: merchant.merchantId,
+        ...(store.linkedMerchantId && store.linkedMerchantId !== merchant.merchantId && { linkedBrandId: store.linkedMerchantId }),
         groupId: merchant.groupId,
+        ...(store.status === "archived" || store.status === "terminated" ? { archived: true } : {}),
         name: store.name,
         timezone: merchant.timezone || "Asia/Shanghai",
         volumeFactor: 0.85 + index * 0.35,

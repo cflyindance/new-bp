@@ -6,7 +6,10 @@ export function generateFinanceEntries(
   payroll: Record<string, DemoPayrollEntry>,
 ): Record<string, DemoFinanceEntry> {
   const entries: Record<string, DemoFinanceEntry> = {};
+  const brandByStore = new Map<string, string>();
   for (const order of Object.values(orders)) {
+    brandByStore.set(order.storeId, order.brandId);
+    if (order.status) continue;
     const values: Array<[DemoFinanceEntry["kind"], number]> = [
       ["sale", order.subtotalMinor], ["discount", -order.discountMinor], ["tax", order.taxMinor], ["tip", order.tipMinor], ["refund", -order.refundMinor],
     ];
@@ -16,10 +19,10 @@ export function generateFinanceEntries(
     });
   }
   for (const item of Object.values(payroll)) {
-    const order = Object.values(orders).find((candidate) => candidate.storeId === item.storeId);
-    if (!order) continue;
+    const brandId = brandByStore.get(item.storeId);
+    if (!brandId) continue;
     const financeEntryId = stableDemoId("finance", item.payrollEntryId, 1);
-    entries[financeEntryId] = { financeEntryId, storeId: item.storeId, brandId: order.brandId, businessDate: item.businessDate, kind: "payroll", sourceId: item.payrollEntryId, amountMinor: -item.grossPayMinor };
+    entries[financeEntryId] = { financeEntryId, storeId: item.storeId, brandId, businessDate: item.businessDate, kind: "payroll", sourceId: item.payrollEntryId, amountMinor: -item.grossPayMinor };
   }
   return entries;
 }

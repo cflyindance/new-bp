@@ -1849,6 +1849,17 @@ var ALLOC_KEY = 'tipout_allocated';
     function initStoreSelect() {
       var sel = document.getElementById('storeSelect');
       if (!sel) return;
+      var scope = window.TipOutGlobalScopeFilter;
+      if (typeof scope?.listScopedStoreOptions === 'function') {
+        var available = scope.listScopedStoreOptions().map(function(option) {
+          return option.labelZh || option.labelEn || option.value;
+        }).filter(Boolean);
+        var selected = scope.readGlobalScopeFilter?.().storeLabel;
+        sel.replaceChildren(new Option('请选择门店', ''));
+        available.forEach(function(label) { sel.add(new Option(label, label)); });
+        sel.value = available.includes(selected) ? selected : available[0] || '';
+        return;
+      }
       var rules = window.ruleData && ruleData.getRules ? ruleData.getRules() : [];
       var seen = {};
       var stores = [];

@@ -1,4 +1,5 @@
 import {getEnterpriseMerchantSnapshotForAuthorization} from '../config/enterprise-merchant-store';
+import {loadChainBrandOrgForContext} from '../config/merchant-chain-brand-sync';
 import type {FlowStore} from './flow-views';
 import {getAuthenticatedEmail,DEMO_LOGIN_ACCOUNT} from '../auth/login';
 import {currentBrandPrincipal} from '../auth/brand-access-runtime';
@@ -17,7 +18,10 @@ export function displayScope(path:string):DisplayScope {
   const rawScope=principal?.merchantId||filters.brand||(!isGroupHqDataPerspective()?resolveDefaultAnchorBrandId():'')||'';
   const scope=LEGACY_BRAND_ID_MAP[rawScope]??rawScope;
   const metadata=new Map(getEnterpriseMerchantSnapshotForAuthorization().stores.map(s=>[s.storeId,s]));
-  const stores=restrictDisplayStores(scope,options.stores,listMPlatformStoreScopeEntries()).map(s=>({id:s.value,name:s.labelZh,address:metadata.get(s.value)?.address,postalCode:metadata.get(s.value)?.postalCode}));
+  const chainBrand=scope ? loadChainBrandOrgForContext()?.brands.find(brand=>brand.merchantId===scope) : undefined;
+  const chainStores=chainBrand ? new Set(chainBrand.stores.map(store=>store.storeId)) : undefined;
+  const visibleStores=chainStores ? options.stores.filter(store=>chainStores.has(store.value)) : restrictDisplayStores(scope,options.stores,listMPlatformStoreScopeEntries());
+  const stores=visibleStores.map(s=>({id:s.value,name:s.labelZh,address:metadata.get(s.value)?.address,postalCode:metadata.get(s.value)?.postalCode}));
   const access=currentBrandAccess(`action:${path===PLACEMENTS_PATH?PLACEMENTS_PATH:CONTENTS_PATH}:manage-page`);
   const demo=(getAuthenticatedEmail()??'').toLowerCase()===DEMO_LOGIN_ACCOUNT.toLowerCase();
   const snapshot=getUserSessionContext()?.permissionSnapshot['marketing:mkt-screensaver'];

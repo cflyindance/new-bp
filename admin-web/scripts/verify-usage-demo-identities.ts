@@ -5,6 +5,7 @@ import { resolveOrders, summarizeActivity, PRODUCT_LINES, shiftDate } from '../s
 import { globalDeviceRows } from '../src/config/device-activity-domain';
 import { scopedActivityStores, canonicalActivityContext } from '../src/config/merchant-activity-context';
 import { parseActivityScope } from '../src/config/merchant-activity-drilldown';
+import type { DemoOrder } from '../src/demo-scenario/demo-scenario-types';
 const definitions=[
  ['M00000001','merchant-zhangji','张记火锅','上海陆家嘴店'],['M00000002','merchant-zhangji','张记火锅','广州天河店'],
  ['M00000003','merchant-tea-one','茶语一家','茶语一家'],['M00000004','merchant-menusifu-na','MenuSifu NA Demo','Flagship · NYC'],
@@ -36,4 +37,13 @@ const removed=createManagedActivityDemo(rows.filter(r=>r.store.storeId!=='M00000
 assert.equal(createManagedActivityDemo([...rows,{merchantId:'custom',merchantName:'custom',store:{storeId:'custom',name:'custom'}}],asOf).stores.length,8,'unregistered stores stay empty');
 assert.equal(createManagedActivityDemo([...rows,{merchantId:'conflict',merchantName:'conflict',store:{storeId:'M00000001',name:'conflict'}}],asOf).stores.length,7,'ambiguous MID owners fail closed');
 assert.equal(createManagedActivityDemo([{merchantId:'a',merchantName:'a',store:{storeId:'M00000001',merchantId:'b',name:'x'}}],asOf).stores.length,0,'inconsistent ownership fails closed');
+const newStore = { merchantId: 'merchant-miju-bistro', merchantName: '米聚小馆', sharedDemo: true, store: { storeId: 'M00000010', name: '米聚小馆' } };
+const sharedOrders = [{ orderId: 'shared-order', storeId: newStore.store.storeId, businessDate: asOf, placedAt: `${asOf}T12:15:00` }] as DemoOrder[];
+const extended = createManagedActivityDemo([...rows, newStore], asOf, sharedOrders);
+const extendedOrder = resolveOrders(extended).find((order) => order.id === 'shared-order');
+assert.equal(extended.stores.find((store) => store.id === newStore.store.storeId)?.name, newStore.store.name);
+assert.equal(extendedOrder?.storeId, newStore.store.storeId);
+assert.equal(extendedOrder?.binding?.line, 'POS');
+assert.equal(summarizeActivity(extended, resolveOrders(extended), { storeId: newStore.store.storeId }, week).count, 1);
+assert.equal(summarizeActivity(extended, resolveOrders(extended), { storeId: 'M00000004' }, week).status, 'never');
 console.log('PASS managed demo identities: 9 fixtures -> 8 MIDs / 7 brands, four-period reconciliation, states, aliases, rename/ownership/removal and no input writes');

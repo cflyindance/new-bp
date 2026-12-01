@@ -11,21 +11,43 @@ export interface DemoScenarioRepositoryDeps {
   now(): Date;
   scenarioId: string;
   scenarioVersion: number;
+  cacheInMemory?: boolean;
+}
+
+function organizationKey(snapshot: EnterpriseMerchantSnapshot): string {
+  return JSON.stringify([
+    snapshot.merchants.map(({ merchantId, groupId, name, timezone }) => [merchantId, groupId, name, timezone]),
+    snapshot.stores.map(({ storeId, merchantId, linkedMerchantId, name, status }) => [storeId, merchantId, linkedMerchantId, name, status]),
+  ]);
 }
 
 export function createDemoScenarioRepository(deps: DemoScenarioRepositoryDeps) {
   let rebuiltAfterFailure = false;
+  let cached: DemoScenario | null = null;
+  let cachedOrganization = "";
   const anchorDate = (): LocalBusinessDate => toLocalBusinessDate(deps.now());
-  const rebuild = (preserveOverrides: boolean): DemoScenario => {
+  const rebuild = (preserveOverrides: boolean, snapshot = deps.getSnapshot()): DemoScenario => {
     const existingOverrides = preserveOverrides ? readRuntimeOverrides(deps.storage) : [];
-    const scenario = generateDemoScenario({ snapshot: deps.getSnapshot(), scenarioId: deps.scenarioId, scenarioVersion: deps.scenarioVersion, anchorDate: anchorDate() });
+    const scenario = generateDemoScenario({ snapshot, scenarioId: deps.scenarioId, scenarioVersion: deps.scenarioVersion, anchorDate: anchorDate() });
     const window = new Set(buildBusinessDateWindow(scenario.metadata.anchorDate, 30));
-    writeStoredScenario(deps.storage, scenario);
-    writeRuntimeOverrides(deps.storage, existingOverrides.filter((item) => !item.businessDate || window.has(item.businessDate)));
+    if (deps.cacheInMemory) {
+      cached = scenario;
+      cachedOrganization = organizationKey(snapshot);
+    } else {
+      writeStoredScenario(deps.storage, scenario);
+    }
+    if (existingOverrides.length || !deps.cacheInMemory) {
+      writeRuntimeOverrides(deps.storage, existingOverrides.filter((item) => !item.businessDate || window.has(item.businessDate)));
+    }
     return scenario;
   };
   return {
     ensureDemoScenario(): DemoScenario {
+      if (deps.cacheInMemory) {
+        const snapshot = deps.getSnapshot();
+        if (cached?.metadata.anchorDate === anchorDate() && cachedOrganization === organizationKey(snapshot)) return cached;
+        return rebuild(true, snapshot);
+      }
       const stored = readStoredScenario(deps.storage);
       if (!stored || stored.metadata.scenarioVersion !== deps.scenarioVersion || stored.metadata.scenarioId !== deps.scenarioId) {
         clearRegisteredBusinessDemoData(deps.storage);
@@ -39,8 +61,13 @@ export function createDemoScenarioRepository(deps: DemoScenarioRepositoryDeps) {
       clearRegisteredBusinessDemoData(deps.storage);
       return rebuild(false);
     },
-    readDemoScenario(): DemoScenario | null { return readStoredScenario(deps.storage); },
-    resetDemoScenario(): DemoScenario { clearRegisteredBusinessDemoData(deps.storage); return rebuild(false); },
+    readDemoScenario(): DemoScenario | null {
+      return deps.cacheInMemory ? cached : readStoredScenario(deps.storage);
+    },
+    resetDemoScenario(): DemoScenario {
+      clearRegisteredBusinessDemoData(deps.storage);
+      return rebuild(false);
+    },
     applyRuntimeOverride(override: DemoRuntimeOverride): void {
       const next = readRuntimeOverrides(deps.storage).filter((item) => item.overrideId !== override.overrideId);
       next.push(override);

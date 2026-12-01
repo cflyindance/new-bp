@@ -11,6 +11,10 @@ export interface DemoScenarioValidationIssue { code: DemoScenarioValidationCode;
 export function validateDemoScenario(scenario: DemoScenario): DemoScenarioValidationIssue[] {
   const issues: DemoScenarioValidationIssue[] = [];
   const add = (code: DemoScenarioValidationCode, entityId: string, message: string) => issues.push({ code, entityId, message });
+  const paidByOrder = new Map<string, number>();
+  for (const payment of Object.values(scenario.payments)) {
+    paidByOrder.set(payment.orderId, (paidByOrder.get(payment.orderId) ?? 0) + payment.amountMinor);
+  }
   for (const order of Object.values(scenario.orders)) {
     const store = scenario.storeProfiles[order.storeId];
     if (!store) add("UNKNOWN_STORE", order.orderId, `Unknown store ${order.storeId}`);
@@ -27,8 +31,9 @@ export function validateDemoScenario(scenario: DemoScenario): DemoScenarioValida
     }
     const expected = calculateOrderMoney(order);
     if (expected !== order.payableMinor) add("ORDER_MONEY_IMBALANCE", order.orderId, `${expected} !== ${order.payableMinor}`);
-    const paid = Object.values(scenario.payments).filter((payment) => payment.orderId === order.orderId).reduce((sum, payment) => sum + payment.amountMinor, 0);
-    if (paid !== order.payableMinor) add("ORDER_PAYMENT_IMBALANCE", order.orderId, `${paid} !== ${order.payableMinor}`);
+    const paid = paidByOrder.get(order.orderId) ?? 0;
+    const expectedPaid = order.status ? 0 : order.payableMinor;
+    if (paid !== expectedPaid) add("ORDER_PAYMENT_IMBALANCE", order.orderId, `${paid} !== ${expectedPaid}`);
   }
   for (const row of Object.values(scenario.attendance)) {
     if (!scenario.shifts[row.shiftId]) add("UNKNOWN_SHIFT", row.attendanceId, `Unknown shift ${row.shiftId}`);

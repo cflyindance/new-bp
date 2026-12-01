@@ -9,7 +9,7 @@ import {
 } from "../auth/merchant-scope-context";
 import { readActiveImpersonation } from "./enterprise-merchant-impersonate";
 import { getMerchantById, getStoreById } from "./enterprise-merchant-store";
-import { installPublishedPaidMenuPathReader } from "./enterprise-merchant-services";
+import { installPublishedPaidMenuPathReader } from "./paid-menu-path-reader";
 import { NAV_MODULES, type NavItem, type NavModule } from "./navigation";
 import { getSubscriptionRouteCatalog } from "./subscription-service-domain";
 import {

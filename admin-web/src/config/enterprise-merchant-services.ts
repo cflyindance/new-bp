@@ -1,3 +1,4 @@
+import { getPublishedPaidMenuPaths } from "./paid-menu-path-reader";
 import { isStorePerspectiveModule } from '../auth/menu-perspective-rules';
 import { NAV_MODULES } from './navigation';
 import { DEFAULT_NAV_BLUEPRINT_ID, getPublishedNavBlueprint } from './nav-blueprint-store';
@@ -283,18 +284,12 @@ export function brandStoreSelectableCeiling(
   return new Set([...keys, ...inheritedPaidBrandMenuKeys(cap, productLineId, keys)]);
 }
 
-let readPublishedPaidMenuPaths: () => ReadonlySet<string> = () => new Set();
-
-export function installPublishedPaidMenuPathReader(reader: () => ReadonlySet<string>): void {
-  readPublishedPaidMenuPaths = reader;
-}
-
 export function inheritedPaidBrandMenuKeys(
   cap: MerchantCapabilitySnapshot,
   productLineId: ProductLineId,
   selected = brandCapabilityCeilingKeys(cap, productLineId),
 ): Set<string> {
-  const paidPaths = readPublishedPaidMenuPaths();
+  const paidPaths = getPublishedPaidMenuPaths();
   const inherited = new Set<string>();
   if (!paidPaths.size || !selected.size) return inherited;
 

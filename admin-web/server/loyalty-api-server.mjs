@@ -72,9 +72,11 @@ export function createLoyaltyServer({ dbPath = ':memory:', origins = [], bootstr
       if (req.method === 'GET' && endpoint === '/state') {
         const scope = parseScope(url.searchParams.get('scope') || ''); assertAccess(session, scope);
         const current = database.readScope(scope.key, scope.tenant, emptyState);
-        if (demoScenarios && !current.revision && session.user.role === 'admin') {
-          seedDemoLoyaltyScope(database, scope, clock?.() ?? new Date());
-          return send(res, 200, { ...database.readScope(scope.key, scope.tenant, emptyState), user: session.user });
+        if (demoScenarios && session.user.role === 'admin') {
+          const demoStores = url.searchParams.getAll('demoStore').filter(id => /^[a-zA-Z0-9:_-]{1,60}$/.test(id));
+          if (demoStores.length <= 100 && seedDemoLoyaltyScope(database, scope, clock?.() ?? new Date(), demoStores)) {
+            return send(res, 200, { ...database.readScope(scope.key, scope.tenant, emptyState), user: session.user });
+          }
         }
         return send(res, 200, { ...current, user: session.user });
       }

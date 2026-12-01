@@ -38,6 +38,8 @@ export interface DemoStoreProductOverride {
 export interface DemoStoreProfile {
   storeId: string;
   brandId: string;
+  linkedBrandId?: string;
+  archived?: boolean;
   groupId: string;
   name: string;
   timezone: string;
@@ -94,6 +96,7 @@ export interface DemoOrderItem {
 }
 
 export interface DemoOrder {
+  status?: "open" | "voided";
   orderId: string;
   businessDate: LocalBusinessDate;
   placedAt: string;

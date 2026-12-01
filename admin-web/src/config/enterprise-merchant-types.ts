@@ -255,6 +255,7 @@ export interface MerchantReportSummary {
 export interface EnterpriseMerchantSnapshot {
   brandStoreDemoVersion?:number;
   brandStoreDemoFresh?:boolean;
+  demoOrganizationStoresVersion?: number;
   enterprises: EnterpriseTenant[];
   groups: EnterpriseGroup[];
   merchants: EnterpriseMerchant[];

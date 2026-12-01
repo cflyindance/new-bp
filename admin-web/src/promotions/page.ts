@@ -7,6 +7,9 @@ import {
 } from "../config/brand-menu-structure-picker-ui";
 import { promotionStatuses, promotionTypes, scheduleStatus, validateCampaign, type Campaign, type PromotionConfiguration, type PromotionStatus, type PromotionType } from "./domain";
 import { createPromotionDemo } from "./demo";
+import { toDemoScenarioScope } from "../auth/effective-scope-api";
+import { listDemoCampaignPerformance } from "../demo-scenario/adapters/marketing-demo-adapter";
+import { ensureDemoScenario } from "../demo-scenario/demo-scenario-browser";
 import "./page.css";
 
 export const PROMOTIONS_PATH = "/promotions/campaigns";
@@ -56,7 +59,8 @@ export function bindPromotionPage(mount: ParentNode, scope: string, canEdit: boo
       if (!Array.isArray(parsed.campaigns)) throw Error();
       saved = parsed;
     } else if (demoAccount) {
-      saved = createPromotionDemo();
+      const shared = listDemoCampaignPerformance(ensureDemoScenario(), toDemoScenarioScope());
+      saved = createPromotionDemo(new Date(), shared);
     }
   } catch {
     readFailed = true;

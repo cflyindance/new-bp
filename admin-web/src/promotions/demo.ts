@@ -1,5 +1,6 @@
 import { BRAND_MENU_STRUCTURE_BY_LINE, dishKey, emptyBrandMenuStructureByLine } from "../config/brand-menu-structure-picker-ui";
 import type { Campaign, Products, PromotionConfiguration } from "./domain";
+import type { DemoCampaign } from "../demo-scenario/demo-scenario-types";
 
 const kioskMenu = BRAND_MENU_STRUCTURE_BY_LINE.kiosk;
 
@@ -16,7 +17,7 @@ function relativeDate(today: Date, days: number): string {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, "0")).join("-");
 }
 
-export function createPromotionDemo(now = new Date()): PromotionConfiguration {
+export function createPromotionDemo(now = new Date(), shared: readonly DemoCampaign[] = []): PromotionConfiguration {
   const dateRange = (start: number, end: number) => ({ startDate: relativeDate(now, start), endDate: relativeDate(now, end) });
   const current = dateRange(-7, 14);
   const campaign = (
@@ -27,6 +28,10 @@ export function createPromotionDemo(now = new Date()): PromotionConfiguration {
   return {
     activeType: "order",
     campaigns: [
+      ...shared.map((row) => ({ id: row.campaignId, type: "order" as const, enabled: true, fields: {
+        name: row.name, zh: row.name, en: "Member Day", startDate: row.startsOn, endDate: row.endsOn,
+        threshold: "1", discountKind: "percent", discount: String(row.discountBasisPoints / 100), firstOrder: "no", useCode: "no",
+      } })),
       campaign("dinner-bundle", "gift", "双人火锅 · 点两份肉送饮品", "Hot Pot for Two", {
         mode: "any", quantity: "2", rewardMode: "any", limit: "1", startTime: "17:00", endTime: "21:30",
       }, { purchase: kioskProducts("d-beef-premium", "d-pork-belly"), reward: kioskProducts("d-cola", "d-juice") }),
