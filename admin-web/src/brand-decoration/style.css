@@ -108,6 +108,9 @@ header.standalone-page-header.bd-flow-header[data-standalone-page-header]{grid-t
 .bd-flow-header .bd-draft-action{order:-1}
 .bd-flow-header .bd-primary{order:1}
 
+.bd[data-mb-list] .bd-toolbar[data-bd-list-filters] {
+  align-items: flex-end;
+}
 .bd .bd-plan-list-header{flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:16px}
 .bd-plan-list-header + .bd-notice:empty{min-height:0;margin:0;padding:0}
 
