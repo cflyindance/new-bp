@@ -45,21 +45,19 @@ export function renderDecorationUsage(): string {
     ${renderUsageTabs('品牌装修视角', [['du-brand-view', '品牌门店'], ['du-asset-view', '套件模板']])}
     <div class="du-view" id="du-brand-view" role="tabpanel" aria-labelledby="du-brand-view-tab">
     <form class="brand-list-filters" aria-label="装修使用筛选">
-      <div class="brand-list-toolbar">
+      <div class="brand-list-toolbar du-brand-toolbar">
         <label class="brand-list-search">${brandListSearchIcon}<span class="sr-only">搜索</span>
           <input name="keyword" type="search" placeholder="商家、品牌、门店或 MID" autocomplete="off">
         </label>
-        <div class="brand-toolbar-actions">
-          ${renderBrandListThemeButton()}<button type="submit" class="brand-create-button">查询</button>
-        </div>
-      </div>
-      <div class="brand-list-filter-row">
         ${renderFilters(primaryFilters)}
         <button type="button" class="brand-date-trigger du-more-filters" aria-expanded="false" aria-controls="du-advanced-filters" data-du-more-filters>
           <span>更多筛选</span><span class="du-filter-count" data-du-filter-count hidden></span>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <button type="reset" class="brand-list-reset">${brandListResetIcon}<span>重置</span></button>
+        <div class="brand-toolbar-actions">
+          ${renderBrandListThemeButton()}<button type="submit" class="brand-create-button">查询</button>
+        </div>
       </div>
       <div id="du-advanced-filters" class="brand-list-filter-row du-advanced-filters" role="group" aria-label="更多筛选条件" hidden>
         ${renderFilters(advancedFilters)}

@@ -4,6 +4,13 @@
 }
 
 .du-page .brand-list-toolbar { flex-wrap: wrap; gap: 12px; }
+.du-page .du-brand-toolbar { justify-content: flex-start; padding-bottom: 20px; }
+.du-brand-toolbar > .brand-list-search {
+  flex: 1 1 184px;
+  min-width: min(100%, 184px);
+  max-width: 320px;
+}
+.du-brand-toolbar > .brand-toolbar-actions { flex: none; }
 .du-page .brand-list-filter-row { min-height: 0; padding: 20px 0; }
 .du-page .brand-filter-pill { display: inline-flex; max-width: min(100%, 230px); }
 .du-page .brand-filter-pill select {
