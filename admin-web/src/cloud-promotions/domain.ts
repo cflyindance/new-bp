@@ -34,6 +34,7 @@ export interface Campaign {
   products: ProductRule;
   stores: string[];
   pricing: Record<string, StorePricing>;
+  centerPricing?: StorePricing;
   weekdays: string[];
   monthdays: string[];
   slots: { start: string; end: string }[];
@@ -45,6 +46,12 @@ export interface Campaign {
 
 export const emptyScope = (): ProductRule => ({ mode: "all", picked: emptyBrandMenuStructureByLine() });
 export const emptyTier = (): Tier => ({ threshold: "", amount: "", method: "fixed", buy: emptyScope(), reward: emptyScope(), surcharge: "" });
+export const pricingSource = (c: Campaign) => c.values.productSource === "center" ? "center" : "local";
+export const priceCatalog: Record<string, string> = {
+  "d-coffee": "4.50", "d-juice": "5.50", "d-tea": "3.25", "d-cola": "3.50",
+  "d-tofu": "4.50", "d-mushroom": "4.25", "d-lettuce": "3.75", "d-pot-single": "8.00",
+};
+export const maxTimeSlots = 10;
 export const isPriced = (type: CloudType) => type === "special" || type === "member";
 
 export function newCampaign(type: CloudType): Campaign {
@@ -52,9 +59,9 @@ export function newCampaign(type: CloudType): Campaign {
     id: "", type, lifecycle: "draft",
     values: { name: "", description: "", english: "", chinese: "", trigger: "amount", capMode: "unlimited", crossProduct: "different",
       pricePriority: "high", addons: "excluded", cycle: "daily", timeMode: "all", audience: type === "member" ? "members" : "all",
-      limitMode: "unlimited", specialThreshold: "amount", specialLimitMode: "limited", specialLimit: "1", discountUnits: "1", quantityLimitMode: "limited", quantityLimit: "1" },
+      limitMode: "unlimited", memberLimitMode: "unlimited", dailyMemberLimitMode: "unlimited", productSource: "local", specialThreshold: "amount", specialLimitMode: "limited", specialLimit: "1", discountUnits: "1", quantityLimitMode: "limited", quantityLimit: "1" },
     tiers: [emptyTier()], products: emptyScope(), stores: isPriced(type) ? [] : cloudStores.map(store => store.id), pricing: {},
-    weekdays: [], monthdays: [], slots: [{ start: "", end: "" }], channels: [...offline, ...online], orders: [...orderTypes],
+    weekdays: [], monthdays: [], slots: [{ start: "00:00", end: "23:59" }], channels: [...offline, ...online], orders: [...orderTypes],
     benefits: ["会员权益价"], codes: [],
   };
 }
@@ -71,25 +78,4 @@ export function cloudStatus(campaign: Campaign, day = localDate()): typeof statu
   if (campaign.values.startDate > day) return "已排期";
   if (campaign.values.endDate < day) return "已完成";
   return "进行中";
-}
-
-export function sampleCampaigns(): Campaign[] {
-  const names = ["午市满 $50 减 $8", "满 $80 赠小食", "饮品第二杯半价", "双人餐赠饮品", "下午茶特价", "会员饮品专享价"];
-  return typeKeys.map((type, i) => {
-    const campaign = newCampaign(type);
-    campaign.id = "cloud-sample-" + type;
-    campaign.lifecycle = i === 3 ? "cancelled" : i === 5 ? "draft" : "published";
-    campaign.values = {
-      ...campaign.values, name: names[i], chinese: cloudTypes[type][0], english: ["Lunch Offer", "Free Side", "Second Drink", "Meal & Drink", "Afternoon Special", "Member Price"][i],
-      startDate: localDate(i === 2 ? 3 : -12), endDate: localDate(i === 4 ? -1 : 24), capMode: "unlimited", specialThreshold: "none",
-    };
-    campaign.tiers[0] = { ...emptyTier(), threshold: ["50", "80", "2", "2", "", ""][i], amount: ["8", "1", "50", "1", "", ""][i] };
-    if (isPriced(type)) {
-      const picked = emptyBrandMenuStructureByLine();
-      picked.kiosk = ["d:g-drink:c-drink-hot:d-coffee"];
-      campaign.stores = [cloudStores[0].id];
-      campaign.pricing[cloudStores[0].id] = { picked, prices: { "kiosk:d-coffee": type === "special" ? "3" : "2.5" } };
-    }
-    return campaign;
-  });
 }

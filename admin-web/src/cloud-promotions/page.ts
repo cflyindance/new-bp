@@ -1,9 +1,11 @@
 import { bindBrandMenuStructurePicker, emptyBrandMenuStructureByLine, readBrandMenuStructureByLineFromPicker,
   renderBrandMenuStructurePickerHtml, selectedBrandMenuDishesByLine } from "../config/brand-menu-structure-picker-ui";
 import { renderStandalonePageHeader } from "../ui/standalone-page-header";
-import { cloudStatus, cloudStores, cloudTypes, emptyTier, isPriced, newCampaign, sampleCampaigns, statuses, typeKeys,
+import { cloudStatus, cloudStores, cloudTypes, emptyTier, isPriced, newCampaign, maxTimeSlots, pricingSource, statuses, typeKeys,
   type Campaign, type CloudType, type ProductRule, type ProductScope } from "./domain";
-import { basicFields, btn, esc, option, pricedProducts, renderStep, steps } from "./form";
+import { btn, esc, option, pricedProducts, renderStep, steps } from "./form";
+import { sampleCampaigns } from "./demo";
+import { renderCloudDetail } from "./detail";
 import "./page.css";
 
 export const CLOUD_PROMOTIONS_PATH = "/promotions/cloud";
@@ -33,6 +35,10 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
     stored = localStorage.getItem(storageKey);
     records = stored === null ? (provideSamples ? sampleCampaigns() : []) : JSON.parse(stored);
     if (!Array.isArray(records)) throw new Error("Invalid promotion records");
+    if (stored !== null && provideSamples) {
+      const existing = new Set(records.map(record => record.id));
+      records.push(...sampleCampaigns().filter(record => !existing.has(record.id)));
+    }
   } catch {
     readError = true;
     records = [];
@@ -41,8 +47,11 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
   let view: View = "list";
   let editor: Campaign | null = null;
   let initial = "";
+  let visiblePricingSource: "center" | "local" = "local";
+  let selectedStoresBySource: Partial<Record<"center" | "local", string[]>> = {};
   let step = 0;
   let filter = { ...filterDefaults };
+  let filterInput = { ...filterDefaults };
   let pageIndex = 1;
   let pageSize = 10;
   let sort: "start" | "end" | "" = "";
@@ -100,16 +109,16 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
     const pages = Math.max(1, Math.ceil(rows.length / pageSize));
     pageIndex = Math.min(pageIndex, pages);
     const controls = (name: string, label: string, choices: [string, string][]) =>
-      `<label>${label}<select name="${name}">${[option("", "全部", filter[name as keyof Filter]), ...choices.map(([value, nameLabel]) => option(value, nameLabel, filter[name as keyof Filter]))].join("")}</select></label>`;
+      `<label>${label}<select name="${name}">${[option("", "全部", filterInput[name as keyof Filter]), ...choices.map(([value, nameLabel]) => option(value, nameLabel, filterInput[name as keyof Filter]))].join("")}</select></label>`;
     const dateHeading = (field: "start" | "end", label: string) => `<th aria-sort="${sort === field ? direction === 1 ? "ascending" : "descending" : "none"}">${btn(label + (sort === field ? direction === 1 ? " ↑" : " ↓" : ""), "sort", `class="cloud-link" data-target="${field}"`)}</th>`;
     const permitted = editable && !readError;
-    return `<div class="cloud-list"><form class="cloud-toolbar" data-cloud-filter>
+    return `<div class="cloud-list"><form class="cloud-toolbar" data-cloud-filter><div class="cloud-filter-fields">
       ${controls("type", "活动类型", typeKeys.map(type => [type, cloudTypes[type][0]]))}
-      <label>开始日期<input type="date" name="start" value="${esc(filter.start)}"></label>
-      <label>结束日期<input type="date" name="end" value="${esc(filter.end)}"></label>
+      <label>开始日期<input type="date" name="start" value="${esc(filterInput.start)}"></label>
+      <label>结束日期<input type="date" name="end" value="${esc(filterInput.end)}"></label>
       ${controls("status", "活动状态", statuses.map(status => [status, status]))}
       ${controls("store", "参与门店", cloudStores.map(store => [store.id, store.name]))}
-      <div class="cloud-actions"><button type="submit">确认筛选</button>${btn("清空条件", "clear", 'class="cloud-link"')}</div>
+      </div><div class="cloud-actions cloud-filter-actions"><button type="submit">确认筛选</button>${btn("清空条件", "clear", 'class="cloud-link"')}</div>
       ${permitted ? btn("创建促销", "create", 'class="cloud-primary cloud-create"') : ""}</form>
       <div class="cloud-table"><table><thead><tr><th>名称</th><th>类型</th>${dateHeading("start", "开始日期")}${dateHeading("end", "结束日期")}<th>状态</th><th>操作</th></tr></thead><tbody>
         ${rows.slice((pageIndex - 1) * pageSize, pageIndex * pageSize).map(row => {
@@ -122,8 +131,10 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
         }).join("") || `<tr><td colspan="6" class="cloud-empty">${readError ? "读取活动失败" : records.length ? "没有符合条件的活动" : "暂无云促销活动"}</td></tr>`}
       </tbody></table></div>
       <footer class="cloud-pagination"><span>共 ${rows.length} 项</span><div class="cloud-actions">
-      ${btn("上一页", "prev-page", pageIndex === 1 ? "disabled" : "")}<span>${pageIndex} / ${pages}</span>${btn("下一页", "next-page", pageIndex === pages ? "disabled" : "")}
-      <label>每页<select data-cloud-page-size>${[10, 20, 50].map(size => option(String(size), String(size), String(pageSize))).join("")}</select></label>
+      ${btn("上一页", "prev-page", pageIndex === 1 ? "disabled" : "")}
+      <div class="cloud-page-buttons" aria-label="页码">${Array.from({ length: Math.min(5, pages) }, (_, i) => i + Math.max(1, Math.min(pageIndex - 2, pages - 4))).map(page => btn(String(page), "page", `data-target="${page}" aria-label="第 ${page} 页" ${page === pageIndex ? 'aria-current="page"' : ""}`)).join("")}</div>
+      ${btn("下一页", "next-page", pageIndex === pages ? "disabled" : "")}
+      <label>每页<select data-cloud-page-size>${[10, 20, 50, 100].map(size => option(String(size), String(size), String(pageSize))).join("")}</select></label>
       <label>跳页<input aria-label="跳转到页码" type="number" min="1" max="${pages}" value="${pageIndex}" data-cloud-jump></label>${btn("跳转", "jump-page")}</div></footer>
       <p role="status" class="cloud-error" data-cloud-notice>${esc(notice)}</p></div>`;
   }
@@ -144,10 +155,10 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
       page.innerHTML = renderStandalonePageHeader({ titleHtml: esc(c.values.name || "未命名活动"), backHtml: backButton(),
         subtitleHtml: `${type} · ${cloudStatus(c)}`,
         actionsHtml: editable ? btn("复制", "copy", `data-id="${esc(c.id)}"`) + (c.lifecycle === "draft" ? btn("编辑", "edit", `data-id="${esc(c.id)}"`) : "") : "" }) +
-        `<div class="cloud-editor cloud-detail">${renderStep.map(fields => `<fieldset disabled>${fields(c, true)}</fieldset>`).join("")}</div>`;
+        `<div class="cloud-editor cloud-detail">${renderCloudDetail(c)}</div>`;
       return;
     }
-    const progress = `<ol class="cloud-steps">${steps.map((name, i) => `<li ${i === step ? 'aria-current="step"' : ""}><span>${i + 1}</span>${name}</li>`).join("")}</ol>`;
+    const progress = `<ol class="cloud-steps">${steps.map((name, i) => `<li ${i === step ? 'aria-current="step"' : ""}><span>${i < step ? "✓" : i + 1}</span>${name}</li>`).join("")}</ol>`;
     page.innerHTML = renderStandalonePageHeader({ titleHtml: `${c.id ? "编辑" : "创建"}${type}`, backHtml: backButton(),
       actionsHtml: btn("保存草稿", "draft") + (step === 2 ? btn("提交", "publish", 'class="cloud-primary"') : "") }) +
       progress + `<form class="cloud-editor" data-cloud-editor>${renderStep[step](c)}<p role="alert" data-cloud-notice class="cloud-error">${esc(notice)}</p>
@@ -169,6 +180,8 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
       editor.values.name = (editor.values.name + "（副本）").slice(0, 200);
     }
     initial = JSON.stringify(editor);
+    visiblePricingSource = pricingSource(editor);
+    selectedStoresBySource = {};
     step = 0;
     view = "edit";
     notice = "";
@@ -176,6 +189,15 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
   }
 
   function toList() { view = "list"; editor = null; notice = ""; render(); }
+  function validPrices(c: Campaign): boolean {
+    const keys = pricingSource(c) === "center" ? ["center"] : Object.keys(c.pricing).filter(key => pricedProducts(c, key).length > 0);
+    return keys.length > 0 && keys.every(key => {
+      const pricing = key === "center" ? c.centerPricing : c.pricing[key];
+      const items = pricedProducts(c, key);
+      return items.length > 0 && items.every(item => pricing?.prices[`${item.lineId}:${item.dishId}`]?.trim());
+    });
+  }
+
   function validateStep(): boolean {
     const c = editor!;
     const v = c.values;
@@ -184,8 +206,8 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
     let message = "";
     if (step === 0) {
       if (![v.name, v.english, v.chinese].every(value => value.trim())) message = "请填写活动名称及中英文标签。";
-      else if (isPriced(c.type) && (!c.stores.length || c.stores.some(store =>
-        pricedProducts(c, store).some(item => !c.pricing[store].prices[`${item.lineId}:${item.dishId}`]?.trim())))) message = "请添加参与门店的商品并填写对应价格。";
+      else if (isPriced(c.type) && !validPrices(c)) message = "请添加参与活动的商品并填写对应价格。";
+      else if (!isPriced(c.type) && c.tiers.some(tier => Number(tier.threshold) <= 0 || Number(tier.amount) <= 0)) message = "门槛和优惠值必须大于 0。";
       else if (c.type === "quantity" && Number(v.discountUnits) > Number(c.tiers[0].threshold)) message = "优惠件数不能大于购买件数。";
       else if (c.tiers.some(tier => (tier.method === "percent" || c.type === "quantity") && Number(tier.amount) > 100)) message = "减免比例不能超过 100%。";
       else {
@@ -202,6 +224,8 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
     }
     if (step === 2) {
       if (!c.channels.length || !c.orders.length) message = "请至少选择一个渠道和一种订单类型。";
+      else if (v.audience === "members" && v.memberLimitMode === "limited" && v.dailyMemberLimitMode === "limited" && Number(v.dailyMemberLimit) > Number(v.memberLimit)) message = "每日个人参与上限不能超过每人总次数。";
+      else if (c.codes.some(code => !code.trim())) message = "请填写促销码或移除空白项。";
       else if (c.codes.length !== new Set(c.codes.map(code => code.trim().toLowerCase())).size) message = "促销码不能重复。";
     }
     showNotice(message);
@@ -236,18 +260,26 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
 
   function openPicker(target: string, isPricing: boolean) {
     const c = editor!;
-    const selection = isPricing ? c.pricing[target]?.picked : productRule(c, target).picked;
+    const previousPricing = target === "center" ? c.centerPricing : c.pricing[target];
+    const selection = isPricing ? previousPricing?.picked : productRule(c, target).picked;
     const markup = renderBrandMenuStructurePickerHtml([], undefined, undefined, {
       enableLines: true, searchable: true, selectionByLine: selection || emptyBrandMenuStructureByLine(),
     });
-    const modal = dialog("选择商品", `<div class="cloud-picker-body">${markup}</div>`, "确认", () => {
+    const modal = dialog(target === "center" ? "添加品牌商品" : "选择商品", `<div class="cloud-picker-body">${markup}</div>`, "确认", () => {
       const picker = modal.querySelector<HTMLElement>("[data-brand-menu-structure-picker]")!;
       const picked = readBrandMenuStructureByLineFromPicker(picker);
       if (isPricing) {
-        c.pricing[target] = { picked, prices: c.pricing[target]?.prices ?? {} };
+        const pricing = { picked, prices: previousPricing?.prices ?? {} };
         const hasProducts = selectedBrandMenuDishesByLine(picked).length > 0;
-        c.stores = c.stores.filter(store => store !== target);
-        if (hasProducts) c.stores.push(target);
+        if (target === "center") {
+          c.centerPricing = pricing;
+          if (hasProducts && !c.stores.length) c.stores = cloudStores.map(store => store.id);
+          if (!hasProducts) c.stores = [];
+        } else {
+          c.pricing[target] = pricing;
+          c.stores = c.stores.filter(store => store !== target);
+          if (hasProducts) c.stores.push(target);
+        }
       } else productRule(c, target).picked = picked;
       modal.close();
       render();
@@ -271,17 +303,23 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
     else if (group === "tier" && (attr === "threshold" || attr === "amount" || attr === "method" || attr === "surcharge")) c.tiers[Number(index)][attr] = target.value;
     else if (group === "slot" && (attr === "start" || attr === "end")) c.slots[Number(index)][attr] = target.value;
     else if (group === "code") c.codes[Number(index)] = target.value;
-    else if (group === "price") c.pricing[index].prices[attr] = target.value;
+    else if (group === "price") (index === "center" ? c.centerPricing! : c.pricing[index]).prices[attr] = target.value;
     else c.values[name] = target.value;
   }
 
   page.addEventListener("input", event => {
     const control = event.target as HTMLInputElement;
-    if (control.matches("[data-cloud-store-search]")) {
+    if (control.closest("[data-cloud-filter]") && Object.hasOwn(filterInput, control.name)) {
+      filterInput[control.name as keyof Filter] = control.value;
+    } else if (control.matches("[data-cloud-store-search]")) {
       const query = control.value.trim().toLowerCase();
+      let visible = 0;
       for (const row of page.querySelectorAll<HTMLElement>("[data-cloud-pricing-store]")) {
         row.hidden = !row.dataset.cloudPricingStore!.toLowerCase().includes(query);
+        if (!row.hidden) visible++;
       }
+      const empty = page.querySelector<HTMLElement>("[data-cloud-no-pricing-store]");
+      if (empty) empty.hidden = visible > 0;
     } else readField(control);
   });
   page.addEventListener("change", event => {
@@ -295,6 +333,12 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
     }
     readField(control);
     if (control.name === "stores") syncStoreCheckbox();
+    if (control.name === "productSource" && editor) {
+      selectedStoresBySource[visiblePricingSource] = [...editor.stores];
+      visiblePricingSource = pricingSource(editor);
+      const available = cloudStores.filter(store => pricedProducts(editor!, visiblePricingSource === "center" ? "center" : store.id).length).map(store => store.id);
+      editor.stores = selectedStoresBySource[visiblePricingSource]?.filter(store => available.includes(store)) ?? available;
+    }
     if (control.matches("[data-cloud-conditional]")) {
       render();
       page.querySelector<HTMLElement>(`[name="${CSS.escape(control.name)}"]`)?.focus();
@@ -308,7 +352,7 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
       const fd = new FormData(form);
       const next = { type: String(fd.get("type")), start: String(fd.get("start")), end: String(fd.get("end")), status: String(fd.get("status")), store: String(fd.get("store")) };
       if (next.start && next.end && next.start > next.end) { showNotice("筛选的结束日期不能早于开始日期。"); return; }
-      filter = next; pageIndex = 1; notice = ""; render();
+      filter = next; filterInput = { ...next }; pageIndex = 1; notice = ""; render();
     } else if (form.matches("[data-cloud-editor]")) {
       event.preventDefault();
       if (step < 2 && validateStep()) { step++; render(); page.scrollTop = 0; }
@@ -327,7 +371,8 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
       return;
     }
     if (action === "details" && row) { editor = row; view = "details"; render(); return; }
-    if (action === "clear") { filter = { ...filterDefaults }; pageIndex = 1; notice = ""; render(); return; }
+    if (action === "clear") { filter = { ...filterDefaults }; filterInput = { ...filterDefaults }; pageIndex = 1; notice = ""; render(); return; }
+    if (action === "page") { pageIndex = Number(target); render(); return; }
     if (action === "prev-page") { pageIndex--; render(); return; }
     if (action === "next-page") { pageIndex++; render(); return; }
     if (action === "jump-page") {
@@ -359,7 +404,7 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
       case "pricing": openPicker(target, true); return;
       case "add-tier": c.tiers.push(emptyTier()); break;
       case "remove-tier": c.tiers.splice(Number(target), 1); break;
-      case "add-slot": c.slots.push({ start: "", end: "" }); break;
+      case "add-slot": if (c.slots.length < maxTimeSlots) c.slots.push({ start: "00:00", end: "23:59" }); break;
       case "remove-slot": c.slots.splice(Number(target), 1); break;
       case "add-code": c.codes.push(""); break;
       case "remove-code": c.codes.splice(Number(target), 1); break;
