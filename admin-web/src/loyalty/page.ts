@@ -12,9 +12,9 @@ import { createPaidPlansView, createPaidCardsView } from './paid-membership';
 import { createGiftSettingsView } from './gift-cards';
 import { createMemberPricesView } from './member-prices';
 import { createMarketingView } from './marketing';
-import { LoyaltyApiError, RemoteLoyaltyRepository, loginLoyaltyService, loyaltyServiceHealth } from './api';
-import { getAuthenticatedEmail, DEMO_LOGIN_ACCOUNT, DEMO_LOGIN_PASSWORD } from '../auth/login';
-import { button, disposeLoyaltyDialog, errorIn, esc, field, input, type LoyaltyContext } from './ui';
+import { BrowserLoyaltyRepository } from './browser-repository';
+import { getAuthenticatedEmail, DEMO_LOGIN_ACCOUNT } from '../auth/login';
+import { button, disposeLoyaltyDialog, errorIn, esc, type LoyaltyContext } from './ui';
 import './page.css';
 
 const supported = new Set(['/members/loyalty/overview', '/members/loyalty/members/list', '/members/loyalty/members/segments', '/members/loyalty/plan/settings', '/members/loyalty/plan/tiers', '/members/loyalty/plan/points', '/members/loyalty/coupons/templates', '/members/loyalty/coupons/member-coupons', '/members/loyalty/coupons/package-settings', '/members/loyalty/coupons/package-details']);
@@ -53,37 +53,6 @@ export function bindLoyaltyNavigation(mount: ParentNode, path: string): void {
   });
 }
 
-let localDemoSignIn: Promise<boolean> | undefined;
-
-async function signInWithLocalDemo(account: string): Promise<boolean> {
-  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
-  if (!loopback || account.toLowerCase() !== DEMO_LOGIN_ACCOUNT) return false;
-  localDemoSignIn ??= (async () => {
-    if (!(await loyaltyServiceHealth()).demoAccount) return false;
-    try {
-      await loginLoyaltyService(DEMO_LOGIN_ACCOUNT, DEMO_LOGIN_PASSWORD);
-      return true;
-    } catch {
-      throw new Error('本地示例账户登录失败，请重试。');
-    }
-  })().finally(() => { localDemoSignIn = undefined; });
-  return localDemoSignIn;
-}
-
-async function openLoyaltyData(key: string, account: string, demoStoreIds: readonly string[]): Promise<RemoteLoyaltyRepository> {
-  try {
-    return await RemoteLoyaltyRepository.open(key, account, demoStoreIds);
-  } catch (error) {
-    if (!(error instanceof LoyaltyApiError) || error.status !== 401 || !await signInWithLocalDemo(account)) throw error;
-    try {
-      return await RemoteLoyaltyRepository.open(key, account, demoStoreIds);
-    } catch (retryError) {
-      if (retryError instanceof LoyaltyApiError && retryError.status === 401) throw new Error('本地示例会话无法建立，请重试。');
-      throw retryError;
-    }
-  }
-}
-
 export async function bindLoyaltyPage(mount: ParentNode): Promise<void> {
   disposeLoyaltyDialog();
   const root = mount.querySelector<HTMLElement>('[data-loyalty-page]'); if (!root) return;
@@ -94,56 +63,32 @@ export async function bindLoyaltyPage(mount: ParentNode): Promise<void> {
   const demoBrandView = demo && scope.perspective === 'brand';
   const storeOptions = demoBrandView ? getScopedFilterOptions().stores : getDemoScopeStores();
   const storeIds = demoBrandView ? brandStoresForPath(storeOptions.map(store => store.value), path) : scope.storeIds;
-  const key = JSON.stringify([scope.perspective, scope.groupId, [...scope.brandIds].sort(), [...storeIds].sort()]);
+  const access = currentBrandAccess(pageKey(path));
+  const canEdit = access === undefined || access === 'edit';
+  const org = demo ? loadChainBrandOrgForContext() : null;
+  const orgStores = org && org.groupId === scope.groupId
+    ? org.brands.flatMap(brand => brand.stores.filter(store => store.status !== 'archived').map(store => store.storeId))
+    : [];
+  const demoStoreIds = demo && storeIds.length ? [...new Set([...orgStores, ...storeIds])].sort() : [];
   root.innerHTML = '<section class="loyalty-panel" role="status">正在读取会员数据…</section>';
-  let repository: RemoteLoyaltyRepository;
+  let repository: BrowserLoyaltyRepository;
   try {
-    const org = demo ? loadChainBrandOrgForContext() : null;
-    const demoStoreIds = org && org.groupId === scope.groupId
-      ? [...new Set(org.brands.flatMap(brand => brand.stores.filter(store => store.status !== 'archived').map(store => store.storeId)))].sort()
-      : [];
-    repository = await openLoyaltyData(key, account, demoStoreIds);
+    repository = await BrowserLoyaltyRepository.open({ account, groupId: scope.groupId, brandIds: scope.brandIds, storeIds, demoStoreIds, canEdit });
   } catch (error) {
     if (!root.isConnected) return;
-    if (account && error instanceof LoyaltyApiError && error.status === 401) {
-      root.innerHTML = `<section class="loyalty-panel"><h2>登录会员数据服务</h2>
-        <form data-service-login class="loyalty-service-form">
-          <p data-form-error role="alert" class="loyalty-error" hidden></p>
-          ${field('当前账号', input('username', account, 'text', 'readonly autocomplete="username"'))}
-          ${field('密码', input('password', '', 'password', 'required autocomplete="current-password"'))}
-          <div class="loyalty-actions"><button type="submit" class="loyalty-button loyalty-primary">登录</button></div>
-        </form></section>`;
-      const form = root.querySelector<HTMLFormElement>('[data-service-login]')!;
-      const submit = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
-      form.addEventListener('submit', async event => {
-        event.preventDefault();
-        if (submit.disabled || getAuthenticatedEmail()?.trim().toLowerCase() !== account.toLowerCase()) return;
-        submit.disabled = true;
-        try {
-          await loginLoyaltyService(account, String(new FormData(form).get('password')));
-          if (root.isConnected) await bindLoyaltyPage(mount);
-        } catch (error) {
-          errorIn(form, (error as Error).message);
-        } finally {
-          submit.disabled = false;
-        }
-      });
-    } else {
-      root.innerHTML = `<section class="loyalty-panel"><p class="loyalty-error" role="alert">${esc(error instanceof Error ? error.message : '读取会员数据失败。')}</p>${button('重新加载', 'reload')}</section>`;
-      root.querySelector('button')!.addEventListener('click', () => bindLoyaltyPage(mount));
-    }
+    root.innerHTML = '<section class="loyalty-panel"><p class="loyalty-error" role="alert">' + esc(error instanceof Error ? error.message : '读取会员数据失败。') + '</p>' + button('重新加载', 'reload') + '</section>';
+    root.querySelector('button')?.addEventListener('click', () => bindLoyaltyPage(mount));
     return;
   }
   if (!root.isConnected) return;
   let message = '', failure = false, busy = false;
   let view: LoyaltyView;
-  const access = currentBrandAccess(pageKey(path));
   const scopedState = () => {
     const full = repository.read(), allowed = new Set(storeIds), memberIds = new Set(full.members.filter(m => allowed.has(m.storeId)).map(m => m.id));
     return { ...full, priceUsages: (full.priceUsages ?? []).filter(row => allowed.has(row.storeId)), members: full.members.filter(m => memberIds.has(m.id)), pointEntries: full.pointEntries.filter(e => allowed.has(e.storeId)), coupons: full.coupons.filter(c => memberIds.has(c.memberId)), grants: full.grants.filter(g => allowed.has(g.storeId)), paidCards: full.paidCards.filter(c => memberIds.has(c.memberId)), tierChanges: full.tierChanges.filter(c => memberIds.has(c.memberId)), growthEntries: full.growthEntries.filter(c => memberIds.has(c.memberId)) };
   };
   const ctx: LoyaltyContext = {
-    root, repository, state: scopedState(), canEdit: repository.user.role === 'admin' && (access === undefined || access === 'edit'),
+    root, repository, state: scopedState(), canEdit,
     stores: storeOptions.filter(s => storeIds.includes(s.value)).map(s => ({ id: s.value, name: s.labelZh })),
     draw() {
       root.innerHTML = `<div class="loyalty-message ${failure ? 'loyalty-error' : ''}" role="status">${esc(message)}</div>${view.render()}`;
@@ -202,4 +147,26 @@ export async function bindLoyaltyPage(mount: ParentNode): Promise<void> {
       ['营销触达', '配置注册、生日、升级与定期营销。', '/marketing/campaigns', '营销管理'],
     ].map(([name, description, href, label]) => `<article class="loyalty-card"><h3>${name}</h3><p>${description}</p><a href="#/members/loyalty${href}">${label} →</a></article>`).join('')}</div></section>`, bind() {} };
   ctx.draw();
+
+  if (canEdit && (demoStoreIds.length || scope.perspective === 'group-hq')) {
+    const runScheduled = async () => {
+      if (!root.isConnected) return;
+      if (!busy && !document.hidden && !document.querySelector('.loyalty-dialog')) {
+        busy = true;
+        try {
+          if (await repository.runDue() && root.isConnected) {
+            ctx.state = scopedState();
+            ctx.draw();
+          }
+        } catch (error) {
+          if (root.isConnected) ctx.notify(error instanceof Error ? error.message : '活动执行失败。', true);
+          return;
+        } finally {
+          busy = false;
+        }
+      }
+      if (root.isConnected) window.setTimeout(runScheduled, 20_000);
+    };
+    window.setTimeout(runScheduled, 500);
+  }
 }

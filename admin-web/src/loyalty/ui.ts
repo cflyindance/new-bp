@@ -1,6 +1,6 @@
 import { renderStandalonePageHeader } from '../ui/standalone-page-header';
 import type { LoyaltyState, PaidCardGrantInput } from './domain';
-import type { RemoteLoyaltyRepository } from './api';
+import type { BrowserLoyaltyRepository } from './browser-repository';
 export const esc = (value: unknown = '') => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 export const options = (values: readonly (string | readonly [string, string])[], selected = '') => values.map(v => { const [id, label] = typeof v === 'string' ? [v, v] : v; return `<option value="${esc(id)}" ${id === selected ? 'selected' : ''}>${esc(label)}</option>`; }).join('');
 const resetIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 6m-2-6V5m0 6h6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -75,7 +75,7 @@ export const lifecycleBadge = (status: keyof typeof statusLabel) =>
 
 export interface StoreOption { id: string; name: string }
 export interface LoyaltyContext {
-  root: HTMLElement; repository: RemoteLoyaltyRepository; state: LoyaltyState; stores: StoreOption[]; canEdit: boolean;
+  root: HTMLElement; repository: BrowserLoyaltyRepository; state: LoyaltyState; stores: StoreOption[]; canEdit: boolean;
   draw(): void; save(change: (next: LoyaltyState) => void, message?: string): Promise<boolean>;
   grantPaidCard(grant: PaidCardGrantInput): Promise<boolean>;
   command(action: 'publish' | 'stop' | 'execute', id: string, message: string): Promise<boolean>;

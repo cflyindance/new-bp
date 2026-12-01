@@ -9,6 +9,23 @@ export const hashToken = token => createHash('sha256').update(token).digest('hex
 export function passwordHash(password, salt = randomBytes(16).toString('hex')) { return salt + ':' + scryptSync(password, salt, 64).toString('hex'); }
 export function verifyPassword(password, encoded) { const [salt, hash] = encoded.split(':'); const actual = scryptSync(password, salt, 64); const expected = Buffer.from(hash || '', 'hex'); return actual.length === expected.length && timingSafeEqual(actual, expected); }
 export class LoyaltyDatabase {
+  findRun(key, activityId, runKey) {
+    return this.db.prepare('SELECT result_json FROM loyalty_runs WHERE scope_key=? AND activity_id=? AND run_key=?').get(key, activityId, runKey);
+  }
+  successfulDeliveries(key, activityId, memberId) {
+    if (activityId === null) return this.db.prepare("SELECT activity_id,created_at,reward_json FROM loyalty_deliveries WHERE scope_key=? AND member_id=? AND status='success' ORDER BY created_at DESC").all(key, memberId);
+    return this.db.prepare("SELECT activity_id,created_at,reward_json FROM loyalty_deliveries WHERE scope_key=? AND activity_id=? AND member_id=? AND status='success' ORDER BY created_at DESC").all(key, activityId, memberId);
+  }
+  countSuccessfulActivityDeliveries(key, activityId) {
+    return this.db.prepare("SELECT count(*) AS count FROM loyalty_deliveries WHERE scope_key=? AND activity_id=? AND status='success'").get(key, activityId).count;
+  }
+  recordDelivery(...fields) {
+    this.db.prepare('INSERT INTO loyalty_deliveries VALUES(?,?,?,?,?,?,?,?,?)').run(...fields);
+  }
+  recordRun(...fields) {
+    this.db.prepare('INSERT INTO loyalty_runs VALUES(?,?,?,?,?,?,?)').run(...fields);
+  }
+
   constructor(file) {
     if (file !== ':memory:') mkdirSync(path.dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);

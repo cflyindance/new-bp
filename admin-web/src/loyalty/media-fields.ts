@@ -1,6 +1,6 @@
 import { button, esc, type LoyaltyContext } from './ui';
 export function imageField(name: string, url: string, label: string, maxMB = 1): string {
-  url = /^\/api\/v1\/loyalty\/media\/[a-f0-9-]{36}$/.test(url) ? url : '';
+  url = /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(url) ? url : '';
   return `<section data-image-field data-name="${name}" data-max="${maxMB}"><h3>${esc(label)}</h3><input type="hidden" name="${name}" value="${esc(url)}"><div data-image-preview>${url ? `<img src="${esc(url)}" alt="${esc(label)}" class="loyalty-media-preview">` : ''}</div><div class="loyalty-row"><label class="loyalty-file"><span class="sr-only">上传图片</span><input type="file" accept="image/png,image/jpeg" data-image-file></label>${button('移除图片', 'remove-image')}</div><small class="loyalty-muted">JPG／PNG，最大${maxMB}MB。</small><p data-image-error class="loyalty-error" hidden role="alert"></p></section>`;
 }
 export function bindImageFields(ctx: LoyaltyContext, root: ParentNode) {

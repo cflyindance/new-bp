@@ -200,12 +200,11 @@
 .loyalty-field :is(input:not([type="checkbox"]), select, textarea) { inline-size: 100%; }
 .loyalty-control:is([readonly], :disabled) { background: var(--loyalty-hover); }
 
-.loyalty-grid, .loyalty-service-form {
+.loyalty-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
 }
-.loyalty-service-form > :is([role="alert"], .loyalty-actions) { grid-column: 1 / -1; }
 .loyalty-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-inline-size: 0; padding-block: 24px; border-block-end: 1px solid var(--loyalty-line); }
 .loyalty-section:first-child { padding-block-start: 0; }
 .loyalty-section:last-child { padding-block-end: 0; border-block-end: 0; }
@@ -301,7 +300,7 @@
 }
 
 @container loyalty (max-width: 43rem) {
-  .loyalty-grid, .loyalty-service-form { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .loyalty-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .loyalty-condition { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .loyalty-dialog .product-scope-picker > .grid { grid-template-columns: repeat(4, minmax(8.5rem, 1fr)); }
   .loyalty-dialog .product-scope-picker:not([data-enable-lines]) > .grid { grid-template-columns: repeat(3, minmax(8.5rem, 1fr)); }
