@@ -1,0 +1,237 @@
+import './usage-analysis.css';
+import { decorationUsageDemo } from './usage-analysis-demo';
+import {
+  buildUsageRows, rowCovered, selectUsage, summarizeUsage, usageSchemeKey, USAGE_CHANNELS, USAGE_PRICING, USAGE_SOURCES,
+  type UsageFilters, type UsageRow,
+} from './usage-analysis-domain';
+import type { Release } from './domain';
+import { DECORATION_USAGE_PATH, DECORATION_USAGE_TITLE } from '../permissions/m-platform-catalog';
+const PAGE_SIZE = 8;
+const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = (value: string) => value.replace(/[&<>"']/g, char => ESCAPES[char]);
+const unique = (values: readonly string[]) => [...new Set(values)];
+function formatTime(timestamp: number, timeZone?: string): string {
+  const parts = new Intl.DateTimeFormat('zh-CN', {
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', timeZone, hourCycle: 'h23',
+  }).formatToParts(timestamp);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day} ${values.hour}:${values.minute}`;
+}
+
+const filterLabels: Omit<Record<keyof UsageFilters, string>, 'keyword'> = {
+  brand: '品牌', region: '地区', channel: '产线', scheme: '装修方案', suite: '装修套件',
+  pricing: '收费属性', source: '模板来源', coverage: '装修覆盖',
+};
+
+export function isDecorationUsagePath(path: string): boolean {
+  return path.split('?')[0] === DECORATION_USAGE_PATH;
+}
+
+function renderFilters(keys: Array<keyof typeof filterLabels>): string {
+  return keys.map(key =>
+    `<label>${filterLabels[key]}<select name="${key}"><option value="">全部</option></select></label>`).join('');
+}
+
+export function renderDecorationUsage(): string {
+  return `<section class="du-page" data-decoration-usage aria-label="${DECORATION_USAGE_TITLE}">
+    <div class="du-data-status">
+      <span>数据来源<span class="du-data-mode">演示数据</span></span>
+      <time data-du-at></time>
+      <span>按发布规则计算，终端生效待确认</span>
+    </div>
+    <form class="du-filters du-surface" aria-label="装修使用筛选">
+      <div class="du-filter-row">
+        <label class="du-search">搜索<input name="keyword" type="search" placeholder="商家、品牌、门店或 MID"></label>
+        ${renderFilters(['brand', 'region', 'channel', 'coverage'])}
+      </div>
+      <div class="du-filter-row">
+        ${renderFilters(['scheme', 'suite', 'pricing', 'source'])}
+        <div class="du-filter-actions">
+          <button type="submit" class="du-primary">查询</button><button type="reset" class="du-button">重置</button>
+        </div>
+      </div>
+    </form>
+    <section class="du-overview" aria-label="覆盖概览" data-du-overview></section>
+    <section class="du-surface du-results" aria-labelledby="du-results-title">
+      <h2 id="du-results-title">使用明细</h2>
+      <div class="du-table-wrap" role="region" aria-labelledby="du-results-title" tabindex="0">
+        <table class="du-table">
+          <thead><tr><th scope="col">品牌</th><th scope="col">门店</th><th scope="col">产线</th>
+          <th scope="col">日常装修</th><th scope="col">当前限时装修</th><th scope="col">使用的套件</th>
+          <th scope="col">生效状态</th></tr></thead>
+          <tbody data-du-rows></tbody>
+        </table>
+      </div>
+      <div class="du-pagination">
+        <span data-du-count role="status"></span>
+        <nav aria-label="使用明细分页">
+          <button type="button" class="du-button" data-du-prev>上一页</button>
+          <span data-du-page-number></span>
+          <button type="button" class="du-button" data-du-next>下一页</button>
+        </nav>
+      </div>
+    </section>
+    <dialog class="du-drawer" aria-labelledby="du-detail-title" data-du-drawer></dialog>
+  </section>`;
+}
+
+function optionHtml(options: Iterable<readonly [string, string]>): string {
+  return [...options].map(([key, label]) => `<option value="${esc(key)}">${esc(label)}</option>`).join('');
+}
+
+function filterOptions(rows: UsageRow[]): Record<keyof typeof filterLabels, Iterable<readonly [string, string]>> {
+  return {
+    brand: new Map(rows.map(row => [row.brand.id, row.brand.name])),
+    region: unique(rows.map(row => row.store.region)).map(region => [region, region]),
+    channel: Object.entries(USAGE_CHANNELS),
+    scheme: new Map(rows.flatMap(row => [row.daily, row.activity].flatMap(release => release
+      && row.pages.some(page => page.release === release)
+      ? [[usageSchemeKey(row, release), row.brand.name + ' · ' + USAGE_CHANNELS[row.channel] + ' · ' + release.snapshot.name] as const]
+      : []))),
+    suite: new Map(rows.flatMap(row => row.pages.flatMap(page => page.suite ? [[page.suite.id, page.suite.name] as const] : []))),
+    pricing: Object.entries(USAGE_PRICING),
+    source: Object.entries(USAGE_SOURCES),
+    coverage: [['covered', '使用装修'], ['system', '仅系统默认']],
+  };
+}
+
+function renderOverview(summary: ReturnType<typeof summarizeUsage>): string {
+  const metric = (label: string, count: number) => `<div class="du-metric du-surface">
+    <h2>${label}</h2><strong>${count}</strong><span class="du-metric-note">${label === '覆盖品牌' ? '个品牌' : '家门店'}</span>
+  </div>`;
+  return metric('覆盖品牌', summary.brands) + metric('覆盖门店', summary.stores)
+    + summary.coverage.map(({ channel, numerator, denominator }) => {
+      const rate = denominator ? new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 })
+        .format(numerator / denominator) : '—';
+      return `<div class="du-metric du-surface"><h2>${USAGE_CHANNELS[channel]} 覆盖率</h2>
+        <strong>${rate}</strong><span class="du-metric-note">${denominator ? `${numerator} / ${denominator} 家` : '无适用门店'}</span>
+      </div>`;
+    }).join('') + metric('收费套件使用', summary.paid) + metric('AI 模板使用', summary.ai)
+    + metric('参考图模板使用', summary.reference);
+}
+
+function planCell(release?: Release): string {
+  return release ? `${esc(release.snapshot.name)}<small>V${release.version}</small>` : '<span class="du-muted">—</span>';
+}
+
+function statusMarkup(row: UsageRow): string {
+  const covered = rowCovered(row);
+  return `<span class="du-status${covered ? ' du-status-expected' : ''}">${covered ? '按规则应生效' : '仅系统默认'}</span>`;
+}
+
+function renderRow(row: UsageRow, index: number): string {
+  const suites = unique(row.pages.flatMap(page => page.suite ? [page.suite.name] : []));
+  const labels = [
+    row.pages.some(page => page.pricing === 'paid') && '收费套件',
+    row.pages.some(page => page.source === 'ai') && 'AI 模板',
+    row.pages.some(page => page.source === 'reference') && '参考图模板',
+  ].filter(Boolean).join(' · ');
+  return `<tr><td>${esc(row.brand.name)}<small>${esc(row.brand.merchant)}</small></td>
+    <td><button type="button" class="du-link" data-du-detail="${index}"
+      aria-label="查看${esc(row.store.name)} ${USAGE_CHANNELS[row.channel]} 页面明细">${esc(row.store.name)}</button>
+      <small>${esc(row.store.mid)} · ${esc(row.store.region)}</small></td>
+    <td>${USAGE_CHANNELS[row.channel]}</td><td>${planCell(row.daily)}</td><td>${planCell(row.activity)}</td>
+    <td>${suites.length ? esc(suites.join('、')) : '<span class="du-muted">—</span>'}${labels ? `<small>${labels}</small>` : ''}</td>
+    <td>${statusMarkup(row)}</td></tr>`;
+}
+
+function detailContent(row: UsageRow): string {
+  const { daily, activity } = row;
+  const baseSuites = unique([daily, activity].flatMap(release => release?.snapshot.pageSuite
+    ? [`${release.snapshot.pageSuite.name} V${release.snapshot.pageSuite.version}`] : []));
+  const window = activity?.rules?.starts !== undefined && activity.rules.ends !== undefined
+    ? `${formatTime(activity.rules.starts, row.store.timezone)} – ${formatTime(activity.rules.ends, row.store.timezone)}` : '—';
+  return `<header class="du-drawer-title"><div>
+    <h2 id="du-detail-title">${esc(row.store.name)} · ${USAGE_CHANNELS[row.channel]}</h2>
+    <p>${esc(row.brand.name)} · MID ${esc(row.store.mid)} · ${esc(row.store.region)}</p></div>
+    <button class="du-button" type="button" data-du-close autofocus>关闭</button>
+  </header>
+  <div class="du-drawer-body">
+    <dl class="du-details">
+      <div><dt>生效状态</dt><dd>${statusMarkup(row)}</dd></div>
+      <div><dt>终端确认</dt><dd>无回执</dd></div>
+      <div><dt>日常装修</dt><dd>${planCell(daily)}</dd></div>
+      <div><dt>当前限时装修</dt><dd>${planCell(activity)}</dd></div>
+      <div><dt>限时有效期（门店时间）</dt><dd>${window}</dd></div>
+      <div><dt>基底套件</dt><dd>${esc(baseSuites.join('、') || '—')}</dd></div>
+      <div><dt>已授权套件（品牌 × 产线）</dt><dd>${esc(row.entitlements.join('、') || '—')}</dd></div>
+    </dl>
+    <h3 id="du-detail-pages">页面使用明细</h3>
+    <div class="du-table-wrap" role="region" aria-labelledby="du-detail-pages" tabindex="0">
+      <table class="du-table du-page-table"><thead><tr><th scope="col">页面</th><th scope="col">方案版本</th>
+      <th scope="col">模板来源</th><th scope="col">套件／模板</th><th scope="col">收费属性</th></tr></thead>
+      <tbody>${row.pages.map(page => {
+        const templateVersion = page.templateVersion ?? page.suite?.version;
+        const authorization = page.suite?.authorized === true ? '已获授权' : page.suite?.authorized === false ? '未获授权' : '';
+        return `<tr><th scope="row">${esc(page.label)}</th><td>${planCell(page.release)}</td><td>${USAGE_SOURCES[page.source]}</td>
+          <td>${esc(page.template)}${templateVersion ? `<small>模板 V${templateVersion}</small>` : ''}</td>
+          <td>${page.pricing ? USAGE_PRICING[page.pricing] : '—'}${authorization ? `<small>${authorization}</small>` : ''}</td></tr>`;
+      }).join('')}</tbody></table>
+    </div>
+  </div>`;
+}
+
+function readFilters(values: FormData): UsageFilters {
+  const value = (key: keyof UsageFilters) => String(values.get(key) ?? '');
+  return {
+    keyword: value('keyword'), brand: value('brand'), region: value('region'), channel: value('channel'),
+    scheme: value('scheme'), suite: value('suite'), pricing: value('pricing'), source: value('source'), coverage: value('coverage'),
+  };
+}
+
+export function bindDecorationUsage(): void {
+  const root = document.querySelector<HTMLElement>('[data-decoration-usage]');
+  if (!root) return;
+  const form = root.querySelector('form')!;
+  const drawer = root.querySelector('dialog')!;
+  const overview = root.querySelector<HTMLElement>('[data-du-overview]')!;
+  const tbody = root.querySelector('tbody')!;
+  const count = root.querySelector<HTMLElement>('[data-du-count]')!;
+  const pageNumber = root.querySelector<HTMLElement>('[data-du-page-number]')!;
+  const prev = root.querySelector<HTMLButtonElement>('[data-du-prev]')!;
+  const next = root.querySelector<HTMLButtonElement>('[data-du-next]')!;
+  const at = Date.now();
+  const time = root.querySelector('time')!;
+  time.dateTime = new Date(at).toISOString();
+  time.textContent = `统计时点 ${formatTime(at)}`;
+  const rows = buildUsageRows(decorationUsageDemo(at), at);
+  for (const [key, choices] of Object.entries(filterOptions(rows))) {
+    form.querySelector<HTMLSelectElement>(`select[name="${key}"]`)?.insertAdjacentHTML('beforeend', optionHtml(choices));
+  }
+  let page = 0;
+  let visible: UsageRow[] = [];
+
+  const paintPage = () => {
+    const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+    tbody.innerHTML = visible.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+      .map((row, index) => renderRow(row, page * PAGE_SIZE + index)).join('')
+      || '<tr><td colspan="7" class="du-empty">没有符合筛选条件的门店</td></tr>';
+    count.textContent = `${visible.length} 条门店 × 产线记录`;
+    pageNumber.textContent = `${page + 1} / ${pages}`;
+    prev.disabled = page === 0;
+    next.disabled = page >= pages - 1;
+  };
+  const query = (values = new FormData(form)) => {
+    const filters = readFilters(values);
+    const { eligible, matched } = selectUsage(rows, filters);
+    visible = matched;
+    page = 0;
+    overview.innerHTML = renderOverview(summarizeUsage(eligible, matched, filters));
+    paintPage();
+  };
+  form.addEventListener('submit', event => { event.preventDefault(); query(); });
+  form.addEventListener('reset', () => query(new FormData()));
+  prev.addEventListener('click', () => { page--; paintPage(); if (prev.disabled) next.focus(); });
+  next.addEventListener('click', () => { page++; paintPage(); if (next.disabled) prev.focus(); });
+  tbody.addEventListener('click', event => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-du-detail]');
+    const row = button && visible[Number(button.dataset.duDetail)];
+    if (!row || drawer.open) return;
+    drawer.innerHTML = detailContent(row);
+    drawer.showModal();
+  });
+  drawer.addEventListener('click', event => {
+    if ((event.target as HTMLElement).closest('[data-du-close]') || event.target === drawer) drawer.close();
+  });
+  query();
+}

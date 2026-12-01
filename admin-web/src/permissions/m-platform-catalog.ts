@@ -14,6 +14,8 @@ const page = (id: string, title: string, path: string, editable = true, actions:
 import { notificationPage, notificationPath } from '../config/activity-notifications';
 const merchants = '/m-platform/merchants';
 const permissions = '/m-platform/permissions';
+export const DECORATION_USAGE_PATH = '/m-platform/decoration-usage';
+export const DECORATION_USAGE_TITLE = '品牌装修使用分析';
 export const M_MODULES: MModule[] = [
   { id: 'routing', title: '菜单与页面管理', pages: [page('routing', '菜单与页面管理', '/m-platform/nav-blueprint', true, [
     action('publish', '发布路由', '[data-nb-publish],[data-nb-publish-sync]'),
@@ -61,6 +63,7 @@ export const M_MODULES: MModule[] = [
       action('send', '模拟通知', '[data-command=preview],[data-command=check]'),
     ]),
     page('device-activity', '设备活跃分析', `${merchants}/device-activity`, false),
+    page('decoration-usage', DECORATION_USAGE_TITLE, DECORATION_USAGE_PATH, false),
   ] },
   { id: 'hardware', title: '硬件资产中心', pages: [
     page('hardware-overview', '总览', '/m-platform/hardware/overview', false),

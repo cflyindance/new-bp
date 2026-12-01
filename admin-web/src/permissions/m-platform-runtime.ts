@@ -112,6 +112,7 @@ function deniedControl(target: Element, type: string): boolean {
   if (target.closest('[data-ent-menu],[data-service-menu-preview]')) return false;
   if (keys.length && keys.every(a => !a.write)) return false;
   if (target.closest('[data-pp-enable],[data-rbac-l4-editable],[data-nb-edit-l1],[data-nb-drag-handle],[data-nb-draggable-row]')) return true;
+  if (page.id === 'decoration-usage' && target.closest('[data-decoration-usage]')) return false;
   if (page.id === 'activity-follow-up' && target.closest('[data-notification-browse]')) return false;
   if (page.id === 'merchant-log' && target.closest('[data-enterprise-change-log] :is([data-log-category],[data-log-operator],[data-log-reset],[data-change-detail]),.brand-log-modal [data-log-store]')) return false;
   if (target.closest(readonlyBrowse) || page.id === 'merchant-activity' && target.closest('[data-activity-browse]') || page.id === 'device-activity' && target.closest('[data-device-activity-browse]')) return false;

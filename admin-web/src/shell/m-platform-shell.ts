@@ -25,7 +25,8 @@ import {
   renderNavBlueprintPage,
   NAV_BLUEPRINT_ROUTE_PREFIX,
 } from "../config/nav-blueprint-ui";
-import { mPageForPath } from '../permissions/m-platform-catalog';
+import { DECORATION_USAGE_TITLE, mPageForPath } from '../permissions/m-platform-catalog';
+import { bindDecorationUsage, isDecorationUsagePath, renderDecorationUsage } from '../brand-decoration/usage-analysis-ui';
 import { notificationPath } from '../config/activity-notifications';
 import { renderNotifications, bindNotifications } from '../config/activity-notifications-ui';
 import { activityPageTitle, bindActivityPage, isActivityPath, renderActivityPage } from '../config/merchant-activity-ui';
@@ -64,6 +65,7 @@ export { NAV_BLUEPRINT_ROUTE_PREFIX } from "../config/nav-blueprint-ui";
 export function isMPlatformContentPath(path: string): boolean {
   return (
     isDisplayRegionPath(path) ||
+    isDecorationUsagePath(path) ||
     path === notificationPath ||
     isMPlatformPresetPath(path) ||
     isBusinessMenuTemplatePath(path) ||
@@ -95,6 +97,7 @@ function resolveMPlatformPageTitle(path: string): { title: string; module: strin
     (path === notificationPath ? { title: '异常跟进', module: '系统使用分析' } : null) ??
     activityPageTitle(path) ??
     deviceActivityPageTitle(path) ??
+    (isDecorationUsagePath(path) ? { title: DECORATION_USAGE_TITLE, module: '系统使用分析' } : null) ??
     findSubscriptionAdminPageTitle(path) ??
     (isMPlatformPermissionsPath(path) ? { title: mPageForPath(path)?.title ?? "权限管理中心", module: "M 平台" } : null) ??
     findHardwarePageTitle(path) ??
@@ -131,6 +134,7 @@ function renderMPlatformContent(path: string): string {
   if (isDisplayRegionPath(path)) return renderMarketingDisplayPage(path);
   if (path === notificationPath) return renderNotifications();
   if (isDeviceActivityPath(path)) return renderDeviceActivityPage(path);
+  if (isDecorationUsagePath(path)) return renderDecorationUsage();
   if (isActivityPath(path)) return renderActivityPage(path);
   if (isNavBlueprintPath(path)) return renderNavBlueprintPage(path);
   if (isAnySubscriptionAdminPath(path)) return renderSubscriptionServicePage(path);
@@ -149,9 +153,10 @@ function renderMPlatformMain(path: string): string {
   if(path.split("?")[0].replace(/\/$/,"")===ENTERPRISE_MERCHANT_ROUTE_PREFIX)return `<main class="brand-list-main"><div data-m-platform-content class="flex min-h-0 flex-1 flex-col">${renderMPlatformContent(path)}</div></main>`;
   const routePath = path.split("?")[0].replace(/\/+$/, "");
   const isFullWidthList = MENU_ROUTING_PAGES.some(page => page.path === routePath && (page.view === "projects" || page.view === "registry-log" || page.view === "menu-log"));
-  const fillContentWidth = isMPlatformPermissionCenterPath(routePath) || isFullWidthList || routePath === `${ENTERPRISE_MERCHANT_ROUTE_PREFIX}/change-log`;
+  const isDecorationUsage = isDecorationUsagePath(routePath);
+  const fillContentWidth = isMPlatformPermissionCenterPath(routePath) || isFullWidthList || isDecorationUsage || routePath === `${ENTERPRISE_MERCHANT_ROUTE_PREFIX}/change-log`;
   const activityScroll = isActivityPath(routePath) || isDeviceActivityPath(routePath) || routePath === notificationPath;
-  const scrollPage = isFullWidthList || isDisplayRegionPath(routePath) || activityScroll;
+  const scrollPage = isFullWidthList || isDecorationUsage || isDisplayRegionPath(routePath) || activityScroll;
   return `
     <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       ${renderMPlatformHeader(path)}
@@ -242,6 +247,8 @@ export function bindMPlatformShell(onMount: () => void): void {
     bindNotifications(onMount);
   } else if (isDeviceActivityPath(path)) {
     bindDeviceActivityPage(onMount);
+  } else if (isDecorationUsagePath(path)) {
+    bindDecorationUsage();
   } else if (isMPlatformPermissionsPath(path)) {
     bindMCenter(onMount);
   } else if (isMPlatformHardwarePath(path)) {

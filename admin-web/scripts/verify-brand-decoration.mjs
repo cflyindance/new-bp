@@ -6,8 +6,51 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 const dir=await mkdtemp(join(process.env.BRAND_DECORATION_TEST_TEMP||tmpdir(),'brand-decoration-'));
 try{
-  await Promise.all(['domain','store','schedule','plans','palette','demo-data','industry-suites'].map(name=>build({entryPoints:[`src/brand-decoration/${name}.ts`],bundle:true,platform:'node',format:'esm',outfile:join(dir,name+'.mjs')})));
+  await Promise.all(['domain','store','schedule','plans','palette','demo-data','industry-suites','usage-analysis-domain','usage-analysis-demo'].map(name=>build({entryPoints:[`src/brand-decoration/${name}.ts`],bundle:true,platform:'node',format:'esm',outfile:join(dir,name+'.mjs')})));
   const D=await import(pathToFileURL(join(dir,'domain.mjs'))),S=await import(pathToFileURL(join(dir,'store.mjs')));
+
+  const U = await import(pathToFileURL(join(dir, 'usage-analysis-domain.mjs')));
+  const { decorationUsageDemo } = await import(pathToFileURL(join(dir, 'usage-analysis-demo.mjs')));
+  const usageAt = Date.UTC(2026, 11, 1, 12);
+  const usageDemo = decorationUsageDemo(usageAt);
+  const usageRows = U.buildUsageRows(usageDemo, usageAt);
+  const baseFilters = { keyword: '', brand: '', region: '', channel: '', scheme: '', suite: '', source: '', pricing: '', coverage: '' };
+  const queryUsage = (options = {}) => {
+    const filters = { ...baseFilters, ...options };
+    const { eligible, matched } = U.selectUsage(usageRows, filters);
+    return { matched, summary: U.summarizeUsage(eligible, matched, filters) };
+  };
+  assert.equal(usageRows.length, 15);
+  assert.deepEqual(queryUsage().summary, {
+    brands: 3, stores: 7, paid: 4, ai: 1, reference: 2,
+    coverage: [{ channel: 'kiosk', numerator: 5, denominator: 8 }, { channel: 'emenu', numerator: 6, denominator: 7 }],
+  });
+  const mixed = queryUsage({ keyword: '850001', channel: 'kiosk' }).matched[0];
+  assert.equal(mixed.pages.find(page => page.id === 'home').source, 'ai');
+  assert.equal(mixed.pages.find(page => page.id === 'home').release, mixed.activity);
+  const inheritedMenu = mixed.pages.find(page => page.id === 'menu');
+  assert.equal(inheritedMenu.release, mixed.daily);
+  assert.equal(inheritedMenu.pricing, 'paid');
+  assert.equal(inheritedMenu.suite.authorized, true);
+  const activityEnded = U.buildUsageRows(usageDemo, usageAt + 5 * 86_400_000)
+    .find(row => row.store.mid === mixed.store.mid && row.channel === mixed.channel);
+  assert.equal(activityEnded.activity, undefined);
+  assert.equal(activityEnded.pages.find(page => page.id === 'home').source, 'suite');
+  assert.equal(queryUsage({ suite: 'signature-collection', source: 'ai' }).matched.length, 0);
+  const paidSinglePages = queryUsage({ suite: 'signature-collection', source: 'platform' });
+  assert.equal(paidSinglePages.matched.length, 2);
+  assert.ok(paidSinglePages.matched.every(row => row.channel === 'emenu'));
+  const brandWithUnusedEntitlement = queryUsage({ brand: 'harvest', channel: 'kiosk' });
+  assert.ok(brandWithUnusedEntitlement.matched.every(row => row.entitlements.length === 1));
+  assert.equal(brandWithUnusedEntitlement.summary.paid, 0);
+  const colorOnlyDemo = decorationUsageDemo(usageAt);
+  const harvestEmenu = colorOnlyDemo[2].decoration.releases.find(release => release.snapshot.channel === 'emenu');
+  harvestEmenu.snapshot.styles.home = { mode: 'default', theme: 'jade' };
+  harvestEmenu.snapshot.primary = '#286f98';
+  const colorOnlyRow = U.buildUsageRows(colorOnlyDemo, usageAt).find(row => row.store.mid === '850007' && row.channel === 'emenu');
+  assert.ok(colorOnlyRow.pages.every(page => page.source === 'system'));
+  assert.equal(U.rowCovered(colorOnlyRow), true);
+
   const C=await import(pathToFileURL(join(dir,'palette.mjs')));
   for(const id of [...Object.keys(C.PALETTES),'custom']){
     for(const color of ['#808080','#fff2c5','#0a1830']){
