@@ -35,9 +35,9 @@ function owner(row: DeviceActivityRow, field: "line" | "brand" | "store"): strin
   return field === "line" ? row.binding.line : field === "brand" ? row.store!.merchantName : row.store!.name;
 }
 function dates(): string {
-  return '<form class="ma-period" data-device-period data-device-activity-browse><span class="ma-field-caption">统计期间</span><div class="ma-segment">' +
+  return '<form class="ma-period" data-device-period data-device-activity-browse><div class="ma-segment">' +
     [["1", "今日"], ["7", "近 7 天"], ["30", "近 30 天"]].map(([value, text]) => '<button type="button" data-device-quick="' + value +
-      '" aria-pressed="' + (state.quick === value) + '">' + text + "</button>").join("") + '</div><div class="ma-date-range">' +
+      '" aria-pressed="' + (state.quick === value) + '">' + text + "</button>").join("") + '</div><button type="button" class="ma-device-trigger" popovertarget="device-period-panel" aria-label="自定义统计日期">日期</button><div class="ma-date-range ma-device-popover" popover id="device-period-panel">' +
     '<label>开始日期<input type="date" name="start" aria-label="开始日期" required min="' + shiftDate(data.asOf, -89) + '" max="' + data.asOf + '" value="' + state.period.start + '"></label>' +
     '<span class="ma-date-separator">至</span><label>结束日期<input type="date" name="end" aria-label="结束日期" required min="' + shiftDate(data.asOf, -89) + '" max="' + data.asOf + '" value="' + state.period.end + '"></label>' +
     '<button type="submit" class="ma-primary">查询</button><p data-device-date-error class="ma-form-error" role="alert" hidden></p></div></form>';
@@ -45,11 +45,15 @@ function dates(): string {
 function filters(): string {
   const brands = [...new Map(data.stores.map(store => [store.merchantId, store.merchantName])).entries()];
   const channels = PRODUCT_LINES.map(line => option(line, line, state.line)).join('') + option('__unbound', '未绑定', state.line);
+  const selectedCount = [state.brand, state.store, state.line, state.status].filter(Boolean).length;
   const statuses = (Object.keys(STATUS_LABELS) as ActivityStatus[]).map(status => option(status, label(status), state.status)).join('');
   return `<form class="ma-filters" data-device-filters data-device-activity-browse data-page-store-filter-row>
     <label class="brand-list-search ma-search">${brandListSearchIcon}
       <input name="query" maxlength="80" aria-label="设备搜索" placeholder="设备名称、设备 ID 或当前 License" value="${esc(state.query)}">
     </label>
+    <button type="submit" class="ma-device-search-submit" name="mode" value="search" aria-label="搜索设备">搜索</button>
+    <button type="button" class="ma-device-trigger" popovertarget="device-filter-panel">筛选${selectedCount ? ` <span class="ma-device-filter-count">${selectedCount}</span>` : ''}</button>
+    <div class="ma-device-filter-fields ma-device-popover" popover id="device-filter-panel">
     <label>所属品牌<select name="brand" aria-label="所属品牌">${option('', '全部品牌', state.brand)}
       ${brands.map(([id, name]) => option(id, name, state.brand)).join('')}</select></label>
     <div class="ma-store-field"><span>所属门店</span>${renderPageStoreFilter(storeOptions(state.brand, state.store), {
@@ -58,8 +62,9 @@ function filters(): string {
     <label>当前产线<select name="line" aria-label="当前产线">${option('', '全部产线', state.line)}${channels}</select></label>
     <label>活跃状态<select name="status" aria-label="活跃状态">${option('', '全部状态', state.status)}${statuses}</select></label>
     <div class="ma-filter-actions">
-      <button type="submit" class="ma-primary">筛选</button>
+      <button type="submit" name="mode" value="filters" class="ma-primary">应用筛选</button>
       <button type="button" class="brand-list-reset" data-device-reset>${brandListResetIcon}<span>重置筛选</span></button>
+    </div>
     </div>
   </form>`;
 }
@@ -87,7 +92,7 @@ function rootPage(): string {
       '</td><td>' + time(m.latest) + '</td><td class="ma-number">' + num(m.daysSince) +
       '</td><td><a data-device-open="' + esc(row.device.id) + '" data-device-entry="action" class="ma-link" href="' + detailHref(row.device.id) + '">查看明细 →</a></td></tr>';
   }).join("");
-  return filters() + cards([
+  return cards([
     { title: "设备总数", value: String(filtered.length), note: "当前筛选范围 · 按设备 ID 去重" },
     { title: "活跃设备", value: String(filtered.filter(r => r.metrics.status === "active").length), note: "最近点单距今 0～6 天" },
     { title: "期间有订单设备", value: String(filtered.filter(r => (r.metrics.count ?? 0) > 0).length), note: errorCount ? errorCount + " 台数据异常未计入" : "统计期间至少有 1 笔点单" },
@@ -153,7 +158,7 @@ export function renderDeviceActivityPage(path: string): string {
     try { const id = decodeURIComponent(path.slice(DEVICE_ACTIVITY_PATH.length + 1)); row = rows.find(r => r.device.id === id); } catch { /* invalid path */ }
     if (!row) return '<section class="ma-page"><h2>未找到演示设备</h2><a class="ma-link" href="' + rootHref + '">返回全部设备</a></section>';
   }
-  return '<div class="ma-page" data-device-activity-page><div data-device-background' + (row ? ' inert' : '') + '>' + dates() + rootPage() +
+  return '<div class="ma-page" data-device-activity-page><div data-device-background' + (row ? ' inert' : '') + '><div class="ma-device-toolbar">' + dates() + filters() + '</div>' + rootPage() +
     '<section class="ma-rules"><strong>统计口径</strong><p>品牌、门店和产线筛选按当前唯一有效 License 绑定关系；未绑定设备独立保留，多个有效绑定显示归属待核对。</p>' +
     '<p>设备点单量按设备 ID 汇总查询期间所有历史产线与门店，来源无法识别的订单不分摊到设备。设备状态按全历史最近点单判定，修改期间不改变当前活跃状态。</p>' +
     '<p>0～6 天活跃；7～13 天近期未使用；14～29 天疑似停用；≥30 天长期未使用。已绑定从未点单为尚未使用；无绑定且无历史点单为未绑定。异常数据以 — 展示。</p></section></div>' +
@@ -162,6 +167,16 @@ export function renderDeviceActivityPage(path: string): string {
 export function bindDeviceActivityPage(onMount: () => void): void {
   const root = document.querySelector<HTMLElement>("[data-device-activity-page]");
   if (!root) return;
+  for (const panel of root.querySelectorAll<HTMLElement>('.ma-device-popover')) {
+    panel.addEventListener('beforetoggle', event => {
+      if ((event as ToggleEvent).newState !== 'open') return;
+      const anchor = root.querySelector<HTMLButtonElement>(`[popovertarget="${panel.id}"]`);
+      if (!anchor) return;
+      const bounds = anchor.getBoundingClientRect();
+      panel.style.top = Math.min(bounds.bottom + 8, window.innerHeight - 100) + 'px';
+      panel.style.right = Math.max(12, window.innerWidth - bounds.right) + 'px';
+    });
+  }
   root.querySelectorAll<HTMLButtonElement>("[data-device-quick]").forEach(button => button.addEventListener("click", () => {
     state.periodDraft = null; state.dateError = ""; state.quick = button.dataset.deviceQuick!; state.period = { start: shiftDate(data.asOf, 1 - Number(state.quick)), end: data.asOf }; state.page = 1; onMount();
   }));
@@ -178,8 +193,12 @@ export function bindDeviceActivityPage(onMount: () => void): void {
   });
   root.querySelector<HTMLFormElement>("[data-device-filters]")?.addEventListener("submit", event => {
     event.preventDefault(); const form = new FormData(event.currentTarget as HTMLFormElement);
+    const searchOnly = (event.submitter as HTMLButtonElement | null)?.value === 'search';
     state.filterDraft = null;
-    for (const key of ["brand", "store", "line", "status", "query"] as const) state[key] = String(form.get(key) ?? "").trim();
+    state.query = String(form.get('query') ?? '').trim();
+    if (!searchOnly) {
+      for (const key of ['brand', 'store', 'line', 'status'] as const) state[key] = String(form.get(key) ?? '').trim();
+    }
     state.page = 1; onMount();
   });
   root.querySelector("[data-device-reset]")?.addEventListener("click", () => {
