@@ -22,8 +22,12 @@ function formatTime(timestamp: number, timeZone?: string): string {
   return `${values.year}-${values.month}-${values.day} ${values.hour}:${values.minute}`;
 }
 
-const filterLabels: Omit<Record<keyof UsageFilters, string>, 'keyword'> = {
-  brand: '品牌', region: '地区', channel: '产线', scheme: '装修方案', suite: '装修套件',
+const primaryFilters = ['brand', 'channel', 'coverage'] as const;
+const advancedFilters = ['region', 'scheme', 'pricing', 'source'] as const;
+type VisibleFilter = typeof primaryFilters[number] | typeof advancedFilters[number];
+
+const filterLabels: Record<VisibleFilter, string> = {
+  brand: '品牌', region: '地区', channel: '产线', scheme: '装修方案',
   pricing: '收费属性', source: '模板来源', coverage: '装修覆盖',
 };
 
@@ -31,7 +35,7 @@ export function isDecorationUsagePath(path: string): boolean {
   return path.split('?')[0] === DECORATION_USAGE_PATH;
 }
 
-function renderFilters(keys: Array<keyof typeof filterLabels>): string {
+function renderFilters(keys: readonly VisibleFilter[]): string {
   return keys.map(key => renderUsageFilter(key, filterLabels[key])).join('');
 }
 
@@ -50,9 +54,17 @@ export function renderDecorationUsage(): string {
         </div>
       </div>
       <div class="brand-list-filter-row">
-        ${renderFilters(['brand', 'region', 'channel', 'coverage', 'scheme', 'suite', 'pricing', 'source'])}
+        ${renderFilters(primaryFilters)}
+        <button type="button" class="brand-date-trigger du-more-filters" aria-expanded="false" aria-controls="du-advanced-filters" data-du-more-filters>
+          <span>更多筛选</span><span class="du-filter-count" data-du-filter-count hidden></span>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
         <button type="reset" class="brand-list-reset">${brandListResetIcon}<span>重置</span></button>
       </div>
+      <div id="du-advanced-filters" class="brand-list-filter-row du-advanced-filters" role="group" aria-label="更多筛选条件" hidden>
+        ${renderFilters(advancedFilters)}
+      </div>
+      <div class="du-applied-filters" data-du-applied-filters role="group" aria-label="已应用的更多筛选" hidden></div>
     </form>
     <section class="du-overview" aria-label="覆盖概览" data-du-overview></section>
     <section class="du-results" aria-labelledby="du-results-title">
@@ -84,7 +96,7 @@ export function renderDecorationUsage(): string {
   </section>`;
 }
 
-function filterOptions(rows: UsageRow[]): Record<keyof typeof filterLabels, Iterable<readonly [string, string]>> {
+function filterOptions(rows: UsageRow[]): Record<VisibleFilter, Iterable<readonly [string, string]>> {
   return {
     brand: new Map(rows.map(row => [row.brand.id, row.brand.name])),
     region: unique(rows.map(row => row.store.region)).map(region => [region, region]),
@@ -93,7 +105,6 @@ function filterOptions(rows: UsageRow[]): Record<keyof typeof filterLabels, Iter
       && row.pages.some(page => page.release === release)
       ? [[usageSchemeKey(row, release), row.brand.name + ' · ' + USAGE_CHANNELS[row.channel] + ' · ' + release.snapshot.name] as const]
       : []))),
-    suite: new Map(rows.flatMap(row => row.pages.flatMap(page => page.suite ? [[page.suite.id, page.suite.name] as const] : []))),
     pricing: Object.entries(USAGE_PRICING),
     source: Object.entries(USAGE_SOURCES),
     coverage: [['covered', '使用装修'], ['system', '仅系统默认']],
@@ -190,7 +201,7 @@ function readFilters(values: FormData): UsageFilters {
   const value = (key: keyof UsageFilters) => String(values.get(key) ?? '');
   return {
     keyword: value('keyword'), brand: value('brand'), region: value('region'), channel: value('channel'),
-    scheme: value('scheme'), suite: value('suite'), pricing: value('pricing'), source: value('source'), coverage: value('coverage'),
+    scheme: value('scheme'), suite: '', pricing: value('pricing'), source: value('source'), coverage: value('coverage'),
   };
 }
 
@@ -199,6 +210,10 @@ export function bindDecorationUsage(): void {
   if (!root) return;
   const brandView = root.querySelector<HTMLElement>('#du-brand-view')!;
   const form = brandView.querySelector('form')!;
+  const more = form.querySelector<HTMLButtonElement>('[data-du-more-filters]')!;
+  const advance = form.querySelector<HTMLElement>('#du-advanced-filters')!;
+  const filterCount = more.querySelector<HTMLElement>('[data-du-filter-count]')!;
+  const appliedFilters = form.querySelector<HTMLElement>('[data-du-applied-filters]')!;
   const drawer = root.querySelector('dialog')!;
   const overview = root.querySelector<HTMLElement>('[data-du-overview]')!;
   const tbody = brandView.querySelector('tbody')!;
@@ -235,16 +250,57 @@ export function bindDecorationUsage(): void {
     prev.disabled = page === 0;
     next.disabled = page >= pages - 1;
   };
-  const query = (values = new FormData(form)) => {
-    const filters = readFilters(values);
+  let applied = readFilters(new FormData(form));
+  const advancedField = (key: typeof advancedFilters[number]) =>
+    advance.querySelector<HTMLSelectElement>(`select[name="${key}"]`)!;
+  const paintAppliedFilters = () => {
+    const active = advancedFilters.filter(key => applied[key]);
+    filterCount.hidden = !active.length;
+    filterCount.textContent = String(active.length);
+    appliedFilters.hidden = !advance.hidden || !active.length;
+    appliedFilters.innerHTML = active.map(key => {
+      const value = [...advancedField(key).options].find(option => option.value === applied[key])?.label ?? applied[key];
+      const label = `${filterLabels[key]} · ${value}`;
+      return `<button type="button" class="du-applied-filter" data-du-clear-filter="${key}" aria-label="清除${esc(label)}">
+        <span>${esc(label)}</span><span aria-hidden="true">×</span></button>`;
+    }).join('');
+  };
+  const setAdvancedOpen = (open: boolean) => {
+    if (!open) {
+      for (const key of advancedFilters) advancedField(key).value = applied[key];
+      if (advance.contains(document.activeElement)) more.focus();
+    }
+    advance.hidden = !open;
+    more.setAttribute('aria-expanded', String(open));
+    paintAppliedFilters();
+  };
+  const query = (filters: UsageFilters) => {
+    applied = filters;
     const { eligible, matched } = selectUsage(rows, filters);
     visible = matched;
     page = 0;
     overview.innerHTML = renderOverview(summarizeUsage(eligible, matched, filters));
     paintPage();
+    paintAppliedFilters();
   };
-  form.addEventListener('submit', event => { event.preventDefault(); query(); });
-  form.addEventListener('reset', () => query(new FormData()));
+  more.addEventListener('click', () => setAdvancedOpen(advance.hidden));
+  appliedFilters.addEventListener('click', event => {
+    const button = (event.target as Element).closest('[data-du-clear-filter]');
+    const key = advancedFilters.find(name => name === button?.getAttribute('data-du-clear-filter'));
+    if (!key) return;
+    advancedField(key).value = '';
+    query({ ...applied, [key]: '' });
+    (appliedFilters.querySelector('button') ?? more).focus();
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    query(readFilters(new FormData(form)));
+    setAdvancedOpen(false);
+  });
+  form.addEventListener('reset', () => {
+    query(readFilters(new FormData()));
+    setAdvancedOpen(false);
+  });
   prev.addEventListener('click', () => { page--; paintPage(); if (prev.disabled) next.focus(); });
   next.addEventListener('click', () => { page++; paintPage(); if (next.disabled) prev.focus(); });
   tbody.addEventListener('click', event => {
@@ -264,5 +320,5 @@ export function bindDecorationUsage(): void {
   drawer.addEventListener('close', () => { backToAssets = undefined; });
   bindUsageTabs(root.querySelector('[role="tablist"]')!);
   bindAssetView(root.querySelector<HTMLElement>('#du-asset-view')!, drawer, rows, openStore);
-  query();
+  query(applied);
 }
