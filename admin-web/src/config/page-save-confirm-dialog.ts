@@ -4,7 +4,7 @@ import { moduleSettingStorageKey } from "./module-settings-form-ui";
  * 页面保存并下发 · 变更前后对比弹窗
  */
 import { peekPageConfigChanges } from "./deployment-change-buffer";
-import { renderChangePreviewDialog } from "./deployment-change-preview";
+import { lotteryChangesForPreview, renderChangePreviewDialog } from "./deployment-change-preview";
 import { resolveAutoDeploymentScope } from "./deployment-mock-devices";
 import { resolvePageSaveKey, readPageDraftField } from "./page-settings-draft";
 import type { DeploymentScopeOption } from "./deployment-types";
@@ -40,13 +40,19 @@ export function shouldShowPageSaveConfirmDialog(): boolean {
   return true;
 }
 
+function pageSaveChangesForPreview(pageKey: string) {
+  const changes = peekPageConfigChanges(pageKey);
+  const readField = (field: string) => ({
+    before: typeof localStorage === "undefined" ? null : localStorage.getItem(moduleSettingStorageKey(field)),
+    draft: readPageDraftField(pageKey, field),
+  });
+  return lotteryChangesForPreview(pageKey, classificationChangesForPreview(pageKey, changes, readField), readField);
+}
+
 /** 「N 项待保存」：只读预览变更，不触发下发 */
 export function openPageSaveChangePreviewDialog(pageKey: string): Promise<void> {
   const key = resolvePageSaveKey(pageKey);
-  const changes = classificationChangesForPreview(key, peekPageConfigChanges(key), field => ({
-    before: typeof localStorage === "undefined" ? null : localStorage.getItem(moduleSettingStorageKey(field)),
-    draft: readPageDraftField(key, field),
-  }));
+  const changes = pageSaveChangesForPreview(key);
 
   return new Promise((resolve) => {
     dismissActiveDialog?.();
@@ -107,10 +113,7 @@ export function openPageSaveConfirmDialog(
   _changeCount?: number,
 ): Promise<DeploymentScopeOption | null> {
   const key = resolvePageSaveKey(pageKey);
-  const changes = classificationChangesForPreview(key, peekPageConfigChanges(key), field => ({
-    before: typeof localStorage === "undefined" ? null : localStorage.getItem(moduleSettingStorageKey(field)),
-    draft: readPageDraftField(key, field),
-  }));
+  const changes = pageSaveChangesForPreview(key);
 
   return new Promise((resolve) => {
     dismissActiveDialog?.();

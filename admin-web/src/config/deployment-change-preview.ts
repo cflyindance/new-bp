@@ -1,5 +1,16 @@
 import { formatIntervalDuration } from "./interval-display";
+import {
+  BRAND_MENU_LINE_OPTIONS,
+  normalizeBrandMenuStructureByLine,
+  selectedBrandMenuDishesByLine,
+} from "./brand-menu-structure-picker-ui";
 import { MENU_ORDER_LIMIT_OTHER_PRODUCT_LINES } from "./menu-order-limit-product-lines";
+import { getModuleSettingNestedGroup } from "./module-settings-nested-ui";
+import {
+  PROMO_LOTTERY_CUSTOM_ANIM_CONFIG_FIELD,
+  PROMO_LOTTERY_CUSTOM_ANIM_SEQ,
+  type LotteryCustomAnimConfig,
+} from "./module-settings-promo-lottery-animation-ui";
 import "./deployment-change-preview.css";
 /**
  * 配置变更前后对比预览（下发记录 / 保存并下发确认共用）
@@ -320,6 +331,134 @@ function summarizeEntityOpsBadge(entities: EntityChangeBlock[]): string {
   if (update) parts.push(`修改 ${update}`);
   if (remove) parts.push(`删除 ${remove}`);
   return parts.join(" · ") || "修改";
+}
+
+function parseLotteryDraft(value: string | null | undefined): unknown {
+  if (value == null || value === "") return null;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+}
+
+function lotteryMenuValues(value: unknown): Map<string, string> {
+  const selection = normalizeBrandMenuStructureByLine(value);
+  const dishes = selectedBrandMenuDishesByLine(selection);
+  return new Map(BRAND_MENU_LINE_OPTIONS.map((line) => {
+    const names = dishes.filter(dish => dish.lineId === line.id)
+      .map(dish => `${dish.groupName} / ${dish.categoryName} / ${dish.dishName}`);
+    const text = names.length
+      ? `${names.length} 道菜\n${names.join("、")}`
+      : selection[line.id].length ? "当前菜单中找不到所选商品" : "—";
+    return [line.id, text];
+  }));
+}
+
+function lotteryAnimationDetails(before: unknown, after: unknown): ChangeDetailRow[] {
+  const previous = (before ?? {}) as Partial<LotteryCustomAnimConfig>;
+  const next = (after ?? {}) as Partial<LotteryCustomAnimConfig>;
+  const rows: ChangeDetailRow[] = [];
+  if (Boolean(previous.fullscreen) !== Boolean(next.fullscreen)) {
+    rows.push({ key: "fullscreen", label: "动画全屏展示", before: previous.fullscreen ? "开启" : "关闭", after: next.fullscreen ? "开启" : "关闭" });
+  }
+  for (const [slot, label] of [["win", "中奖动画"], ["lose", "未中奖动画"]] as const) {
+    const oldMedia = previous[slot]?.dataUrl ? previous[slot] : null;
+    const newMedia = next[slot]?.dataUrl ? next[slot] : null;
+    if (oldMedia?.dataUrl === newMedia?.dataUrl && oldMedia?.fileName === newMedia?.fileName) continue;
+    const oldName = oldMedia ? oldMedia.fileName || "已上传（无文件名）" : "—";
+    const newName = newMedia ? newMedia.fileName || "已上传（无文件名）" : "—";
+    rows.push({
+      key: slot,
+      label,
+      before: oldName === newName ? `原文件 · ${oldName}` : oldName,
+      after: oldName === newName ? `新文件 · ${newName}` : newName,
+    });
+  }
+  return rows;
+}
+
+/** Reuse the pending records for the live lottery dialog. Persisted change history is not passed through here. */
+export function lotteryChangesForPreview(
+  pageKey: string,
+  changes: DeploymentConfigChange[],
+  readField: (fieldId: string) => { before: string | null; draft?: string },
+): DeploymentConfigChange[] {
+  if (pageKey !== "/promotions/lottery") return changes;
+
+  const handled = new Set<DeploymentConfigChange>();
+  const groups = new Map<number, { source: DeploymentConfigChange; rows: ChangeDetailRow[] }>();
+  const take = (seq: number, fieldId: string, details: (change: DeploymentConfigChange) => ChangeDetailRow[]) => {
+    const change = changes.find(item => item.fieldKey === fieldId);
+    if (!change) return;
+    handled.add(change);
+    const rows = details(change);
+    const group = groups.get(seq);
+    if (group) group.rows.push(...rows);
+    else groups.set(seq, { source: change, rows });
+  };
+  const addSwitch = (seq: number) => take(seq, String(seq), change => (
+    resolveChangeDetails(change).map(row => ({ ...row, label: "开关" }))
+  ));
+  const read = (fieldId: string) => {
+    const { before, draft } = readField(fieldId);
+    return { before: parseLotteryDraft(before), after: parseLotteryDraft(draft) };
+  };
+
+  const activitySeq = 647;
+  addSwitch(activitySeq);
+  for (const field of getModuleSettingNestedGroup(activitySeq)?.fields ?? []) {
+    if (field.kind === "inline") {
+      for (const part of field.parts) {
+        if (part.type !== "number" || !part.label) continue;
+        const label = part.label;
+        take(activitySeq, part.fieldId, () => {
+          const { before, after } = read(part.fieldId);
+          const numeric = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : part.defaultValue;
+          const unit = part.unit === "%" ? "%" : part.unit ? ` ${part.unit}` : "";
+          return [{
+            key: part.fieldId, label,
+            before: `${numeric(before)}${unit}`,
+            after: `${numeric(after)}${unit}`,
+          }];
+        });
+      }
+    } else if (field.kind === "menu-structure-by-line") {
+      take(activitySeq, field.storageFieldId, () => {
+        const { before, after } = read(field.storageFieldId);
+        const oldValues = lotteryMenuValues(before);
+        const newValues = lotteryMenuValues(after);
+        return BRAND_MENU_LINE_OPTIONS.map(line => ({
+          key: `${field.storageFieldId}.${line.id}`,
+          label: `${field.label} · ${line.label}`,
+          before: oldValues.get(line.id) ?? "—",
+          after: newValues.get(line.id) ?? "—",
+        }));
+      });
+    }
+  }
+
+  const animationSeq = PROMO_LOTTERY_CUSTOM_ANIM_SEQ;
+  addSwitch(animationSeq);
+  take(animationSeq, PROMO_LOTTERY_CUSTOM_ANIM_CONFIG_FIELD, () => {
+    const { before, after } = read(PROMO_LOTTERY_CUSTOM_ANIM_CONFIG_FIELD);
+    return lotteryAnimationDetails(before, after);
+  });
+  const cards: DeploymentConfigChange[] = [];
+  for (const [seq, { source, rows }] of groups) {
+    const details = rows.filter(row => row.before !== row.after);
+    if (details.length === 0) continue;
+    cards.push({
+      ...source,
+      label: getSettingTitleBySeq(seq),
+      groupPath: ["促销中心", "抽奖活动"],
+      operation: undefined,
+      before: details.map(row => row.before).join("\n"),
+      after: details.map(row => row.after).join("\n"),
+      details,
+    });
+  }
+  return [...cards, ...changes.filter(change => !handled.has(change))];
 }
 
 /** Presentation only: never rewrite stored change records or their dedupe keys. */

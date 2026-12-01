@@ -6429,7 +6429,7 @@ function moduleSettingToggleOnLabelClass(on: boolean): string {
   return on ? "text-xs font-medium text-foreground" : "text-xs text-muted-foreground";
 }
 
-function renderModuleSettingToggleSwitch(item: ModuleSettingCatalogItem): string {
+function renderModuleSettingToggleSwitch(item: ModuleSettingCatalogItem, controlsId?: string): string {
   const on = readModuleSettingToggleOn(item.seq);
   /**
    * 前厅按场景视图：开启态不展示主开关，由适用产线勾选表达状态。
@@ -6459,6 +6459,7 @@ function renderModuleSettingToggleSwitch(item: ModuleSettingCatalogItem): string
         aria-checked="${on ? "true" : "false"}"
         aria-disabled="${durationRestricted ? "true" : "false"}"
         aria-label="${escapeHtml(ariaLabel)}"
+        ${controlsId ? `aria-controls="${controlsId}"` : ""}
         title="${escapeHtml(stateHint)}"
         data-module-setting-toggle="${item.seq}"
         class="module-setting-toggle relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${durationRestricted ? "cursor-not-allowed opacity-50" : "cursor-pointer"} ${trackClass}"
@@ -6489,17 +6490,30 @@ function renderModuleSettingNestedFieldPart(part: ModuleSettingNestedFieldPart):
     return `<span class="text-sm text-foreground">${escapeHtml(part.value)}</span>`;
   }
   const value = readModuleSettingFieldNumber(part.fieldId, part.defaultValue);
-  const width = part.widthClass ?? "w-16";
   const minAttr = part.min !== undefined ? ` min="${part.min}"` : "";
   const maxAttr = part.max !== undefined ? ` max="${part.max}"` : "";
-  return `<input
+  const stepAttr = part.step ? ` step="${part.step}"` : "";
+  const sizeClass = part.label ? "h-12 w-28 px-3" : `${part.widthClass ?? "w-16"} h-8 px-2 text-center`;
+  const input = `<input
     type="number"
-    inputmode="numeric"
-    class="${width} h-8 shrink-0 rounded-md border border-input bg-background px-2 text-center text-sm tabular-nums text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    inputmode="${part.step === "any" ? "decimal" : "numeric"}"
+    class="${sizeClass} shrink-0 rounded-lg border border-input bg-background text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive"
     value="${escapeHtml(String(value))}"
     data-module-setting-field="${escapeHtml(part.fieldId)}"
-    data-default-value="${part.defaultValue}"${minAttr}${maxAttr}
+    data-default-value="${part.defaultValue}"${minAttr}${maxAttr}${stepAttr}
+    ${part.label ? "required data-page-save-validate" : ""}
   />`;
+  if (!part.label) return input;
+  return `<div data-module-setting-number>
+    <label class="block text-sm font-medium text-foreground">
+      <span>${escapeHtml(part.label)}</span>
+      <span class="mt-2 flex items-center gap-2">
+        ${input}
+        <span aria-hidden="true" class="font-normal text-muted-foreground">${escapeHtml(part.unit ?? "")}</span>
+      </span>
+    </label>
+    <p class="m-0 mt-1 text-xs text-destructive empty:m-0" role="status" data-module-setting-number-error></p>
+  </div>`;
 }
 
 function moduleSettingTextCounter(len: number, max: number): string {
@@ -6600,12 +6614,14 @@ function renderModuleSettingNestedDishTagsField(
 
 function renderModuleSettingNestedMenuStructureByLineField(
   field: ModuleSettingNestedMenuStructureByLineField,
+  standardDialog: boolean,
 ): string {
   return `
     <div class="space-y-1.5">
       <p class="m-0 text-sm font-medium text-foreground">${escapeHtml(field.label)}</p>
       ${renderStandaloneMenuStructureByLinePickerHtml(field.storageFieldId, {
         dialogTitle: field.label,
+        standardDialog,
       })}
     </div>`;
 }
@@ -6675,7 +6691,7 @@ function renderModuleSettingNestedField(parentSeq: number, field: ModuleSettingN
     return renderModuleSettingNestedDishTagsField(parentSeq, field);
   }
   if (field.kind === "menu-structure-by-line") {
-    return renderModuleSettingNestedMenuStructureByLineField(field);
+    return renderModuleSettingNestedMenuStructureByLineField(field, parentSeq === 647);
   }
   if (field.kind === "conditional-dish-tags") {
     return renderModuleSettingNestedConditionalDishTagsField(parentSeq, field);
@@ -6693,7 +6709,7 @@ function renderModuleSettingNestedField(parentSeq: number, field: ModuleSettingN
     return renderModuleSettingNestedRadioField(parentSeq, field);
   }
   return `
-      <div class="flex flex-wrap items-center gap-x-2 gap-y-1 leading-relaxed">
+      <div class="flex flex-wrap leading-relaxed ${parentSeq === 647 ? "items-start gap-x-8 gap-y-4" : "items-center gap-x-2 gap-y-1"}">
         ${field.parts.map((part) => renderModuleSettingNestedFieldPart(part)).join("")}
       </div>`;
 }
@@ -6705,17 +6721,20 @@ function renderModuleSettingNestedParentRow(item: ModuleSettingCatalogItem): str
   const on = readModuleSettingToggleOn(item.seq);
   const panelHidden = on ? "" : "hidden";
   const fieldsHtml = nested.fields.map((field) => renderModuleSettingNestedField(item.seq, field)).join("");
+  const lottery = item.seq === 647;
+  const panelId = "lottery-activity-fields";
 
   return `
         <li class="list-none">
-          <div class="border-b border-border px-4 py-3 last:border-b-0">
-            <div class="flex items-start justify-between gap-3">
+          <div class="${lottery ? "p-4 sm:p-6" : "border-b border-border px-4 py-3 last:border-b-0"}">
+            <div class="flex flex-wrap items-center justify-between gap-3">
               ${renderModuleSettingTitleBlock(item)}
-              <div class="shrink-0 pt-0.5">${renderModuleSettingToggleSwitch(item)}</div>
+              <div class="shrink-0">${renderModuleSettingToggleSwitch(item, lottery ? panelId : undefined)}</div>
             </div>
             <div
+              ${lottery ? `id="${panelId}"` : ""}
               data-nested-panel="${item.seq}"
-              class="module-setting-nested-panel mt-3 space-y-3 rounded-lg bg-muted/50 p-3 ${panelHidden}"
+              class="module-setting-nested-panel rounded-lg bg-muted/50 ${lottery ? "mt-4 space-y-6 p-4 sm:p-6" : "mt-3 space-y-3 p-3"} ${panelHidden}"
               ${on ? "" : 'aria-hidden="true"'}
             >
               ${fieldsHtml}
@@ -10816,12 +10835,31 @@ function bindModuleSettingsNestedFields(): void {
     input.dataset.moduleSettingFieldBound = "1";
     const fieldId = input.getAttribute("data-module-setting-field");
     if (!fieldId) return;
+    const error = input.closest("[data-module-setting-number]")?.querySelector("[data-module-setting-number-error]");
+    const syncValidity = () => {
+      input.setAttribute("aria-invalid", String(!input.validity.valid));
+      if (!error) return;
+      const { badInput, valueMissing, valid } = input.validity;
+      error.textContent = valid ? "" : badInput ? "请输入数字" : valueMissing ? "请输入数值" : input.max
+        ? `请输入 ${input.min}–${input.max} 之间的数值`
+        : `请输入不小于 ${input.min} 的整数`;
+    };
     const persist = () => {
+      if (error) {
+        syncValidity();
+        if (!input.validity.valid) return;
+      }
       const n = Number(input.value);
-      if (Number.isFinite(n)) writeModuleSettingFieldNumber(fieldId, n);
+      if (Number.isFinite(n)) writeModuleSettingFieldNumber(fieldId, n, error ? Number(input.dataset.defaultValue) : undefined);
     };
     input.addEventListener("change", persist);
     input.addEventListener("blur", persist);
+    if (error) {
+      input.addEventListener("invalid", syncValidity);
+      input.addEventListener("input", () => {
+        if (input.getAttribute("aria-invalid") === "true") syncValidity();
+      });
+    }
   });
 
   document
@@ -10942,6 +10980,17 @@ function renderModuleHubSettingsPage(path: string, pageTitle: string): string {
     </div>`;
   }
   if (isStoreInformationPage(path)) return renderStoreInformationPage(path, groups, renderModuleSettingRowsHtml, renderPageSaveBar(path));
+  if (getModuleSettingsBasePath(path) === "/promotions/lottery") {
+    const cards = groups.map((group) => `
+      <section
+        id="${moduleSettingsCategoryDomId(group.groupKey)}"
+        class="module-settings-category-card min-w-0 scroll-mt-4 rounded-xl border border-border bg-card"
+        aria-label="${escapeHtml(group.groupTitle)}"
+      >
+        <ul class="m-0 list-none divide-y divide-border p-0" role="list">${renderModuleSettingRowsHtml(group.items)}</ul>
+      </section>`).join("");
+    return `<div class="module-settings-main flex min-w-0 flex-col gap-6" data-promotion-lottery-settings>${cards}</div>`;
+  }
   const itemCount = groups.reduce((sum, g) => sum + g.items.length, 0);
   const countLabel = tf("moduleSettings.count", { count: String(itemCount) });
   const kitchenSettings = isKitchenSettingsPath(path);
@@ -13290,7 +13339,6 @@ function mountInitializedPage(): void {
   syncExternalIntegrationsUrlFields(readModuleSettingToggleOn(CLOUD_EMPLOYEE_SYNC_SEQ));
   bindModuleSettingsNestedFields();
   bindModuleSettingsDishRules();
-  bindPromoLotteryCustomAnimUpload();
   bindModuleSettingMenuGroupPickers();
   bindGuestMenuGroupByLineUi();
   bindPosOrderToolbarGroups();
@@ -13317,8 +13365,13 @@ function mountInitializedPage(): void {
   bindModuleSettingsFormControls();
   const settingsCatalogForRbac = getModuleSettingsCatalog(mountPathForSheet);
   if (settingsCatalogForRbac) {
-    applyModuleSettingsRbacAccess(orderPresetSeq(mountPathForSheet) ? "/orders/settings" : isStoreInformationPage(mountPathForSheet) ? "/stores/settings" : mountPathForSheet, document);
+    const basePath = getModuleSettingsBasePath(mountPathForSheet);
+    const rbacPath = orderPresetSeq(mountPathForSheet) ? "/orders/settings"
+      : isStoreInformationPage(mountPathForSheet) ? "/stores/settings"
+      : basePath === "/promotions/lottery" ? basePath : mountPathForSheet;
+    applyModuleSettingsRbacAccess(rbacPath, document);
   }
+  bindPromoLotteryCustomAnimUpload();
   bindBatchPostPrintChoices();
   bindOrderSameDishDisplayRadios();
   bindCourseSequenceModeUi();

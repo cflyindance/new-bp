@@ -1575,35 +1575,68 @@ function renderMenuStructurePickDialog(dialogTitle: string): string {
     </div>`;
 }
 
+function renderStandardMenuStructurePickDialog(dialogTitle: string, storageFieldId: string): string {
+  const titleId = escapeHtml(`menu-structure-pick-title-${storageFieldId}`);
+  return `
+    <dialog
+      class="product-picker-dialog fixed inset-0 m-auto max-h-[90vh] max-w-none overflow-visible bg-transparent p-0 text-foreground backdrop:bg-black/40"
+      data-menu-structure-pick-dialog
+      aria-labelledby="${titleId}"
+    >
+      <div class="product-picker-surface flex flex-col overflow-hidden">
+        <header class="product-picker-header">
+          <div class="product-picker-title min-w-0">
+            <button type="button" class="product-picker-close shrink-0 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" data-menu-structure-pick-close aria-label="关闭" autofocus>×</button>
+            <h3 id="${titleId}">${escapeHtml(dialogTitle)}</h3>
+          </div>
+          <button type="button" class="product-picker-confirm shrink-0 hover:brightness-95 focus-visible:outline-2 focus-visible:outline-ring" data-menu-structure-pick-save>确认</button>
+        </header>
+        <div class="product-picker-body min-h-0 overflow-y-auto" data-menu-structure-pick-body></div>
+      </div>
+    </dialog>`;
+}
+
 export function renderStandaloneMenuStructureByLinePickerHtml(
   storageFieldId: string,
-  options?: { dialogTitle?: string },
+  options?: { dialogTitle?: string; standardDialog?: boolean },
 ): string {
   const byLine = readStandaloneMenuStructureByLine(storageFieldId);
   const summary = formatBrandMenuStructureByLineSummary(byLine);
   const countLabel = menuStructureCountLabel(byLine);
   const dialogTitle = options?.dialogTitle ?? "添加商品";
+  const standard = options?.standardDialog;
+  const opener = standard
+    ? `<button type="button" class="inline-flex h-10 shrink-0 items-center rounded-md border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" data-menu-structure-pick-open aria-haspopup="dialog"><span class="[[data-rbac-l4-access=display-only]_&]:hidden">选择商品</span><span class="hidden [[data-rbac-l4-access=display-only]_&]:inline">查看商品</span><span class="sr-only"> ${escapeHtml(dialogTitle)}</span></button>`
+    : `<button type="button" class="${BTN_MENU_STRUCTURE_ADD}" data-menu-structure-pick-open>添加商品</button>`;
   return `
     <div data-standalone-menu-structure-picker data-storage-id="${escapeHtml(storageFieldId)}">
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" class="${BTN_MENU_STRUCTURE_ADD}" data-menu-structure-pick-open>添加商品</button>
-        <span class="text-xs text-muted-foreground" data-menu-structure-pick-count>${escapeHtml(countLabel)}</span>
+        ${opener}
+        <span class="text-xs text-muted-foreground" data-menu-structure-pick-count${standard ? ' aria-live="polite"' : ""}>${escapeHtml(countLabel)}</span>
       </div>
-      <p class="m-0 mt-1.5 text-xs leading-relaxed text-muted-foreground" data-menu-structure-pick-summary>${escapeHtml(summary)}</p>
-      ${renderMenuStructurePickDialog(dialogTitle)}
+      <p class="m-0 mt-1.5 text-xs leading-relaxed text-muted-foreground" data-menu-structure-pick-summary${standard && summary === "—" ? " hidden" : ""}>${escapeHtml(summary)}</p>
+      ${standard ? renderStandardMenuStructurePickDialog(dialogTitle, storageFieldId) : renderMenuStructurePickDialog(dialogTitle)}
     </div>`;
 }
 
 function showMenuStructurePickDialog(dialog: HTMLElement): void {
+  if (dialog instanceof HTMLDialogElement) {
+    dialog.showModal();
+    return;
+  }
   dialog.classList.remove("hidden");
   dialog.classList.add("flex");
 }
 
 function hideMenuStructurePickDialog(dialog: HTMLElement): void {
-  dialog.classList.add("hidden");
-  dialog.classList.remove("flex");
-  const body = dialog.querySelector<HTMLElement>("[data-menu-structure-pick-body]");
-  if (body) body.innerHTML = "";
+  if (dialog instanceof HTMLDialogElement) {
+    dialog.close();
+    dialog.parentElement?.querySelector<HTMLButtonElement>("[data-menu-structure-pick-open]")?.focus({ preventScroll: true });
+  } else {
+    dialog.classList.add("hidden");
+    dialog.classList.remove("flex");
+  }
+  dialog.querySelector<HTMLElement>("[data-menu-structure-pick-body]")?.replaceChildren();
 }
 
 function refreshStandaloneMenuStructureSummary(wrap: HTMLElement): void {
@@ -1612,8 +1645,16 @@ function refreshStandaloneMenuStructureSummary(wrap: HTMLElement): void {
   const byLine = readStandaloneMenuStructureByLine(storageId);
   const summaryEl = wrap.querySelector<HTMLElement>("[data-menu-structure-pick-summary]");
   const countEl = wrap.querySelector<HTMLElement>("[data-menu-structure-pick-count]");
-  if (summaryEl) summaryEl.textContent = formatBrandMenuStructureByLineSummary(byLine);
+  if (summaryEl) {
+    const summary = formatBrandMenuStructureByLineSummary(byLine);
+    summaryEl.textContent = summary;
+    if (wrap.querySelector("dialog[data-menu-structure-pick-dialog]")) summaryEl.hidden = summary === "—";
+  }
   if (countEl) countEl.textContent = menuStructureCountLabel(byLine);
+}
+
+function getStandaloneMenuStructureAccess(wrap: HTMLElement): string | undefined {
+  return wrap.closest<HTMLElement>("[data-rbac-l4-access]")?.dataset.rbacL4Access;
 }
 
 function openStandaloneMenuStructurePickDialog(wrap: HTMLElement): void {
@@ -1622,10 +1663,20 @@ function openStandaloneMenuStructurePickDialog(wrap: HTMLElement): void {
   const body = dialog?.querySelector<HTMLElement>("[data-menu-structure-pick-body]");
   if (!storageId || !dialog || !body) return;
 
+  const standard = dialog instanceof HTMLDialogElement;
+  const access = standard ? getStandaloneMenuStructureAccess(wrap) : undefined;
+  if (access === "denied" || (standard && dialog.open)) return;
+
+  const readOnly = access === "display-only";
+  const confirm = dialog.querySelector<HTMLButtonElement>("[data-menu-structure-pick-save]");
+  if (confirm && standard) confirm.hidden = readOnly;
+
   const byLine = readStandaloneMenuStructureByLine(storageId);
   body.innerHTML = renderBrandMenuStructurePickerHtml([], undefined, undefined, {
     enableLines: true,
+    searchable: standard,
     selectionByLine: byLine,
+    readOnly,
   });
   body.querySelectorAll<HTMLElement>("[data-brand-menu-structure-picker]").forEach((picker) => {
     bindBrandMenuStructurePicker(picker);
@@ -1637,6 +1688,11 @@ function saveStandaloneMenuStructurePickDialog(wrap: HTMLElement): void {
   const storageId = wrap.getAttribute("data-storage-id");
   const dialog = wrap.querySelector<HTMLElement>("[data-menu-structure-pick-dialog]");
   if (!storageId || !dialog) return;
+  if (dialog instanceof HTMLDialogElement) {
+    const access = getStandaloneMenuStructureAccess(wrap);
+    if (!dialog.open || access === "display-only" || access === "denied") return;
+  }
+
   const picker = dialog.querySelector<HTMLElement>("[data-brand-menu-structure-picker]");
   writeModuleSettingJson(
     storageId,
@@ -1650,6 +1706,34 @@ function bindStandaloneMenuStructureByLinePickers(): void {
   document.querySelectorAll<HTMLElement>("[data-standalone-menu-structure-picker]").forEach((wrap) => {
     if (wrap.dataset.menuStructurePickerBound === "1") return;
     wrap.dataset.menuStructurePickerBound = "1";
+    const dialog = wrap.querySelector<HTMLElement>("[data-menu-structure-pick-dialog]");
+    if (dialog instanceof HTMLDialogElement) {
+      dialog.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || event.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        hideMenuStructurePickDialog(dialog);
+      });
+      dialog.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        hideMenuStructurePickDialog(dialog);
+      });
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) {
+          const rect = dialog.getBoundingClientRect();
+          if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+            hideMenuStructurePickDialog(dialog);
+          }
+        }
+        const target = event.target as HTMLElement;
+        const row = target.closest<HTMLElement>("[data-brand-menu-line-select], [data-brand-menu-col-select]");
+        if (!row || row.isConnected) return;
+        // Browsing replaces the picker markup. Preserve the row the user was on.
+        const attribute = row.hasAttribute("data-brand-menu-line-select") ? "data-brand-menu-line-select" : "data-brand-menu-col-select";
+        const value = row.getAttribute(attribute) ?? "";
+        dialog.querySelector<HTMLElement>(`[${attribute}="${CSS.escape(value)}"]`)?.focus({ preventScroll: true });
+      });
+    }
     wrap.addEventListener("click", (e) => {
       const target = e.target as HTMLElement;
       if (target.closest("[data-menu-structure-pick-open]")) {

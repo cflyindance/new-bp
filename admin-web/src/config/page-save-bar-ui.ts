@@ -248,6 +248,20 @@ export function bindPageSaveBar(remount: () => void): void {
         const bar = commitBtn.closest<HTMLElement>("[data-page-save-bar]");
         const pageKey = bar?.dataset.pageSaveKey;
         if (!pageKey || !isPageSavePending(pageKey)) return;
+        const settings = bar?.parentElement;
+        const loadingSlot = settings?.querySelector('[data-lottery-anim-busy="true"]');
+        if (loadingSlot) {
+          loadingSlot.scrollIntoView({ block: "nearest" });
+          return;
+        }
+        const fields = settings?.querySelectorAll<HTMLInputElement>("[data-page-save-validate]");
+        const invalidField = Array.from(fields ?? []).find(
+          (input) => !input.closest('[aria-hidden="true"]') && !input.checkValidity(),
+        );
+        if (invalidField) {
+          invalidField.focus();
+          return;
+        }
         void confirmAndTriggerPageSaveAndDeploy(pageKey).then((batch) => {
           if (batch) {
             savedHeaderPages.add(headerStateKey(pageKey));

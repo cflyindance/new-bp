@@ -4,7 +4,17 @@
 
 export type ModuleSettingNestedFieldPart =
   | { type: "text"; value: string }
-  | { type: "number"; fieldId: string; defaultValue: number; min?: number; max?: number; widthClass?: string };
+  | {
+      type: "number";
+      fieldId: string;
+      defaultValue: number;
+      min?: number;
+      max?: number;
+      widthClass?: string;
+      label?: string;
+      unit?: string;
+      step?: "any";
+    };
 
 export type ModuleSettingNestedInlineField = {
   kind: "inline";
@@ -126,11 +136,8 @@ const PROMO_LOTTERY_647_NESTED: ModuleSettingNestedGroupConfig = {
       kind: "inline",
       fieldKey: "draw-quota",
       parts: [
-        { type: "text", value: "每满" },
-        { type: "number", fieldId: "647-items-per-draw", defaultValue: 1, min: 1, widthClass: "w-16" },
-        { type: "text", value: "件菜品抽一次  最多抽" },
-        { type: "number", fieldId: "647-max-draws", defaultValue: 1, min: 1, widthClass: "w-16" },
-        { type: "text", value: "次" },
+        { type: "number", fieldId: "647-items-per-draw", defaultValue: 1, min: 1, label: "每次抽奖所需菜品数", unit: "件" },
+        { type: "number", fieldId: "647-max-draws", defaultValue: 1, min: 1, label: "最多抽奖次数", unit: "次" },
       ],
     },
     {
@@ -143,9 +150,7 @@ const PROMO_LOTTERY_647_NESTED: ModuleSettingNestedGroupConfig = {
       kind: "inline",
       fieldKey: "win-probability",
       parts: [
-        { type: "text", value: "每次中奖概率" },
-        { type: "number", fieldId: "647-win-probability-percent", defaultValue: 10, min: 0, max: 100, widthClass: "w-16" },
-        { type: "text", value: "%" },
+        { type: "number", fieldId: "647-win-probability-percent", defaultValue: 10, min: 0, max: 100, label: "每次中奖概率", unit: "%", step: "any" },
       ],
     },
     {
