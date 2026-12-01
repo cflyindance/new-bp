@@ -2958,7 +2958,7 @@ function renderMarketingSecondarySheet(hash: string, open: boolean): string {
     </div>`;
 }
 
-/** 与营销中心同交互；滑层内「促销活动」「抽奖活动」 */
+/** 与营销中心同交互；滑层内「本地促销」「云促销」「抽奖活动」 */
 function renderPromotionsSecondarySheet(hash: string, open: boolean): string {
   const prMod = NAV_MODULES.find((x) => x.id === "promotions")!;
   const { dialog: prDlg, navFunc: prNavFunc } = sheetModuleAriaFromNav(prMod);
