@@ -6,8 +6,10 @@
     var panel=document.createElement('aside');panel.className='ad-live-preview';panel.setAttribute('aria-label','广告实时预览');
     panel.innerHTML=`
       <div class="ad-live-preview__header">
-        <div class="ad-live-preview__heading"><h2>实时预览</h2><span class="ad-live-preview__mode"></span></div>
-        <p class="ad-live-preview__target"></p>
+        <div class="ad-live-preview__heading">
+          <h2>实时预览</h2>
+          <p class="ad-live-preview__target"></p>
+        </div>
         <div class="ad-live-preview__tools">
           <div class="create-type-toggle ad-live-preview__orientations" role="radiogroup" aria-label="预览方向">
             <label><input type="radio" name="adPreviewOrientation" value="landscape"><span>横版</span></label>
@@ -58,7 +60,6 @@
     function render(){
       if(dead||!slot||!currentSpec)return;stopTimer();index=Math.max(0,Math.min(index,entries.length-1));
       var screen=slot.code==='screensaver'&&((currentSpec.width===1080&&currentSpec.height===1920)||(currentSpec.width===1920&&currentSpec.height===1080)),home=slot.code==='home'&&((currentSpec.width===1080&&currentSpec.height===1250)||(currentSpec.width===1440&&currentSpec.height===1080))&&entries[index]?.item.type!=='video';var nativeMode=slot.productLine==='Kiosk'&&(screen||home);
-      q('.ad-live-preview__mode').textContent=nativeMode?'终端页面预览':'素材预览';q('.ad-live-preview__mode').title=nativeMode?'复用Kiosk原生组件；设备实测结果以实际终端为准':'该渠道或位置尚未接入真实终端页面，仅预览素材尺寸及填充效果';
       q('.ad-live-preview__target').textContent=slot.productLine+' · '+slot.name;
       q('[data-count]').textContent=entries.length?(index+1)+' / '+entries.length:'0 / 0';q('[data-prev]').disabled=q('[data-next]').disabled=entries.length<2;q('[data-play]').disabled=!entries.length;
       q('[data-retry]').hidden=true;empty.classList.remove('ad-live-preview__error');empty.hidden=entries.length>0;sizer.hidden=!entries.length;
