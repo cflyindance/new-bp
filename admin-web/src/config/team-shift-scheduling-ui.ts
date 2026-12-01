@@ -1,3 +1,4 @@
+import { bindSchedulingDialogs } from "./team-shift-scheduling-dialog";
 import { renderPageStoreFilter } from "../ui/page-store-filter";
 /**
  * 团队管理 · 排班（员工排班表，seq 437）
@@ -1586,9 +1587,9 @@ function renderShiftCell(
 }
 
 const SHIFT_FORM_LABEL =
-  "w-36 shrink-0 pt-2 text-right text-sm text-foreground sm:w-40";
+  "shift-field-label text-sm text-foreground";
 const SHIFT_FORM_INPUT =
-  "h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "shift-field-input h-12 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const SHIFT_FORM_NUMBER_WRAP =
   "relative flex w-full max-w-xs items-center";
 const SHIFT_FORM_NUMBER_UNIT =
@@ -1626,10 +1627,9 @@ function renderShiftTypeDetailForm(t: ShiftType, opts?: { showDelete?: boolean }
         <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
           <span class="${SHIFT_FORM_LABEL}"><span class="text-destructive">*</span> 时间:</span>
           <div class="flex min-w-0 flex-1 max-w-md items-center gap-2 rounded-md border border-input bg-background px-3 shadow-sm">
-            <input type="time" value="${escapeHtml(t.startTime)}" data-shift-type-start required class="h-9 min-w-0 flex-1 border-0 bg-transparent text-sm focus-visible:outline-none" />
+            <input type="time" aria-label="上班时间" value="${escapeHtml(t.startTime)}" data-shift-type-start required class="h-9 min-w-0 flex-1 border-0 bg-transparent text-sm focus-visible:outline-none" />
             <span class="shrink-0 text-muted-foreground" aria-hidden="true">→</span>
-            <input type="time" value="${escapeHtml(t.endTime)}" data-shift-type-end required class="h-9 min-w-0 flex-1 border-0 bg-transparent text-sm focus-visible:outline-none" />
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0 text-muted-foreground" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <input type="time" aria-label="下班时间" value="${escapeHtml(t.endTime)}" data-shift-type-end required class="h-9 min-w-0 flex-1 border-0 bg-transparent text-sm focus-visible:outline-none" />
           </div>
         </div>
         <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
@@ -1645,7 +1645,7 @@ function renderShiftTypeDetailForm(t: ShiftType, opts?: { showDelete?: boolean }
         </div>
         <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
           <span class="${SHIFT_FORM_LABEL} flex items-center justify-end gap-2 sm:pt-2">
-            <input type="checkbox" data-shift-auto-clock-out-enabled class="size-4 shrink-0 accent-primary"${t.autoClockOutDelayEnabled ? " checked" : ""} />
+            <input type="checkbox" aria-label="启用下班自动打卡延迟" data-shift-auto-clock-out-enabled class="size-4 shrink-0 accent-primary"${t.autoClockOutDelayEnabled ? " checked" : ""} />
             <span>下班自动打卡延迟:</span>
           </span>
           <div class="${SHIFT_FORM_NUMBER_WRAP}">
@@ -1818,16 +1818,14 @@ function renderShiftFormDialog(): string {
   return `
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4" data-shift-form-dialog role="dialog" aria-modal="true" aria-labelledby="shift-form-title">
       <button type="button" class="absolute inset-0 bg-black/40" data-shift-form-backdrop aria-label="关闭"></button>
-      <div class="relative z-10 flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-border bg-card shadow-lg">
-        <div class="border-b border-border px-5 py-4">
-          <h2 id="shift-form-title" class="text-base font-semibold text-foreground">${title}</h2>
-          ${isCreate ? "" : `<p class="mt-1 text-xs text-muted-foreground">修改班次信息后保存。</p>`}
-        </div>
-        <div class="min-h-0 flex-1 overflow-auto p-4 sm:p-5">${form}</div>
-        <div class="flex shrink-0 items-center justify-end gap-2 border-t border-border px-5 py-3">
-          <button type="button" data-shift-form-cancel class="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted">取消</button>
-          <button type="button" data-shift-form-save class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">保存</button>
-        </div>
+      <div class="shift-dialog-shell relative z-10 flex w-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+        <header class="shift-dialog-header">
+          <button type="button" data-shift-form-cancel class="shift-dialog-close" aria-label="关闭班次编辑">×</button>
+          <h2 id="shift-form-title">${title}</h2>
+          <button type="button" data-shift-form-save class="shift-button-primary">保存</button>
+        </header>
+        <p class="shift-dialog-error" data-shift-dialog-error role="alert" hidden></p>
+        <div class="shift-dialog-body">${form}</div>
       </div>
     </div>`;
 }
@@ -1847,13 +1845,13 @@ function renderShiftsPanel(): string {
 
   return `
     <div class="flex min-h-0 flex-1 flex-col gap-3" data-shift-shifts-panel>
-      <div class="page-store-filter-actions">
+      <div class="shift-list-toolbar">
         ${storeFilter}
-        <button type="button" data-shift-type-add class="h-9 shrink-0 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">+ 新增班次</button>
+        <button type="button" data-shift-type-add class="h-9 shrink-0 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">新增班次</button>
       </div>
       <div class="min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-card shadow-sm" data-shift-config-list>
         <div class="h-full overflow-auto">
-          <table class="w-full min-w-[56rem] text-left text-sm">
+          <table class="shift-types-table w-full text-left text-sm">
             <thead class="sticky top-0 z-[1] border-b border-border bg-muted/30 text-xs text-muted-foreground">
               <tr>
                 <th class="px-3 py-2.5 font-medium">班次</th>
@@ -1873,6 +1871,11 @@ function renderShiftsPanel(): string {
       ${renderShiftFormDialog()}
       ${renderShiftDeleteConfirmDialog()}
     </div>`;
+}
+
+function showShiftDialogError(dialog: HTMLElement, message: string): void {
+  const error = dialog.querySelector<HTMLElement>("[data-shift-dialog-error]");
+  if (error) { error.textContent = message; error.hidden = false; }
 }
 
 function bindShiftFormDialog(remount: () => void): void {
@@ -1951,17 +1954,17 @@ function bindShiftFormDialog(remount: () => void): void {
       const breakOpt = resolveCustomBreakSelection(breakId, { breakCompensation: compensation }, compensation);
       if (!breakOpt) {
         detail.querySelector<HTMLSelectElement>("[data-shift-type-break-id]")?.focus();
-        window.alert("请选择休息名称。");
+        showShiftDialogError(dialog, "请选择休息名称。");
         return;
       }
     }
     const updated = collectShiftTypeFromDetail(detail, shiftFormEditor.shift.id);
     if (!updated) {
-      window.alert("请填写班次名称。");
+      showShiftDialogError(dialog, "请填写班次名称。");
       return;
     }
     if (!updated.storeId) {
-      window.alert(`班次「${updated.name}」尚未选择门店，请先选择门店后再保存。`);
+      showShiftDialogError(dialog, `请为班次「${updated.name}」选择门店。`);
       return;
     }
     const types = readShiftTypes().map((t) => ({ ...t }));
@@ -2508,11 +2511,14 @@ function renderCellEditDialog(types: ShiftType[]): string {
 return `
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4" data-shift-edit-dialog role="dialog" aria-modal="true" aria-labelledby="shift-edit-title">
       <button type="button" class="absolute inset-0 bg-black/40" data-shift-edit-backdrop aria-label="关闭"></button>
-      <div class="relative z-10 flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-border bg-card shadow-lg">
-        <div class="border-b border-border px-5 py-4">
-          <h2 id="shift-edit-title" class="text-base font-semibold text-foreground">${hasAnyAssignment ? "当日班次调整" : "安排排班"}</h2>
-        </div>
-        <div class="min-h-0 flex-1 space-y-3 overflow-auto px-5 py-4">
+      <div class="shift-dialog-shell relative z-10 flex w-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+        <header class="shift-dialog-header">
+          <button type="button" data-shift-edit-cancel class="shift-dialog-close" aria-label="关闭排班编辑">×</button>
+          <h2 id="shift-edit-title">${hasAnyAssignment ? "当日班次调整" : "安排排班"}</h2>
+          <button type="button" data-shift-edit-save class="shift-button-primary">${multiEmployee ? "批量保存" : "保存"}</button>
+        </header>
+        <p class="shift-dialog-error" data-shift-dialog-error role="alert" hidden></p>
+        <div class="shift-dialog-body shift-assignment-fields">
           <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
             <span class="${SHIFT_FORM_LABEL}"><span class="text-destructive">*</span> 班次选择:</span>
             <select data-shift-edit-shift class="${SHIFT_FORM_INPUT} sm:max-w-md" required>
@@ -2526,17 +2532,15 @@ return `
                 cellEditor.dateEditable
                   ? ` min="${escapeHtml(todayIso())}" required`
                   : " readonly"
-              } class="${SHIFT_FORM_INPUT} pr-10" />
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="pointer-events-none absolute right-3 text-muted-foreground" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+              } class="${SHIFT_FORM_INPUT}" />
             </div>
           </div>
           <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
             <span class="${SHIFT_FORM_LABEL}"><span class="text-destructive">*</span> 时间:</span>
             <div class="flex min-w-0 flex-1 max-w-md items-center gap-2 rounded-md border border-input bg-background px-3 shadow-sm">
-              <input type="time" value="${escapeHtml(startTime)}" data-shift-edit-start required class="h-9 min-w-0 flex-1 border-0 bg-transparent text-sm focus-visible:outline-none" />
+              <input type="time" aria-label="上班时间" value="${escapeHtml(startTime)}" data-shift-edit-start required class="h-9 min-w-0 flex-1 border-0 bg-transparent text-sm focus-visible:outline-none" />
               <span class="shrink-0 text-muted-foreground" aria-hidden="true">→</span>
-              <input type="time" value="${escapeHtml(endTime)}" data-shift-edit-end required class="h-9 min-w-0 flex-1 border-0 bg-transparent text-sm focus-visible:outline-none" />
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0 text-muted-foreground" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <input type="time" aria-label="下班时间" value="${escapeHtml(endTime)}" data-shift-edit-end required class="h-9 min-w-0 flex-1 border-0 bg-transparent text-sm focus-visible:outline-none" />
             </div>
           </div>
           <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
@@ -2587,7 +2591,7 @@ return `
 
           <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
             <span class="${SHIFT_FORM_LABEL} flex items-center justify-end gap-2 sm:pt-2">
-              <input type="checkbox" data-shift-edit-auto-clock-out-enabled class="size-4 shrink-0 accent-primary"${autoDelayEnabled ? " checked" : ""} />
+              <input type="checkbox" aria-label="启用下班自动打卡延迟" data-shift-edit-auto-clock-out-enabled class="size-4 shrink-0 accent-primary"${autoDelayEnabled ? " checked" : ""} />
               <span>下班自动打卡延迟:</span>
             </span>
             <div class="${SHIFT_FORM_NUMBER_WRAP}">
@@ -2607,7 +2611,7 @@ return `
                 : ""
           }
         </div>
-        <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3">
+        <div class="shift-dialog-footer${hasAnyAssignment ? "" : " hidden"}">
           <div class="flex gap-2">
             ${
               hasAnyAssignment
@@ -2616,10 +2620,7 @@ return `
                 : ""
             }
           </div>
-          <div class="flex gap-2">
-            <button type="button" data-shift-edit-cancel class="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted">取消</button>
-            <button type="button" data-shift-edit-save class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">${multiEmployee ? "批量保存" : "保存"}</button>
-          </div>
+
         </div>
       </div>
     </div>`;
@@ -2658,7 +2659,8 @@ export function renderTeamShiftSchedulingPage(rulesPanelHtml = ""): string {
     </div>`;
 
   return `
-    <div class="team-shift-scheduling-page flex min-h-0 flex-1 flex-col gap-3" data-shift-scheduling-page>
+    <div class="team-shift-scheduling-page flex min-h-0 flex-1 flex-col gap-3" data-shift-scheduling-page data-shift-view="${shiftPageTab}">
+      <header class="shift-page-heading"><h2>${shiftPageTab === "schedule" ? "排班表" : shiftPageTab === "shifts" ? "班次" : "规则设置"}</h2></header>
       ${panel}
     </div>`;
 }
@@ -2670,34 +2672,28 @@ function renderSchedulePanel(): string {
 
   return `
     <div class="flex min-h-0 flex-1 flex-col gap-3" data-shift-schedule-panel>
-      <div class="flex shrink-0 flex-wrap items-center gap-3" data-page-store-filter-row>
-        ${renderCompactStoreFilter()}
-        <div class="flex min-w-0 flex-nowrap items-center gap-3">
-          <div class="flex shrink-0 items-center gap-2 rounded-md border border-input bg-background px-2 py-1">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0 text-muted-foreground" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
-            <input type="date" data-shift-date-from value="${escapeHtml(pageState.dateFrom)}" class="h-8 border-0 bg-transparent text-sm focus-visible:outline-none" />
-            <span class="text-muted-foreground">→</span>
-            <input type="date" data-shift-date-to value="${escapeHtml(pageState.dateTo)}" class="h-8 border-0 bg-transparent text-sm focus-visible:outline-none" />
+      <section class="shift-toolbar" aria-label="排班筛选和操作">
+        <div class="shift-filter-row" data-page-store-filter-row>
+          <label class="shift-filter-field shift-date-field"><span>日期范围</span>
+            <span class="shift-date-range">
+              <input type="date" aria-label="开始日期" data-shift-date-from value="${escapeHtml(pageState.dateFrom)}" />
+              <span aria-hidden="true">至</span>
+              <input type="date" aria-label="结束日期" data-shift-date-to value="${escapeHtml(pageState.dateTo)}" />
+            </span>
+          </label>
+          <div class="shift-period-field"><span class="shift-filter-caption">快捷周期</span><div class="shift-periods" role="group" aria-label="快捷周期">${renderQuickPresetButtons()}</div></div>
+        </div>
+        <div class="shift-actions-row" data-page-store-filter-row>
+          ${renderCompactStoreFilter()}
+          <div class="shift-filter-field shift-employee-field"><span class="shift-filter-caption">员工</span>${renderEmployeeFilterMultiSelect(employees)}</div>
+          <div class="shift-page-actions">
+            ${syncVisible ? `<button type="button" data-shift-sync-next-week class="shift-button-secondary">同步到下周</button>` : ""}
+            <button type="button" data-shift-open-employee-schedule class="shift-button-primary">员工排班</button>
           </div>
         </div>
-        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">${renderQuickPresetButtons()}</div>
-      </div>
+      </section>
 
-      <div class="flex shrink-0 flex-wrap items-center gap-3">
-        ${renderEmployeeFilterMultiSelect(employees)}
-        <button type="button" data-shift-open-employee-schedule
-          class="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        >员工排班</button>
-        ${
-          syncVisible
-            ? `<button type="button" data-shift-sync-next-week
-          class="h-9 rounded-md border border-border bg-background px-4 text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        >同步到下周</button>`
-            : ""
-        }
-      </div>
-
-      <div class="min-h-0 flex-1 overflow-auto rounded-lg border border-border" data-shift-schedule-table>
+      <div class="shift-table-scroll min-h-0 flex-1 overflow-auto rounded-lg border border-border" tabindex="0" role="region" aria-label="排班日期表，可横向滚动" data-shift-schedule-table>
         ${renderScheduleTableInnerHtml()}
       </div>
 
@@ -3130,19 +3126,23 @@ function bindCellEditDialog(remount: () => void): void {
       ? resolveCustomBreakSelection(breakId, { breakCompensation: compensation }, compensation) ?? null
       : null;
     if (employeeIds.length === 0) {
+      showShiftDialogError(dialog, "请选择员工。");
       dialog.querySelector<HTMLElement>("[data-shift-edit-employee-trigger]")?.focus();
       return;
     }
     if (!shiftId) {
+      showShiftDialogError(dialog, "请选择班次。");
       dialog.querySelector<HTMLSelectElement>("[data-shift-edit-shift]")?.focus();
       return;
     }
     if (breakEnabled && !breakOpt) {
+      showShiftDialogError(dialog, "请选择休息名称。");
       dialog.querySelector<HTMLSelectElement>("[data-shift-edit-break-id]")?.focus();
       return;
     }
     const { repeatMode, repeatWeekdays } = collectRepeatFromDialog(dialog);
     if (repeatMode === "week" && repeatWeekdays.length === 0) {
+      showShiftDialogError(dialog, "请选择重复排班的星期。");
       dialog.querySelector<HTMLInputElement>("[data-shift-edit-repeat-weekday]")?.focus();
       return;
     }
@@ -3175,6 +3175,7 @@ export function bindTeamShiftSchedulingUi(remount: () => void): void {
   ensureShiftSchedulingPageSaveRegistry();
   const root = document.querySelector<HTMLElement>("[data-shift-scheduling-page]");
   if (!root) return;
+  bindSchedulingDialogs(root);
 
   if (ensureInPageDefaultStoreSelected()) {
     remount();

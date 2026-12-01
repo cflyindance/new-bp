@@ -1,0 +1,140 @@
+/* Scheduling workspace: local semantic tokens and container-based responsiveness. */
+.team-shift-scheduling-page {
+  --color-primary: var(--brand-blue, #1677ff); --color-primary-foreground:#fff; --color-ring:var(--color-primary);
+  width:100%; height:100%; min-width:0; min-height:0; container: scheduling / inline-size;
+  color:var(--color-foreground); gap:20px;
+}
+main:has(.team-shift-scheduling-page) { min-width:0; --color-primary:var(--brand-blue,#1677ff); --color-primary-foreground:#fff; --color-ring:var(--color-primary); }
+.dark .team-shift-scheduling-page { color-scheme:dark; }
+main:has(.team-shift-scheduling-page) #module-tab-panel { min-width:0; }
+.shift-page-heading { flex:none; display:flex; align-items:center; min-height:28px; }
+.shift-page-heading h2 { margin:0; font-size:20px; line-height:28px; font-weight:600; }
+.shift-toolbar { display:flex; flex-direction:column; flex:none; gap:20px; padding:20px; background:var(--color-card); border:1px solid var(--color-border); border-radius:12px; }
+.shift-filter-row { display:flex; flex-wrap:wrap; gap:16px 24px; align-items:flex-end; }
+.shift-filter-field,.shift-period-field { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.shift-filter-caption,.shift-filter-field>span:first-child { font-size:12px; line-height:18px; color:var(--color-muted-foreground); }
+.shift-date-field { flex:0 1 320px; }
+.shift-date-range { display:flex; align-items:center; gap:8px; height:48px; min-width:0; border:1px solid var(--color-border); border-radius:8px; padding:0 12px; background:var(--color-background); }
+.shift-date-range:focus-within { outline:2px solid var(--color-ring); outline-offset:2px; }
+.shift-date-range input { width:0; min-width:0; flex:1; height:44px; border:0; outline:none; background:transparent; color:var(--color-foreground); font-size:14px; }
+.shift-date-range>span { flex:none; color:var(--color-muted-foreground); }
+.shift-period-field { flex:1 1 280px; }
+.shift-periods { display:flex; gap:6px; flex-wrap:wrap; }
+.shift-periods button { height:48px; flex:1 0 auto; padding:0 12px; white-space:nowrap; border-radius:8px; }
+.shift-actions-row { display:flex; flex-wrap:wrap; align-items:flex-end; gap:16px; }
+.shift-employee-field { flex:1 1 240px; max-width:360px; }
+.shift-page-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:12px; margin-left:auto; }
+.team-shift-scheduling-page [data-shift-employee-filter] { width:100%; min-width:0; max-width:none; }
+.team-shift-scheduling-page [data-shift-employee-filter-trigger] { min-height:48px; box-shadow:none; }
+.shift-list-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:16px; padding:20px; background:var(--color-card); border:1px solid var(--color-border); border-radius:12px; }
+.shift-list-toolbar>button { margin-left:auto; height:48px; }
+.team-shift-scheduling-page [data-shift-schedule-panel],.team-shift-scheduling-page [data-shift-shifts-panel],.team-shift-scheduling-page [data-shift-rules-wrap] { min-width:0; gap:20px; }
+.shift-button-primary,.shift-button-secondary { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:0 20px; border-radius:8px; font-size:14px; font-weight:500; white-space:nowrap; }
+.shift-button-primary { color:var(--color-primary-foreground); background:var(--color-primary); border:1px solid var(--color-primary); }
+.shift-button-secondary { background:var(--color-card); border:1px solid var(--color-border); color:var(--color-foreground); }
+.shift-button-primary:hover,.shift-button-secondary:hover { filter:brightness(.97); }
+.team-shift-scheduling-page button:focus-visible { outline:2px solid var(--color-ring); outline-offset:2px; }
+.team-shift-scheduling-page button:disabled { cursor:not-allowed; opacity:.5; }
+.shift-table-scroll { min-height:240px; background:var(--color-card); overscroll-behavior:contain; scrollbar-gutter:stable; }
+.shift-table-scroll table { border-collapse:separate; border-spacing:0; }
+.shift-table-scroll thead th { height:48px; color:var(--color-muted-foreground); background:var(--color-muted); border-color:var(--color-border); font-size:12px; }
+.shift-table-scroll thead tr { color:var(--color-foreground); background:var(--color-muted); }
+.shift-table-scroll th:first-child,.shift-table-scroll td:first-child { width:160px; min-width:160px; max-width:200px; }
+.shift-table-scroll td { height:76px; border-color:var(--color-border); }
+.shift-table-scroll td:first-child span { overflow-wrap:anywhere; }
+.shift-table-scroll td:not(:first-child),.shift-table-scroll th:not(:first-child) { min-width:112px; }
+.shift-table-scroll [data-shift-cell] { min-height:56px; padding:8px; border-radius:6px; transition:background .15s; }
+.shift-table-scroll [data-shift-cell]:hover { background:color-mix(in srgb,var(--color-primary) 7%,transparent); }
+.shift-table-scroll [data-shift-cell] span { font-size:12px; }
+.team-shift-scheduling-page [data-shift-config-list] { min-width:0; box-shadow:none; }
+.team-shift-scheduling-page [data-shift-config-list]>div { overscroll-behavior:contain; }
+.shift-types-table { border-collapse:separate; border-spacing:0; table-layout:auto; }
+.shift-types-table th { height:48px; white-space:nowrap; background:var(--color-muted); }
+.shift-types-table td { min-height:64px; height:64px; overflow-wrap:anywhere; padding:12px 16px; }
+.shift-types-table td:nth-child(3),.shift-types-table td:nth-child(4),.shift-types-table td:nth-child(5),.shift-types-table td:nth-child(6) { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.shift-types-table td:first-child { min-width:100px; }
+.shift-types-table td:last-child { min-width:140px; }
+.shift-types-table tbody tr:hover { background:var(--color-muted); }
+.shift-types-table td:last-child button { border:0; background:transparent; padding:0 4px; height:36px; color:var(--color-primary); }
+.shift-types-table td:last-child [data-shift-list-delete] { color:var(--color-destructive); }
+.team-shift-scheduling-page [data-shift-rules-wrap] [data-clock-rules-panel] { flex:0 1 auto; }
+.team-shift-scheduling-page [data-shift-rules-wrap] [data-clock-rules-panel]>div { flex:none; box-shadow:none; }
+.team-shift-scheduling-page [data-shift-rules-wrap] li { padding:24px; flex-wrap:wrap; gap:16px; }
+/* Floaters use their own width, independent of the host sidebar. */
+.shift-dialog-shell { width:min(760px,calc(100vw - 32px)); max-width:none; max-height:calc(100dvh - 32px); container: shift-dialog / inline-size; }
+.shift-dialog-header { display:flex; align-items:center; gap:12px; flex:none; padding:16px 20px; border-bottom:1px solid var(--color-border); }
+.shift-dialog-header h2 { flex:1; min-width:0; font-size:18px; line-height:26px; font-weight:600; }
+.shift-dialog-close { width:40px; height:40px; border:0; border-radius:8px; background:var(--color-muted); font-size:24px; line-height:1; flex:none; }
+.shift-dialog-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:24px; }
+.shift-dialog-error { margin:0; padding:12px 24px; background:color-mix(in srgb,var(--color-destructive) 8%,var(--color-card)); color:var(--color-destructive); font-size:14px; }
+.shift-dialog-error[hidden] { display:none; }
+.shift-dialog-footer { display:flex; flex:none; gap:12px; padding:16px 24px; border-top:1px solid var(--color-border); }
+.shift-dialog-footer.hidden { display:none; }
+.shift-dialog-body [data-shift-config-detail]>.space-y-3,.shift-assignment-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; align-content:start; }
+.shift-dialog-body [data-shift-config-detail]>.space-y-3>* { margin:0; min-width:0; }
+.shift-dialog-body .flex.flex-col { flex-direction:column; align-items:stretch; gap:8px; min-width:0; margin:0; }
+.shift-dialog-body .shift-field-label { width:auto; padding:0; text-align:left; justify-content:flex-start; line-height:22px; }
+.shift-dialog-body input:not([type=checkbox]):not([type=color]),.shift-dialog-body select { max-width:none; min-width:0; }
+.shift-dialog-body .max-w-md,.shift-dialog-body .max-w-xs { max-width:none; width:100%; }
+.shift-dialog-body [class*="sm:pl-"] { padding-left:0; }
+.shift-dialog-body [data-shift-config-detail]>.space-y-3>div:has([data-shift-type-start]),.shift-dialog-body [data-shift-config-detail]>.space-y-3>div:has([data-shift-type-break-enabled]),.shift-dialog-body [data-shift-type-break-fields],.shift-assignment-fields>div:has([data-shift-edit-start]),.shift-assignment-fields>div:has([data-shift-edit-employee-picker]),.shift-assignment-fields>div:has([data-shift-edit-break-enabled]),.shift-assignment-fields>div:has([data-shift-edit-repeat]),.shift-assignment-fields>[data-shift-edit-break-fields],.shift-assignment-fields>p { grid-column:1 / -1; }
+.shift-dialog-body [data-shift-type-break-fields],.shift-dialog-body [data-shift-edit-break-fields] { margin:0; padding:16px; background:var(--color-muted); border-radius:8px; }
+.shift-dialog-body input[type=time] { height:46px; }
+.shift-dialog-body [data-shift-type-break-fields]>*+*,.shift-dialog-body [data-shift-edit-break-fields]>*+* { margin-top:16px; }
+.shift-dialog-body input[type=checkbox] { accent-color:var(--color-primary); }
+.shift-dialog-body [data-shift-edit-employee-trigger] { min-height:48px; }
+.team-shift-scheduling-page [data-shift-delete-dialog]>div { max-width:min(480px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; }
+.team-shift-scheduling-page [data-shift-delete-dialog] button:not([data-shift-delete-backdrop]) { min-height:44px; }
+@container scheduling (max-width:850px) {
+  .shift-filter-row { gap:16px; }
+  .shift-date-field { flex:1 1 300px; }
+  .shift-period-field { flex:1 1 100%; }
+  .shift-toolbar { padding:16px; }
+  .shift-periods button { height:40px; }
+}
+@container scheduling (max-width:540px) {
+  .shift-filter-row { display:flex; flex-direction:column; align-items:stretch; }
+  .shift-date-field,.shift-period-field { flex:auto; width:100%; }
+  .shift-filter-row>label { width:100%; }
+  .shift-actions-row { align-items:stretch; }
+  .shift-employee-field { flex:1 1 100%; max-width:none; }
+  .shift-page-actions { width:100%; margin:0; }
+  .shift-page-actions>button { flex:1; padding-inline:12px; }
+  .shift-list-toolbar>* { flex:1 1 100%; max-width:none; width:100%; }
+  .shift-table-scroll th:first-child,.shift-table-scroll td:first-child { min-width:112px; width:112px; }
+  .shift-table-scroll td:not(:first-child),.shift-table-scroll th:not(:first-child) { min-width:104px; }
+  .team-shift-scheduling-page [data-clock-rules-panel] li>div { flex-wrap:wrap; }
+  .team-shift-scheduling-page [data-clock-rules-panel] li>div>div:first-child { flex:1 1 200px; }
+}
+@container scheduling (max-width:360px) {
+  .shift-date-range { flex-direction:column; align-items:stretch; height:auto; gap:0; padding:4px 12px; }
+  .shift-date-range input { width:100%; flex:none; }
+  .shift-date-range>span { text-align:center; font-size:12px; }
+}
+main:has(.team-shift-scheduling-page) [data-page-save-bar] { container:shift-save / inline-size; }
+main:has(.team-shift-scheduling-page) [data-page-save-bar] button { min-height:44px; }
+@container shift-save (max-width:360px) {
+  [data-page-save-bar]>div>div:last-child { width:100%; flex-wrap:wrap; }
+  [data-page-save-bar] [data-page-save-discard], [data-page-save-bar] [data-page-save-commit] { flex:1 1 100%; }
+}
+@container shift-dialog (max-width:560px) {
+  .shift-dialog-body [data-shift-config-detail]>.space-y-3,.shift-assignment-fields { grid-template-columns:minmax(0,1fr); gap:20px; }
+  .shift-dialog-body { padding:20px; }
+  .shift-dialog-header { gap:8px; padding:12px; }
+  .shift-dialog-header h2 { font-size:16px; }
+  .shift-dialog-header .shift-button-primary { min-height:44px; padding-inline:16px; }
+}
+@media (max-width:600px) {
+  .shift-dialog-shell { width:calc(100vw - 16px); max-height:calc(100dvh - 16px); }
+  .team-shift-scheduling-page [data-shift-form-dialog],.team-shift-scheduling-page [data-shift-edit-dialog] { padding:8px; }
+}
+
+/* The shared store filter uses a flex-basis sized for rows; reset it when stacking. */
+.team-shift-scheduling-page .shift-actions-row>[data-page-store-filter] { min-width:0; margin-inline-start:0; flex:0 1 240px; }
+.team-shift-scheduling-page .shift-actions-row [data-page-store-filter] select { max-width:100%; }
+@container scheduling (max-width:540px) {
+  .team-shift-scheduling-page .shift-actions-row>[data-page-store-filter] { flex:none; width:100%; max-width:none; margin:0; }
+  .team-shift-scheduling-page .shift-actions-row [data-page-store-filter] select { width:100%; }
+}
+
+body:has(.team-shift-scheduling-page [role="dialog"]) [aria-label="Demo视角切换"] { visibility:hidden; }

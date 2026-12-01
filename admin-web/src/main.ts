@@ -18,6 +18,7 @@ import { orderPresetSeq, orderCenterLegacyRedirect } from "./config/order-center
 import { flattenMemberNavigation } from "./config/member-center-navigation";
 import { isNativeLoyaltyPath, renderLoyaltyPage, bindLoyaltyPage, bindLoyaltyNavigation } from "./loyalty/page";
 import "./styles/app.css";
+import "./config/team-shift-scheduling.css";
 import "./styles/mb-navigation.css";
 import "./styles/mb-standard-list.css";
 import { mountPayrollPage, type PayrollPageHandle } from "./team/payroll-page";
@@ -11638,7 +11639,7 @@ function renderMain(): string {
     ? "w-full min-w-0"
     : isFullBleedEmbeddedIframe
     ? "flex w-full min-h-0 min-w-0 flex-1 flex-col"
-    : isOrderSettingsPage || isFohBrandMenu || path === CLOUD_PROMOTIONS_PATH
+    : isOrderSettingsPage || isFohBrandMenu || isTeamShiftScheduling || path === CLOUD_PROMOTIONS_PATH
       ? "flex w-full min-w-0 min-h-0 flex-1 flex-col"
     : wideContentLayout
         ? "mx-auto flex w-full min-h-0 flex-1 flex-col max-w-[90rem]"

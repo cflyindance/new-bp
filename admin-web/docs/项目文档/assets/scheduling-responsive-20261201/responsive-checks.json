@@ -1,0 +1,102 @@
+[
+  {
+    "view": "schedule",
+    "document": 1440,
+    "page": 1144,
+    "table": {
+      "contentWidth": 1127,
+      "height": 447,
+      "width": 1127
+    },
+    "viewport": 1440
+  },
+  {
+    "view": "shifts",
+    "document": 1440,
+    "page": 1144,
+    "table": null,
+    "viewport": 1440
+  },
+  {
+    "view": "rules",
+    "document": 1440,
+    "page": 1144,
+    "table": null,
+    "viewport": 1440
+  },
+  {
+    "view": "schedule",
+    "document": 1024,
+    "page": 728,
+    "table": {
+      "contentWidth": 944,
+      "height": 302,
+      "width": 711
+    },
+    "viewport": 1024
+  },
+  {
+    "view": "shifts",
+    "document": 1024,
+    "page": 728,
+    "table": null,
+    "viewport": 1024
+  },
+  {
+    "view": "rules",
+    "document": 1024,
+    "page": 728,
+    "table": null,
+    "viewport": 1024
+  },
+  {
+    "view": "schedule",
+    "document": 800,
+    "page": 504,
+    "table": {
+      "contentWidth": 840,
+      "height": 242,
+      "width": 487
+    },
+    "viewport": 800
+  },
+  {
+    "view": "shifts",
+    "document": 800,
+    "page": 504,
+    "table": null,
+    "viewport": 800
+  },
+  {
+    "view": "rules",
+    "document": 800,
+    "page": 504,
+    "table": null,
+    "viewport": 800
+  },
+  {
+    "view": "schedule",
+    "document": 480,
+    "page": 185,
+    "table": {
+      "contentWidth": 840,
+      "height": 223,
+      "width": 168
+    },
+    "viewport": 480
+  },
+  {
+    "view": "shifts",
+    "document": 480,
+    "page": 200,
+    "table": null,
+    "viewport": 480
+  },
+  {
+    "view": "rules",
+    "document": 480,
+    "page": 200,
+    "table": null,
+    "viewport": 480
+  }
+]
