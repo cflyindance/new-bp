@@ -24,8 +24,23 @@
     function allBankItems(){return Object.values(bank).concat(Object.values(cache).filter(function(v){return v&&typeof v==='object';}).flatMap(function(v){return Object.values(v);})).flat().filter(function(v){return v&&typeof v==='object'&&('type' in v||'assetId' in v);});}
     form.before(section);
     var next=document.createElement('button');next.type='button';next.id='positionNextBtn';next.className=action.className;next.textContent='下一步';action.before(next);
-    var summary=document.createElement('div');summary.className='mb-5 flex items-center justify-between gap-4 text-sm';summary.innerHTML='<span id="adPositionSummary"></span><button type="button" id="adChangeTarget" class="shrink-0 text-primary">修改渠道与位置</button>';form.prepend(summary);
-    var notice=document.createElement('div');notice.className='mb-5 rounded-xl bg-gray-50 p-4 text-sm text-gray-600';summary.after(notice);
+    var headerContext=document.getElementById('adCreateContext');
+    var summary=headerContext||document.createElement('div');
+    if(!headerContext){
+      summary.className='mb-5 flex items-center justify-between gap-4 text-sm';
+      summary.innerHTML='<span id="adPositionSummary"></span>';
+    }
+    var changeTarget=document.createElement('button');
+    changeTarget.type='button';
+    changeTarget.id='adChangeTarget';
+    changeTarget.className='shrink-0 text-primary';
+    changeTarget.textContent='修改渠道与位置';
+    changeTarget.hidden=true;
+    summary.append(changeTarget);
+    var notice=document.createElement('div');
+    notice.className='mb-5 rounded-xl bg-gray-50 p-4 text-sm text-gray-600';
+    if(headerContext)form.prepend(notice);
+    else form.prepend(summary,notice);
     var batchButton=document.createElement('button');batchButton.type='button';batchButton.className='ad-batch-entry';batchButton.textContent='批量设置点击行为';form.querySelector('[data-ad-material-actions]').append(batchButton);
     batchButton.onclick=function(){root.KioskAdActivityEditor.openBatch(editorApi,batchButton).catch(function(error){if(root.Toast)Toast.validate(error.message);});};
     var validationNotice=document.createElement('p');validationNotice.className='mb-4 text-sm text-red-500';validationNotice.setAttribute('role','alert');notice.after(validationNotice);
@@ -36,7 +51,7 @@
     function cloneBank(value){var out={};Object.keys(value).forEach(function(k){out[k]=Array.isArray(value[k])?value[k].slice():value[k];});return out;}
     function cancelChange(){if(!staged)return false;selected=staged.selected;channel=staged.channel;bank=staged.bank;cache=staged.cache;active=staged.active;orphaned=staged.orphaned;staged=null;picking=false;refresh();['portrait','landscape'].forEach(function(role){if(hooks)hooks.set(role,bank[spec(role).id]||[]);});renderMedia();return true;}
     cancel.onclick=cancelChange;
-    summary.querySelector('button').onclick=function(){if(!editable())return;flush();staged={selected:selected,channel:channel,bank:cloneBank(bank),cache:Object.assign({},cache),active:Object.assign({},active),orphaned:orphaned.slice()};picking=true;refresh();};
+    changeTarget.onclick=function(){if(!editable())return;flush();staged={selected:selected,channel:channel,bank:cloneBank(bank),cache:Object.assign({},cache),active:Object.assign({},active),orphaned:orphaned.slice()};picking=true;refresh();};
     function renderOrphans(){materialNotice.hidden=!orphaned.length;if(!orphaned.length)return;materialNotice.innerHTML='<p>目标位置不支持部分素材方向，'+orphaned.length+' 个素材尚未分配。请移除后重新上传符合目标规格的素材。</p><button type="button" class="mt-2 text-primary">移除不适用素材</button>';materialNotice.querySelector('button').onclick=async function(){if(await confirmChange('移除不适用于目标位置的素材？原广告在保存前保持不变。')){orphaned=[];renderOrphans();}};}
     function roleFor(spec){return spec.height>spec.width?'portrait':'landscape';}
     function specs(role){return selected?selected.specs.filter(function(s){return roleFor(s)===role;}):[];}
@@ -100,8 +115,19 @@
       document.getElementById('adChannelGrid').innerHTML=api.CHANNELS.map(function(c){return radio('adChannel',c,c,c===channel);}).join('');
       var options=api.available(slots,channel);renderSlotPicker(options);renderSlotPreview(options);
       section.querySelector('#adSlotError').textContent=catalogError;next.disabled=!selected||selected.productLine!==channel||!options.some(function(s){return s.id===selected.id;});next.style.opacity=next.disabled?'0.45':'';
-      summary.querySelector('span').textContent=selected?(purpose==='default'?'日常展示':'限时投放')+'　投放渠道：'+channel+'　展示位置：'+api.displayName(selected):'未选择渠道与广告位';
-      summary.querySelector('button').hidden=!existing||!editable();
+      var defaultPurpose=purpose==='default';
+      var purposeLabel=defaultPurpose?'日常展示':'限时投放';
+      if(headerContext){
+        var badge=headerContext.querySelector('[data-ad-purpose]');
+        badge.textContent=purposeLabel;
+        badge.classList.toggle('ad-purpose-tag--default',defaultPurpose);
+        badge.classList.toggle('ad-purpose-tag--campaign',!defaultPurpose);
+        headerContext.querySelector('[data-ad-target]').textContent=selected?channel+' · '+api.displayName(selected):'';
+        headerContext.hidden=picking||!selected;
+      }else{
+        summary.querySelector('span').textContent=selected?purposeLabel+'　投放渠道：'+channel+'　展示位置：'+api.displayName(selected):'未选择渠道与广告位';
+      }
+      changeTarget.hidden=!existing||!editable();
       notice.hidden=!existing||editable();
       if(!notice.hidden){notice.textContent=latest()&&policy.history(latest())==='published'?'已投放广告的渠道与位置不可修改。':'历史投放状态无法确认，渠道与位置不可修改。';var link=document.createElement('a');link.textContent='复制广告';link.className='ml-3 text-primary';link.href=(window.appendMenusifuEmbeddedParam||function(v){return v;})('screensaver-create.html?copyFrom='+encodeURIComponent(theme.id));notice.append(link);}
       cancel.hidden=!picking||!staged;

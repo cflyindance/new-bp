@@ -50,7 +50,13 @@
           <button type="button" id="createBackBtn" class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-black/[0.04] text-[rgba(0,0,0,0.45)] hover:bg-black/[0.08] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label="返回">
             <svg width="20" height="20" viewBox="0 0 1024 1024" fill="currentColor" aria-hidden="true"><path d="M872 474H298.7l413.1-413.1c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L201.4 479.7c-6.2 6.2-9.4 14.4-9.4 22.6s3.1 16.4 9.4 22.6l465.1 465.1c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L298.7 550H872c17.7 0 32-14.3 32-32s-14.3-32-32-32z"/></svg>
           </button>
-          <h1 class="truncate text-xl font-semibold leading-7 text-[rgba(0,0,0,0.88)]">新建广告</h1>
+          <div class="min-w-0">
+            <h1 class="truncate text-xl font-semibold leading-7 text-[rgba(0,0,0,0.88)]">新建广告</h1>
+            <div id="adCreateContext" class="ad-create-context" role="group" aria-label="投放摘要" hidden>
+              <span class="ad-purpose-tag" data-ad-purpose></span>
+              <span data-ad-target></span>
+            </div>
+          </div>
         </div>
         <button type="button" id="distributeBtn" class="inline-flex h-12 shrink-0 items-center justify-center rounded-xl bg-primary px-5 text-base font-medium text-white shadow-[0_2px_0_rgba(5,145,255,0.1)] hover:bg-[#4096ff] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">选择门店</button>
       </div>
