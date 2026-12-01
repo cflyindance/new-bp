@@ -17,6 +17,12 @@ const searchIcon=icon('<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"
 const calendarIcon=icon('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-13 4h2m4 0h2"/>');
 const buildingIcon='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M5 5.5 13 3v18l-8-2V5.5Zm10 2 4-1V20l-4 1V7.5Z"/><path d="M8 8h2v2H8zm0 4h2v2H8z" fill="white"/></svg>';
 const resetIcon=icon('<path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/>');
+export { searchIcon as brandListSearchIcon, resetIcon as brandListResetIcon, buildingIcon as brandListBuildingIcon };
+
+export function renderBrandListThemeButton(): string {
+  return '<button type="button" id="theme-toggle" aria-label="切换深色模式" title="切换深色模式"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 15a8 8 0 0 1-11-11 8 8 0 1 0 11 11Z"/></svg></button>';
+}
+
 const filterNames=['query','status','progress','from','to'];
 export function readBrandListFilter():ManagementFilter {
   const saved=savedManagementFilter('brand');
@@ -30,7 +36,7 @@ export function renderBrandListFilters():string {
   const f=readBrandListFilter(),canCreate=currentMAccess(mPageKey('brands'))==='edit';
   return `<form class="brand-list-filters" data-brand-list-filter role="search"><h1 id="main-content" tabindex="-1" class="sr-only">品牌管理</h1>
     <div class="brand-list-toolbar"><label class="brand-list-search">${searchIcon}<span class="sr-only">搜索品牌</span><input type="search" name="query" value="${esc(f.query)}" placeholder="品牌名称/BID/编码/管理员账号" autocomplete="off"></label>
-    <div class="brand-toolbar-actions"><button type="button" id="theme-toggle" aria-label="切换深色模式" title="切换深色模式"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 15a8 8 0 0 1-11-11 8 8 0 1 0 11 11Z"/></svg></button>${canCreate?'<a class="brand-create-button" href="#/m-platform/merchants/new"><span aria-hidden="true">＋</span> 新增品牌</a>':'<button type="button" class="brand-create-button" disabled title="暂无品牌编辑权限"><span aria-hidden="true">＋</span> 新增品牌</button>'}</div></div>
+    <div class="brand-toolbar-actions">${renderBrandListThemeButton()}${canCreate?'<a class="brand-create-button" href="#/m-platform/merchants/new"><span aria-hidden="true">＋</span> 新增品牌</a>':'<button type="button" class="brand-create-button" disabled title="暂无品牌编辑权限"><span aria-hidden="true">＋</span> 新增品牌</button>'}</div></div>
     <div class="brand-list-filter-row">${select('status','服务状态',[['onboarding','待启用'],['active','已启用'],['suspended','已暂停'],['closed','已关闭']],f)}${select('progress','开通进度',stages.map(s=>[s,s]),f)}
     <div class="brand-date-anchor"><button type="button" class="brand-date-trigger" data-brand-date-toggle aria-expanded="false" aria-controls="brand-date-panel">${calendarIcon}<span data-brand-date-label>${esc(dateLabel(f))}</span></button>
     <section class="brand-date-panel" id="brand-date-panel" data-brand-date-panel hidden aria-label="筛选创建日期"><div class="brand-date-inputs"><label>开始日期<input type="date" name="from" value="${esc(f.from)}"></label><span aria-hidden="true">—</span><label>结束日期<input type="date" name="to" value="${esc(f.to)}"></label></div><p role="alert" data-brand-date-error hidden></p><div class="brand-date-actions"><button type="button" data-brand-date-clear>清除日期</button><button type="button" data-brand-date-apply>应用</button></div></section></div>

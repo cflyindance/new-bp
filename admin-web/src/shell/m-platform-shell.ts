@@ -25,7 +25,7 @@ import {
   renderNavBlueprintPage,
   NAV_BLUEPRINT_ROUTE_PREFIX,
 } from "../config/nav-blueprint-ui";
-import { DECORATION_USAGE_TITLE, mPageForPath } from '../permissions/m-platform-catalog';
+import { mPageForPath } from '../permissions/m-platform-catalog';
 import { bindDecorationUsage, isDecorationUsagePath, renderDecorationUsage } from '../brand-decoration/usage-analysis-ui';
 import { notificationPath } from '../config/activity-notifications';
 import { renderNotifications, bindNotifications } from '../config/activity-notifications-ui';
@@ -97,7 +97,6 @@ function resolveMPlatformPageTitle(path: string): { title: string; module: strin
     (path === notificationPath ? { title: '异常跟进', module: '系统使用分析' } : null) ??
     activityPageTitle(path) ??
     deviceActivityPageTitle(path) ??
-    (isDecorationUsagePath(path) ? { title: DECORATION_USAGE_TITLE, module: '系统使用分析' } : null) ??
     findSubscriptionAdminPageTitle(path) ??
     (isMPlatformPermissionsPath(path) ? { title: mPageForPath(path)?.title ?? "权限管理中心", module: "M 平台" } : null) ??
     findHardwarePageTitle(path) ??
@@ -149,14 +148,20 @@ function renderMPlatformContent(path: string): string {
   return renderPlatformPresetPage(path, ENTERPRISE_PLATFORM_PRESET_SCOPE);
 }
 
+function usesBrandListLayout(path: string): boolean {
+  const routePath = path.split("?")[0].replace(/\/+$/, "");
+  return routePath === ENTERPRISE_MERCHANT_ROUTE_PREFIX || isDecorationUsagePath(routePath);
+}
+
 function renderMPlatformMain(path: string): string {
-  if(path.split("?")[0].replace(/\/$/,"")===ENTERPRISE_MERCHANT_ROUTE_PREFIX)return `<main class="brand-list-main"><div data-m-platform-content class="flex min-h-0 flex-1 flex-col">${renderMPlatformContent(path)}</div></main>`;
+  if (usesBrandListLayout(path)) {
+    return `<main class="brand-list-main"><div data-m-platform-content class="flex min-h-0 min-w-0 flex-1 flex-col">${renderMPlatformContent(path)}</div></main>`;
+  }
   const routePath = path.split("?")[0].replace(/\/+$/, "");
   const isFullWidthList = MENU_ROUTING_PAGES.some(page => page.path === routePath && (page.view === "projects" || page.view === "registry-log" || page.view === "menu-log"));
-  const isDecorationUsage = isDecorationUsagePath(routePath);
-  const fillContentWidth = isMPlatformPermissionCenterPath(routePath) || isFullWidthList || isDecorationUsage || routePath === `${ENTERPRISE_MERCHANT_ROUTE_PREFIX}/change-log`;
+  const fillContentWidth = isMPlatformPermissionCenterPath(routePath) || isFullWidthList || routePath === `${ENTERPRISE_MERCHANT_ROUTE_PREFIX}/change-log`;
   const activityScroll = isActivityPath(routePath) || isDeviceActivityPath(routePath) || routePath === notificationPath;
-  const scrollPage = isFullWidthList || isDecorationUsage || isDisplayRegionPath(routePath) || activityScroll;
+  const scrollPage = isFullWidthList || isDisplayRegionPath(routePath) || activityScroll;
   return `
     <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       ${renderMPlatformHeader(path)}
@@ -208,7 +213,7 @@ function renderMPlatformShell(_onMount: () => void, path: string): string {
 }
 
 export function mountMPlatformShell(onMount: () => void, path: string): string {
-  return `<div class="relative flex h-dvh min-h-0 w-full flex-col overflow-hidden" data-m-platform-shell ${(path.split("?")[0].replace(/\/$/,"")===ENTERPRISE_MERCHANT_ROUTE_PREFIX||parseMerchantDetailPath(path))?'data-brand-management-layout':''}>
+  return `<div class="relative flex h-dvh min-h-0 w-full flex-col overflow-hidden" data-m-platform-shell ${usesBrandListLayout(path) || parseMerchantDetailPath(path) ? 'data-brand-management-layout' : ''}>
     ${sessionStorage.getItem('menusifu:provider-access-notice')?'<div role="alert" class="mp-readonly-note" data-provider-session-notice>商户访问授权已失效，请联系管理员。<button type="button" data-provider-notice-close style="margin-left:20px">关闭</button></div>':''}
     <div class="flex min-h-0 min-w-0 flex-1 overflow-hidden">${renderMPlatformShell(onMount, path)}</div>
   </div>`;

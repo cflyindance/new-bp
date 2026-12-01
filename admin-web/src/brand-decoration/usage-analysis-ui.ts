@@ -1,3 +1,6 @@
+import {
+  brandListBuildingIcon, brandListResetIcon, brandListSearchIcon, renderBrandListThemeButton,
+} from '../config/brand-management-list';
 import './usage-analysis.css';
 import { decorationUsageDemo } from './usage-analysis-demo';
 import {
@@ -29,36 +32,40 @@ export function isDecorationUsagePath(path: string): boolean {
 
 function renderFilters(keys: Array<keyof typeof filterLabels>): string {
   return keys.map(key =>
-    `<label>${filterLabels[key]}<select name="${key}"><option value="">全部</option></select></label>`).join('');
+    `<label class="brand-filter-pill"><span class="sr-only">${filterLabels[key]}</span>
+      <select name="${key}" aria-label="${filterLabels[key]}"><option value="">${filterLabels[key]}</option></select>
+    </label>`).join('');
 }
 
 export function renderDecorationUsage(): string {
-  return `<section class="du-page" data-decoration-usage aria-label="${DECORATION_USAGE_TITLE}">
-    <div class="du-data-status">
-      <span>数据来源<span class="du-data-mode">演示数据</span></span>
-      <time data-du-at></time>
-      <span>按发布规则计算，终端生效待确认</span>
-    </div>
-    <form class="du-filters du-surface" aria-label="装修使用筛选">
-      <div class="du-filter-row">
-        <label class="du-search">搜索<input name="keyword" type="search" placeholder="商家、品牌、门店或 MID"></label>
-        ${renderFilters(['brand', 'region', 'channel', 'coverage'])}
-      </div>
-      <div class="du-filter-row">
-        ${renderFilters(['scheme', 'suite', 'pricing', 'source'])}
-        <div class="du-filter-actions">
-          <button type="submit" class="du-primary">查询</button><button type="reset" class="du-button">重置</button>
+  return `<section class="brand-list-card du-page" data-decoration-usage aria-label="${DECORATION_USAGE_TITLE}">
+    <h1 id="main-content" tabindex="-1" class="sr-only">${DECORATION_USAGE_TITLE}</h1>
+    <form class="brand-list-filters" aria-label="装修使用筛选">
+      <div class="brand-list-toolbar">
+        <label class="brand-list-search">${brandListSearchIcon}<span class="sr-only">搜索</span>
+          <input name="keyword" type="search" placeholder="商家、品牌、门店或 MID" autocomplete="off">
+        </label>
+        <div class="brand-toolbar-actions">
+          ${renderBrandListThemeButton()}<button type="submit" class="brand-create-button">查询</button>
         </div>
+      </div>
+      <div class="brand-list-filter-row">
+        ${renderFilters(['brand', 'region', 'channel', 'coverage', 'scheme', 'suite', 'pricing', 'source'])}
+        <button type="reset" class="brand-list-reset">${brandListResetIcon}<span>重置</span></button>
       </div>
     </form>
     <section class="du-overview" aria-label="覆盖概览" data-du-overview></section>
-    <section class="du-surface du-results" aria-labelledby="du-results-title">
-      <h2 id="du-results-title">使用明细</h2>
-      <div class="du-table-wrap" role="region" aria-labelledby="du-results-title" tabindex="0">
-        <table class="du-table">
+    <section class="du-results" aria-labelledby="du-results-title">
+      <header class="du-results-header">
+        <h2 id="du-results-title">使用明细</h2>
+        <p class="du-data-status"><span>演示数据</span> <time data-du-at></time> <span>终端生效待确认</span></p>
+      </header>
+      <div class="brand-list-table-scroll du-table-wrap" role="region" aria-labelledby="du-results-title" tabindex="0">
+        <table class="brand-management-table du-table">
+          <colgroup><col><col><col><col><col><col><col></colgroup>
           <thead><tr><th scope="col">品牌</th><th scope="col">门店</th><th scope="col">产线</th>
-          <th scope="col">日常装修</th><th scope="col">当前限时装修</th><th scope="col">使用的套件</th>
-          <th scope="col">生效状态</th></tr></thead>
+          <th scope="col">生效状态</th><th scope="col">日常装修</th><th scope="col">当前限时装修</th>
+          <th scope="col">使用的套件</th></tr></thead>
           <tbody data-du-rows></tbody>
         </table>
       </div>
@@ -96,15 +103,18 @@ function filterOptions(rows: UsageRow[]): Record<keyof typeof filterLabels, Iter
 }
 
 function renderOverview(summary: ReturnType<typeof summarizeUsage>): string {
-  const metric = (label: string, count: number) => `<div class="du-metric du-surface">
+  const metric = (label: string, count: number) => `<div class="du-metric">
     <h2>${label}</h2><strong>${count}</strong><span class="du-metric-note">${label === '覆盖品牌' ? '个品牌' : '家门店'}</span>
   </div>`;
   return metric('覆盖品牌', summary.brands) + metric('覆盖门店', summary.stores)
     + summary.coverage.map(({ channel, numerator, denominator }) => {
       const rate = denominator ? new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 })
         .format(numerator / denominator) : '—';
-      return `<div class="du-metric du-surface"><h2>${USAGE_CHANNELS[channel]} 覆盖率</h2>
+      const progress = denominator
+        ? `<span class="brand-progress-track" aria-hidden="true"><span style="width:${numerator / denominator * 100}%"></span></span>` : '';
+      return `<div class="du-metric"><h2>${USAGE_CHANNELS[channel]} 覆盖率</h2>
         <strong>${rate}</strong><span class="du-metric-note">${denominator ? `${numerator} / ${denominator} 家` : '无适用门店'}</span>
+        ${progress}
       </div>`;
     }).join('') + metric('收费套件使用', summary.paid) + metric('AI 模板使用', summary.ai)
     + metric('参考图模板使用', summary.reference);
@@ -116,7 +126,8 @@ function planCell(release?: Release): string {
 
 function statusMarkup(row: UsageRow): string {
   const covered = rowCovered(row);
-  return `<span class="du-status${covered ? ' du-status-expected' : ''}">${covered ? '按规则应生效' : '仅系统默认'}</span>`;
+  return `<span class="brand-service-status du-status" data-state="${covered ? 'expected' : 'system'}">
+    <i aria-hidden="true"></i>${covered ? '按规则应生效' : '仅系统默认'}</span>`;
 }
 
 function renderRow(row: UsageRow, index: number): string {
@@ -126,13 +137,18 @@ function renderRow(row: UsageRow, index: number): string {
     row.pages.some(page => page.source === 'ai') && 'AI 模板',
     row.pages.some(page => page.source === 'reference') && '参考图模板',
   ].filter(Boolean).join(' · ');
-  return `<tr><td>${esc(row.brand.name)}<small>${esc(row.brand.merchant)}</small></td>
+  return `<tr><td>
+    <span class="brand-name-link"><span class="brand-avatar">${brandListBuildingIcon}</span>
+      <span class="brand-name-text"><strong title="${esc(row.brand.name)}">${esc(row.brand.name)}</strong>
+        <small>${esc(row.brand.merchant)}</small></span></span>
+    </td>
     <td><button type="button" class="du-link" data-du-detail="${index}"
       aria-label="查看${esc(row.store.name)} ${USAGE_CHANNELS[row.channel]} 页面明细">${esc(row.store.name)}</button>
       <small>${esc(row.store.mid)} · ${esc(row.store.region)}</small></td>
-    <td>${USAGE_CHANNELS[row.channel]}</td><td>${planCell(row.daily)}</td><td>${planCell(row.activity)}</td>
-    <td>${suites.length ? esc(suites.join('、')) : '<span class="du-muted">—</span>'}${labels ? `<small>${labels}</small>` : ''}</td>
-    <td>${statusMarkup(row)}</td></tr>`;
+    <td>${USAGE_CHANNELS[row.channel]}</td><td>${statusMarkup(row)}</td>
+    <td>${planCell(row.daily)}</td><td>${planCell(row.activity)}</td>
+    <td>${suites.length ? suites.map(name => `<span class="brand-count du-suite">${esc(name)}</span>`).join('')
+      : '<span class="du-muted">—</span>'}${labels ? `<small>${labels}</small>` : ''}</td></tr>`;
 }
 
 function detailContent(row: UsageRow): string {
@@ -141,10 +157,10 @@ function detailContent(row: UsageRow): string {
     ? [`${release.snapshot.pageSuite.name} V${release.snapshot.pageSuite.version}`] : []));
   const window = activity?.rules?.starts !== undefined && activity.rules.ends !== undefined
     ? `${formatTime(activity.rules.starts, row.store.timezone)} – ${formatTime(activity.rules.ends, row.store.timezone)}` : '—';
-  return `<header class="du-drawer-title"><div>
-    <h2 id="du-detail-title">${esc(row.store.name)} · ${USAGE_CHANNELS[row.channel]}</h2>
-    <p>${esc(row.brand.name)} · MID ${esc(row.store.mid)} · ${esc(row.store.region)}</p></div>
-    <button class="du-button" type="button" data-du-close autofocus>关闭</button>
+  return `<header class="du-drawer-title">
+    <button class="du-button" type="button" aria-label="关闭" data-du-close autofocus>×</button>
+    <div><h2 id="du-detail-title">${esc(row.store.name)} · ${USAGE_CHANNELS[row.channel]}</h2>
+      <p>${esc(row.brand.name)} · MID ${esc(row.store.mid)} · ${esc(row.store.region)}</p></div>
   </header>
   <div class="du-drawer-body">
     <dl class="du-details">
@@ -158,7 +174,7 @@ function detailContent(row: UsageRow): string {
     </dl>
     <h3 id="du-detail-pages">页面使用明细</h3>
     <div class="du-table-wrap" role="region" aria-labelledby="du-detail-pages" tabindex="0">
-      <table class="du-table du-page-table"><thead><tr><th scope="col">页面</th><th scope="col">方案版本</th>
+      <table class="brand-management-table du-table du-page-table"><thead><tr><th scope="col">页面</th><th scope="col">方案版本</th>
       <th scope="col">模板来源</th><th scope="col">套件／模板</th><th scope="col">收费属性</th></tr></thead>
       <tbody>${row.pages.map(page => {
         const templateVersion = page.templateVersion ?? page.suite?.version;
@@ -205,7 +221,7 @@ export function bindDecorationUsage(): void {
     const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
     tbody.innerHTML = visible.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
       .map((row, index) => renderRow(row, page * PAGE_SIZE + index)).join('')
-      || '<tr><td colspan="7" class="du-empty">没有符合筛选条件的门店</td></tr>';
+      || '<tr><td colspan="7" class="du-empty"><div class="brand-list-empty">没有符合筛选条件的门店</div></td></tr>';
     count.textContent = `${visible.length} 条门店 × 产线记录`;
     pageNumber.textContent = `${page + 1} / ${pages}`;
     prev.disabled = page === 0;
