@@ -1,6 +1,6 @@
 import type { ProductCenterSidebarSubItem, ProductCenterSidebarSubchild } from "./navigation";
 
-/** 用户截图菜单基线，MEMBERS-20261015-01。业务页面只承接既有实现。 */
+/** 用户截图菜单基线，MEMBERS-20261015-01。保留兼容入口；Booming Loyalty 原生页面由 loyalty/page 接入。 */
 export const MEMBER_CENTER_NAV: ProductCenterSidebarSubItem[] = [
   {
     "id": "mem-users",
@@ -109,7 +109,7 @@ export const MEMBER_CENTER_NAV: ProductCenterSidebarSubItem[] = [
     "activePrefix": "/members/loyalty",
     "sidebarChildren": [
       {
-        "title": "经营预览",
+        "title": "经营概览",
         "path": "/members/loyalty/overview"
       },
       {

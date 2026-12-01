@@ -304,7 +304,7 @@ export default defineConfig({
       ignored: [
         "**/vendor/**",
         "**/dist/**",
-        "**/.cache/**",
+        path.resolve(process.cwd(), ".cache").replace(/\\/g, "/") + "/**",
         "**/node_modules/**",
         "**/.worktrees/**",
         "**/.codex-npm-cache/**",
@@ -315,6 +315,7 @@ export default defineConfig({
       ],
     },
     proxy: {
+      "/api/v1/loyalty": { target: process.env.LOYALTY_API_URL || "http://127.0.0.1:3038", changeOrigin: true },
       ...(usePayrollApiProxy
         ? {
             "/api/v1/payroll": {

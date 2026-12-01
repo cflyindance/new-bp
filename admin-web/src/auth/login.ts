@@ -50,6 +50,7 @@ export function clearAuthenticated(): void {
   } catch {
     /* ignore */
   }
+  void fetch('/api/v1/loyalty/session', { method: 'DELETE', credentials: 'same-origin' }).catch(() => { /* A stopped data service does not prevent shell logout. */ });
 }
 
 export { isMenusifuEmail } from "./email-utils";

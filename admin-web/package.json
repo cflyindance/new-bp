@@ -86,7 +86,11 @@
     "verify:pit": "npm run verify:pit-database && npm run verify:pit-auth-api && npm run verify:pit-requirements-api && npm run verify:pit-admin-api && npm run verify:pit-export-backup && npm run verify:pit-import && npm run verify:pit-server && npm run verify:pit-shell && npm run verify:pit-list-ui && npm run verify:pit-detail-ui && npm run verify:pit-file-workflows-ui && npm run verify:pit-admin-ui && npm run verify:pit-contract-coverage",
     "pit:start": "node server/pit-api-server.mjs",
     "dev:pit": "node server/run-pit-dev.mjs",
-    "pit:restore": "node server/pit-restore.mjs"
+    "pit:restore": "node server/pit-restore.mjs",
+    "loyalty-api": "node --experimental-strip-types server/loyalty-api-server.mjs",
+    "loyalty-api:scenarios": "node --experimental-strip-types server/loyalty-api-server.mjs --demo --demo-fixtures",
+    "loyalty-api:demo": "node --experimental-strip-types server/loyalty-api-server.mjs --demo",
+    "verify:loyalty": "node scripts/verify-loyalty-domain.mjs && node --experimental-strip-types scripts/verify-loyalty-api.mjs && node --experimental-strip-types scripts/verify-loyalty-events.mjs && node --experimental-strip-types scripts/verify-loyalty-scenarios.mjs"
   },
   "devDependencies": {
     "esbuild": "0.25.12",

@@ -16,6 +16,7 @@ import {hasModuleSettingsCategorySidebar} from './config/settings-category-navig
 import { renderSettingsCategoryLayout, bindSettingsCategoryLayouts } from "./config/settings-category-layout";
 import { orderPresetSeq, orderCenterLegacyRedirect } from "./config/order-center-navigation";
 import { flattenMemberNavigation } from "./config/member-center-navigation";
+import { isNativeLoyaltyPath, renderLoyaltyPage, bindLoyaltyPage, bindLoyaltyNavigation } from "./loyalty/page";
 import "./styles/app.css";
 import "./styles/mb-navigation.css";
 import "./styles/mb-standard-list.css";
@@ -5037,7 +5038,7 @@ function renderSidebar(): string {
       ? "opacity-40 pointer-events-none transition-opacity duration-300"
       : "transition-opacity duration-300";
   return `
-    <aside data-mb-navigation="b" class="flex h-full min-h-0 w-72 shrink-0 flex-col overflow-hidden border-r border-border bg-sidebar text-sidebar-foreground" aria-label="${escapeHtml(t("shell.navAside"))}">
+    <aside id="merchant-sidebar" data-mb-navigation="b" class="flex h-full min-h-0 w-72 shrink-0 flex-col overflow-hidden border-r border-border bg-sidebar text-sidebar-foreground" aria-label="${escapeHtml(t("shell.navAside"))}">
       <div class="flex h-14 shrink-0 items-center gap-2 ${SBR_DIVIDER_B} px-4">
         <span class="flex size-9 items-center justify-center rounded-lg bg-sidebar-active text-sidebar-active-fg" aria-hidden="true">
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h0v7"/></svg>
@@ -11554,6 +11555,7 @@ function renderNavHomePanel(): string {
 
 function renderMain(): string {
   const path = readAppHashPath();
+  const isLoyalty = path.startsWith("/members/loyalty/");
   const tabModule = getTabModule(path);
   const { title: pageTitle } = findTitle(path);
   const hubSearchCtx = getActiveHubSheetSearchContext();
@@ -11664,7 +11666,9 @@ function renderMain(): string {
       ? "min-h-0 flex-1 flex flex-col overflow-hidden p-4 md:p-6 animate-fade-in"
       : "min-h-0 flex-1 overflow-y-auto p-4 md:p-6 animate-fade-in";
 
-  const innerWrapperClass = isBrandDecorationPath(path)
+  const innerWrapperClass = isLoyalty
+    ? "w-full min-w-0"
+    : isBrandDecorationPath(path)
     ? "w-full min-w-0"
     : isFullBleedEmbeddedIframe
     ? "flex w-full min-h-0 min-w-0 flex-1 flex-col"
@@ -11718,6 +11722,9 @@ function renderMain(): string {
   const appHeaderHtml = `<header class="z-40 flex min-h-14 shrink-0 flex-wrap items-center justify-end gap-3 border-b border-border bg-card/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-card/80 sm:flex-nowrap sm:gap-4 sm:py-0">
         <h1 id="main-content" tabindex="-1" class="sr-only">${escapeHtml(title)}</h1>
         <div class="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-nowrap">
+          ${isLoyalty ? `<button type="button" data-loyalty-nav-toggle class="loyalty-button" aria-controls="merchant-sidebar" aria-expanded="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round"/></svg>
+            ${escapeHtml(t("shell.navAside"))}</button>` : ""}
           ${restartOnboardingBtn}
           ${aiAssistantBtn}
           ${renderHeaderScopeFilters()}
@@ -12009,6 +12016,13 @@ function renderPlaceholder(
       <p class="mt-3 text-sm text-muted-foreground">待配置：此功能入口与路由已建立，尚未接入对应库存业务页面。</p>
       <p class="mt-3 text-sm text-muted-foreground">当前地址：<code>${escapeHtml(path)}</code></p>
     </section>`;
+  }
+  if (isNativeLoyaltyPath(path)) return renderLoyaltyPage(path);
+  if (path.startsWith("/members/loyalty/")) {
+    return `<section class="loyalty-page"><div class="loyalty-panel" data-member-route-placeholder>
+      <h2>${escapeHtml(title)}</h2>
+      <p class="loyalty-muted">此功能尚未配置。</p>
+    </div></section>`;
   }
   if (path.startsWith("/members/")) {
     return `<section class="rounded-xl border border-border bg-card p-6" data-member-route-placeholder>
@@ -12486,7 +12500,7 @@ function mountInitializedPage(): void {
   ` : `
     <div class="relative flex h-dvh min-h-0 w-full flex-col overflow-hidden">
       ${renderImpersonationBanner()}
-      <div data-mb-shell-layout class="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+      <div data-mb-shell-layout ${currentPath.startsWith("/members/loyalty/") ? "data-loyalty-shell" : ""} class="flex min-h-0 min-w-0 flex-1 overflow-hidden">
         ${renderSidebar()}
         ${renderMain()}
       </div>
@@ -12496,6 +12510,8 @@ function mountInitializedPage(): void {
 
   installServiceEntitlementRuntime(mount);
   bindServiceGate(mount);
+  bindLoyaltyNavigation(app, currentPath);
+  bindLoyaltyPage(app);
   if (document.querySelector("[data-promotion-page]")) {
     const scope = resolveEffectiveScope();
     const key = JSON.stringify([scope.perspective, scope.groupId, [...scope.brandIds].sort(), [...scope.storeIds].sort()]);

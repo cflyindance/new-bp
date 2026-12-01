@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { createLoyaltyServer } from '../server/loyalty-api-server.mjs';
+import { emptyState } from '../src/loyalty/domain.ts';
+import { parseScope } from '../server/loyalty/loyalty-validation.mjs';
+import { isScheduledDue, localParts } from '../server/loyalty/loyalty-engine.mjs';
+import { LoyaltyDatabase } from '../server/loyalty/loyalty-database.mjs';
+import { rmSync, rmdirSync } from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+
+const at = new Date('2026-12-01T16:00:00.000Z');
+const mediaDir = path.resolve('.cache', 'loyalty-api-media-' + randomUUID()); let mediaFilename = '';
+const app = createLoyaltyServer({ mediaDir, bootstrap: { username: 'test-admin', password: 'test-password-123', tenants: ['group:tenant-a'] }, scheduler: false, clock: () => at, origins: ['http://app.test'] });
+app.database.createUser({ username: 'viewer', password: 'test-password-456', role: 'viewer', tenants: ['group:tenant-a'] });
+await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
+const base = 'http://127.0.0.1:' + app.server.address().port + '/api/v1/loyalty';
+const scope = JSON.stringify(['brand', 'tenant-a', ['brand-a'], ['store-a']]);
+async function api(path, method = 'GET', payload, auth, extra = {}) {
+  const response = await fetch(base + path, { method, headers: { origin: 'http://app.test', ...(payload ? { 'content-type': 'application/json' } : {}), ...(auth ? { cookie: auth.cookie, 'x-loyalty-csrf': auth.csrf } : {}), ...extra }, body: payload ? JSON.stringify(payload) : undefined });
+  return { status: response.status, body: await response.json(), cookie: response.headers.getSetCookie()?.[0]?.split(';')[0] };
+}
+const get = auth => api('/state?scope=' + encodeURIComponent(scope), 'GET', undefined, auth);
+try {
+  assert.equal((await get()).status, 401);
+  assert.equal((await api('/session', 'POST', { username: 'test-admin', password: 'wrong' })).status, 401);
+  const login = await api('/session', 'POST', { username: 'test-admin', password: 'test-password-123' }); assert.equal(login.status, 200);
+  const auth = { cookie: login.cookie, csrf: login.body.csrf };
+  assert.ok(auth.cookie && auth.csrf);
+  assert.equal((await api('/state?scope=' + encodeURIComponent(scope), 'GET', undefined, auth, { origin: 'http://evil.test' })).status, 403);
+  assert.equal((await api('/state?scope=' + encodeURIComponent(JSON.stringify(['brand', 'tenant-b', ['b'], ['s']])), 'GET', undefined, auth)).status, 403);
+  const state = emptyState(); state.pointsSettings.enabled = true;
+  state.members.push({ id: 'member-a', firstName: 'Member', lastName: '', phone: '+12025550123', email: '', birthday: '2000-12-01', cardNo: '', storeId: 'store-a', source: 'MERCHANT_ADMIN', createdAt: '2026-01-01T00:00:00Z', updatedAt: '', tierId: '', points: 0, consumeCount: 0, consumeTotal: 0, tipTotal: 0, lastConsumeAt: '' });
+  const activity = { id: 'manual-a', module: 'targeted', type: 'manual', name: 'Test', status: 'draft', audience: 'all', audienceIds: [], reward: { points: 10, coupons: [] }, packageIds: [], tierRewards: {}, start: '', end: '', cycle: 'daily', cycleDays: [], time: '11:00', birthday: 'day', beforeDays: 0, yearlyLimit: 1, leapDay: 'feb28', cooldown: 90, memberCap: null, totalCap: null, sms: false, push: false, createdAt: '2026-12-01T00:00:00Z', updatedAt: '' };
+  state.marketingRecords.push(activity);
+  assert.equal((await api('/state', 'PUT', { scope, revision: 0, state }, auth, { 'x-loyalty-csrf': 'invalid' })).status, 403);
+  assert.equal((await api('/state', 'PUT', { scope, revision: 0, state }, auth)).status, 200);
+  const anotherStore = JSON.stringify(['store', 'tenant-a', ['brand-a'], ['store-b']]);
+  assert.equal((await api('/state?scope=' + encodeURIComponent(anotherStore), 'GET', undefined, auth)).body.state.members.length, 1, 'perspective/store changes must read the same tenant dataset');
+  assert.equal((await api('/state', 'PUT', { scope, revision: 0, state }, auth)).status, 409);
+  const viewerLogin = await api('/session', 'POST', { username: 'viewer', password: 'test-password-456' });
+  const viewer = { cookie: viewerLogin.cookie, csrf: viewerLogin.body.csrf };
+  assert.equal((await get(viewer)).status, 200);
+  assert.equal((await api('/state', 'PUT', { scope, revision: 1, state }, viewer)).status, 403);
+  const forged = structuredClone(state); forged.marketingRecords[0].status = 'active';
+  assert.equal((await api('/state', 'PUT', { scope, revision: 1, state: forged }, auth)).status, 422);
+  const published = await api('/activity-command', 'POST', { scope, revision: 1, activityId: 'manual-a', action: 'publish' }, auth); assert.equal(published.status, 200);
+  const executed = await api('/activity-command', 'POST', { scope, activityId: 'manual-a', action: 'execute', runKey: 'manual' }, auth);
+  assert.equal(executed.status, 200); assert.equal(executed.body.result.success, 1); assert.equal(executed.body.state.members[0].points, 10); assert.equal(executed.body.state.pointEntries.length, 1);
+  const replay = await api('/activity-command', 'POST', { scope, activityId: 'manual-a', action: 'execute', runKey: 'manual' }, auth);
+  assert.equal(replay.body.result.replayed, true); assert.equal(replay.body.state.members[0].points, 10); assert.equal(replay.body.state.pointEntries.length, 1);
+  const current = (await get(auth)).body;
+  current.state.packages.push({ id: 'birthday-package', name: 'Birthday', status: 'active', reward: { points: 5, coupons: [] }, createdAt: '', updatedAt: '' });
+  current.state.marketingRecords.push({ ...activity, id: 'birthday-a', module: 'automation', type: 'birthday', packageIds: ['birthday-package'], reward: { points: 0, coupons: [] } });
+  const saved = await api('/state', 'PUT', { scope, revision: current.revision, state: current.state }, auth); assert.equal(saved.status, 200);
+  assert.equal((await api('/activity-command', 'POST', { scope, revision: saved.body.revision, activityId: 'birthday-a', action: 'publish' }, auth)).status, 200);
+  app.engine.tick(); app.engine.tick();
+  const after = (await get(auth)).body; assert.equal(after.state.members[0].points, 15); assert.equal(after.state.pointEntries.length, 2);
+  const runs = await api('/runs?scope=' + encodeURIComponent(scope) + '&activityId=birthday-a', 'GET', undefined, auth); assert.equal(runs.body.rows.length, 1); assert.equal(runs.body.rows[0].success, 1);
+  const off = structuredClone(after.state); off.marketingRecords.push({ ...activity, id: 'sms-a', sms: true });
+  const smsSaved = await api('/state', 'PUT', { scope, revision: after.revision, state: off }, auth); assert.equal(smsSaved.status, 200);
+  assert.equal((await api('/activity-command', 'POST', { scope, revision: smsSaved.body.revision, activityId: 'sms-a', action: 'publish' }, auth)).status, 422);
+  assert.equal((await get(auth)).body.state.members[0].points, 15);
+  const fresh = (await get(auth)).body, duplicate = structuredClone(fresh.state);
+  duplicate.members.push({ ...state.members[0], id: 'member-b', storeId: 'store-b' });
+  assert.equal((await api('/state', 'PUT', { scope: anotherStore, revision: fresh.revision, state: duplicate }, auth)).status, 422, 'phone uniqueness applies across stores');
+  duplicate.members.at(-1).phone = '+12025550131';
+  assert.equal((await api('/state', 'PUT', { scope: anotherStore, revision: fresh.revision, state: duplicate }, auth)).status, 200);
+  assert.equal((await get(auth)).body.state.members.length, 2);
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=', 'base64');
+  const uploaded = await fetch(base + '/media?scope=' + encodeURIComponent(scope), { method: 'POST', headers: { origin: 'http://app.test', cookie: auth.cookie, 'x-loyalty-csrf': auth.csrf, 'content-type': 'image/png' }, body: png });
+  assert.equal(uploaded.status, 201); const asset = await uploaded.json(); mediaFilename = asset.id + '.png';
+  const image = await fetch(base + '/media/' + asset.id, { headers: { origin: 'http://app.test', cookie: auth.cookie } }); assert.equal(image.status, 200); assert.deepEqual(Buffer.from(await image.arrayBuffer()), png);
+  assert.equal((await fetch(base + '/media/' + asset.id)).status, 401);
+  assert.equal(localParts(new Date('2026-03-08T15:00:00Z')).time, '11:00');
+  assert.equal(localParts(new Date('2026-11-01T16:00:00Z')).time, '11:00');
+  assert.equal(isScheduledDue({ ...activity, status: 'active', module: 'automation' }, at), true);
+  console.log('Loyalty API: auth, tenant ACL, CSRF, read-only enforcement, revision conflicts, publish gating, atomic rewards, idempotency, scheduler, DST and unconfigured notification rejection passed.');
+} finally { await new Promise(resolve => app.server.close(resolve)); if (mediaFilename) rmSync(path.join(mediaDir, mediaFilename), { force: true }); try { rmdirSync(mediaDir); } catch { /* An unexpected file must be retained for inspection. */ } }
+const file = path.resolve('.cache', 'loyalty-persistence-' + randomUUID() + '.sqlite3');
+try {
+  const first = new LoyaltyDatabase(file), s = emptyState();
+  first.transaction(() => first.writeScope(parseScope(scope).key, 'group:tenant-a', s, 0, 'test', 'test.persist')); first.close();
+  const second = new LoyaltyDatabase(file);
+  assert.equal(second.readScope(parseScope(scope).key, 'group:tenant-a', emptyState).revision, 1);
+  assert.equal(second.db.prepare('SELECT count(*) AS n FROM loyalty_audit').get().n, 1);
+  assert.throws(() => second.transaction(() => { second.writeScope(parseScope(scope).key, 'group:tenant-a', s, 1, 'test', 'test.rollback'); throw Error('rollback'); }), /rollback/);
+  assert.equal(second.readScope(parseScope(scope).key, 'group:tenant-a', emptyState).revision, 1);
+  assert.equal(second.db.prepare('SELECT count(*) AS n FROM loyalty_audit').get().n, 1);
+  second.close(); console.log('Loyalty SQLite: restart persistence and transaction/audit rollback passed.');
+} finally { for (const suffix of ['', '-wal', '-shm']) rmSync(file + suffix, { force: true }); }
+const legacyFile = path.resolve('.cache', 'loyalty-migration-' + randomUUID() + '.sqlite3');
+try {
+  const old = new LoyaltyDatabase(legacyFile), initial = emptyState();
+  old.transaction(() => old.writeScope(scope, 'tenant-a', initial, 0, 'test')); old.close();
+  const migrated = new LoyaltyDatabase(legacyFile);
+  assert.equal(migrated.scopeRows().length, 1); assert.equal(migrated.readScope(parseScope(scope).key, 'group:tenant-a', emptyState).revision, 2);
+  assert.equal(migrated.db.prepare('SELECT count(*) AS n FROM loyalty_scope_migrations').get().n, 1);
+  assert.ok(migrated.db.prepare('SELECT state_json FROM loyalty_scopes WHERE scope_key=?').get(scope), 'original scoped snapshot remains recoverable');
+  migrated.close(); console.log('Loyalty migration: tenant unification preserves the original scoped snapshot.');
+} finally { for (const suffix of ['', '-wal', '-shm']) rmSync(legacyFile + suffix, { force: true }); }
