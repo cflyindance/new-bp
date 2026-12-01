@@ -117,7 +117,7 @@ export function shouldShowRestartOnboardingControl(): boolean {
   return !isMvpProductVersion();
 }
 
-/** MVP 版本下隐藏顶栏 AI 助手入口 */
+/** MVP 版本下隐藏侧栏更多菜单中的 AI 助手入口。 */
 export function shouldShowAiAssistantControl(): boolean {
   return !isMvpProductVersion();
 }

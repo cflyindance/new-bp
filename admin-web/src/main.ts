@@ -2260,7 +2260,7 @@ function ensureInventorySheetEscapeListener(): void {
   if (inventorySheetEscapeListenerBound) return;
   inventorySheetEscapeListenerBound = true;
   window.addEventListener("keydown", (ev) => {
-    if (ev.key !== "Escape") return;
+    if (ev.key !== "Escape" || aiAssistantPanelOpen) return;
     let closed = false;
     if (readInventorySecondarySheetOpen()) {
       setInventorySecondarySheetOpen(false);
@@ -5079,8 +5079,10 @@ function renderSidebar(): string {
           )
           .join("")}
       </div>
-      ${renderSidebarNavSortFooter(navSortMode)}
-      ${renderSidebarUtilities(canViewMerchantServiceCenter() ? `#${MERCHANT_SERVICE_CENTER_PATH}` : undefined)}
+      ${renderSidebarUtilities(
+        canViewMerchantServiceCenter() ? `#${MERCHANT_SERVICE_CENTER_PATH}` : undefined,
+        renderSidebarMoreActions(navSortMode),
+      )}
     </aside>
   `;
 }
@@ -5163,35 +5165,31 @@ function wrapSidebarNavModuleRow(moduleHtml: string, moduleId: string, customSor
     </div>`;
 }
 
-function renderSidebarNavSortFooter(sortMode: SidebarNavSortMode): string {
-  const customMode = sortMode === "custom";
-  const systemSortActive = !customMode;
-  const activeBtn =
-    "flex-1 rounded-md bg-sidebar-active px-2 py-1.5 text-xs font-medium text-sidebar-active-fg shadow-sm";
-  const inactiveBtn =
-    "flex-1 rounded-md px-2 py-1.5 text-xs font-medium text-sidebar-muted hover:bg-sidebar-active/10 hover:text-sidebar-foreground";
+function renderSidebarMoreActions(sortMode: SidebarNavSortMode): string {
+  const restart = shouldShowRestartOnboardingControl()
+    ? `<button type="button" data-restart-onboarding title="${escapeHtml(t("header.restartOnboardingTitle"))}">
+        ${escapeHtml(t("header.restartOnboarding"))}
+      </button>`
+    : "";
+  const assistant = shouldShowAiAssistantControl()
+    ? `<button type="button" data-ai-assistant-open
+        aria-expanded="${aiAssistantPanelOpen}" aria-haspopup="dialog" title="${escapeHtml(t("header.aiOpenTitle"))}">
+        <span aria-hidden="true">${AI_ASSISTANT_ICON}</span>
+        <span>${escapeHtml(t("header.aiShort"))}</span>
+      </button>`
+    : "";
+  const custom = sortMode === "custom";
   return `
-    <div class="shrink-0 ${SBR_DIVIDER_T} px-3 py-2.5" data-sidebar-nav-footer>
-      <p class="mb-2 text-xs text-sidebar-muted">${escapeHtml(t("shell.navSortLabel"))}</p>
-      <div class="flex rounded-lg border border-sidebar-foreground/10 p-0.5 dark:border-white/10" role="group" aria-label="${escapeHtml(t("shell.navSortModeAria"))}">
-        <button
-          type="button"
-          data-sidebar-nav-sort-mode="system"
-          class="${systemSortActive ? activeBtn : inactiveBtn}"
-          aria-pressed="${systemSortActive}"
-        >${escapeHtml(t("shell.navSortSystem"))}</button>
-        <button
-          type="button"
-          data-sidebar-nav-sort-mode="custom"
-          class="${customMode ? activeBtn : inactiveBtn}"
-          aria-pressed="${customMode}"
-        >${escapeHtml(t("shell.navSortCustom"))}</button>
-      </div>
-      ${
-        customMode
-          ? `<p class="mt-2 text-[11px] leading-snug text-sidebar-muted">${escapeHtml(t("shell.navSortCustomHint"))}</p>`
-          : ""
-      }
+    ${restart || assistant ? `<div class="sidebar-more-primary">${restart}${assistant}</div>` : ""}
+    <div data-sidebar-nav-footer role="group" aria-label="${escapeHtml(t("shell.navSortModeAria"))}">
+      <p class="sidebar-more-label">${escapeHtml(t("shell.navSortLabel"))}</p>
+      <button type="button" data-sidebar-nav-sort-mode="system" aria-pressed="${!custom}">
+        <span>${escapeHtml(t("shell.navSortSystem"))}</span><span class="sidebar-more-check" aria-hidden="true">✓</span>
+      </button>
+      <button type="button" data-sidebar-nav-sort-mode="custom" aria-pressed="${custom}">
+        <span>${escapeHtml(t("shell.navSortCustom"))}</span><span class="sidebar-more-check" aria-hidden="true">✓</span>
+      </button>
+      ${custom ? `<p class="sidebar-more-hint">${escapeHtml(t("shell.navSortCustomHint"))}</p>` : ""}
     </div>`;
 }
 
@@ -5229,6 +5227,7 @@ function bindSidebarNavSortControls(): void {
         writeCustomNavModuleOrder(getDefaultNavModuleIds());
       }
       mount();
+      document.querySelector<HTMLElement>("[data-sidebar-tools-more-toggle]")?.focus();
     });
   });
 }
@@ -11357,6 +11356,7 @@ function bindAiAssistantPanelInteractions(): void {
   const closePanel = (): void => {
     setAiAssistantPanelOpen(false);
     syncAiAssistantPanelDom();
+    document.querySelector<HTMLElement>("[data-sidebar-tools-more-toggle]")?.focus();
   };
 
   document.querySelectorAll<HTMLElement>("[data-ai-assistant-close]").forEach((btn) => {
@@ -11653,36 +11653,8 @@ function renderMain(): string {
       ? ' class="min-h-0 flex-1 flex flex-col overflow-hidden"'
       : "";
 
-  const restartOnboardingBtn = shouldShowRestartOnboardingControl()
-    ? `<button
-            type="button"
-            data-restart-onboarding
-            data-future-version-diff
-            class="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:h-10 sm:px-3"
-            title="${escapeHtml(t("header.restartOnboardingTitle"))}"
-          >
-            <span class="hidden sm:inline">${escapeHtml(t("header.restartOnboarding"))}</span>
-            <span class="sm:hidden">${escapeHtml(t("header.restartOnboarding"))}</span>
-          </button>`
-    : "";
-
-  const aiAssistantBtn = shouldShowAiAssistantControl()
-    ? `<button
-            type="button"
-            data-ai-assistant-open
-            data-future-version-diff
-            aria-expanded="${aiAssistantPanelOpen ? "true" : "false"}"
-            aria-haspopup="dialog"
-            class="inline-flex h-9 items-center gap-1.5 rounded-md border border-primary/35 bg-primary/[0.08] px-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:h-10 sm:px-3 ${aiAssistantPanelOpen ? "ring-2 ring-primary/30" : ""}"
-            title="${escapeHtml(t("header.aiOpenTitle"))}"
-          >
-            <span class="shrink-0 text-primary [&>svg]:block" aria-hidden="true">${AI_ASSISTANT_ICON}</span>
-            <span class="hidden sm:inline">${escapeHtml(t("header.aiShort"))}</span>
-          </button>`
-    : "";
-
   const mainHeading = `<h1 id="main-content" tabindex="-1" class="sr-only">${escapeHtml(title)}</h1>`;
-  const headerControls = restartOnboardingBtn + aiAssistantBtn + renderHeaderScopeFilters();
+  const headerControls = renderHeaderScopeFilters();
   const appHeaderHtml = headerControls
     ? `<header class="z-40 flex min-h-14 shrink-0 flex-wrap items-center justify-end gap-3 border-b border-border bg-card/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-card/80 sm:flex-nowrap sm:gap-4 sm:py-0">
         ${mainHeading}
