@@ -1,6 +1,7 @@
 import { storeBusinessStatusFilter } from './store-business-status-filter';
 import { activityManagementLinks } from './activity-management-links';
-import "./merchant-activity.css";
+import './merchant-activity.css';
+import { brandListBuildingIcon, brandListResetIcon, brandListSearchIcon } from './brand-management-list';
 import { activityContextPath, splitActivityContext, scopedActivityStores, canonicalActivityContext, type ActivityContext } from './merchant-activity-context';
 import { getMerchantById, getStoreById, getStoreOperatingStatus } from './enterprise-merchant-store';
 import { merchantDetailHref, storeDetailHref } from './enterprise-merchant-scope';
@@ -91,7 +92,7 @@ function metricCells(m: ActivityMetrics): string {
     '</td><td class="ma-number">' + (m.dailyAverage === null ? "—" : m.dailyAverage.toFixed(1)) +
     '</td><td class="ma-nowrap">' + time(m.latest) + '</td><td class="ma-number">' + n(m.daysSince) + "</td>";
 }
-const metricHeaders = '<th class="ma-number">点单数</th><th class="ma-number">支付完成</th><th class="ma-number">取消数</th><th class="ma-number">有订单天数</th><th class="ma-number">日均点单</th><th>最近点单时间</th><th class="ma-number">连续无订单天数</th>';
+const metricHeaders = '<th class="ma-number">点单数</th><th class="ma-number">支付完成</th><th class="ma-number">取消数</th><th class="ma-number">有订单天数</th><th class="ma-number">日均点单</th><th>最近点单时间</th><th class="ma-number ma-wrap-header">连续无订单天数</th>';
 const brandUsage = () => activeEmbedded && activeContext?.kind === "brand";
 const usageSearchIcon = '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>';
 const usageCalendarIcon = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16M8 14h3m2 0h3m-8 3h3"/></svg>';
@@ -119,17 +120,27 @@ function dateControls(): string {
     <form id="brand-usage-filter-form" data-ma-filter-form>${storeBusinessStatusFilter(state.operatingStatus)}</form>
     <button type="button" class="brand-usage-reset" data-ma-reset><span aria-hidden="true">⟳</span> 重置</button>
   </div>`;
-  return `<form class="ma-period" data-ma-form data-activity-browse><span class="ma-field-caption">统计期间</span>${quickButtons}${dateFields}</form>`;
+  return `<form class="ma-period" data-ma-form data-activity-browse><span class="ma-field-caption">统计期间</span>${quickButtons}<div class="ma-date-range">${dateFields}</div></form>`;
 }
 
 function filterControls(): string {
-  const merchants = [...new Map(data.stores.map(s => [s.merchantId, s.merchantName])).entries()];
-  return '<form class="ma-filters" data-ma-filter-form data-activity-browse>' + (activeContext ? '' : '<label>所属品牌<select name="merchant" aria-label="所属品牌"><option value="">全部品牌</option>' +
-    merchants.map(([id, name]) => '<option value="' + id + '"' + (state.merchant === id ? " selected" : "") + ">" + esc(name) + "</option>").join("") +
-    '</select></label>') + '<label>活跃状态<select name="status" aria-label="活跃状态">' + usageStatusOptions() +
-    '</select></label><label class="ma-search">门店／品牌<input name="query" aria-label="搜索门店或品牌" placeholder="门店名称 / MID / 品牌名称" maxlength="80" value="' + esc(state.query) +
-    '"></label><button type="submit">筛选</button><button type="button" data-ma-reset>重置筛选</button></form>';
+  const merchants = [...new Map(data.stores.map(store => [store.merchantId, store.merchantName])).entries()];
+  const searchInput = `<input name="query" aria-label="搜索门店或品牌" placeholder="门店名称 / MID / 品牌名称" maxlength="80" value="${esc(state.query)}">`;
+  const search = activeEmbedded
+    ? `<label class="ma-search">门店／品牌${searchInput}</label>`
+    : `<label class="brand-list-search ma-search">${brandListSearchIcon}${searchInput}</label>`;
+  const brand = activeContext ? '' : `<label>所属品牌<select name="merchant" aria-label="所属品牌">
+    <option value="">全部品牌</option>${merchants.map(([id, name]) =>
+      `<option value="${esc(id)}"${state.merchant === id ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>`;
+  const actions = `<button type="submit"${activeEmbedded ? '' : ' class="ma-primary"'}>筛选</button>
+    <button type="button" data-ma-reset${activeEmbedded ? '' : ' class="brand-list-reset"'}>${activeEmbedded ? '' : brandListResetIcon}<span>重置筛选</span></button>`;
+  return `<form class="ma-filters" data-ma-filter-form data-activity-browse>
+    ${activeEmbedded ? '' : search}${brand}
+    <label>活跃状态<select name="status" aria-label="活跃状态">${usageStatusOptions()}</select></label>
+    ${activeEmbedded ? search + actions : `<div class="ma-filter-actions">${actions}</div>`}
+  </form>`;
 }
+
 function brandUsageCharts(storeIds: Set<string>): string {
   const orders = periodOrders(resolved, state.period).filter(order => storeIds.has(order.storeId));
   const days = new Map<string, number>();
@@ -180,12 +191,15 @@ function rootPage(): string {
   const table = rows.map(({ store, m }) => {
     const profile=brandSummary?getStoreById(store.id):undefined;
     const location=brandSummary?`<td class="brand-usage-location">${esc(profile?.address?.trim()||'—')}<small>${esc(profile?.postalCode?.trim()||'—')}</small></td>`:'';
-    return '<tr data-ma-store="' + store.id + '"><td><a class="ma-link" data-ma-entry="name" href="' +
-    href({ storeId: store.id }) + '">' + esc(store.name) + '</a><small>' + (brandSummary?'':esc(store.merchantName)+' · ')+esc(store.id) + '</small></td>' + location + '<td>' +
+    const name = `<a class="ma-link" data-ma-entry="name" href="${href({ storeId: store.id })}">${esc(store.name)}</a>
+      <small>${brandSummary ? '' : esc(store.merchantName) + ' · '}${esc(store.id)}</small>`;
+    const identity = activeEmbedded ? name
+      : `<div class="ma-identity"><span class="brand-avatar">${brandListBuildingIcon}</span><div>${name}</div></div>`;
+    return '<tr data-ma-store="' + store.id + '"><td>' + identity + '</td>' + location + '<td>' +
     badge(m.status) + (m.status === "never" ? '<small>' + neverNote({ storeId: store.id }) + '</small>' : '') + '</td>' + (brandSummary
     ? `<td class="ma-number">${n(m.count)}</td><td class="ma-number">${n(m.paid)} / ${n(m.cancelled)}</td><td class="ma-number">${n(m.activeDays)}</td><td class="ma-number">${m.dailyAverage===null?'—':m.dailyAverage.toFixed(1)}</td><td>${time(m.latest)}</td>`
     : metricCells(m)) + '<td class="ma-number">' + m.boundDevices + ' / ' + n(m.usedDevices) +
-    '</td>' + (brandSummary ? '' : '<td><a class="ma-link ma-nowrap" data-ma-entry="detail" href="' + href({ storeId: store.id }) + '">查看详情 →</a>' + activityManagementLinks(store, activeEmbedded ? activeContext?.kind === 'brand' ? 'both' : activeContext?.kind : undefined) + '</td>') + '</tr>';}).join("");
+    '</td>' + (brandSummary ? '' : '<td><div class="ma-list-actions"><a class="ma-link ma-nowrap" data-ma-entry="detail" href="' + href({ storeId: store.id }) + '">查看详情 →</a>' + activityManagementLinks(store, activeEmbedded ? activeContext?.kind === 'brand' ? 'both' : activeContext?.kind : undefined) + '</div></td>') + '</tr>';}).join("");
   const brandMetrics = brandSummary ? (() => {
     const ids = new Set(complete.map(item => item.store.id));
     const allIds = new Set(rows.map(item => item.store.id));
@@ -205,7 +219,7 @@ function rootPage(): string {
   const storeFilters = `<div class="brand-usage-store-filters" data-activity-browse><select form="brand-usage-filter-form" name="status" aria-label="活跃状态">${usageStatusOptions()}</select><div class="brand-usage-search"><button type="submit" form="brand-usage-filter-form" aria-label="搜索门店">${usageSearchIcon}</button><input type="search" form="brand-usage-filter-form" name="query" aria-label="搜索门店名称或 MID" placeholder="搜索门店名称或 MID" maxlength="80" value="${esc(state.query)}"></div></div>`;
   const headers = brandSummary ? '<th>点单数</th><th>支付 / 取消</th><th>有订单天数</th><th>日均点单</th><th>最近点单</th>' : metricHeaders;
   return (brandSummary?'':filterControls())+brandMetrics+`<section class="ma-panel${brandSummary?' brand-usage-table':''}"><div class="ma-panel-title"><div><h3 data-ma-list-title tabindex="-1">门店使用情况</h3></div>${brandSummary?storeFilters:`<span>${rows.length} 家门店</span>`}</div>
-    <div class="ma-table-wrap"><table><thead><tr><th>${brandSummary?'门店':'门店／品牌'}</th>${brandSummary?'<th scope="col">地址 / 邮编</th>':''}<th>当前活跃状态</th>${headers}<th class="ma-number">绑定 / 有订单设备</th>${brandSummary?'':'<th>操作</th>'}</tr></thead>
+    <div class="ma-table-wrap"><table><thead><tr><th>${brandSummary?'门店':'门店／品牌'}</th>${brandSummary?'<th scope="col">地址 / 邮编</th>':''}<th>当前活跃状态</th>${headers}<th class="ma-number ma-wrap-header">绑定 / 有订单设备</th>${brandSummary?'':'<th>操作</th>'}</tr></thead>
     <tbody>${table||`<tr><td colspan="${brandSummary?9:11}" class="ma-empty">没有符合筛选条件的门店，请调整条件或重置筛选。</td></tr>`}</tbody></table></div></section>`;
 
 }

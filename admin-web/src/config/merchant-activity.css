@@ -390,106 +390,314 @@
 
 @media(min-width:1001px) { .ma-cards:has(+ .brand-usage-charts) { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 
-/* Brand management visual baseline for System Usage Analysis. */
-.ma-page:is([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page],.an-page) {
-  --ma-accent:#1677ff;
-  --ma-light:#e8efff;
-  --ma-surface:#fff;
-  --ma-ink:#222;
-  --ma-muted:#686868;
-  --ma-line:#ededed;
-  --ma-canvas:#f0f1f2;
-  --ma-control:#f1f1f1;
-  --ma-hover:#fafafa;
-  padding:20px 24px 32px;
-  background:var(--ma-canvas);
-  color:var(--ma-ink);
-  font-size:14px;
-}
-.dark .ma-page:is([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page],.an-page) {
-  --ma-accent:#77b2ff;
-  --ma-light:#25364e;
-  --ma-surface:#222426;
-  --ma-ink:#ededed;
-  --ma-muted:#a0a3a6;
-  --ma-line:#36383b;
-  --ma-canvas:#191a1c;
-  --ma-control:#2d3033;
-  --ma-hover:#292b2d;
-}
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) :is(.ma-period,.ma-filters) {
-  align-items:end;
-  gap:12px;
-  padding:16px;
-  background:var(--ma-surface);
-  border:1px solid var(--ma-line);
-  border-radius:12px;
-}
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) :is(.ma-period,.ma-filters) label { color:var(--ma-muted); }
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) .ma-filters select:not([data-page-store-filter-control]) {
-  min-height:48px;
-  border:0;
-  border-radius:24px;
-  padding-inline:16px;
-  background:var(--ma-control);
-  color:var(--ma-ink);
-}
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) .ma-filters select:not([data-page-store-filter-control]):has(option:checked:not([value=""])) {
-  background:var(--ma-light);
-}
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) :is(.ma-search input,.ma-period input) {
-  min-height:48px;
-  border-radius:24px;
-  background:var(--ma-surface);
-  color:var(--ma-ink);
-  padding-inline:14px;
-}
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) .ma-search { flex:1 1 240px; max-width:360px; }
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) .ma-segment { border-color:var(--ma-line); border-radius:24px; background:var(--ma-control); }
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) .ma-segment button { min-height:46px; border:0; border-radius:24px; }
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) .ma-segment button[aria-pressed=true] { background:var(--ma-light); }
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) .ma-primary {
-  min-height:48px;
-  background:#1677ff;
-  border-color:#1677ff;
-  border-radius:12px;
-  color:#fff;
-}
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) .ma-filters button:not(.ma-primary) { min-height:48px; border-color:transparent; background:transparent; }
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page],.an-page) :is(.ma-card,.ma-panel,.ma-line-card,.an-panel,.an-dialog,.an-recipient) {
-  background:var(--ma-surface);
-  border-color:var(--ma-line);
-  border-radius:12px;
-}
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page],.an-page) th {
-  height:48px;
-  background:var(--ma-surface);
-  color:var(--ma-muted);
-  border-bottom:1px solid var(--ma-line);
-  font-size:13px;
-  font-weight:500;
-}
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page],.an-page) td {
-  height:64px;
-  border-bottom:1px solid var(--ma-line);
-}
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page],.an-page) tbody tr:hover { background:var(--ma-hover); }
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) :is(.ma-store-drawer,.ma-drawer-body) { background:var(--ma-canvas); }
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) :is(.ma-drawer-heading,.ma-drawer-tabs) { background:var(--ma-surface); border-color:var(--ma-line); }
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) .ma-drawer-tabs a[aria-selected=true] { background:transparent; }
-.ma-page:where([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page]) .ma-badge { border-radius:999px; }
-.an-page .an-search input { border-radius:24px; background:var(--ma-surface); }
-.an-page .an-status-filters button { border-color:transparent; background:var(--ma-control); }
-.an-page .an-status-filters button[aria-pressed=true] { background:var(--ma-light); }
-.an-page .an-dialog-header { background:var(--ma-canvas); border-color:var(--ma-line); }
-.an-page .an-dialog-body { background:var(--ma-surface); }
-@media(max-width:760px) {
-  .ma-page:is([data-ma-page]:not([data-activity-embedded]),[data-device-activity-page],.an-page) { padding:12px; }
+/* Standalone M pages share the brand management workspace. Embedded brand usage keeps its detail layout. */
+.brand-list-main.ma-workspace {
+  overflow: hidden auto;
+  padding: 24px;
 }
 
-/* The M shell owns scrolling for the standalone activity lists. */
-[data-activity-scroll-host] .ma-page:is([data-ma-page],[data-device-activity-page],.an-page) {
-  overflow:visible;
-  background:transparent;
-  padding:0;
+.dark .ma-workspace .ma-page {
+  --ma-accent: #7dbaff;
+  --ma-light: #243b59;
+  --ma-control: #303337;
+  --ma-hover: #2a2d30;
+}
+
+.ma-workspace-header {
+  flex-shrink: 0;
+  min-height: 36px;
+  margin-bottom: 16px;
+}
+
+.ma-workspace-header h1 {
+  min-width: 0;
+  margin: 0;
+  color: var(--brand-text);
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.ma-workspace-content { min-width: 0; }
+.ma-workspace .ma-page {
+  --ma-accent: var(--brand-blue);
+  --ma-light: #e8efff;
+  --ma-control: #f1f1f1;
+  --ma-hover: #fafafa;
+  min-width: 0;
+  overflow: visible;
+  padding: 0;
+  color: var(--brand-text);
+  font-size: 14px;
+}
+
+.ma-workspace :is(.ma-period, .ma-filters) {
+  align-items: end;
+  gap: 8px 12px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ma-workspace .ma-period {
+  align-items: center;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--brand-line);
+}
+
+.ma-workspace :is(.ma-period, .ma-filters) label { color: var(--brand-muted); }
+.ma-workspace .ma-period label { flex: 0 1 auto; min-width: 0; }
+
+.ma-workspace :is(.ma-date-range, .ma-filter-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+  max-width: 100%;
+}
+
+.ma-workspace .ma-date-range input { max-width: 100%; }
+.ma-workspace .ma-period label input {
+  width: 148px;
+  min-width: 0;
+  min-height: 42px;
+  padding-inline: 12px;
+  border-color: var(--brand-line);
+  border-radius: 28px;
+  background: var(--brand-surface);
+  color: var(--brand-text);
+  color-scheme: light;
+}
+
+.dark .ma-workspace .ma-period label input { color-scheme: dark; }
+
+.ma-workspace .ma-period .ma-field-caption,
+.ma-workspace .ma-period .ma-segment,
+.ma-workspace .ma-period .ma-date-separator,
+.ma-workspace .ma-period .ma-primary { align-self: end; }
+
+.ma-workspace .ma-period .ma-field-caption { padding-block: 11px; }
+.ma-workspace .ma-date-separator { height: 42px; }
+
+.ma-workspace .ma-segment {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 28px;
+  background: var(--ma-control);
+}
+
+.ma-workspace .ma-segment button {
+  height: 42px;
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 28px;
+  background: transparent;
+}
+
+.ma-workspace .ma-segment button[aria-pressed=true] { background: var(--ma-light); }
+
+.ma-workspace .ma-search.brand-list-search {
+  flex: 1 1 260px;
+  flex-direction: row;
+  min-width: min(100%, 200px);
+  max-width: min(100%, 320px);
+}
+
+.ma-workspace :is(.ma-search, .an-search) .brand-list-search input,
+.ma-workspace .ma-search.brand-list-search input {
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+
+.ma-workspace .ma-filters label:not(.ma-search) {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.ma-workspace .ma-store-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--brand-muted);
+  font-size: 11px;
+}
+
+.ma-workspace .ma-filters .page-store-filter { flex: 0 1 auto; max-width: 100%; }
+
+.ma-workspace .ma-filters :is(select, .page-store-filter select) {
+  width: 128px;
+  min-width: 0;
+  max-width: 100%;
+  height: 48px;
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--ma-control);
+  color: var(--brand-text);
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+
+.ma-workspace .ma-filters select:has(option:checked:not([value=""])) { background: var(--ma-light); }
+
+.ma-workspace :is(.ma-filters .ma-primary, .an-page .an-primary:not([data-command=tab], [data-command=owner-view])) {
+  min-height: 42px;
+  padding-inline: 16px;
+  border-color: var(--brand-blue);
+  border-radius: 12px;
+  background: var(--brand-blue);
+  color: white;
+}
+
+.ma-workspace .ma-filters .ma-primary { min-height: 48px; }
+.ma-workspace .ma-period .ma-primary {
+  min-height: 42px;
+  border-color: var(--brand-line);
+  border-radius: 9px;
+  background: var(--brand-surface);
+  color: var(--brand-text);
+}
+
+.ma-workspace .ma-filters .brand-list-reset {
+  min-height: 48px;
+  padding: 0 9px;
+  border: 0;
+  background: transparent;
+  color: var(--brand-text);
+  font-size: 13px;
+}
+
+.ma-workspace .ma-filters .brand-list-reset:hover { background: var(--ma-hover); }
+
+.ma-workspace .ma-cards {
+  gap: 1px;
+  margin: 16px 0;
+  overflow: hidden;
+  border: 1px solid var(--brand-line);
+  border-radius: 12px;
+  background: var(--brand-surface);
+}
+
+.ma-workspace .ma-card {
+  gap: 5px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 0;
+  background: var(--brand-surface);
+  box-shadow: -1px 0 var(--brand-line), 0 -1px var(--brand-line);
+}
+
+.ma-workspace .ma-card > strong { font-size: 24px; }
+.ma-workspace :is(.ma-panel, .an-panel, .an-recipient) {
+  border-color: var(--brand-line);
+  border-radius: 12px;
+  background: var(--brand-surface);
+}
+
+.ma-workspace :is([data-ma-background], [data-device-background]) > .ma-panel,
+.ma-workspace .an-page > .an-panel {
+  margin-top: 12px;
+  border: 0;
+  border-radius: 0;
+}
+
+.ma-workspace :is([data-ma-background], [data-device-background]) > .ma-panel > .ma-panel-title {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 12px 0;
+}
+
+.ma-workspace .ma-table-wrap, .ma-workspace .an-table-wrap { max-width: 100%; overflow: auto; }
+.ma-workspace :is([data-ma-background], [data-device-background]) > .ma-panel table { min-width: 980px; }
+.ma-workspace th {
+  height: 44px;
+  padding: 8px 9px;
+  border-color: var(--brand-line);
+  background: var(--brand-surface);
+  color: var(--brand-text);
+  font-size: 13px;
+}
+
+.ma-workspace td {
+  height: 64px;
+  padding: 8px 9px;
+  border-color: var(--brand-line);
+}
+
+.ma-workspace .ma-wrap-header {
+  min-width: 86px;
+  white-space: normal;
+  text-wrap: balance;
+}
+.ma-workspace :is([data-ma-background], [data-device-background]) table :is(th, td):last-child { min-width: 74px; }
+.ma-workspace tbody tr:hover { background: var(--ma-hover); }
+
+.ma-workspace .ma-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 135px;
+  white-space: normal;
+}
+
+.ma-workspace .ma-identity .brand-avatar {
+  width: 34px;
+  height: 34px;
+  flex-basis: 34px;
+  border-radius: 10px;
+}
+
+.ma-workspace .ma-identity > div { min-width: 0; }
+.ma-workspace .ma-identity small { margin-top: 3px; color: var(--brand-muted); overflow-wrap: anywhere; }
+
+.ma-workspace .ma-list-actions { display: flex; flex-wrap: wrap; gap: 3px 9px; min-width: 138px; }
+.ma-workspace .ma-list-actions .ma-context-links { display: contents; }
+.ma-workspace .ma-list-actions a { white-space: nowrap; }
+
+.ma-workspace tbody :is(.ma-badge, .an-status) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+}
+
+.ma-workspace .ma-rules { margin-top: 8px; padding: 14px 0 0; border-top: 1px solid var(--brand-line); }
+
+.ma-workspace :is(.ma-store-drawer, .ma-drawer-body, .an-dialog-body) { background: var(--brand-surface); }
+.ma-workspace :is(.ma-drawer-heading, .ma-drawer-tabs, .an-dialog-header) {
+  border-color: var(--brand-line);
+  background: var(--brand-surface);
+}
+
+.ma-workspace .ma-drawer-heading h2 { margin: 0 0 8px; font-size: 18px; }
+.ma-workspace .ma-drawer-tabs a[aria-selected=true] { background: transparent; }
+.ma-workspace .ma-line-card { background: var(--brand-surface); border-color: var(--brand-line); border-radius: 12px; }
+
+.ma-workspace .an-page > .an-tabs { padding: 0; border-color: var(--brand-line); }
+.ma-workspace .an-page .an-tabs button[aria-pressed=true] { color: var(--ma-accent); background: transparent; }
+.ma-workspace .an-list-tools { padding: 4px 0 12px; }
+.ma-workspace .an-search { flex-wrap: wrap; }
+.ma-workspace .an-search .brand-list-search { flex: 1 1 220px; min-width: 0; }
+.ma-workspace .an-tool-actions { flex-wrap: wrap; }
+.ma-workspace .an-status-filters { gap: 8px; padding: 0 0 16px; }
+.ma-workspace .an-status-filters button { border-color: transparent; background: var(--ma-control); }
+.ma-workspace .an-status-filters button[aria-pressed=true] { color: var(--ma-accent); background: var(--ma-light); }
+.ma-workspace .an-mode-switch .an-primary { color: var(--ma-accent); background: var(--ma-light); border-color: transparent; }
+.ma-workspace .an-table :is(th, td):first-child { padding-inline-start: 12px; }
+.ma-workspace .an-table :is(th, td):last-child { padding-inline-end: 12px; }
+.ma-workspace .an-actions a { color: var(--ma-accent); }
+
+@media (max-width: 1000px) {
+  .brand-list-main.ma-workspace { padding: 16px; }
+}
+
+@media (max-width: 720px) {
+  .brand-list-main.ma-workspace { padding: 12px; }
+  .ma-workspace .ma-period .ma-field-caption { padding: 0; }
+  .ma-workspace .ma-period label input { width: 132px; }
 }

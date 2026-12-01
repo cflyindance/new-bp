@@ -1,5 +1,6 @@
 import {isDisplayRegionPath,renderMarketingDisplayPage,bindMarketingDisplayPage} from '../marketing-display/ui';
 import { MENU_ROUTING_PAGES } from '../config/menu-routing-navigation';
+import { renderBrandListThemeButton } from '../config/brand-management-list';
 import {isBusinessMenuTemplatePath} from '../config/business-menu-template-scope';
 import {renderBusinessMenuTemplatePage,bindBusinessMenuTemplatePage} from '../config/business-menu-template-manager';
 import { renderMCenter, bindMCenter } from '../permissions/m-platform-ui';
@@ -153,19 +154,33 @@ function usesBrandListLayout(path: string): boolean {
   return routePath === ENTERPRISE_MERCHANT_ROUTE_PREFIX || isDecorationUsagePath(routePath);
 }
 
+function isMActivityWorkspace(path: string): boolean {
+  const route = path.split('?')[0];
+  return isActivityPath(route) || isDeviceActivityPath(route) || route === notificationPath;
+}
+
 function renderMPlatformMain(path: string): string {
+  if (isMActivityWorkspace(path)) {
+    const { title } = resolveMPlatformPageTitle(path);
+    return `<main class="brand-list-main ma-workspace" data-activity-scroll-host data-m-activity-workspace>
+      <header class="brand-list-toolbar ma-workspace-header">
+        <h1 id="main-content" tabindex="-1">${escapeHtml(title)}</h1>
+        <div class="brand-toolbar-actions">${renderBrandListThemeButton()}</div>
+      </header>
+      <div data-m-platform-content class="ma-workspace-content">${renderMPlatformContent(path)}</div>
+    </main>`;
+  }
   if (usesBrandListLayout(path)) {
     return `<main class="brand-list-main"><div data-m-platform-content class="flex min-h-0 min-w-0 flex-1 flex-col">${renderMPlatformContent(path)}</div></main>`;
   }
   const routePath = path.split("?")[0].replace(/\/+$/, "");
   const isFullWidthList = MENU_ROUTING_PAGES.some(page => page.path === routePath && (page.view === "projects" || page.view === "registry-log" || page.view === "menu-log"));
   const fillContentWidth = isMPlatformPermissionCenterPath(routePath) || isFullWidthList || routePath === `${ENTERPRISE_MERCHANT_ROUTE_PREFIX}/change-log`;
-  const activityScroll = isActivityPath(routePath) || isDeviceActivityPath(routePath) || routePath === notificationPath;
-  const scrollPage = isFullWidthList || isDisplayRegionPath(routePath) || activityScroll;
+  const scrollPage = isFullWidthList || isDisplayRegionPath(routePath);
   return `
     <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       ${renderMPlatformHeader(path)}
-      <main ${activityScroll ? "data-activity-scroll-host" : ""} class="min-h-0 flex-1 flex flex-col animate-fade-in ${scrollPage ? "overflow-x-hidden overflow-y-auto" : "overflow-hidden"} ${isFullWidthList ? "p-2 md:p-3" : "p-4 md:p-6"}">
+      <main class="min-h-0 flex-1 flex flex-col animate-fade-in ${scrollPage ? "overflow-x-hidden overflow-y-auto" : "overflow-hidden"} ${isFullWidthList ? "p-2 md:p-3" : "p-4 md:p-6"}">
         <div class="mx-auto flex w-full flex-col ${scrollPage ? "min-w-0 grow shrink-0" : "min-h-0 flex-1"} ${fillContentWidth ? "" : "max-w-[90rem]"}">
           <div data-m-platform-content role="tabpanel" class="flex flex-col ${scrollPage ? "min-w-0 grow shrink-0" : "min-h-0 flex-1 overflow-hidden"}">
             ${renderMPlatformContent(path)}
@@ -213,7 +228,7 @@ function renderMPlatformShell(_onMount: () => void, path: string): string {
 }
 
 export function mountMPlatformShell(onMount: () => void, path: string): string {
-  return `<div class="relative flex h-dvh min-h-0 w-full flex-col overflow-hidden" data-m-platform-shell ${usesBrandListLayout(path) || parseMerchantDetailPath(path) ? 'data-brand-management-layout' : ''}>
+  return `<div class="relative flex h-dvh min-h-0 w-full flex-col overflow-hidden" data-m-platform-shell ${usesBrandListLayout(path) || isMActivityWorkspace(path) || parseMerchantDetailPath(path) ? 'data-brand-management-layout' : ''}>
     ${sessionStorage.getItem('menusifu:provider-access-notice')?'<div role="alert" class="mp-readonly-note" data-provider-session-notice>商户访问授权已失效，请联系管理员。<button type="button" data-provider-notice-close style="margin-left:20px">关闭</button></div>':''}
     <div class="flex min-h-0 min-w-0 flex-1 overflow-hidden">${renderMPlatformShell(onMount, path)}</div>
   </div>`;

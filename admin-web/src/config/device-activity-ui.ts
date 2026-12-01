@@ -1,6 +1,8 @@
 import { renderPageStoreFilter } from "../ui/page-store-filter";
 import { activityManagementLinks } from './activity-management-links';
-import "./merchant-activity.css";
+import './merchant-activity.css';
+import { brandListResetIcon, brandListSearchIcon } from './brand-management-list';
+import { NAV_MODULE_ICONS } from './nav-module-icons';
 import {
   PRODUCT_LINES, STATUS_LABELS, dateNumber, periodOrders, shiftDate, validatePeriod,
   type ActivityPeriod, type ActivityStatus,
@@ -35,23 +37,33 @@ function owner(row: DeviceActivityRow, field: "line" | "brand" | "store"): strin
 function dates(): string {
   return '<form class="ma-period" data-device-period data-device-activity-browse><span class="ma-field-caption">统计期间</span><div class="ma-segment">' +
     [["1", "今日"], ["7", "近 7 天"], ["30", "近 30 天"]].map(([value, text]) => '<button type="button" data-device-quick="' + value +
-      '" aria-pressed="' + (state.quick === value) + '">' + text + "</button>").join("") + '</div>' +
+      '" aria-pressed="' + (state.quick === value) + '">' + text + "</button>").join("") + '</div><div class="ma-date-range">' +
     '<label>开始日期<input type="date" name="start" aria-label="开始日期" required min="' + shiftDate(data.asOf, -89) + '" max="' + data.asOf + '" value="' + state.period.start + '"></label>' +
     '<span class="ma-date-separator">至</span><label>结束日期<input type="date" name="end" aria-label="结束日期" required min="' + shiftDate(data.asOf, -89) + '" max="' + data.asOf + '" value="' + state.period.end + '"></label>' +
-    '<button type="submit" class="ma-primary">查询</button><p data-device-date-error class="ma-form-error" role="alert" hidden></p></form>';
+    '<button type="submit" class="ma-primary">查询</button><p data-device-date-error class="ma-form-error" role="alert" hidden></p></div></form>';
 }
 function filters(): string {
-  const brands = [...new Map(data.stores.map(s => [s.merchantId, s.merchantName])).entries()];
-  return '<form class="ma-filters" data-device-filters data-device-activity-browse data-page-store-filter-row><label>所属品牌<select name="brand" aria-label="所属品牌">' +
-    option("", "全部品牌", state.brand) + brands.map(([id, name]) => option(id, name, state.brand)).join("") +
-    '</select></label>' + renderPageStoreFilter(storeOptions(state.brand, state.store), { label: "所属门店", attributes: 'name="store"' }) +
-    '<label>当前产线<select name="line" aria-label="当前产线">' + option("", "全部产线", state.line) +
-    PRODUCT_LINES.map(line => option(line, line, state.line)).join("") + option("__unbound", "未绑定", state.line) +
-    '</select></label><label>活跃状态<select name="status" aria-label="活跃状态">' + option("", "全部状态", state.status) +
-    (Object.keys(STATUS_LABELS) as ActivityStatus[]).map(status => option(status, label(status), state.status)).join("") +
-    '</select></label><label class="ma-search">设备搜索<input name="query" maxlength="80" aria-label="设备搜索" placeholder="设备名称、设备 ID 或当前 License" value="' + esc(state.query) +
-    '"></label><button type="submit">筛选</button><button type="button" data-device-reset>重置筛选</button></form>';
+  const brands = [...new Map(data.stores.map(store => [store.merchantId, store.merchantName])).entries()];
+  const channels = PRODUCT_LINES.map(line => option(line, line, state.line)).join('') + option('__unbound', '未绑定', state.line);
+  const statuses = (Object.keys(STATUS_LABELS) as ActivityStatus[]).map(status => option(status, label(status), state.status)).join('');
+  return `<form class="ma-filters" data-device-filters data-device-activity-browse data-page-store-filter-row>
+    <label class="brand-list-search ma-search">${brandListSearchIcon}
+      <input name="query" maxlength="80" aria-label="设备搜索" placeholder="设备名称、设备 ID 或当前 License" value="${esc(state.query)}">
+    </label>
+    <label>所属品牌<select name="brand" aria-label="所属品牌">${option('', '全部品牌', state.brand)}
+      ${brands.map(([id, name]) => option(id, name, state.brand)).join('')}</select></label>
+    <div class="ma-store-field"><span>所属门店</span>${renderPageStoreFilter(storeOptions(state.brand, state.store), {
+      label: '所属门店', attributes: 'name="store"',
+    })}</div>
+    <label>当前产线<select name="line" aria-label="当前产线">${option('', '全部产线', state.line)}${channels}</select></label>
+    <label>活跃状态<select name="status" aria-label="活跃状态">${option('', '全部状态', state.status)}${statuses}</select></label>
+    <div class="ma-filter-actions">
+      <button type="submit" class="ma-primary">筛选</button>
+      <button type="button" class="brand-list-reset" data-device-reset>${brandListResetIcon}<span>重置筛选</span></button>
+    </div>
+  </form>`;
 }
+
 function cards(values: { title: string; value: string; note: string }[]): string {
   return '<div class="ma-cards">' + values.map(v => '<div class="ma-card"><span>' + v.title + '</span><strong>' + v.value +
     '</strong><small>' + v.note + '</small></div>').join("") + '</div>';
@@ -64,8 +76,10 @@ function rootPage(): string {
   const errorCount = filtered.filter(r => r.issue).length;
   const body = rows.map(row => {
     const m = row.metrics;
-    return '<tr data-global-device="' + esc(row.device.id) + '"><td><a data-device-open="' + esc(row.device.id) + '" data-device-entry="name" class="ma-link" href="' + detailHref(row.device.id) + '">' +
-      esc(row.device.name) + '</a><small>' + esc(row.device.id) + '</small></td><td>' + badge(row) +
+    const name = `<a data-device-open="${esc(row.device.id)}" data-device-entry="name" class="ma-link" href="${detailHref(row.device.id)}">${esc(row.device.name)}</a>
+      <small>${esc(row.device.id)}</small>`;
+    return '<tr data-global-device="' + esc(row.device.id) + '"><td><div class="ma-identity"><span class="brand-avatar" aria-hidden="true">' +
+      NAV_MODULE_ICONS.assetCenter + '</span><div>' + name + '</div></div></td><td>' + badge(row) +
       (m.status === "never" && row.binding ? '<small>演示绑定 ' + (dateNumber(data.asOf) - dateNumber(row.binding.from.slice(0, 10))) + ' 天</small>' : "") +
       '</td><td>' + esc(owner(row, "line")) + '</td><td>' + esc(owner(row, "brand")) + '</td><td>' + esc(owner(row, "store")) +
       '</td><td class="ma-number">' + num(m.count) + '</td><td class="ma-number">' + num(m.activeDays) +
@@ -81,7 +95,7 @@ function rootPage(): string {
   ]) + '<section class="ma-panel"><div class="ma-panel-title"><div><h3 data-device-list-title tabindex="-1">全部设备活跃情况</h3></div><span>' +
     filtered.length + ' 台设备' + (errorCount ? ' · ' + errorCount + ' 台异常' : "") + '</span></div><div class="ma-table-wrap"><table><thead><tr>' +
     '<th>设备／设备 ID</th><th>当前活跃状态</th><th>当前产线</th><th>所属品牌</th><th>所属门店</th><th class="ma-number">点单数</th>' +
-    '<th class="ma-number">有订单天数</th><th class="ma-number">日均点单</th><th>最近点单时间</th><th class="ma-number">连续无订单天数</th><th>操作</th>' +
+    '<th class="ma-number">有订单天数</th><th class="ma-number">日均点单</th><th>最近点单时间</th><th class="ma-number ma-wrap-header">连续无订单天数</th><th>操作</th>' +
     '</tr></thead><tbody>' + (body || '<tr><td colspan="11" class="ma-empty">没有符合筛选条件的设备，请调整条件或重置筛选。</td></tr>') +
     '</tbody></table></div><div class="ma-panel-title" data-device-activity-browse><span>第 ' + state.page + ' / ' + pages + ' 页 · 每页 ' + PAGE_SIZE +
     ' 台 · 共 ' + filtered.length + ' 台</span><div class="flex gap-2"><button type="button" data-device-page="-1"' + (state.page === 1 ? " disabled" : "") +

@@ -1,5 +1,6 @@
 import './merchant-activity.css';
 import './activity-notifications.css';
+import { brandListBuildingIcon, brandListSearchIcon } from './brand-management-list';
 import { activityDemoData, refreshActivityDemoData } from './merchant-activity-data';
 import { activityScopeHref } from './merchant-activity-drilldown';
 import { providerTargetAllowed } from '../auth/provider-access-runtime';
@@ -17,7 +18,7 @@ const can = (action: string) => currentMAccess(mActionKey(notificationPage, acti
 const button = (label: string, command: string, id = '', primary = false) =>
   `<button type="button" class="an-button ${primary ? 'an-primary' : 'an-secondary-button'}" ${(command === 'tab' || command === 'owner-view') ? `aria-pressed="${primary}"` : ''} data-command="${command}" data-id="${esc(id)}">${label}</button>`;
 const table = (headers: string[], rows: string[], empty = '暂无记录') =>
-  `<div class="overflow-auto"><table class="an-table w-full text-left"><thead class="bg-muted"><tr>${headers.map(label => `<th class="p-3">${label}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td class="p-6" colspan="${headers.length}">${empty}</td></tr>`}</tbody></table></div>`;
+  `<div class="an-table-wrap overflow-auto"><table class="an-table w-full text-left"><thead class="bg-muted"><tr>${headers.map(label => `<th class="p-3">${label}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td class="p-6" colspan="${headers.length}">${empty}</td></tr>`}</tbody></table></div>`;
 const tr = (...cells: string[]) => '<tr class="border-b border-border">' + cells.map(cell => '<td class="p-3">' + cell + '</td>').join('') + '</tr>';
 let ownerView = 'people';
 let view = 'cases', filter = 'open', query = '', message = '';
@@ -72,7 +73,9 @@ export function renderNotifications(): string {
       const statuses = [['open', '当前异常'], ...[1, 2, 3, 4, 0].map(i => [String(i), levels[i]]), ['all', '全部']];
       content = `<div class="an-list-tools">
         <form data-notification-browse id="notification-search" role="search" class="an-search">
-          <input type="search" name="query" aria-label="搜索门店或品牌" placeholder="搜索门店或品牌" value="${esc(query)}">
+          <label class="brand-list-search">${brandListSearchIcon}
+            <input type="search" name="query" aria-label="搜索门店或品牌" placeholder="搜索门店或品牌" value="${esc(query)}">
+          </label>
           <button class="an-button an-secondary-button" type="submit">搜索</button>
           ${query ? button('清除', 'clear-search') : ''}
         </form>
@@ -87,7 +90,8 @@ export function renderNotifications(): string {
           const paused = current.pause && current.pause.until >= s.today;
           const last = s.state.deliveries.find(log => log.store === store.id);
           const href = activityScopeHref({ storeId: store.id });
-          return tr(`<span class="an-store">${esc(store.name)}</span><span class="an-secondary">${esc(store.merchantName)}</span>`, `<span class="an-status ma-${['active','recent','suspected','long','error'][current.level]}">${esc(levels[current.level])}</span>`, current.level === 4 ? '—' : esc(current.latest || '—'),
+          return tr(`<div class="ma-identity"><span class="brand-avatar">${brandListBuildingIcon}</span>
+            <div><span class="an-store">${esc(store.name)}</span><span class="an-secondary">${esc(store.merchantName)}</span></div></div>`, `<span class="an-status ma-${['active','recent','suspected','long','error'][current.level]}">${esc(levels[current.level])}</span>`, current.level === 4 ? '—' : esc(current.latest || '—'),
             current.level === 4 ? '—' : String(current.days), names(s, owner.sales) + ' / ' + names(s, owner.manager),
             esc(lastFollow(row)) + (paused ? '<br>暂停至 ' + esc(current.pause?.until) : ''), last ? esc(last.day + (last.result === 'success' ? ' 模拟成功' : ' 模拟失败')) : '—',
             `<div class="an-actions">${can('follow') && current.level !== 4 ? button('记录跟进', 'follow', store.id) : ''}<a class="text-primary" href="${esc(href)}">查看使用情况</a></div>`);
