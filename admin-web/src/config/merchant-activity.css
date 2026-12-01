@@ -576,96 +576,167 @@
 
 .ma-workspace .ma-toolbar {
   --ma-toolbar-control-height: 38px;
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
+  container: ma-toolbar / inline-size;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: center;
-  gap: 8px 10px;
+  gap: 8px;
   min-width: 0;
   margin-bottom: 12px;
 }
 
-.ma-workspace .ma-toolbar .ma-filters {
-  flex: 1 1 500px;
-  min-width: 0;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-}
-
-.ma-workspace .ma-toolbar .ma-filter-actions { flex-wrap: nowrap; gap: 4px; }
-.ma-workspace .ma-toolbar .ma-segment { align-self: center; max-width: 100%; }
-.ma-workspace .ma-toolbar .ma-segment button { padding-inline: 9px; white-space: nowrap; }
-
-.ma-workspace .ma-toolbar .ma-search.brand-list-search {
-  flex-basis: 176px;
-  min-width: min(100%, 156px);
-  max-width: min(100%, 280px);
-  padding-inline: 10px;
-}
-
-.ma-workspace .ma-toolbar .ma-filters select { width: 108px; padding-inline: 10px; }
-.ma-workspace .ma-toolbar :is(.ma-search, .ma-segment button, .ma-filters select, .ma-filter-actions button),
-.ma-workspace .ma-toolbar .ma-filter-actions .ma-primary {
-  min-height: var(--ma-toolbar-control-height);
-  height: var(--ma-toolbar-control-height);
-}
-
-.ma-workspace .ma-toolbar .ma-filter-actions button { padding-inline: 9px; white-space: nowrap; }
-
-.ma-workspace .ma-date-menu { max-width: 100%; }
-
-.ma-workspace .ma-date-menu > summary {
+.ma-workspace .ma-toolbar-trigger,
+.ma-workspace .ma-toolbar-search {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: var(--ma-toolbar-control-height);
-  padding: 0 10px;
+  height: var(--ma-toolbar-control-height);
+  min-width: 0;
+  margin: 0;
+  padding-inline: 10px;
   border: 1px solid var(--brand-line);
   border-radius: 28px;
   background: var(--brand-surface);
   color: var(--brand-text);
-  cursor: pointer;
-  list-style: none;
-  white-space: nowrap;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }
 
-.ma-workspace .ma-date-menu > summary::-webkit-details-marker { display: none; }
-.ma-workspace .ma-date-menu > summary:hover,
-.ma-workspace .ma-date-menu[open] > summary { background: var(--ma-control); }
-.ma-workspace .ma-date-menu > summary:focus-visible { outline: 2px solid var(--ma-accent); outline-offset: 2px; }
-.ma-workspace .ma-date-menu > summary::after {
+.ma-workspace .ma-toolbar-trigger {
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.ma-workspace .ma-toolbar-trigger:hover { background: var(--ma-control); }
+
+.ma-workspace .ma-toolbar-trigger::after {
   width: 6px;
   height: 6px;
-  margin-inline-start: 3px;
+  margin-inline: 3px 1px;
   border: solid currentColor;
   border-width: 0 1px 1px 0;
   content: "";
   transform: translateY(-2px) rotate(45deg);
 }
-.ma-workspace .ma-date-menu[open] > summary::after { transform: translateY(2px) rotate(225deg); }
 
-.ma-workspace .ma-toolbar .ma-period {
-  position: absolute;
-  z-index: 3;
-  inset-block-start: calc(var(--ma-toolbar-control-height) + 6px);
-  inset-inline-start: 0;
-  align-items: end;
-  width: min(100%, 408px);
-  gap: 8px;
+.ma-workspace .ma-toolbar-date { font-variant-numeric: tabular-nums; }
+.ma-workspace .ma-date-short { display: none; }
+
+.ma-workspace .ma-toolbar-search {
+  width: 100%;
+  gap: 3px;
+  padding-inline: 11px 3px;
+}
+
+.ma-workspace .ma-toolbar-search input {
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+
+.ma-workspace .ma-toolbar-search button {
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--brand-muted);
+}
+
+.ma-workspace .ma-toolbar-search button:hover {
+  background: var(--ma-control);
+  color: var(--brand-text);
+}
+
+.ma-workspace .ma-toolbar-search button[hidden] { display: none; }
+.ma-workspace .ma-toolbar-search [data-ma-clear-search] { font-size: 17px; }
+
+.ma-workspace .ma-toolbar-filter:has(.ma-filter-count) {
+  border-color: transparent;
+  background: var(--ma-light);
+  color: var(--ma-accent);
+}
+
+.ma-workspace .ma-filter-count {
+  min-width: 17px;
+  padding-inline: 4px;
+  border-radius: 12px;
+  background: var(--brand-surface);
+  font-size: 11px;
+  font-weight: 650;
+  text-align: center;
+}
+
+.ma-workspace .ma-toolbar .ma-toolbar-popover {
+  --ma-popup-width: 410px;
+  position: fixed;
+  inset: auto;
+  top: var(--ma-popup-top);
+  box-sizing: border-box;
+  width: min(var(--ma-popup-width), calc(100vw - var(--ma-popup-edge) - 12px));
+  max-height: min(60dvh, calc(100dvh - var(--ma-popup-top) - 12px));
+  overflow: auto;
   margin: 0;
   padding: 12px;
   border: 1px solid var(--brand-line);
   border-radius: 12px;
   background: var(--brand-surface);
+  color: var(--brand-text);
   box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
 }
 
-.ma-workspace .ma-toolbar .ma-period label input { max-width: 100%; }
-.ma-workspace .ma-toolbar .ma-period .ma-date-separator { display: none; }
-.ma-workspace .ma-toolbar .ma-period .ma-form-error[hidden] { display: none; }
+.ma-workspace .ma-toolbar-popover:not(:popover-open) { display: none; }
+
+.ma-workspace .ma-toolbar .ma-date-popup { left: var(--ma-popup-edge); }
+.ma-workspace .ma-date-popup > .ma-segment { width: fit-content; max-width: 100%; }
+.ma-workspace .ma-date-popup .ma-segment button { height: 36px; }
+
+.ma-workspace .ma-date-popup .ma-period {
+  align-items: end;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.ma-workspace .ma-date-popup .ma-period label input { max-width: 100%; }
+.ma-workspace .ma-date-popup .ma-date-separator { display: none; }
+
+.ma-workspace .ma-toolbar .ma-filter-popup {
+  --ma-popup-width: 308px;
+  right: var(--ma-popup-edge);
+}
+
+.ma-workspace .ma-filter-popup:popover-open {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ma-workspace .ma-filter-popup label,
+.ma-workspace .ma-filter-popup select { width: 100%; }
+
+.ma-workspace .ma-filter-popup .ma-filter-actions {
+  grid-column: 1 / -1;
+  justify-content: end;
+  align-items: center;
+}
+
+@container ma-toolbar (max-width: 660px) {
+  .ma-date-wide { display: none; }
+  .ma-workspace .ma-date-short { display: inline; }
+}
+
+@container ma-toolbar (max-width: 380px) {
+  .ma-toolbar-date svg { display: none; }
+  .ma-workspace .ma-toolbar-search { padding-inline-start: 8px; }
+  .ma-workspace .ma-toolbar-search button { width: 24px; }
+}
 
 .ma-workspace .ma-cards {
   gap: 1px;
