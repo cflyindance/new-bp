@@ -1,7 +1,9 @@
 /**
- * Demo 切换悬浮球：右侧垂直居中可拖动，点击后左侧展开视角/版本面板
+ * 可拖动的 Demo 视角切换入口及其设置面板。
  */
 import { t } from "../i18n";
+import mascotUrl from "./demo-view-mascot.png";
+import "../styles/demo-switch.css";
 import { bindPeripheralProductsControl, renderFlatPeripheralProductsGroup } from "./peripheral-products-control";
 import { bindGlobalHostIpControl, renderFlatGlobalHostIpGroup } from "./emenu-local-host-control-ui";
 import { renderFlatViewSwitchGroup } from "./view-switch-control";
@@ -72,7 +74,7 @@ function positionDemoSwitchPanel(root: HTMLElement): void {
   if (!panel || root.dataset.demoSwitchOpen !== "1") return;
   const rootRect = root.getBoundingClientRect();
   const panelRect = panel.getBoundingClientRect();
-  const gap = 8;
+  const gap = 10;
   const availableLeft = rootRect.left - VIEWPORT_MARGIN_PX;
   const availableRight = window.innerWidth - VIEWPORT_MARGIN_PX - rootRect.right;
   const openLeft = availableLeft >= panelRect.width + gap || availableLeft >= availableRight;
@@ -95,7 +97,9 @@ function setDemoSwitchOpen(root: HTMLElement, open: boolean, focusFirst = false)
   const toggle = root.querySelector<HTMLButtonElement>("[data-demo-switch-toggle]");
   const panel = root.querySelector<HTMLElement>("[data-demo-switch-panel]");
   if (!toggle || !panel) return;
-  const focusWasInside = panel.contains(document.activeElement);
+  if (!open && panel.contains(document.activeElement)) {
+    toggle.focus({ preventScroll: true });
+  }
   toggle.setAttribute("aria-expanded", open ? "true" : "false");
   panel.setAttribute("aria-hidden", open ? "false" : "true");
   panel.classList.toggle("invisible", !open);
@@ -109,10 +113,9 @@ function setDemoSwitchOpen(root: HTMLElement, open: boolean, focusFirst = false)
     requestAnimationFrame(() => {
       positionDemoSwitchPanel(root);
       if (!focusFirst) return;
-      panel.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+      const firstControl = panel.querySelector<HTMLElement>("[data-demo-switch-panel-scroll] button:not(:disabled)");
+      (firstControl ?? panel.querySelector<HTMLElement>("[data-demo-switch-close]"))?.focus();
     });
-  } else if (focusWasInside) {
-    requestAnimationFrame(() => toggle.focus({ preventScroll: true }));
   }
 }
 
@@ -124,13 +127,20 @@ function renderDemoSwitchFabHtml(options: DemoSwitchControlOptions): string {
   const showVersionSwitch = options.showVersionSwitch !== false;
   const hintKey = showVersionSwitch ? "shell.demoSwitchHint" : "shell.demoSwitchHintViewOnly";
   const panelInner = `
-    <div data-demo-switch-panel-scroll class="w-[min(22rem,calc(100vw-1.5rem))] max-h-[calc(100vh-1.5rem)] overflow-y-auto rounded-2xl border border-border bg-card p-3 shadow-xl">
-      <section data-demo-switch-view-group>${renderFlatViewSwitchGroup()}</section>
-      ${showVersionSwitch ? `<div class="my-3 h-px bg-border" aria-hidden="true"></div><section data-demo-switch-version-group>${renderFlatVersionSwitchGroup()}</section>` : ""}
-      <div class="my-3 h-px bg-border" aria-hidden="true"></div>
-      <section data-demo-switch-products-group>${renderFlatPeripheralProductsGroup()}</section>
-      <div class="my-3 h-px bg-border" aria-hidden="true"></div>
-      <section data-demo-switch-host-ip-group>${renderFlatGlobalHostIpGroup()}</section>
+    <div class="demo-switch-surface">
+      <header class="demo-switch-header">
+        <h2 id="demo-switch-panel-title">${escapeHtml(t("shell.demoSwitchAria"))}</h2>
+        <button type="button" class="demo-switch-close" data-demo-switch-close
+          aria-label="${escapeHtml(t("shell.demoSwitchClose"))}" title="${escapeHtml(t("shell.demoSwitchClose"))}">
+          <span aria-hidden="true">×</span>
+        </button>
+      </header>
+      <div data-demo-switch-panel-scroll class="demo-switch-content">
+        <section data-demo-switch-view-group>${renderFlatViewSwitchGroup()}</section>
+        ${showVersionSwitch ? `<section data-demo-switch-version-group>${renderFlatVersionSwitchGroup()}</section>` : ""}
+        <section data-demo-switch-products-group>${renderFlatPeripheralProductsGroup()}</section>
+        <section data-demo-switch-host-ip-group>${renderFlatGlobalHostIpGroup()}</section>
+      </div>
     </div>`;
 
   return `
@@ -142,7 +152,7 @@ function renderDemoSwitchFabHtml(options: DemoSwitchControlOptions): string {
     ></div>
     <div
       id="${FAB_ROOT_ID}"
-      class="fixed z-[80] touch-none"
+      class="fixed z-[80]"
       data-demo-switch-root
       data-shell-perspective-controls
       data-demo-switch-open="0"
@@ -153,6 +163,8 @@ function renderDemoSwitchFabHtml(options: DemoSwitchControlOptions): string {
           id="demo-switch-panel"
           data-demo-switch-panel
           class="invisible absolute right-[calc(100%+0.5rem)] top-1/2 z-[81] opacity-0 pointer-events-none transition-opacity duration-150 ease-out"
+          role="region"
+          aria-labelledby="demo-switch-panel-title"
           aria-hidden="true"
         >
           ${panelInner}
@@ -160,13 +172,14 @@ function renderDemoSwitchFabHtml(options: DemoSwitchControlOptions): string {
         <button
           type="button"
           data-demo-switch-toggle
-          class="inline-flex min-h-14 min-w-14 max-w-[5.5rem] shrink-0 cursor-grab items-center justify-center rounded-full border border-amber-500/40 bg-amber-400 px-2 text-[11px] font-semibold leading-tight text-amber-950 shadow-lg transition-colors hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:cursor-grabbing dark:border-amber-400/50 dark:bg-amber-400 dark:text-amber-950 dark:hover:bg-amber-300"
+          class="demo-switch-fab"
           aria-expanded="false"
           aria-controls="demo-switch-panel"
           title="${escapeHtml(t(hintKey))}"
           aria-label="${escapeHtml(t("shell.demoSwitchAria"))}"
         >
-          <span class="px-1 text-center leading-tight">${escapeHtml(t("shell.demoSwitchFab"))}</span>
+          <img class="demo-switch-mascot" src="${escapeHtml(mascotUrl)}" alt="" width="72" height="72" draggable="false" decoding="async">
+          <span class="demo-switch-fab-label">${escapeHtml(t("shell.demoSwitchFab"))}</span>
         </button>
       </div>
     </div>`;
@@ -326,6 +339,13 @@ export function mountDemoSwitchFab(options: DemoSwitchControlOptions = {}): void
   if (!root) return;
   applyFabPosition(root);
   bindFabDragAndToggle(root);
+  root.querySelector("[data-demo-switch-close]")?.addEventListener("click", () => setDemoSwitchOpen(root, false));
+  root.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || root.dataset.demoSwitchOpen !== "1") return;
+    event.preventDefault();
+    event.stopPropagation();
+    setDemoSwitchOpen(root, false);
+  });
   bindBackdropDismiss();
   bindPeripheralProductsControl(options.onProductNavigate);
   bindGlobalHostIpControl();

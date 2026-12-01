@@ -184,7 +184,7 @@ function renderFlatStoreCard(current: ViewSwitchMode): string {
       aria-current="${active ? "true" : "false"}"
     >
       <span class="flex size-4 shrink-0 items-center justify-center">${active ? CHECK_ICON : ""}</span>
-      <span class="min-w-0 flex-1 leading-5">${escapeHtml(t("shell.navLayoutStore"))}</span>
+      <span class="min-w-0 flex-1 leading-5">${escapeHtml(t("shell.demoSwitchMerchantSingleStore"))}</span>
     </button>`;
 }
 
@@ -204,7 +204,7 @@ function renderFlatChainCard(perspective: ChainViewSwitchPerspective): string {
       <span class="flex size-4 shrink-0 items-center justify-center">${active ? CHECK_ICON : ""}</span>
       ${perspective === "group-hq"
         ? renderFlatNonMvpContent(labelForChainPerspective(perspective))
-        : `<span class="min-w-0 flex-1 leading-5">${escapeHtml(labelForChainPerspective(perspective))}</span>`}
+        : `<span class="min-w-0 flex-1 leading-5">${escapeHtml(t("shell.demoSwitchMerchantChain"))}</span>`}
     </button>`;
 }
 
@@ -249,7 +249,7 @@ export function renderFlatViewSwitchGroup(): string {
         <div class="mt-2 grid grid-cols-2 gap-2">
           <button type="button" disabled aria-disabled="true" aria-describedby="${reasonId}" class="${FLAT_CARD_CLASS} cursor-not-allowed border-amber-500/20 bg-amber-500/10 font-semibold text-amber-950 opacity-70 dark:text-amber-100">
             <span class="flex size-4 shrink-0 items-center justify-center">${CHECK_ICON}</span>
-            <span class="min-w-0 flex-1 leading-5">${escapeHtml(t("shell.perspectiveBrand"))}</span>
+            <span class="min-w-0 flex-1 leading-5">${escapeHtml(t("shell.demoSwitchMerchantChain"))}</span>
           </button>
         </div>
       </div>`;
