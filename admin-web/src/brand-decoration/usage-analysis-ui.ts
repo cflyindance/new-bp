@@ -54,9 +54,12 @@ export function renderDecorationUsage(): string {
           <span>更多筛选</span><span class="du-filter-count" data-du-filter-count hidden></span>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
         </button>
-        <button type="reset" class="brand-list-reset">${brandListResetIcon}<span>重置</span></button>
+        <div class="du-filter-actions">
+          <button type="submit" class="brand-create-button">查询</button>
+          <button type="reset" class="brand-list-reset">${brandListResetIcon}<span>重置</span></button>
+        </div>
         <div class="brand-toolbar-actions">
-          ${renderBrandListThemeButton()}<button type="submit" class="brand-create-button">查询</button>
+          ${renderBrandListThemeButton()}
           ${renderUsageTabs('品牌装修视角', [
             ['du-brand-view', '品牌门店', NAV_MODULE_ICONS.storeMgmt],
             ['du-asset-view', '套件模板', NAV_MODULE_ICONS.inventory],

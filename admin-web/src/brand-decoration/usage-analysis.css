@@ -11,6 +11,8 @@
   max-width: 320px;
 }
 .du-brand-toolbar > .brand-toolbar-actions { flex: none; }
+.du-filter-actions { display: inline-flex; flex: none; align-items: center; gap: 8px; }
+.du-filter-actions .brand-create-button { margin-inline-start: 0; }
 .du-page .brand-list-filter-row { min-height: 0; padding: 20px 0; }
 .du-page .brand-filter-pill { display: inline-flex; max-width: min(100%, 230px); }
 .du-page .brand-filter-pill select {

@@ -22,12 +22,15 @@ export function renderAssetView(): string {
           <input type="search" name="keyword" placeholder="搜索套件或模板名称" autocomplete="off">
         </label>
         <div class="brand-toolbar-actions">
-          ${renderBrandListThemeButton()}<button type="submit" class="brand-create-button">查询</button>
+          ${renderBrandListThemeButton()}
         </div>
       </div>
       <div class="brand-list-filter-row">
         ${Object.entries(ASSET_FILTER_LABELS).map(([key, label]) => renderUsageFilter(key, label)).join('')}
-        <button type="reset" class="brand-list-reset">${brandListResetIcon}<span>重置</span></button>
+        <div class="du-filter-actions">
+          <button type="submit" class="brand-create-button">查询</button>
+          <button type="reset" class="brand-list-reset">${brandListResetIcon}<span>重置</span></button>
+        </div>
       </div>
     </form>
     <section class="du-results" aria-labelledby="du-asset-results-title">
