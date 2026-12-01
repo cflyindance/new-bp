@@ -63,6 +63,27 @@
   --trade-content-width: 90%; --trade-image-width: 78%; --trade-flow-columns: minmax(0, 1.22fr) minmax(0, .78fr);
   --trade-wide-home: "copy image" "action image"; --trade-wide-ratio: 1.3fr 1fr;
 }
+[data-industry-suite][data-layout-preset=stacked] {
+  --layout-font: 'Kiosk Serif', Georgia, serif;
+  --layout-radius: 18px;
+  --layout-space: 15px;
+  --layout-shadow: 0 8px 24px #1723311a;
+  --trade-home: "image" "copy" "action";
+  --trade-home-rows: minmax(0, 1fr) auto auto;
+  --trade-wide-home: "image image" "copy action";
+  --trade-content-width: 90%;
+  --trade-footer-gap: 22px;
+}
+[data-industry-suite][data-layout-preset=spotlight] {
+  --layout-radius: 12px;
+  --layout-space: 27px;
+  --trade-home: "action" "image" "copy";
+  --trade-home-rows: auto minmax(0, 1fr) auto;
+  --trade-wide-home: "image action" "image copy";
+  --trade-wide-ratio: 1.1fr .9fr;
+  --trade-flow-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  --trade-menu-columns: minmax(0, 1fr);
+}
 [data-industry-suite] :is(.pt-header, .em-heading, header) {
   border-block-start: 4px solid var(--industry-accent);
 }
@@ -190,3 +211,44 @@
 .em[data-industry-suite][data-layout-preset=sectioned] .success h1 {border-block:1px solid var(--line);padding-block:8px}
 .em[data-industry-suite][data-layout-preset=ledger] .success {text-align:end}
 .em[data-industry-suite][data-layout-preset=ledger] .success i {margin-inline:auto 0}
+
+
+/* Single-page variants. */
+.premium-kiosk[data-layout-preset=stacked] .pt-home-copy {
+  width:90%;justify-self:center;z-index:1;
+  margin-top:-38px;padding:16px;border-radius:var(--layout-radius);
+  background:var(--pt-surface);box-shadow:var(--layout-shadow);
+}
+.premium-kiosk[data-layout-preset=stacked].pt-landscape .pt-home-copy {margin-top:-28px}
+.premium-kiosk[data-layout-preset=stacked] .pt-product:first-child {grid-column:1/-1}
+.premium-kiosk[data-layout-preset=stacked] .pt-menu-banner {border-radius:var(--layout-radius);overflow:hidden}
+.premium-kiosk[data-layout-preset=stacked] :is(.pt-pay-amount,.pt-summary,.pt-ticket,.pt-form-card,.pt-status-card) {
+  padding:18px;border:1px solid var(--pt-line);box-shadow:var(--layout-shadow);
+}
+.premium-kiosk[data-layout-preset=stacked] .pt-bottom {flex-direction:row-reverse}
+.premium-kiosk[data-layout-preset=stacked] .pt-signature-card {order:-1;width:90%;justify-self:center}
+.premium-kiosk[data-layout-preset=spotlight] :is(.pt-heading,.pt-home-copy) {text-align:end}
+.premium-kiosk[data-layout-preset=spotlight] .pt-menu-columns {grid-template-columns:minmax(0,1fr) minmax(92px,19%)}
+.premium-kiosk[data-layout-preset=spotlight] .pt-categories {grid-area:1/2;display:grid;align-content:start}
+.premium-kiosk[data-layout-preset=spotlight] .pt-products {grid-area:1/1;min-width:0}
+.premium-kiosk[data-layout-preset=spotlight] .pt-product:first-child {
+  display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);
+}
+.premium-kiosk[data-layout-preset=spotlight] .pt-product:first-child > .pt-photo {height:100%;min-height:135px}
+.premium-kiosk[data-layout-preset=spotlight] .pt-modal-scroll:has(.pt-detail-hero) {
+  display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:12px;
+}
+.premium-kiosk[data-layout-preset=spotlight] .pt-detail-hero {grid-area:1/2}
+.premium-kiosk[data-layout-preset=spotlight] .pt-detail-copy {grid-area:1/1;min-width:0}
+.premium-kiosk[data-layout-preset=spotlight] .pt-signature-page > .pt-signature-card {grid-column:1/-1}
+.premium-kiosk[data-layout-preset=spotlight] .pt-payment-layout > .pt-payment-options {grid-column:1/-1}
+.em[data-layout-preset=stacked] main > .hero {order:-1}
+.em[data-layout-preset=stacked] main > h1 {background:var(--surface);border-radius:var(--layout-radius);box-shadow:var(--layout-shadow);padding:12px}
+.em[data-layout-preset=stacked] .food:first-child {grid-column:1/-1}
+.em[data-layout-preset=stacked] :is(.row,.success) {border:1px solid var(--line);padding:14px;background:var(--surface)}
+.em[data-layout-preset=spotlight] .food:first-child {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.em[data-layout-preset=spotlight] .food:first-child > .meal {grid-row:span 2;height:100%;min-height:90px}
+.em[data-layout-preset=spotlight] main > .hero {grid-column:2;grid-row:1/4;height:215px}
+.em[data-layout-preset=spotlight] main > input {grid-column:1/-1}
+.em[data-layout-preset=spotlight] .success {grid-template-columns:repeat(2,minmax(0,1fr));text-align:start}
+.em[data-layout-preset=spotlight] .success h1 {grid-area:1/2}

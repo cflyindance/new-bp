@@ -141,10 +141,10 @@ function styleNativeHeader(doc, palette) {
   `;
   doc.head.append(style);
 }
-function applyIndustryPreview(root, industry, design) {
+function applyIndustryPreview(root, industry, design, accent) {
   if (!design || !Number.isInteger(design.tile) || design.tile < 0 || design.tile > 13) return;
   root.dataset.industrySuite = industry;
-  root.style.setProperty('--industry-accent', design.accent);
+  root.style.setProperty('--industry-accent', accent ?? design.accent);
 
   const set = (selector, value) => {
     const target = root.querySelector(selector);
@@ -344,7 +344,7 @@ if(palette){const item=screen.firstElementChild;const tokens={paper:palette.back
 for(const [name,color] of Object.entries(tokens))item.style.setProperty('--pt-'+name,color);}}}
 if (style.mode === 'custom' && style.preset && screen.firstElementChild) {
   screen.firstElementChild.dataset.layoutPreset = style.preset;
-  if (style.industry) applyIndustryPreview(screen.firstElementChild, style.industry, event.data.industryDesign);
+  if (style.industry) applyIndustryPreview(screen.firstElementChild, style.industry, event.data.industryDesign, event.data.usingTemplateColors ? palette?.primary : undefined);
 }
 if(roleColors && style.mode==='custom' && screen.firstElementChild){
   screen.firstElementChild.classList.add('has-scheme-palette');
