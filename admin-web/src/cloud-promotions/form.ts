@@ -1,0 +1,136 @@
+import { selectedBrandMenuDishesByLine } from "../config/brand-menu-structure-picker-ui";
+import { cloudStores, isPriced, offline, online, orderTypes, weekdays, type Campaign, type ProductRule } from "./domain";
+
+export const esc = (x: string | number = "") => String(x).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
+export const btn = (label: string, action: string, attrs = "") => `<button type="button" data-cloud-action="${action}" ${attrs}>${label}</button>`;
+export const option = (value: string, label: string, current: string) => `<option value="${esc(value)}" ${value === current ? "selected" : ""}>${esc(label)}</option>`;
+export const steps = ["基础规则", "活动时间和参与门店", "高级设置"];
+
+type Choice = [string, string];
+const select = (name: string, label: string, value: string, choices: Choice[], attrs = "") =>
+  `<label>${label}<select name="${name}" ${attrs}>${choices.map(([key, name]) => option(key, name, value)).join("")}</select></label>`;
+const input = (name: string, label: string, value = "", type = "text", attrs = "") =>
+  `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${attrs}></label>`;
+const number = (name: string, label: string, value: string, step = "0.01", required = true) =>
+  input(name, label, value, "number", `min="0" step="${step}" ${required ? "required" : ""}`);
+const fieldset = (label: string, content: string) => `<fieldset class="cloud-section"><legend>${label}</legend>${content}</fieldset>`;
+const grid = (content: string) => `<div class="cloud-grid">${content}</div>`;
+const checkboxes = (title: string, name: string, options: string[], checked: string[], labels = options) => `<fieldset class="cloud-checks">
+  <legend>${title}</legend>${options.map((key, i) => `<label><input type="checkbox" name="${name}" value="${esc(key)}" ${checked.includes(key) ? "checked" : ""}>${esc(labels[i])}</label>`).join("")}
+  </fieldset>`;
+
+function scopeField(key: string, title: string, rule: ProductRule): string {
+  const count = selectedBrandMenuDishesByLine(rule.picked).length;
+  return `<div class="cloud-scope">${select(key + ".mode", title, rule.mode, [["all", "全部商品"], ["include", "指定商品"], ["exclude", "指定商品不参与"]], 'data-cloud-conditional')}
+    ${rule.mode !== "all" ? btn(count ? `已选 ${count} 件` : "选择商品", "scope", `data-target="${key}"`) : ""}</div>`;
+}
+
+export function pricedProducts(c: Campaign, store: string) {
+  const pricing = c.pricing[store];
+  return pricing ? selectedBrandMenuDishesByLine(pricing.picked) : [];
+}
+
+function storePricing(c: Campaign, detail: boolean): string {
+  const stores = detail ? cloudStores.filter(store => c.stores.includes(store.id)) : cloudStores;
+  const label = c.type === "special" ? "优惠特价（$）" : "会员价（$）";
+  return `${detail ? "" : '<label class="cloud-store-search">门店名称／ID<input type="search" data-cloud-store-search></label>'}<div class="cloud-table"><table><thead><tr><th>参与门店</th><th>点餐渠道</th><th>指定商品数量</th>${detail ? "" : "<th>操作</th>"}</tr></thead><tbody>
+    ${stores.map(store => {
+      const lines = pricedProducts(c, store.id);
+      return `<tr data-cloud-pricing-store="${store.id} ${store.name}"><td>${store.name}</td><td>${[...new Set(lines.map(line => line.lineName))].join("、") || "未选择"}</td><td>${lines.length}</td>
+        ${detail ? "" : `<td>${btn(lines.length ? "修改商品" : "添加商品", "pricing", `data-target="${store.id}"`)}</td>`}</tr>`;
+    }).join("")}</tbody></table></div>
+    ${stores.map(store => {
+      const lines = pricedProducts(c, store.id);
+      return lines.length ? fieldset(store.name, grid(lines.map(line => {
+        const key = `${line.lineId}:${line.dishId}`;
+        return number(`price.${store.id}.${key}`, `${esc(line.dishName)} · ${label}`, c.pricing[store.id].prices[key]);
+      }).join(""))) : "";
+    }).join("")}`;
+}
+
+function ruleRows(c: Campaign, detail: boolean): string {
+  const v = c.values;
+  return `<div class="cloud-tiers">${c.tiers.map((tier, i) => {
+    const prefix = `tier.${i}`;
+    const target = c.type === "gift" || c.type === "quantity" || (c.type === "discount" && v.trigger === "units") ? "购买件数" : "消费满（$）";
+    const price = c.type === "discount"
+      ? select(prefix + ".method", "折扣方式", tier.method, [["fixed", "减金额"], ["percent", "减百分比"]], "data-cloud-conditional") +
+        number(prefix + ".amount", tier.method === "percent" ? "减免比例（%）" : "减免金额（$）", tier.amount)
+      : number(prefix + ".amount", c.type === "quantity" ? "减免比例（%）" : "赠送件数", tier.amount, c.type === "quantity" ? "0.01" : "1");
+    return `<fieldset class="cloud-tier"><legend>${c.type === "quantity" ? "折扣规则" : `梯度 ${i + 1}`}</legend>
+      ${grid(number(prefix + ".threshold", target, tier.threshold, target === "购买件数" ? "1" : "0.01") + price +
+        ((c.type === "gift" || c.type === "amountGift") ? number(prefix + ".surcharge", "赠品加价（$）", tier.surcharge, "0.01", false) : ""))}
+      ${c.type === "gift" ? scopeField(prefix + ".buy", "购买商品", tier.buy) : ""}
+      ${c.type === "gift" && v.crossProduct === "same" ? "" : (c.type === "gift" || c.type === "amountGift") ? scopeField(prefix + ".reward", "赠送商品", tier.reward) : ""}
+      ${!detail && c.tiers.length > 1 ? btn("移除梯度", "remove-tier", `data-target="${i}"`) : ""}
+    </fieldset>`;
+  }).join("")}</div>
+  ${!detail && c.type !== "quantity" ? btn("添加梯度", "add-tier") : ""}`;
+}
+
+export function basicFields(c: Campaign, detail = false): string {
+  const v = c.values;
+  const choices = (name: string, label: string, options: Choice[]) => select(name, label, v[name], options, "data-cloud-conditional");
+  const limit = (mode: string, name: string, title: string, units: string, step = "1") =>
+    choices(mode, title, [["unlimited", "不限"], ["limited", "限制"]]) +
+    (v[mode] === "limited" ? number(name, units, v[name], step) : "");
+  const info = fieldset("活动信息", grid(input("name", "名称", v.name, "text", 'required maxlength="200"') +
+    input("english", "活动标签（英语）", v.english, "text", 'required maxlength="50"') +
+    input("chinese", "活动标签（中文）", v.chinese, "text", 'required maxlength="50"') +
+    `<label class="cloud-full">详情<textarea name="description" maxlength="400">${esc(v.description)}</textarea></label>`));
+  if (isPriced(c.type)) {
+    const settings = c.type === "special" ? choices("specialThreshold", "金额门槛", [["none", "无金额门槛"], ["amount", "有金额门槛"]]) +
+      (v.specialThreshold === "amount" ? number("minimum", "消费满（$）", v.minimum) : "") +
+      limit("specialLimitMode", "specialLimit", "购买上限", "每笔订单最多购买件数") +
+      choices("pricePriority", "优先购入商品规则", [["high", "优先购入折扣高的特价商品"], ["low", "优先购入折扣低的特价商品"]]) : "";
+    return info + fieldset("活动规则", grid(settings + addonField(c)) + storePricing(c, detail));
+  }
+  const settings =
+    (c.type === "discount" ? choices("trigger", "规则设置", [["amount", "满金额折扣"], ["units", "满件数折扣"]]) : "") +
+    (c.type === "gift" ? choices("crossProduct", "跨商品规则", [["different", "允许跨商品赠送"], ["same", "购买和赠送必须为同一商品"]]) : "") +
+    (c.type === "quantity" ? number("discountUnits", "优惠件数", v.discountUnits, "1") +
+      limit("quantityLimitMode", "quantityLimit", "优惠次数上限", "每笔订单最多参与次数") +
+      choices("crossProduct", "跨商品规则", [["different", "购买商品可以是不同商品"], ["same", "购买商品必须是同一商品"]]) +
+      choices("pricePriority", "折扣顺序", [["high", "优先折扣价格高的商品"], ["low", "优先折扣价格低的商品"]]) : "");
+  return info + fieldset("活动规则", grid(settings) + ruleRows(c, detail) +
+    grid(c.type === "discount" ? limit("capMode", "cap", "满减上限", "最大折扣金额（$）", "0.01") : addonField(c))) +
+    (c.type !== "gift" ? fieldset("参与活动商品", scopeField("products", c.type === "amountGift" ? "商品门槛" : "商品范围", c.products)) : "");
+}
+
+function addonField(c: Campaign) {
+  return select("addons", "商品子菜／小料计价规则", c.values.addons, [["excluded", "商品子菜价格和小料价格不参与优惠"], ["included", "商品子菜价格和小料价格参与优惠"]]);
+}
+
+export function timeFields(c: Campaign, detail = false) {
+  const v = c.values;
+  const priced = isPriced(c.type);
+  const visibleStores = detail ? cloudStores.filter(store => c.stores.includes(store.id)) : cloudStores;
+  const week = weekdays.map((_, i) => String(i + 1));
+  const month = Array.from({ length: 31 }, (_, i) => String(i + 1));
+  return fieldset("活动时间", grid(input("startDate", "开始日期", v.startDate, "date", "required") + input("endDate", "结束日期", v.endDate, "date", "required") +
+    select("cycle", "活动周期", v.cycle, [["daily", "每天"], ["weekly", "每周"], ["monthly", "每月"]], "data-cloud-conditional") +
+    select("timeMode", "活动时段", v.timeMode, [["all", "全天"], ["custom", "指定时间"]], "data-cloud-conditional")) +
+    (v.cycle === "weekly" ? checkboxes("每周", "weekdays", week, c.weekdays, weekdays.map(day => "周" + day)) : "") +
+    (v.cycle === "monthly" ? checkboxes("每月日期", "monthdays", month, c.monthdays) : "") +
+    (v.timeMode === "custom" ? c.slots.map((slot, i) => grid(
+      input(`slot.${i}.start`, "开始时间", slot.start, "time", "required") + input(`slot.${i}.end`, "结束时间", slot.end, "time", "required") +
+      (!detail && c.slots.length > 1 ? btn("移除时段", "remove-slot", `data-target="${i}"`) : "")
+    )).join("") + (detail ? "" : btn("添加时段", "add-slot")) : "")) +
+    fieldset("参与门店", `<div class="cloud-table"><table><thead><tr>${detail ? "" : '<th><input type="checkbox" data-cloud-all-stores aria-label="选择全部门店"></th>'}<th>门店名</th><th>MID</th><th>地址</th><th>参与活动商品</th></tr></thead><tbody>
+      ${visibleStores.map(store => `<tr>${detail ? "" : `<td><input type="checkbox" name="stores" value="${store.id}" aria-label="${store.name}" ${c.stores.includes(store.id) ? "checked" : ""} ${priced && !pricedProducts(c, store.id).length ? "disabled" : ""}></td>`}
+        <td>${store.name}</td><td>${store.id}</td><td>${store.address}</td><td>${priced && !pricedProducts(c, store.id).length ? "未添加" : "已添加"}</td></tr>`).join("")}</tbody></table></div>`);
+}
+
+export function advancedFields(c: Campaign, detail = false) {
+  const v = c.values;
+  return fieldset("适用渠道", checkboxes("线下渠道", "channels", offline, c.channels) + checkboxes("线上渠道", "channels", online, c.channels) +
+    checkboxes("订单类型", "orders", orderTypes, c.orders)) +
+    fieldset("参与用户与活动次数限制", grid(select("audience", "适用人群", v.audience, c.type === "member" ? [["members", "所有会员"]] : [["all", "所有食客"], ["members", "所有会员"]]) +
+      select("limitMode", "活动总次数", v.limitMode, [["unlimited", "不限"], ["limited", "限制"]], "data-cloud-conditional") +
+      (v.limitMode === "limited" ? number("limit", "最多参与次数", v.limit, "1") : ""))) +
+    fieldset("支付设置", '<p>支付方式：现金、信用卡、礼品卡、会员余额、会员积分</p>' + checkboxes("可共用权益", "benefits", ["会员权益价"], c.benefits)) +
+    (c.type === "discount" ? fieldset("促销码", c.codes.map((code, i) => `<div class="cloud-inline">${input(`code.${i}`, `促销码 ${i + 1}`, code, "text", "required")}${detail ? "" : btn("移除", "remove-code", `data-target="${i}"`)}</div>`).join("") +
+      (detail ? "" : btn("添加促销码", "add-code"))) : "");
+}
+
+export const renderStep = [basicFields, timeFields, advancedFields];

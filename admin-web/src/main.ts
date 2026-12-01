@@ -1636,6 +1636,7 @@ import {
 } from "./i18n";
 import { bindUiLocaleControl, renderUiLocaleControl } from "./shell/ui-locale-control";
 import { bindPromotionPage, PROMOTIONS_PATH, renderPromotionPage } from "./promotions/page";
+import { bindCloudPromotions, CLOUD_PROMOTIONS_PATH, renderCloudPromotions } from "./cloud-promotions/page";
 import { currentBrandAccess } from "./config/brand-access-store";
 import { pageKey } from "./permissions/center-catalog";
 import { currentServiceAccess } from "./config/service-entitlement-runtime";
@@ -11621,7 +11622,7 @@ function renderMain(): string {
   const isGroupStoreList = isGroupStoreListPath(path);
   syncTeamBreaksOvertimeSession(path);
   const wideContentLayout =
-    path === PROMOTIONS_PATH ||
+    path === PROMOTIONS_PATH || path === CLOUD_PROMOTIONS_PATH ||
     Boolean(hubSearchCtx) ||
     isBrandMenuTertiary ||
     isStoreMenuTertiary ||
@@ -11667,7 +11668,7 @@ function renderMain(): string {
     ? "w-full min-w-0"
     : isFullBleedEmbeddedIframe
     ? "flex w-full min-h-0 min-w-0 flex-1 flex-col"
-    : isOrderSettingsPage || isFohBrandMenu
+    : isOrderSettingsPage || isFohBrandMenu || path === CLOUD_PROMOTIONS_PATH
       ? "flex w-full min-w-0 min-h-0 flex-1 flex-col"
     : wideContentLayout
         ? "mx-auto flex w-full min-h-0 flex-1 flex-col max-w-[90rem]"
@@ -11730,7 +11731,7 @@ function renderMain(): string {
       </header>`;
 
   const commercialGate=renderServiceGate(path);
-  const merchantTabPanelBody = commercialGate ?? (isBrandDecorationPath(path) ? renderBrandDecorationPage(path) : null) ?? (path === PROMOTIONS_PATH ? renderPromotionPage() : null) ?? (isMerchantServiceCenterPath(path) ? renderMerchantServiceCenter(path) : null) ?? (() => {
+  const merchantTabPanelBody = commercialGate ?? (isBrandDecorationPath(path) ? renderBrandDecorationPage(path) : null) ?? (path === PROMOTIONS_PATH ? renderPromotionPage() : null) ?? (path === CLOUD_PROMOTIONS_PATH ? renderCloudPromotions() : null) ?? (isMerchantServiceCenterPath(path) ? renderMerchantServiceCenter(path) : null) ?? (() => {
     if (hubSearchCtx) {
       const index = buildHubSearchIndex(hubSearchCtx.hubId);
       const hits = index ? queryHubSearchIndex(index, hubSearchCtx.q) : [];
@@ -12501,6 +12502,13 @@ function mountInitializedPage(): void {
     const access = currentBrandAccess(pageKey(PROMOTIONS_PATH));
     bindPromotionPage(document, key, access === undefined || access === "edit",
       currentServiceAccess("/members/card/coupon-mgmt").some(right => right.usable),
+      getAuthenticatedEmail()?.trim().toLowerCase() === DEMO_LOGIN_ACCOUNT && !isViewSwitchRestricted());
+  }
+  if (document.querySelector("[data-cloud-promotions]")) {
+    const scope = resolveEffectiveScope();
+    const key = JSON.stringify([scope.perspective, scope.groupId, [...scope.brandIds].sort(), [...scope.storeIds].sort()]);
+    const access = currentBrandAccess(pageKey(CLOUD_PROMOTIONS_PATH));
+    bindCloudPromotions(document, key, access === undefined || access === "edit",
       getAuthenticatedEmail()?.trim().toLowerCase() === DEMO_LOGIN_ACCOUNT && !isViewSwitchRestricted());
   }
   mountNavigationSubmenuSheet(app);

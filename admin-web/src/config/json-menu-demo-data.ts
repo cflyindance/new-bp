@@ -35,6 +35,7 @@ const permissionByPath: Record<string, { serviceName: string; permissions: strin
   "/brand-menu/menus": { serviceName: "m_master", permissions: ["merchant_item_menu_manage"] },
   "/menu/store-menu": { serviceName: "m_master", permissions: ["store_item_menu_manage"] },
   "/promotions/campaigns": { serviceName: "promotion", permissions: ["promotion_campaign_view_access", "promotion_campaign_edit_access"] },
+  "/promotions/cloud": { serviceName: "promotion", permissions: ["promotion_campaign_view_access", "promotion_campaign_edit_access"] },
   "/promotions/lottery": { serviceName: "promotion", permissions: ["promotion_lottery_manage_access"] },
   "/reports/revenue": { serviceName: "cloud_report_service", permissions: ["report_revenue_view_access"] },
   "/reports/sales/orders": { serviceName: "cloud_report_service", permissions: ["report_sales_view_access"] },

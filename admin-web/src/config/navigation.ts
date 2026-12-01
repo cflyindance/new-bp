@@ -363,6 +363,7 @@ export const NAV_MODULES: NavModule[] = [
     defaultChildPath: "/promotions/campaigns",
     children: [
       { id: "promo-campaigns", title: "促销活动", titleEn: "Promotional activities", path: "/promotions/campaigns" },
+      { id: "promo-cloud", title: "云促销", titleEn: "Cloud promotions", path: "/promotions/cloud" },
       { id: "promo-lottery", title: "抽奖活动", titleEn: "Lottery", path: "/promotions/lottery" },
     ],
   },
@@ -1159,6 +1160,7 @@ export function getActiveMarketingSettingsSubPath(_path: string): string {
 /** 促销中心侧滑层 ·「促销活动」「抽奖活动」 */
 export const PROMOTIONS_MGMT_SUBNAV: ProductCenterSidebarSubItem[] = [
   { id: "promo-campaigns", title: "促销活动", titleEn: "Promotional activities", path: "/promotions/campaigns" },
+  { id: "promo-cloud", title: "云促销", titleEn: "Cloud promotions", path: "/promotions/cloud" },
   { id: "promo-lottery", title: "抽奖活动", titleEn: "Lottery", path: "/promotions/lottery" },
 ];
 

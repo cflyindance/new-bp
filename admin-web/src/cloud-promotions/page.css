@@ -1,0 +1,122 @@
+.cloud-promotions {
+  --cloud-accent: #1677ff;
+  --cloud-positive: #38835c;
+  --cloud-warning: #b17721;
+  color: var(--color-card-foreground);
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: 16px;
+  overflow: auto;
+}
+.cloud-list, .cloud-editor, .cloud-type-grid article {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 24px;
+  min-width: 0;
+}
+.cloud-toolbar, .cloud-actions, .cloud-inline, .cloud-scope, .cloud-pagination, .cloud-step-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.cloud-toolbar { align-items: flex-end; margin-bottom: 16px; }
+.cloud-toolbar label, .cloud-store-search, .cloud-grid label, .cloud-scope > label, .cloud-inline > label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.cloud-toolbar label { flex: 0 1 auto; }
+.cloud-toolbar .cloud-create { margin-inline-start: auto; }
+.cloud-promotions :is(button,select,input:not([type=checkbox]),textarea):not(.standalone-back-control) {
+  min-height: 40px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: inherit;
+  background: var(--color-card);
+  font: inherit;
+  max-width: 100%;
+}
+.cloud-promotions .cloud-toolbar :is(button,select,input), .cloud-promotions .cloud-create { min-height: 48px; }
+.cloud-promotions button:not(:disabled) { cursor: pointer; }
+.cloud-promotions button:disabled { opacity: .5; }
+.cloud-promotions button.cloud-primary {
+  color: white;
+  background: var(--cloud-accent);
+  border-color: var(--cloud-accent);
+  white-space: nowrap;
+}
+.cloud-promotions button.cloud-link {
+  min-height: 32px;
+  border: 0;
+  padding-inline: 4px;
+  color: var(--cloud-accent);
+  background: transparent;
+}
+.cloud-promotions button.cloud-link:hover { text-decoration: underline; }
+.cloud-promotions :focus-visible { outline: 2px solid var(--cloud-accent); outline-offset: 2px; }
+.cloud-promotions input[type=checkbox] { accent-color: var(--cloud-accent); }
+.cloud-table { max-width: 100%; overflow-x: auto; border: 1px solid var(--color-border); border-radius: 8px; }
+.cloud-table table { width: 100%; border-collapse: collapse; }
+.cloud-table th, .cloud-table td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--color-border); }
+.cloud-table th { height: 48px; background: var(--color-muted); font-weight: 600; }
+.cloud-table td { height: 64px; }
+.cloud-table tr:last-child td { border-bottom: 0; }
+.cloud-table .cloud-empty { text-align: center; color: var(--color-muted-foreground); }
+.cloud-status { color: var(--color-muted-foreground); white-space: nowrap; }
+.cloud-status[data-status="进行中"] { color: var(--cloud-positive); }
+.cloud-status[data-status="已排期"] { color: var(--cloud-warning); }
+.cloud-pagination { justify-content: space-between; margin-top: 16px; }
+.cloud-pagination label { display: inline-flex; align-items: center; gap: 6px; }
+.cloud-promotions .cloud-pagination :is(button, select, input) { min-height: 32px; padding-block: 4px; }
+.cloud-pagination input { width: 72px; }
+.cloud-type-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+.cloud-type-grid h2 { font-size: 16px; font-weight: 600; }
+.cloud-type-grid p { color: var(--color-muted-foreground); margin: 8px 0 16px; }
+.cloud-steps { display: flex; flex-wrap: wrap; gap: 16px 24px; }
+.cloud-steps li { display: flex; align-items: center; gap: 8px; color: var(--color-muted-foreground); }
+.cloud-steps li span { display: grid; place-items: center; width: 28px; height: 28px; background: var(--color-muted); border-radius: 50%; }
+.cloud-steps li[aria-current=step] { color: var(--cloud-accent); font-weight: 600; }
+.cloud-steps li[aria-current=step] span { background: var(--cloud-accent); color: white; }
+.cloud-editor { display: grid; gap: 24px; }
+.cloud-editor fieldset { min-width: 0; }
+.cloud-section { display: grid; gap: 12px; border: 1px solid var(--color-border); border-radius: 10px; padding: 16px; }
+.cloud-section legend, .cloud-tier legend, .cloud-checks legend { padding-inline: 4px; font-weight: 600; }
+.cloud-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.cloud-grid:empty { display: none; }
+.cloud-full { grid-column: 1 / -1; }
+.cloud-grid textarea { min-height: 72px; }
+.cloud-tiers, .cloud-tier { display: grid; gap: 12px; }
+.cloud-tier { border: 1px solid var(--color-border); padding: 12px; border-radius: 8px; }
+.cloud-checks { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-block: 4px; }
+.cloud-checks label { display: flex; align-items: center; gap: 6px; }
+.cloud-step-actions { justify-content: flex-end; }
+.cloud-error { color: var(--color-destructive); }
+.cloud-error:empty { display: none; }
+.cloud-detail > fieldset { display: grid; gap: 16px; }
+.cloud-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(520px, calc(100vw - 32px));
+  max-height: 90vh;
+  overflow: auto;
+  background: var(--color-card);
+  color: var(--color-card-foreground);
+  border: 1px solid var(--color-border);
+  padding: 16px;
+  border-radius: 16px;
+}
+.cloud-dialog .standalone-page-header { margin-bottom: 16px; }
+.cloud-dialog::backdrop { background: rgb(0 0 0 / .45); }
+.cloud-product-dialog { width: min(1160px, calc(100vw - 32px)); background: var(--color-muted); }
+.cloud-picker-body { background: var(--color-card); border-radius: 12px; padding: 12px; }
+@media (max-width: 600px) {
+  .cloud-list, .cloud-editor, .cloud-type-grid article { padding: 16px; }
+  .cloud-toolbar .cloud-create { margin-inline-start: 0; }
+}
