@@ -1,5 +1,5 @@
 import {
-  brandListBuildingIcon, brandListResetIcon, brandListSearchIcon, renderBrandListThemeButton,
+  brandListBuildingIcon, brandListResetIcon, brandListSearchIcon,
 } from '../config/brand-management-list';
 import { NAV_MODULE_ICONS } from '../config/nav-module-icons';
 import './usage-analysis.css';
@@ -59,7 +59,6 @@ export function renderDecorationUsage(): string {
           <button type="reset" class="brand-list-reset">${brandListResetIcon}<span>重置</span></button>
         </div>
         <div class="brand-toolbar-actions">
-          ${renderBrandListThemeButton()}
           ${renderUsageTabs('品牌装修视角', [
             ['du-brand-view', '品牌门店', NAV_MODULE_ICONS.storeMgmt],
             ['du-asset-view', '套件模板', NAV_MODULE_ICONS.inventory],

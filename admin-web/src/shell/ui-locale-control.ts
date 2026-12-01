@@ -32,15 +32,19 @@ export function renderUiLocaleControl(): string {
     </div>`;
 }
 
+export function setInterfaceLocale(locale: UiLocale): void {
+  setUiLocale(locale);
+  applyUiLocaleToDocument(locale);
+  window.dispatchEvent(new CustomEvent("menusifu:ui-locale-change", { detail: { locale } }));
+}
+
 export function bindUiLocaleControl(onLocaleChange: (locale: UiLocale) => void): void {
   const sel = document.getElementById("global-ui-locale") as HTMLSelectElement | null;
   if (!sel) return;
   sel.value = getUiLocale();
   sel.addEventListener("change", () => {
     const v: UiLocale = sel.value === "en" ? "en" : "zh";
-    setUiLocale(v);
-    applyUiLocaleToDocument(v);
-    window.dispatchEvent(new CustomEvent("menusifu:ui-locale-change", { detail: { locale: v } }));
+    setInterfaceLocale(v);
     onLocaleChange(v);
   });
 }

@@ -12,15 +12,16 @@ function escapeHtml(s: string): string {
 
 const USER_CENTER_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
 
-export function renderHeaderUserCenter(serviceCenterHref?: string): string {
+export function renderSidebarUserCenter(serviceCenterHref?: string): string {
   const email = getAuthenticatedEmail();
   const accountLabel = email ?? t("header.userCenterFallbackAccount");
   return `
-    <div class="relative shrink-0" data-user-center-root>
+    <div data-user-center-root>
       <button
         type="button"
         data-user-center-toggle
-        class="inline-flex size-9 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:size-11"
+        class="sidebar-utility-button"
+        data-tooltip="${escapeHtml(t("header.userCenterOpen"))}"
         aria-label="${escapeHtml(t("header.userCenterOpen"))}"
         aria-haspopup="menu"
         aria-expanded="false"
@@ -32,7 +33,7 @@ export function renderHeaderUserCenter(serviceCenterHref?: string): string {
         id="user-center-menu"
         role="menu"
         data-user-center-menu
-        class="absolute right-0 top-full z-50 mt-1.5 hidden w-64 origin-top-right rounded-lg border border-border bg-card py-2 shadow-lg animate-fade-in"
+        class="sidebar-utility-menu sidebar-user-menu hidden py-2"
       >
         <div class="border-b border-border px-3 py-2.5">
           <p class="text-xs font-medium text-muted-foreground">${escapeHtml(t("header.userCenterAccountLabel"))}</p>
@@ -61,7 +62,7 @@ function setUserCenterOpen(root: HTMLElement, open: boolean): void {
   menu.classList.toggle("hidden", !open);
 }
 
-export function bindHeaderUserCenter(onLogout: () => void): void {
+export function bindSidebarUserCenter(onLogout: () => void): void {
   const root = document.querySelector<HTMLElement>("[data-user-center-root]");
   if (!root || root.dataset.userCenterBound === "1") return;
   root.dataset.userCenterBound = "1";
@@ -73,6 +74,20 @@ export function bindHeaderUserCenter(onLogout: () => void): void {
     e.stopPropagation();
     const open = toggle.getAttribute("aria-expanded") !== "true";
     setUserCenterOpen(root, open);
+    if (open) root.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  });
+
+  root.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || toggle?.getAttribute("aria-expanded") !== "true") return;
+    event.stopPropagation();
+    setUserCenterOpen(root, false);
+    toggle.focus();
+  });
+
+  root.addEventListener("focusout", (event) => {
+    if (event.relatedTarget instanceof Node && !root.contains(event.relatedTarget)) {
+      setUserCenterOpen(root, false);
+    }
   });
 
   logoutBtn?.addEventListener("click", () => {

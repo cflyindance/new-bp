@@ -32,7 +32,6 @@ import {
 } from "../config/sidebar-nav-order";
 import { loadChainBrandOrgForContext, syncChainBrandOrgForGroup, clearActiveMerchantGroupOverride, syncAllActiveMPlatformGroups, listMPlatformGroupsForMerchantBackend, resolveChainBrandContext, type ChainBrandOrgSnapshot, type ChainBrandView, type ChainStoreView } from "../config/merchant-chain-brand-sync";
 import { readActiveImpersonation } from "../config/enterprise-merchant-impersonate";
-import { shouldShowBrandPerspectiveRegionScopeFilter } from "../config/product-version";
 import { buildDemoScopeStoreOptions, DEFAULT_DEMO_STORE_ID } from "../permissions/m-platform-store-scope";
 import { mergeEmployeeRosterStoresIntoScopeOptions } from "../config/team-employee-roster-scope";
 import {
@@ -126,7 +125,8 @@ export function writeScopeFilters(state: ScopeFilterState): void {
   const previous=readScopeFilters();
   const ctx = getUserSessionContext();
   const principal=currentBrandPrincipal();
-  const next = principal && isChainScopeMode() ? {brand:principal.merchantId,region:state.region,store:ctx?.storeAccess.ids.includes(state.store)?state.store:''} : ctx ? clampScopeToStoreAccess(ctx.storeAccess, state) : state;
+  const scoped = principal && isChainScopeMode() ? {brand:principal.merchantId,region:state.region,store:ctx?.storeAccess.ids.includes(state.store)?state.store:''} : ctx ? clampScopeToStoreAccess(ctx.storeAccess, state) : state;
+  const next = readActiveImpersonation() ? scoped : { ...scoped, region: "" };
   try {
     sessionStorage.setItem(SCOPE_FILTER_STORAGE_KEYS.brand, next.brand);
     sessionStorage.setItem(SCOPE_FILTER_STORAGE_KEYS.region, next.region);
@@ -216,7 +216,7 @@ export function isChainOrgTier(): boolean {
   return getAccountOrgTier() === "chain";
 }
 
-/** 顶栏展示品牌/区域/门店三级筛选：连锁账号，或手动选择连锁版布局 */
+/** 连锁账号或手动选择连锁版布局时，启用连锁数据范围。 */
 export function isChainScopeMode(): boolean {
   return isChainOrgTier() || readSidebarNavLayoutPreset() === "chain";
 }
@@ -242,27 +242,14 @@ export function shouldShowBrandScopeFilter(): boolean {
   return false;
 }
 
-export function shouldShowRegionScopeFilter(): boolean {
-  if (!isChainScopeMode()) return false;
-  if (isBrandDataPerspective() && !shouldShowBrandPerspectiveRegionScopeFilter()) return false;
-  return isGroupHqDataPerspective() || isBrandDataPerspective();
-}
-
-/** MVP + 品牌视角：隐藏区域筛选时清空已选区域 */
-export function ensureMvpBrandPerspectiveRegionScopeCleared(): void {
-  if (shouldShowBrandPerspectiveRegionScopeFilter()) return;
-  if (!isChainScopeMode() || !isBrandDataPerspective()) return;
+/** 清除旧版公共顶栏遗留的区域选择，代登录继续使用其锁定上下文。 */
+export function clearLegacyHeaderRegionFilter(): void {
+  if (readActiveImpersonation()) return;
   const scope = readScopeFilters();
-  if (!scope.region) return;
-  writeScopeFilters({ ...scope, region: "" });
+  if (scope.region) writeScopeFilters({ ...scope, region: "" });
 }
 
-/** 品牌多门店视角：顶栏品牌为只读标签（仅授权单品牌时） */
-export function shouldShowBrandScopeLockedLabel(): boolean {
-  return isChainScopeMode() && isBrandDataPerspective() && !shouldShowBrandScopeFilter();
-}
-
-/** 连锁视角：顶栏左侧展示 M 平台集团切换（仅集团总部视角；代登录时锁定） */
+/** 集团总部视角的侧栏顶部集团切换，代登录时锁定。 */
 export function shouldShowMerchantGroupSwitcher(): boolean {
   return canSwitchMerchantGroup();
 }
@@ -728,7 +715,7 @@ export function resolveEffectiveScope(): EffectiveScope {
   }
   if (filters.store && perspective !== "store") {
     storeIds = storeIds.filter((id) => id === filters.store);
-    if (snapshot) {
+    if (snapshot && storeIds.length) {
       const hit = findStoreInChainSnapshot(snapshot, filters.store);
       if (hit) brandIds = [hit.brand.merchantId];
     }

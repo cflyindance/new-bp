@@ -27,8 +27,12 @@ assert.match(source, /let activeTertiarySheetTrail: string\[\] = \[\];/);
 assert.match(source, /data-tertiary-sheet-frame=/);
 assert.match(source, /data-tertiary-sheet-back/);
 assert.match(source, /activeTertiarySheetTrail\.push\(groupId\);\s+clearAllHubSheetSearch\(\);\s+mount\(\);/);
+const tertiaryToggleStart = source.indexOf('closest("[data-tertiary-sidebar-toggle]")');
+assert.notEqual(tertiaryToggleStart, -1, "missing tertiary navigation toggle");
+const tertiaryToggleEnd = source.indexOf("\n  });", tertiaryToggleStart);
+assert.ok(tertiaryToggleEnd > tertiaryToggleStart, "missing end of tertiary navigation handler");
 assert.doesNotMatch(
-  source.slice(source.indexOf('closest("[data-tertiary-sidebar-toggle]")'), source.indexOf('document.getElementById("theme-toggle")')),
+  source.slice(tertiaryToggleStart, tertiaryToggleEnd),
   /replaceHashPath\(/,
   "drilling into a branch must not navigate",
 );

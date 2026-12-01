@@ -94,7 +94,7 @@ function deniedControl(target: Element, type: string): boolean {
   if (target.closest('[data-pt-search],[data-pt-toggle],[data-pt-toggle-all],[data-pt-back]')) return false;
   const path = location.hash.slice(1), page = mPageForPath(path);
   if (!path.startsWith('/m-platform/') || !page || target.closest('#m-permission-center,.mp-permission-dialog,dialog.provider-dialog')) return false;
-  if (target.closest(harmless)) return false;
+  if (target.closest(harmless) || target.closest('[data-sidebar-utilities]')) return false;
   if (page.id === 'presets' && path.split('?')[0] === '/m-platform/display-regions' && target.closest('[data-display-action="bindings"],[data-display-action="copy-code"],#display-search,#display-status-filter,[data-display-action="reset"],[data-display-action="next"],[data-display-action="previous"]')) return false;
   if (!mCanVisit(path)) return true;
     // Registry controls only inspect the code catalog, including for routing read-only roles.

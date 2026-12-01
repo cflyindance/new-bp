@@ -40,8 +40,6 @@ import {
 } from "./auth/login";
 import {
   DEFAULT_LOCKED_STORE_ID,
-  DEMO_SCOPE_BRANDS,
-  DEMO_SCOPE_REGIONS,
   getDemoScopeStores,
   formatScopeFilterLabel,
   getScopedFilterOptions,
@@ -49,11 +47,9 @@ import {
   isStoreScopeLocked,
   readScopeFilters,
   shouldShowBrandScopeFilter,
-  shouldShowBrandScopeLockedLabel,
   shouldShowHeaderStoreScopeFilter,
-  shouldShowRegionScopeFilter,
   isViewSwitchRestricted,
-  ensureMvpBrandPerspectiveRegionScopeCleared,
+  clearLegacyHeaderRegionFilter,
   shouldShowMerchantGroupSwitcher,
   resetScopeFiltersForGroupChange,
   syncSessionForAuthenticatedUser,
@@ -67,7 +63,9 @@ import { TEAM_EMPLOYEE_ROSTER_STORAGE_KEY, ensurePresetEmployeesForScopeStores }
 import { formatScopeAggregationNote, resolveScopeAggregationMeta } from "./auth/scope-aggregation";
 import { bindEffectiveScopeChangeListener, describeEffectiveScope, resolveEffectiveScope } from "./auth/effective-scope-api";
 import { resolveDefaultAnchorBrandId, isBrandDataPerspective, writeChainDataPerspective } from "./auth/merchant-scope-context";
-import { bindHeaderUserCenter, renderHeaderUserCenter } from "./auth/user-center";
+import { bindSidebarUserCenter } from "./auth/user-center";
+import { bindSidebarUtilities, renderSidebarUtilities } from "./shell/sidebar-utilities";
+import { getMPlatformStoreScopeMeta } from "./permissions/m-platform-store-scope";
 import { bindLoginLogsPage, isLoginLogsPath, renderLoginLogsPage } from "./log-management/login-logs-ui";
 import {
   NAV_MODULES,
@@ -1635,7 +1633,6 @@ import {
   t,
   tf,
 } from "./i18n";
-import { bindUiLocaleControl, renderUiLocaleControl } from "./shell/ui-locale-control";
 import { bindPromotionPage, PROMOTIONS_PATH, renderPromotionPage } from "./promotions/page";
 import { bindCloudPromotions, CLOUD_PROMOTIONS_PATH, renderCloudPromotions } from "./cloud-promotions/page";
 import { currentBrandAccess } from "./config/brand-access-store";
@@ -2878,7 +2875,6 @@ function renderProductCenterMainSecondarySheet(hash: string, open: boolean): str
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
-      aria-modal="${open ? "true" : "false"}"
       aria-label="${pcmDlgAria}"
       data-hub-sheet-root="product-center-main"
     >
@@ -2935,7 +2931,6 @@ function renderMarketingSecondarySheet(hash: string, open: boolean): string {
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
-      aria-modal="${open ? "true" : "false"}"
       aria-label="${mktDlg}"
       data-hub-sheet-root="marketing"
     >
@@ -3002,7 +2997,6 @@ function renderPromotionsSecondarySheet(hash: string, open: boolean): string {
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
-      aria-modal="${open ? "true" : "false"}"
       aria-label="${prDlg}"
       data-hub-sheet-root="promotions"
     >
@@ -3076,7 +3070,6 @@ function renderMembersSecondarySheet(hash: string, open: boolean): string {
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
-      aria-modal="${open ? "true" : "false"}"
       aria-label="${memDlg}"
       data-hub-sheet-root="members"
     >
@@ -3150,7 +3143,6 @@ function renderGiftCardsSecondarySheet(hash: string, open: boolean): string {
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
-      aria-modal="${open ? "true" : "false"}"
       aria-label="${gcDlg}"
       data-hub-sheet-root="gift-cards"
     >
@@ -3206,7 +3198,6 @@ function renderReportsSecondarySheet(hash: string, open: boolean): string {
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
-      aria-modal="${open ? "true" : "false"}"
       aria-label="${rptDlg}"
       data-hub-sheet-root="reports-finance"
     >
@@ -3263,7 +3254,6 @@ function renderPrintSecondarySheet(hash: string, open: boolean): string {
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
-      aria-modal="${open ? "true" : "false"}"
       aria-label="${ptDlg}"
       data-hub-sheet-root="print-templates"
     >
@@ -3319,7 +3309,6 @@ function renderReservationsSecondarySheet(hash: string, open: boolean): string {
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
-      aria-modal="${open ? "true" : "false"}"
       aria-label="${resDlg}"
       data-hub-sheet-root="reservations"
     >
@@ -3391,7 +3380,6 @@ function renderFinanceSecondarySheet(hash: string, open: boolean): string {
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
-      aria-modal="${open ? "true" : "false"}"
       aria-label="${finDlg}"
       data-hub-sheet-root="finance-center"
     >
@@ -3456,7 +3444,6 @@ function renderNavModuleSecondarySheet(
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
-      aria-modal="${open ? "true" : "false"}"
       aria-label="${nmDlg}"
       data-hub-sheet-root="${m.id}"
     >
@@ -3571,7 +3558,6 @@ function renderInventorySecondarySheet(hash: string, open: boolean): string {
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
-      aria-modal="${open ? "true" : "false"}"
       aria-label="${invDlg}"
       data-hub-sheet-root="inventory-ordering"
     >
@@ -4956,51 +4942,71 @@ function renderStoreMenuSidebar(path: string): string {
 function renderSidebarBrandHeader(): string {
   const showGroupSwitcher = shouldShowMerchantGroupSwitcher();
   const groups = listMPlatformGroupsForMerchantBackend();
-  const ctx = showGroupSwitcher ? resolveChainBrandContext() : null;
-  const activeGroupId = ctx?.groupId ?? "";
-  const activeGroupName = groups.find((g) => g.groupId === activeGroupId)?.name ?? t("shell.appName");
+  const activeGroupId = showGroupSwitcher ? resolveChainBrandContext()?.groupId ?? "" : "";
+  const groupName = groups.find((group) => group.groupId === activeGroupId)?.name ?? t("shell.appName");
   const tagline = showGroupSwitcher ? t("shell.groupSwitchTagline") : t("shell.appTagline");
+  const brandControl = renderSidebarBrandControl();
+  const subtitle = `<p class="mt-0.5 truncate text-xs text-sidebar-muted">${escapeHtml(tagline)}</p>`;
+  const groupLabel = escapeHtml(t("shell.groupSwitchAria"));
 
   if (showGroupSwitcher && groups.length > 1) {
-    return `
-        <div class="min-w-0 flex-1">
-          <label class="sr-only" for="sidebar-merchant-group-switch">${escapeHtml(t("shell.groupSwitchAria"))}</label>
-          <select
-            id="sidebar-merchant-group-switch"
-            data-merchant-group-switch
-            class="w-full min-w-0 truncate rounded-md border border-sidebar-border bg-sidebar px-1.5 py-1 text-sm font-semibold tracking-tight text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-active"
-            aria-label="${escapeHtml(t("shell.groupSwitchAria"))}"
-          >
-            ${groups
-              .map(
-                (g) =>
-                  `<option value="${escapeHtml(g.groupId)}"${g.groupId === activeGroupId ? " selected" : ""}>${escapeHtml(g.name)}</option>`,
-              )
-              .join("")}
-          </select>
-          <p class="mt-0.5 truncate text-xs text-sidebar-muted">${escapeHtml(tagline)}</p>
-        </div>`;
+    const options = groups.map(({ groupId, name }) =>
+      `<option value="${escapeHtml(groupId)}"${groupId === activeGroupId ? " selected" : ""}>${escapeHtml(name)}</option>`,
+    ).join("");
+    return `<div class="min-w-0 flex-1">
+      <select id="sidebar-merchant-group-switch" data-merchant-group-switch
+        class="w-full min-w-0 truncate rounded-md border border-sidebar-border bg-sidebar px-1.5 py-1 text-sm font-semibold tracking-tight text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-active"
+        aria-label="${groupLabel}">${options}</select>
+      ${brandControl || subtitle}
+    </div>`;
   }
 
-  const title = showGroupSwitcher ? activeGroupName : t("shell.appName");
-  return `
-        <div class="min-w-0 flex-1">
-          <a href="#${APP_NAV_HOME_PATH}" class="block min-w-0 rounded-md transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-active focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar">
-            <p class="truncate text-sm font-semibold tracking-tight ${SBR_TITLE}">${escapeHtml(title)}</p>
-            <p class="truncate text-xs text-sidebar-muted">${escapeHtml(tagline)}</p>
-          </a>
-        </div>`;
+  return `<div class="min-w-0 flex-1">
+    <a href="#${APP_NAV_HOME_PATH}" class="block min-w-0 rounded-md transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-active focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar">
+      <p class="truncate text-sm font-semibold tracking-tight ${SBR_TITLE}">${escapeHtml(groupName)}</p>
+      ${brandControl ? "" : subtitle}
+    </a>
+    ${brandControl}
+  </div>`;
 }
 
-function bindSidebarGroupSwitcher(): void {
-  const el = document.querySelector<HTMLSelectElement>("[data-merchant-group-switch]");
-  if (!el) return;
-  el.addEventListener("change", () => {
-    const groupId = el.value;
+function renderSidebarBrandControl(): string {
+  if (!shouldShowBrandScopeFilter() || isViewSwitchRestricted()) return "";
+  const brands = getScopedFilterOptions().brands;
+  if (brands.length < 2) return "";
+  const scope = readScopeFilters();
+  const selected = isBrandDataPerspective() ? resolveDefaultAnchorBrandId() ?? scope.brand : scope.brand;
+  const locale = getUiLocale();
+  return `<select id="scope-brand-select" data-sidebar-brand-switch class="mt-1 w-full min-w-0 truncate rounded-md border border-sidebar-border bg-sidebar px-1.5 py-1 text-xs text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-active" aria-label="${escapeHtml(t("header.scopeBrandAria"))}">
+    ${brands.map(({ value, labelZh, labelEn }) => `<option value="${escapeHtml(value)}"${value === selected ? " selected" : ""}>${escapeHtml(locale === "en" ? labelEn : labelZh)}</option>`).join("")}
+  </select>`;
+}
+
+function getHeaderStoreOptions(brand = readScopeFilters().brand) {
+  const stores = getScopedFilterOptions().stores;
+  if (!brand || isBrandDataPerspective() || !shouldShowBrandScopeFilter()) return stores;
+  return stores.filter((store) => getMPlatformStoreScopeMeta(store.value)?.brand === brand);
+}
+
+function bindSidebarScopeSwitchers(): void {
+  const group = document.querySelector<HTMLSelectElement>("[data-merchant-group-switch]");
+  group?.addEventListener("change", () => {
+    const groupId = group.value;
     if (!groupId || groupId === resolveChainBrandContext()?.groupId) return;
     writeActiveMerchantGroupId(groupId);
     resetScopeFiltersForGroupChange();
     mount();
+  });
+
+  const brand = document.querySelector<HTMLSelectElement>("[data-sidebar-brand-switch]");
+  brand?.addEventListener("change", () => {
+    const brandId = brand.value;
+    if (isBrandDataPerspective()) writeChainDataPerspective("brand", brandId ? { brandId } : undefined);
+    const scope = readScopeFilters();
+    const stores = getHeaderStoreOptions(brandId);
+    const store = stores.some((option) => option.value === scope.store) ? scope.store : stores[0]?.value ?? "";
+    writeScopeFilters({ brand: brandId, region: "", store });
+    document.querySelector<HTMLElement>("[data-sidebar-brand-switch]")?.focus();
   });
 }
 
@@ -5043,7 +5049,7 @@ function renderSidebar(): string {
         <span class="flex size-9 items-center justify-center rounded-lg bg-sidebar-active text-sidebar-active-fg" aria-hidden="true">
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h0v7"/></svg>
         </span>
-        <div class="min-w-0">
+        <div class="min-w-0 flex-1">
           ${renderSidebarBrandHeader()}
         </div>
       </div>
@@ -5074,6 +5080,7 @@ function renderSidebar(): string {
           .join("")}
       </div>
       ${renderSidebarNavSortFooter(navSortMode)}
+      ${renderSidebarUtilities(canViewMerchantServiceCenter() ? `#${MERCHANT_SERVICE_CENTER_PATH}` : undefined)}
     </aside>
   `;
 }
@@ -11427,19 +11434,16 @@ function renderModuleTabs(path: string, tabModule: NavModule): string {
   `;
 }
 
-/** 顶栏右侧：品牌、区域、门店数据范围（演示选项，可对接组织与门店 API） */
+/** 公共顶栏门店范围。品牌切换由侧栏顶部承接。 */
 function renderHeaderScopeFilters(): string {
-  const sel =
-    "h-9 max-w-[9rem] rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:max-w-[10.5rem]";
   const scope = readScopeFilters();
   const locale = getUiLocale();
-  const scopedOpts = getScopedFilterOptions();
-  const pickOpt = (opts: typeof DEMO_SCOPE_BRANDS, value: string) =>
-    opts.find((o) => o.value === value) ?? opts[0];
 
   if (isStoreScopeLocked()) {
     const lockedId = scope.store || DEFAULT_LOCKED_STORE_ID;
-    const storeOpt = pickOpt(scopedOpts.stores.length ? scopedOpts.stores : getDemoScopeStores(), lockedId);
+    const scopedStores = getScopedFilterOptions().stores;
+    const options = scopedStores.length ? scopedStores : getDemoScopeStores();
+    const storeOpt = options.find((option) => option.value === lockedId) ?? options[0];
     const label = locale === "en" ? storeOpt.labelEn : storeOpt.labelZh;
     return `
     <div
@@ -11452,55 +11456,15 @@ function renderHeaderScopeFilters(): string {
     </div>`;
   }
 
-  const renderSelect = (
-    id: string,
-    labelKey: "header.scopeBrand" | "header.scopeRegion" | "header.scopeStore",
-    ariaKey: "header.scopeBrandAria" | "header.scopeRegionAria" | "header.scopeStoreAria",
-    options: typeof DEMO_SCOPE_BRANDS,
-    value: string,
-  ): string => id === "scope-store-select"
-    ? renderPageStoreFilter(options.map(o => `<option value="${escapeHtml(o.value)}" ${o.value === value ? "selected" : ""}>${escapeHtml(locale === "en" ? o.labelEn : o.labelZh)}</option>`).join(""), { id, label: t(ariaKey) })
-    : `<label class="sr-only" for="${id}">${escapeHtml(t(labelKey))}</label>
-      <select id="${id}" class="${sel}" aria-label="${escapeHtml(t(ariaKey))}"${id === "scope-region-select" && isBrandDataPerspective() ? " data-future-version-diff" : ""}>
-        ${options
-          .map((o) => {
-            const lab = locale === "en" ? o.labelEn : o.labelZh;
-            return `<option value="${escapeHtml(o.value)}" ${o.value === value ? "selected" : ""}>${escapeHtml(lab)}</option>`;
-          })
-          .join("")}
-      </select>`;
-
-  const brandLockedId = resolveDefaultAnchorBrandId() ?? scope.brand;
-  const brandLockedOpt = pickOpt(scopedOpts.brands, brandLockedId);
-  const brandLockedLabel = locale === "en" ? brandLockedOpt.labelEn : brandLockedOpt.labelZh;
-  const brandLockedField = shouldShowBrandScopeLockedLabel()
-    ? `<div
-        class="flex max-w-[9rem] shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-sm sm:max-w-[10.5rem]"
-        title="${escapeHtml(t("header.scopeBrandLockedTitle"))}"
-      >
-        <span class="text-xs text-muted-foreground">${escapeHtml(t("header.scopeBrand"))}</span>
-        <span class="truncate font-medium">${escapeHtml(brandLockedLabel)}</span>
-      </div>`
-    : "";
-
-  const storeSelectValue =
-    scope.store && scopedOpts.stores.some((o) => o.value === scope.store)
-      ? scope.store
-      : scopedOpts.stores[0]?.value || DEFAULT_LOCKED_STORE_ID;
-
-  return `
-    <div
-      data-header-scope-filters
-      class="flex max-w-full flex-wrap items-center justify-end gap-1.5 sm:gap-2"
-      role="group"
-      aria-label="${escapeHtml(t("header.scopeGroup"))}"
-      title="${escapeHtml(t("header.scopeGroupTitle"))}"
-    >
-      ${shouldShowBrandScopeFilter() ? renderSelect("scope-brand-select", "header.scopeBrand", "header.scopeBrandAria", scopedOpts.brands, scope.brand) : brandLockedField}
-      ${shouldShowRegionScopeFilter() ? renderSelect("scope-region-select", "header.scopeRegion", "header.scopeRegionAria", scopedOpts.regions, scope.region) : ""}
-      ${shouldShowHeaderStoreScopeFilter() ? renderSelect("scope-store-select", "header.scopeStore", "header.scopeStoreAria", scopedOpts.stores, storeSelectValue) : ""}
-    </div>
-  `;
+  const stores = getHeaderStoreOptions();
+  if (!shouldShowHeaderStoreScopeFilter() || !stores.length) return "";
+  const selected = stores.some((option) => option.value === scope.store) ? scope.store : stores[0].value;
+  const options = stores.map(({ value, labelZh, labelEn }) =>
+    `<option value="${escapeHtml(value)}"${value === selected ? " selected" : ""}>${escapeHtml(locale === "en" ? labelEn : labelZh)}</option>`
+  ).join("");
+  return `<div data-header-scope-filters class="flex max-w-full justify-end">
+    ${renderPageStoreFilter(options, { id: "scope-store-select", label: t("header.scopeStoreAria") })}
+  </div>`;
 }
 
 function refreshHeaderScopeFilters(): void {
@@ -11528,65 +11492,14 @@ function bindEmployeeRosterScopeRefresh(): void {
 }
 
 function bindHeaderScopeFilters(): void {
-  if (isStoreScopeLocked()) return;
-
-  const brandEl = document.getElementById("scope-brand-select") as HTMLSelectElement | null;
-  const regionEl = document.getElementById("scope-region-select") as HTMLSelectElement | null;
-  const storeEl = shouldShowHeaderStoreScopeFilter()
-    ? (document.getElementById("scope-store-select") as HTMLSelectElement | null)
-    : null;
-  if (!brandEl && !regionEl && !storeEl) return;
-
-  const optionValues = (el: HTMLSelectElement): Set<string> =>
-    new Set(Array.from(el.options, (o) => o.value));
-
-  const applyStored = (): void => {
+  const store = document.querySelector<HTMLSelectElement>("[data-header-scope-filters] #scope-store-select");
+  if (!store) return;
+  const syncStore = () => {
     const scope = readScopeFilters();
-    if (brandEl && scope.brand && optionValues(brandEl).has(scope.brand)) brandEl.value = scope.brand;
-    if (regionEl && scope.region && optionValues(regionEl).has(scope.region)) regionEl.value = scope.region;
-    if (!storeEl) return;
-    const storeValues = optionValues(storeEl);
-    if (scope.store && storeValues.has(scope.store)) {
-      storeEl.value = scope.store;
-    } else if (storeEl.options.length > 0) {
-      storeEl.value = storeEl.options[0]!.value;
-      if (storeEl.value !== scope.store) {
-        writeScopeFilters({
-          brand: brandEl?.value ?? scope.brand,
-          region: regionEl?.value ?? scope.region,
-          store: storeEl.value,
-        });
-      }
-    }
+    if (store.value !== scope.store) writeScopeFilters({ ...scope, store: store.value });
   };
-  applyStored();
-
-  const persistAndNotify = (): void => {
-    writeScopeFilters({
-      brand: brandEl?.value ?? "",
-      region: regionEl?.value ?? "",
-      store: storeEl?.value ?? readScopeFilters().store,
-    });
-  };
-
-  brandEl?.addEventListener("change", () => {
-    if (isBrandDataPerspective() && shouldShowBrandScopeFilter()) {
-      const brandId = brandEl.value;
-      writeChainDataPerspective("brand", brandId ? { brandId } : undefined);
-      const stores = getScopedFilterOptions().stores.filter((o) => !!o.value);
-      const nextStore = stores[0]?.value || DEFAULT_LOCKED_STORE_ID;
-      writeScopeFilters({
-        brand: brandId,
-        region: "",
-        store: nextStore,
-      });
-      mount();
-      return;
-    }
-    persistAndNotify();
-  });
-  regionEl?.addEventListener("change", persistAndNotify);
-  storeEl?.addEventListener("change", persistAndNotify);
+  syncStore();
+  store.addEventListener("change", syncStore);
 }
 
 function renderNavHomePanel(): string {
@@ -11768,23 +11681,14 @@ function renderMain(): string {
           </button>`
     : "";
 
-  const appHeaderHtml = `<header class="z-40 flex min-h-14 shrink-0 flex-wrap items-center justify-end gap-3 border-b border-border bg-card/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-card/80 sm:flex-nowrap sm:gap-4 sm:py-0">
-        <h1 id="main-content" tabindex="-1" class="sr-only">${escapeHtml(title)}</h1>
-        <div class="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-nowrap">
-          ${isLoyalty ? `<button type="button" data-loyalty-nav-toggle class="loyalty-button" aria-controls="merchant-sidebar" aria-expanded="false">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round"/></svg>
-            ${escapeHtml(t("shell.navAside"))}</button>` : ""}
-          ${restartOnboardingBtn}
-          ${aiAssistantBtn}
-          ${renderHeaderScopeFilters()}
-          ${renderUiLocaleControl()}
-          ${renderHeaderUserCenter(canViewMerchantServiceCenter() ? `#${MERCHANT_SERVICE_CENTER_PATH}` : undefined)}
-          <button type="button" id="theme-toggle" class="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:size-11" aria-label="${escapeHtml(t("header.themeToggle"))}">
-            <svg class="size-5 dark:hidden" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-            <svg class="size-5 hidden dark:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-          </button>
-        </div>
-      </header>`;
+  const mainHeading = `<h1 id="main-content" tabindex="-1" class="sr-only">${escapeHtml(title)}</h1>`;
+  const headerControls = restartOnboardingBtn + aiAssistantBtn + renderHeaderScopeFilters();
+  const appHeaderHtml = headerControls
+    ? `<header class="z-40 flex min-h-14 shrink-0 flex-wrap items-center justify-end gap-3 border-b border-border bg-card/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-card/80 sm:flex-nowrap sm:gap-4 sm:py-0">
+        ${mainHeading}
+        <div class="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-nowrap">${headerControls}</div>
+      </header>`
+    : mainHeading;
 
   const commercialGate=renderServiceGate(path);
   const merchantTabPanelBody = commercialGate ?? (isBrandDecorationPath(path) ? renderBrandDecorationPage(path) : null) ?? (path === PROMOTIONS_PATH ? renderPromotionPage() : null) ?? (path === CLOUD_PROMOTIONS_PATH ? renderCloudPromotions() : null) ?? (isMerchantServiceCenterPath(path) ? renderMerchantServiceCenter(path) : null) ?? (() => {
@@ -12262,7 +12166,6 @@ function mountInitializedPage(): void {
   }
   if (consumeDelegatedBackendEntry()) return;
   ensureMvpDefaultPlatformPresetOnboardingSkipped();
-  ensureMvpBrandPerspectiveRegionScopeCleared();
   if (!shouldShowAiAssistantControl()) {
     setAiAssistantPanelOpen(false);
   }
@@ -12392,7 +12295,7 @@ function mountInitializedPage(): void {
     if (!app) return;
     app.innerHTML = mountMPlatformShell(mount, authPath);
     bindMPlatformShell(mount);
-    bindHeaderUserCenter(() => {
+    bindSidebarUserCenter(() => {
       exitMPlatformShell();
       replaceHashPath(LOGIN_PATH);
       mount();
@@ -12401,6 +12304,7 @@ function mountInitializedPage(): void {
   }
 
   refreshSessionOnMount();
+  clearLegacyHeaderRegionFilter();
 
   const merchantPresetPath = readAppHashPath();
   const legacyDeploymentLogRedirect = resolveLegacyDistributionLogRedirect(merchantPresetPath);
@@ -13259,13 +13163,9 @@ function mountInitializedPage(): void {
     mount();
   });
 
-  document.getElementById("theme-toggle")?.addEventListener("click", () => {
-    document.documentElement.classList.toggle("dark");
-    const dark = document.documentElement.classList.contains("dark");
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0f172a" : "#f8fafc");
-  });
+  bindSidebarUtilities(mount);
 
-  bindHeaderUserCenter(() => {
+  bindSidebarUserCenter(() => {
     replaceHashPath(LOGIN_PATH);
     mount();
   });
@@ -13300,10 +13200,7 @@ function mountInitializedPage(): void {
   ensurePresetEmployeesForScopeStores(getScopedFilterOptions().stores);
   syncScopeFilterMetaForEmbeddedPages();
   bindEffectiveScopeChangeListener(mount);
-  bindSidebarGroupSwitcher();
-  bindUiLocaleControl(() => {
-    mount();
-  });
+  bindSidebarScopeSwitchers();
   bindSidebarNavSortControls();
   bindSidebarNavDragReorder();
   ensureInventorySheetEscapeListener();

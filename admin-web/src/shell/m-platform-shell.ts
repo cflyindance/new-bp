@@ -1,6 +1,6 @@
 import {isDisplayRegionPath,renderMarketingDisplayPage,bindMarketingDisplayPage} from '../marketing-display/ui';
 import { MENU_ROUTING_PAGES } from '../config/menu-routing-navigation';
-import { renderBrandListThemeButton } from '../config/brand-management-list';
+import { bindSidebarUtilities, renderSidebarUtilities } from './sidebar-utilities';
 import {isBusinessMenuTemplatePath} from '../config/business-menu-template-scope';
 import {renderBusinessMenuTemplatePage,bindBusinessMenuTemplatePage} from '../config/business-menu-template-manager';
 import { renderMCenter, bindMCenter } from '../permissions/m-platform-ui';
@@ -86,7 +86,7 @@ function escapeHtml(s: string): string {
 }
 
 export function renderMPlatformSidebar(path: string): string {
-  return `<aside data-mb-navigation="m" class="flex h-full w-64 shrink-0 flex-col border-r border-border bg-background"><header class="mb-nav-identity border-b"><span class="mb-nav-logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></span><div class="min-w-0"><h1>M 平台</h1><p>服务商管理后台</p></div></header>${renderMNavigation(path)}</aside>`;
+  return `<aside data-mb-navigation="m" class="flex h-full w-64 shrink-0 flex-col border-r border-border bg-background"><header class="mb-nav-identity border-b"><span class="mb-nav-logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></span><div class="min-w-0"><h1>M 平台</h1><p>服务商管理后台</p></div></header>${renderMNavigation(path)}${renderSidebarUtilities()}</aside>`;
 }
 
 function resolveMPlatformPageTitle(path: string): { title: string; module: string } {
@@ -119,12 +119,6 @@ function renderMPlatformHeader(path: string): string {
       <div class="min-w-0">
         <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">${escapeHtml(kicker)}</p>
         <h1 id="main-content" tabindex="-1" class="truncate text-lg font-semibold tracking-tight text-card-foreground">${escapeHtml(title)}</h1>
-      </div>
-      <div class="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-nowrap">
-        <button type="button" id="theme-toggle" class="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:size-11" aria-label="${escapeHtml(t("header.themeToggle"))}">
-          <svg class="size-5 dark:hidden" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-          <svg class="size-5 hidden dark:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-        </button>
       </div>
     </header>`;
 }
@@ -165,7 +159,6 @@ function renderMPlatformMain(path: string): string {
     return `<main class="brand-list-main ma-workspace" data-activity-scroll-host data-m-activity-workspace>
       <header class="brand-list-toolbar ma-workspace-header">
         <h1 id="main-content" tabindex="-1">${escapeHtml(title)}</h1>
-        <div class="brand-toolbar-actions">${renderBrandListThemeButton()}</div>
       </header>
       <div data-m-platform-content class="ma-workspace-content">${renderMPlatformContent(path)}</div>
     </main>`;
@@ -245,11 +238,7 @@ export function bindMPlatformShell(onMount: () => void): void {
     applyMControlStates();
     return;
   }
-  document.getElementById("theme-toggle")?.addEventListener("click", () => {
-    document.documentElement.classList.toggle("dark");
-    const dark = document.documentElement.classList.contains("dark");
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0f172a" : "#f8fafc");
-  });
+  bindSidebarUtilities(onMount);
 
   mountDemoSwitchFab({ showVersionSwitch: false });
   bindViewSwitchControl(onMount);

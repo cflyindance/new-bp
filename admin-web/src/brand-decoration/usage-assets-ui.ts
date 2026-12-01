@@ -1,4 +1,4 @@
-import { brandListResetIcon, brandListSearchIcon, renderBrandListThemeButton } from '../config/brand-management-list';
+import { brandListResetIcon, brandListSearchIcon } from '../config/brand-management-list';
 import { bindUsageTabs, esc, optionHtml, renderUsageFilter, renderUsageTabs } from './usage-analysis-controls';
 import { USAGE_CHANNELS, USAGE_PRICING, type UsageRow } from './usage-analysis-domain';
 import { aggregateAssetUsage, ASSET_TYPES, assetVersion, type AssetFilters, type AssetStoreUsage, type AssetUsage } from './usage-assets';
@@ -21,9 +21,7 @@ export function renderAssetView(): string {
         <label class="brand-list-search">${brandListSearchIcon}<span class="sr-only">套件或模板名称</span>
           <input type="search" name="keyword" placeholder="搜索套件或模板名称" autocomplete="off">
         </label>
-        <div class="brand-toolbar-actions">
-          ${renderBrandListThemeButton()}
-        </div>
+        <div class="brand-toolbar-actions"></div>
       </div>
       <div class="brand-list-filter-row">
         ${Object.entries(ASSET_FILTER_LABELS).map(([key, label]) => renderUsageFilter(key, label)).join('')}
