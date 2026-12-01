@@ -41,6 +41,28 @@ export function dateNumber(date: string): number {
 export function shiftDate(date: string, days: number): string {
   return new Date((dateNumber(date) + days) * DAY).toISOString().slice(0, 10);
 }
+export const ACTIVITY_CALENDAR_PRESETS = [
+  ['this-week', '本周'], ['last-week', '上周'], ['this-month', '本月'], ['last-month', '上月'],
+] as const;
+export type ActivityPeriodPreset = '1' | '7' | '30' | typeof ACTIVITY_CALENDAR_PRESETS[number][0];
+
+export function activityPresetPeriod(preset: ActivityPeriodPreset, asOf: string): ActivityPeriod {
+  if (preset === 'this-week' || preset === 'last-week') {
+    const weekday = new Date(dateNumber(asOf) * DAY).getUTCDay();
+    const monday = shiftDate(asOf, -((weekday + 6) % 7));
+    return preset === 'this-week'
+      ? { start: monday, end: asOf }
+      : { start: shiftDate(monday, -7), end: shiftDate(monday, -1) };
+  }
+  if (preset === 'this-month' || preset === 'last-month') {
+    const monthStart = asOf.slice(0, 7) + '-01';
+    if (preset === 'this-month') return { start: monthStart, end: asOf };
+    const lastMonthEnd = shiftDate(monthStart, -1);
+    return { start: lastMonthEnd.slice(0, 7) + '-01', end: lastMonthEnd };
+  }
+  return { start: shiftDate(asOf, 1 - Number(preset)), end: asOf };
+}
+
 export function validatePeriod(period: ActivityPeriod, asOf: string): string | null {
   try {
     if (dateNumber(period.start) > dateNumber(period.end)) return "开始日期不能晚于结束日期";

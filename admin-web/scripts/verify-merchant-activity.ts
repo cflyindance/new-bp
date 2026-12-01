@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  PRODUCT_LINES, classifyActivity, dateNumber, shiftDate, validatePeriod, resolveOrders,
+  PRODUCT_LINES, activityPresetPeriod, classifyActivity, dateNumber, shiftDate, validatePeriod, resolveOrders,
   summarizeActivity, currentBindings, devicesForScope, type ActivityPeriod,
 } from "../src/config/merchant-activity-domain";
 import { createActivityDemo } from "../src/config/merchant-activity-demo";
@@ -20,6 +20,22 @@ assert.match(validatePeriod({ start: asOf, end: "2026-10-26" }, asOf)!, /开始�
 assert.match(validatePeriod({ start: asOf, end: "2026-10-28" }, asOf)!, /截至/);
 assert.match(validatePeriod({ start: "2026-01-01", end: asOf }, asOf)!, /90/);
 assert.equal(validatePeriod({ start: shiftDate(asOf, -89), end: asOf }, asOf), null);
+
+const presetCases = [
+  ['this-week', '2026-12-01', '2026-11-30', '2026-12-01'],
+  ['this-week', '2026-11-29', '2026-11-23', '2026-11-29'],
+  ['last-week', '2026-11-30', '2026-11-23', '2026-11-29'],
+  ['last-week', '2027-01-04', '2026-12-28', '2027-01-03'],
+  ['this-month', '2026-12-01', '2026-12-01', '2026-12-01'],
+  ['last-month', '2027-01-01', '2026-12-01', '2026-12-31'],
+  ['last-month', '2024-03-01', '2024-02-01', '2024-02-29'],
+  ['7', '2026-12-01', '2026-11-25', '2026-12-01'],
+] as const;
+for (const [preset, cutoff, start, end] of presetCases) {
+  const period = activityPresetPeriod(preset, cutoff);
+  assert.deepEqual(period, { start, end }, preset + ' at ' + cutoff);
+  assert.equal(validatePeriod(period, cutoff), null);
+}
 
 const data = createActivityDemo(asOf);
 assert.deepEqual(data, createActivityDemo(asOf), "demo deterministic");

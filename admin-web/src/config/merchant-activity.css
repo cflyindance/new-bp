@@ -607,16 +607,6 @@
 
 .ma-workspace .ma-toolbar-trigger:hover { background: var(--ma-control); }
 
-.ma-workspace .ma-toolbar-trigger::after {
-  width: 6px;
-  height: 6px;
-  margin-inline: 3px 1px;
-  border: solid currentColor;
-  border-width: 0 1px 1px 0;
-  content: "";
-  transform: translateY(-2px) rotate(45deg);
-}
-
 .ma-workspace .ma-toolbar-date { font-variant-numeric: tabular-nums; }
 .ma-workspace .ma-date-short { display: none; }
 
@@ -656,22 +646,69 @@
 .ma-workspace .ma-toolbar-search button[hidden] { display: none; }
 .ma-workspace .ma-toolbar-search [data-ma-clear-search] { font-size: 17px; }
 
-.ma-workspace .ma-toolbar-filter:has(.ma-filter-count) {
-  border-color: transparent;
+.ma-workspace .ma-toolbar-date-group,
+.ma-workspace .ma-calendar-presets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ma-workspace .ma-calendar-presets button {
+  height: var(--ma-toolbar-control-height);
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--ma-control);
+  color: var(--brand-text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.ma-workspace .ma-calendar-presets button:hover {
+  background: var(--ma-hover);
+}
+
+.ma-workspace .ma-calendar-presets button[aria-pressed=true] {
+  background: var(--brand-blue);
+  color: white;
+}
+
+.ma-workspace .ma-calendar-popup { display: none; }
+
+.ma-workspace .ma-toolbar-date,
+.ma-workspace .ma-toolbar-status {
+  border: 0;
+  background: var(--ma-control);
+}
+
+.ma-workspace .ma-toolbar-date:hover { background: var(--ma-hover); }
+.ma-workspace .ma-toolbar-date svg { margin-inline-start: 6px; }
+
+.ma-workspace .ma-toolbar-status {
+  display: flex;
+  align-items: center;
+  height: var(--ma-toolbar-control-height);
+  gap: 6px;
+  padding-inline: 10px 8px;
+  border-radius: 28px;
+  color: var(--brand-text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.ma-workspace .ma-toolbar-status select {
+  width: 88px;
+  min-width: 0;
+  height: auto;
+  border: 0;
+  padding: 0 2px;
+  background: transparent;
+  font-size: 13px;
+}
+
+.ma-workspace .ma-toolbar-status:has(option:checked:not([value=""])) {
   background: var(--ma-light);
-  color: var(--ma-accent);
 }
-
-.ma-workspace .ma-filter-count {
-  min-width: 17px;
-  padding-inline: 4px;
-  border-radius: 12px;
-  background: var(--brand-surface);
-  font-size: 11px;
-  font-weight: 650;
-  text-align: center;
-}
-
 .ma-workspace .ma-toolbar .ma-toolbar-popover {
   --ma-popup-width: 410px;
   position: fixed;
@@ -694,6 +731,7 @@
 
 .ma-workspace .ma-toolbar .ma-date-popup { left: var(--ma-popup-edge); }
 .ma-workspace .ma-date-popup > .ma-segment { width: fit-content; max-width: 100%; }
+.ma-workspace .ma-date-popup .ma-calendar-popup { flex-wrap: wrap; }
 .ma-workspace .ma-date-popup .ma-segment button { height: 36px; }
 
 .ma-workspace .ma-date-popup .ma-period {
@@ -704,27 +742,17 @@
   border: 0;
 }
 
-.ma-workspace .ma-date-popup .ma-period label input { max-width: 100%; }
+.ma-workspace .ma-date-popup .ma-period label input {
+  max-width: 100%;
+  border-color: transparent;
+  background: var(--ma-control);
+}
 .ma-workspace .ma-date-popup .ma-date-separator { display: none; }
 
-.ma-workspace .ma-toolbar .ma-filter-popup {
-  --ma-popup-width: 308px;
-  right: var(--ma-popup-edge);
-}
-
-.ma-workspace .ma-filter-popup:popover-open {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.ma-workspace .ma-filter-popup label,
-.ma-workspace .ma-filter-popup select { width: 100%; }
-
-.ma-workspace .ma-filter-popup .ma-filter-actions {
-  grid-column: 1 / -1;
-  justify-content: end;
-  align-items: center;
+@container ma-toolbar (max-width: 760px) {
+  .ma-workspace .ma-calendar-inline { display: none; }
+  .ma-workspace .ma-calendar-popup { display: flex; }
+  .ma-workspace .ma-date-popup .ma-calendar-popup + .ma-segment { margin-top: 8px; }
 }
 
 @container ma-toolbar (max-width: 660px) {
@@ -734,6 +762,7 @@
 
 @container ma-toolbar (max-width: 380px) {
   .ma-toolbar-date svg { display: none; }
+  .ma-workspace .ma-toolbar-status select { width: 85px; }
   .ma-workspace .ma-toolbar-search { padding-inline-start: 8px; }
   .ma-workspace .ma-toolbar-search button { width: 24px; }
 }

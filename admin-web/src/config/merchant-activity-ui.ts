@@ -9,8 +9,8 @@ import { mCanVisit } from '../permissions/m-platform-runtime';
 import { MERCHANT_ACTIVITY_TITLE } from '../permissions/m-platform-catalog';
 import {
   PRODUCT_LINES, STATUS_LABELS, currentBindings, dateNumber, devicesForScope, periodOrders,
-  shiftDate, summarizeActivity, validatePeriod,
-  type ActivityMetrics, type ActivityPeriod, type ActivityScope, type ActivityStatus,
+  ACTIVITY_CALENDAR_PRESETS, activityPresetPeriod, shiftDate, summarizeActivity, validatePeriod,
+  type ActivityMetrics, type ActivityPeriodPreset, type ActivityScope, type ActivityStatus,
 } from "./merchant-activity-domain";
 import { activityDemoData as data, activityDemoOrders as resolved, refreshActivityDemoData } from "./merchant-activity-data";
 
@@ -18,8 +18,8 @@ import { ACTIVITY_PATH, activityScopeHref, parseActivityScope } from './merchant
 export { ACTIVITY_PATH } from './merchant-activity-drilldown';
 export function isActivityPath(path: string): boolean { return path === ACTIVITY_PATH || path.startsWith(ACTIVITY_PATH + "/"); }
 const state = {
-  period: { start: shiftDate(data.asOf, -6), end: data.asOf } as ActivityPeriod,
-  quick: "7", merchant: "", query: "", status: "", operatingStatus: "",
+  period: activityPresetPeriod("7", data.asOf),
+  quick: "7" as ActivityPeriodPreset | "", merchant: "", query: "", status: "", operatingStatus: "",
   searchDraft: null as string | null,
   rootScroll: 0, drawerScroll: 0, openStoreId: "", returnStoreId: "", returnEntry: "name", focusAfter: "", wasOpen: false,
   inlineScope: null as ActivityScope | null,
@@ -99,8 +99,7 @@ const brandUsage = () => activeEmbedded && activeContext?.kind === "brand";
 const usageSearchIcon = '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>';
 const usageCalendarIcon = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16M8 14h3m2 0h3m-8 3h3"/></svg>';
 
-function usageStatusOptions(): string {
-  const all = brandUsage() ? '活跃状态' : '全部状态';
+function usageStatusOptions(all = brandUsage() ? '活跃状态' : '全部状态'): string {
   return `<option value="">${all}</option>` + (Object.entries(STATUS_LABELS) as [ActivityStatus, string][])
     .filter(([id]) => id !== 'unconfigured')
     .map(([id,label]) => `<option value="${id}"${state.status === id ? ' selected' : ''}>${label}</option>`).join('');
@@ -122,14 +121,21 @@ function dateControls(): string {
     const sameYear = start.slice(0, 4) === end.slice(0, 4);
     const shortDate = (date: string) => (sameYear ? date.slice(5) : date).replaceAll('-', '/');
     const range = start === end ? shortDate(start) : shortDate(start) + '–' + shortDate(end);
-    const preset = quick.find(([id]) => id === state.quick)?.[1];
+    const preset = [...quick, ...ACTIVITY_CALENDAR_PRESETS].find(([id]) => id === state.quick)?.[1];
+    const calendarChips = ACTIVITY_CALENDAR_PRESETS.map(([id, label]) =>
+      `<button type="button" data-ma-quick="${id}" aria-pressed="${state.quick === id}">${label}</button>`).join('');
     const periodLabel = '统计期间 ' + start + ' 至 ' + end;
-    return `<button type="button" class="ma-toolbar-trigger ma-toolbar-date" popovertarget="ma-period-panel"
-      aria-label="${periodLabel}" title="${periodLabel}">${usageCalendarIcon}
-      <span class="ma-date-wide">${preset ? preset + ' · ' : ''}${range}</span>
-      <span class="ma-date-short">${preset ?? range}</span>
-    </button>
+    const fullRange = [start, end].map(date => date.replaceAll('-', '/')).join(' ~ ');
+    return `<div class="ma-toolbar-date-group">
+      <div class="ma-calendar-presets ma-calendar-inline" role="group" aria-label="周月快捷日期">${calendarChips}</div>
+      <button type="button" class="ma-toolbar-trigger ma-toolbar-date" popovertarget="ma-period-panel"
+        aria-label="${periodLabel}" title="${periodLabel}">
+        <span class="ma-date-wide">${fullRange}</span>
+        <span class="ma-date-short">${preset ?? range}</span>${usageCalendarIcon}
+      </button>
+    </div>
     <div class="ma-toolbar-popover ma-date-popup" id="ma-period-panel" popover="auto">
+      <div class="ma-calendar-presets ma-calendar-popup" role="group" aria-label="周月快捷日期">${calendarChips}</div>
       ${quickButtons}
       <form class="ma-period" aria-label="自定义统计期间" data-ma-form>${dateFields}</form>
     </div>`;
@@ -156,29 +162,18 @@ function storeSearchControls(): string {
   </form>`;
 }
 
-function filterControls(): string {
+function embeddedFilterControls(): string {
   const merchants = [...new Map(data.stores.map(store => [store.merchantId, store.merchantName])).entries()];
   const brand = activeContext ? '' : `<label>所属品牌<select name="merchant" aria-label="所属品牌">
     <option value="">全部品牌</option>${merchants.map(([id, name]) =>
       `<option value="${esc(id)}"${state.merchant === id ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>`;
   const status = `<label>活跃状态<select name="status" aria-label="活跃状态">${usageStatusOptions()}</select></label>`;
-  if (activeEmbedded) return `<form class="ma-filters" data-ma-filter-form data-activity-browse>
+  return `<form class="ma-filters" data-ma-filter-form data-activity-browse>
     ${brand}${status}
     <label class="ma-search">门店／品牌${storeSearchInput(state.query)}</label>
     <button type="submit">筛选</button>
     <button type="button" data-ma-reset><span>重置筛选</span></button>
   </form>`;
-
-  const count = Number(!!state.merchant) + Number(!!state.status);
-  return `<button type="button" class="ma-toolbar-trigger ma-toolbar-filter" popovertarget="ma-filter-panel"
-    aria-label="${count ? '筛选，已应用 ' + count + ' 项' : '筛选'}">筛选${count ? `<span class="ma-filter-count" aria-hidden="true">${count}</span>` : ''}</button>
-    <form class="ma-filters ma-toolbar-popover ma-filter-popup" id="ma-filter-panel" popover="auto" aria-label="门店筛选" data-ma-filter-form>
-      ${brand}${status}
-      <div class="ma-filter-actions">
-        <button type="button" data-ma-clear-filters>清除</button>
-        <button type="submit" class="ma-primary">应用</button>
-      </div>
-    </form>`;
 }
 
 function brandUsageCharts(storeIds: Set<string>): string {
@@ -215,14 +210,17 @@ function rootPage(): string {
   const candidates = scopedActivityStores(data, activeContext);
   const emptyContext = activeContext && !candidates.length;
   const controls = activeEmbedded
-    ? (!brandSummary && !emptyContext ? filterControls() : '')
-    : `<div class="ma-toolbar" data-activity-browse>${dateControls()}${emptyContext ? '' : storeSearchControls() + filterControls()}</div>`;
+    ? (!brandSummary && !emptyContext ? embeddedFilterControls() : '')
+    : `<div class="ma-toolbar" data-activity-browse>${dateControls()}${emptyContext ? '' : storeSearchControls() + `
+      <label class="ma-toolbar-status"><span>活跃状态</span>
+        <select name="status" data-ma-status aria-label="活跃状态">${usageStatusOptions('全部')}</select>
+      </label>`}</div>`;
   if (emptyContext) return controls + '<section class="ma-panel ma-empty" data-usage-empty><h3>暂无使用数据</h3><p>当前品牌或门店暂无使用数据。数据接入后，可在此查看活跃情况。</p></section>';
   const operatingStatus = (id:string) => {
     const profile=getStoreById(id);
     return profile?getStoreOperatingStatus(profile).status:'unknown';
   };
-  const stores = candidates.filter(s => (!state.merchant || s.merchantId === state.merchant) &&
+  const stores = candidates.filter(s => (!activeEmbedded || !state.merchant || s.merchantId === state.merchant) &&
     (!state.query || (brandSummary ? [s.name,s.id] : [s.name+s.id+s.merchantName]).some(value=>value.toLowerCase().includes(state.query.toLowerCase()))) &&
     (!brandSummary || !state.operatingStatus || operatingStatus(s.id) === state.operatingStatus) &&
     (!state.status || metrics({ storeId: s.id }).status === state.status));
@@ -264,7 +262,7 @@ function rootPage(): string {
   const headers = brandSummary ? '<th>点单数</th><th>支付 / 取消</th><th>有订单天数</th><th>日均点单</th><th>最近点单</th>' : metricHeaders;
   return controls+brandMetrics+`<section class="ma-panel${brandSummary?' brand-usage-table':''}"><div class="ma-panel-title"><div><h3 data-ma-list-title tabindex="-1">门店使用情况</h3></div>${brandSummary?storeFilters:`<span>${rows.length} 家门店</span>`}</div>
     <div class="ma-table-wrap"><table><thead><tr><th>${brandSummary?'门店':'门店／品牌'}</th>${brandSummary?'<th scope="col">地址 / 邮编</th>':''}<th>当前活跃状态</th>${headers}<th class="ma-number ma-wrap-header">绑定 / 有订单设备</th>${brandSummary?'':'<th>操作</th>'}</tr></thead>
-    <tbody>${table||`<tr><td colspan="${brandSummary?9:11}" class="ma-empty">没有符合筛选条件的门店，请调整${activeEmbedded ? '条件或重置筛选' : '关键词或筛选'}。</td></tr>`}</tbody></table></div></section>`;
+    <tbody>${table||`<tr><td colspan="${brandSummary?9:11}" class="ma-empty">没有符合筛选条件的门店，请调整${activeEmbedded ? '条件或重置筛选' : '关键词或活跃状态'}。</td></tr>`}</tbody></table></div></section>`;
 
 }
 function scopeSummary(scope: ActivityScope): string {
@@ -314,7 +312,7 @@ export function renderActivityPage(path: string, embedded = false): string {
   const previousAsOf = data.asOf;
   refreshActivityDemoData();
   if (data.asOf !== previousAsOf && state.quick) {
-    state.period = { start: shiftDate(data.asOf, 1 - Number(state.quick)), end: data.asOf };
+    state.period = activityPresetPeriod(state.quick, data.asOf);
     state.periodDraft = null;
   }
   const route = splitActivityContext(path);
@@ -354,22 +352,14 @@ export function bindActivityPage(onMount: () => void, pagePath = location.hash.s
     if (!embedded) document.querySelector<HTMLElement>('[data-ma-page] ' + focusSelector)?.focus({ preventScroll: true });
   };
   const dateTrigger = '[popovertarget="ma-period-panel"]';
-  const filterTrigger = '[popovertarget="ma-filter-panel"]';
-  for (const panel of root.querySelectorAll<HTMLElement>('.ma-toolbar-popover')) {
-    const isDate = panel.id === 'ma-period-panel';
-    const trigger = root.querySelector<HTMLButtonElement>(isDate ? dateTrigger : filterTrigger);
-    panel.addEventListener('beforetoggle', event => {
-      if ((event as ToggleEvent).newState === 'closed') {
-        if (!isDate) filterForm?.reset();
-        return;
-      }
-      if (!trigger) return;
-      const bounds = trigger.getBoundingClientRect();
-      const edge = isDate ? bounds.left : window.innerWidth - bounds.right;
-      panel.style.setProperty('--ma-popup-edge', Math.max(12, Math.min(edge, window.innerWidth - 200)) + 'px');
-      panel.style.setProperty('--ma-popup-top', Math.min(bounds.bottom + 8, window.innerHeight - 140) + 'px');
-    });
-  }
+  const datePanel = root.querySelector<HTMLElement>('#ma-period-panel');
+  const dateButton = root.querySelector<HTMLButtonElement>(dateTrigger);
+  if (datePanel && dateButton) datePanel.addEventListener('beforetoggle', event => {
+    if ((event as ToggleEvent).newState !== 'open') return;
+    const bounds = dateButton.getBoundingClientRect();
+    datePanel.style.setProperty('--ma-popup-edge', Math.max(12, Math.min(bounds.left, window.innerWidth - 200)) + 'px');
+    datePanel.style.setProperty('--ma-popup-top', Math.min(bounds.bottom + 8, window.innerHeight - 140) + 'px');
+  });
   if (searchForm && searchInput) {
     const clear = searchForm.querySelector<HTMLButtonElement>('[data-ma-clear-search]')!;
     searchInput.addEventListener('input', () => { clear.hidden = !searchInput.value && !state.query; });
@@ -382,15 +372,22 @@ export function bindActivityPage(onMount: () => void, pagePath = location.hash.s
       refresh('[data-ma-search-form] input');
     });
   }
-  root.querySelector('[data-ma-clear-filters]')?.addEventListener('click', () => {
-    filterForm?.querySelectorAll('select').forEach(select => { select.value = ''; });
+  const statusFilter = root.querySelector<HTMLSelectElement>('[data-ma-status]');
+  statusFilter?.addEventListener('change', () => {
+    state.status = statusFilter.value;
+    state.periodDraft = saveDraft('[data-ma-form]');
+    saveSearchDraft();
+    refresh('[data-ma-status]');
   });
   root.querySelectorAll<HTMLButtonElement>("[data-ma-quick]").forEach(button => button.addEventListener("click", () => {
     state.periodDraft = null;
-    state.quick = button.dataset.maQuick!;
-    state.period = { start: shiftDate(data.asOf, 1 - Number(state.quick)), end: data.asOf };
+    state.quick = button.dataset.maQuick as ActivityPeriodPreset;
+    state.period = activityPresetPeriod(state.quick, data.asOf);
     saveSearchDraft();
-    refresh(dateTrigger);
+    const focus = button.closest('.ma-calendar-inline')
+      ? `.ma-calendar-inline [data-ma-quick="${state.quick}"]`
+      : dateTrigger;
+    refresh(focus);
   }));
   root.querySelector<HTMLFormElement>("[data-ma-form]")?.addEventListener("submit", event => {
     event.preventDefault();
@@ -409,14 +406,9 @@ export function bindActivityPage(onMount: () => void, pagePath = location.hash.s
     state.filterDraft = null;
     state.merchant = String(form.get("merchant") ?? "");
     state.status = String(form.get("status") ?? "");
-    if (embedded) {
-      state.operatingStatus = String(form.get("operatingStatus") ?? "");
-      state.query = String(form.get("query") ?? "").trim();
-    } else {
-      state.periodDraft = saveDraft('[data-ma-form]');
-      saveSearchDraft();
-    }
-    refresh(filterTrigger);
+    state.operatingStatus = String(form.get("operatingStatus") ?? "");
+    state.query = String(form.get("query") ?? "").trim();
+    onMount();
   });
   const brandFilter = root.querySelector<HTMLFormElement>('#brand-usage-filter-form');
   if (brandFilter) {
@@ -436,7 +428,7 @@ export function bindActivityPage(onMount: () => void, pagePath = location.hash.s
     state.filterDraft = null; state.merchant = ""; state.status = ""; state.operatingStatus = ""; state.query = "";
     if (brandFilter) {
       state.periodDraft = null; state.quick = "7";
-      state.period = {start:shiftDate(data.asOf,-6),end:data.asOf};
+      state.period = activityPresetPeriod('7', data.asOf);
     }
     onMount();
   });
