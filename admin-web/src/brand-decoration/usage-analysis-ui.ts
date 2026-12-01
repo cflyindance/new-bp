@@ -22,12 +22,12 @@ function formatTime(timestamp: number, timeZone?: string): string {
   return `${values.year}-${values.month}-${values.day} ${values.hour}:${values.minute}`;
 }
 
-const primaryFilters = ['brand', 'channel', 'coverage'] as const;
-const advancedFilters = ['region', 'scheme', 'pricing', 'source'] as const;
+const primaryFilters = ['channel', 'coverage', 'pricing', 'source'] as const;
+const advancedFilters = ['scheme'] as const;
 type VisibleFilter = typeof primaryFilters[number] | typeof advancedFilters[number];
 
 const filterLabels: Record<VisibleFilter, string> = {
-  brand: '品牌', region: '地区', channel: '产线', scheme: '装修方案',
+  channel: '产线', scheme: '装修方案',
   pricing: '收费属性', source: '模板来源', coverage: '装修覆盖',
 };
 
@@ -98,8 +98,6 @@ export function renderDecorationUsage(): string {
 
 function filterOptions(rows: UsageRow[]): Record<VisibleFilter, Iterable<readonly [string, string]>> {
   return {
-    brand: new Map(rows.map(row => [row.brand.id, row.brand.name])),
-    region: unique(rows.map(row => row.store.region)).map(region => [region, region]),
     channel: Object.entries(USAGE_CHANNELS),
     scheme: new Map(rows.flatMap(row => [row.daily, row.activity].flatMap(release => release
       && row.pages.some(page => page.release === release)
@@ -198,9 +196,9 @@ function detailContent(row: UsageRow, hasBack: boolean): string {
 }
 
 function readFilters(values: FormData): UsageFilters {
-  const value = (key: keyof UsageFilters) => String(values.get(key) ?? '');
+  const value = (key: VisibleFilter | 'keyword') => String(values.get(key) ?? '');
   return {
-    keyword: value('keyword'), brand: value('brand'), region: value('region'), channel: value('channel'),
+    keyword: value('keyword'), brand: '', region: '', channel: value('channel'),
     scheme: value('scheme'), suite: '', pricing: value('pricing'), source: value('source'), coverage: value('coverage'),
   };
 }
