@@ -1,4 +1,5 @@
 import { renderPageStoreFilter } from "../ui/page-store-filter";
+import { DEVICE_ACTIVITY_TITLE } from '../permissions/m-platform-catalog';
 import { activityManagementLinks } from './activity-management-links';
 import './merchant-activity.css';
 import { brandListResetIcon, brandListSearchIcon } from './brand-management-list';
@@ -12,7 +13,7 @@ import { deviceLifetimeOrders, filterDeviceRows, globalDeviceRows, type DeviceAc
 
 export const DEVICE_ACTIVITY_PATH = "/m-platform/merchants/device-activity";
 export const isDeviceActivityPath = (path: string) => path === DEVICE_ACTIVITY_PATH || path.startsWith(DEVICE_ACTIVITY_PATH + "/");
-export const deviceActivityPageTitle = (path: string) => isDeviceActivityPath(path) ? { title: "设备活跃分析", module: "系统使用分析" } : null;
+export const deviceActivityPageTitle = (path: string) => isDeviceActivityPath(path) ? { title: DEVICE_ACTIVITY_TITLE, module: "系统使用分析" } : null;
 const state = { period: { start: shiftDate(data.asOf, -6), end: data.asOf } as ActivityPeriod,
   quick: "7", brand: "", store: "", line: "", status: "", query: "", page: 1,
   rootScroll: 0, wasOpen: false, returnDeviceId: "", returnEntry: "name", dateError: "",

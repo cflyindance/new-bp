@@ -15,7 +15,9 @@ import { notificationPage, notificationPath } from '../config/activity-notificat
 const merchants = '/m-platform/merchants';
 const permissions = '/m-platform/permissions';
 export const DECORATION_USAGE_PATH = '/m-platform/decoration-usage';
-export const DECORATION_USAGE_TITLE = '品牌装修使用分析';
+export const MERCHANT_ACTIVITY_TITLE = '门店活跃';
+export const DEVICE_ACTIVITY_TITLE = '设备活跃';
+export const DECORATION_USAGE_TITLE = '品牌装修';
 export const M_MODULES: MModule[] = [
   { id: 'routing', title: '菜单与页面管理', pages: [page('routing', '菜单与页面管理', '/m-platform/nav-blueprint', true, [
     action('publish', '发布路由', '[data-nb-publish],[data-nb-publish-sync]'),
@@ -55,14 +57,14 @@ export const M_MODULES: MModule[] = [
     page('merchant-log', '变更记录', `${merchants}/change-log`, false),
   ] },
   { id: 'activity-analysis', title: '系统使用分析', pages: [
-    page('merchant-activity', '门店活跃分析', `${merchants}/activity`, false),
+    page('merchant-activity', MERCHANT_ACTIVITY_TITLE, `${merchants}/activity`, false),
     page(notificationPage, '异常跟进', notificationPath, true, [
       action('follow', '记录跟进', '[data-command=follow]'),
       action('owners', '配置负责人', '[data-command=sales],[data-command=manager],[data-command=brand],[data-command=store]'),
       action('settings', '设置通知', '[data-command=settings]'),
       action('send', '模拟通知', '[data-command=preview],[data-command=check]'),
     ]),
-    page('device-activity', '设备活跃分析', `${merchants}/device-activity`, false),
+    page('device-activity', DEVICE_ACTIVITY_TITLE, `${merchants}/device-activity`, false),
     page('decoration-usage', DECORATION_USAGE_TITLE, DECORATION_USAGE_PATH, false),
   ] },
   { id: 'hardware', title: '硬件资产中心', pages: [

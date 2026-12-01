@@ -6,6 +6,7 @@ import { activityContextPath, splitActivityContext, scopedActivityStores, canoni
 import { getMerchantById, getStoreById, getStoreOperatingStatus } from './enterprise-merchant-store';
 import { merchantDetailHref, storeDetailHref } from './enterprise-merchant-scope';
 import { mCanVisit } from '../permissions/m-platform-runtime';
+import { MERCHANT_ACTIVITY_TITLE } from '../permissions/m-platform-catalog';
 import {
   PRODUCT_LINES, STATUS_LABELS, currentBindings, dateNumber, devicesForScope, periodOrders,
   shiftDate, summarizeActivity, validatePeriod,
@@ -79,7 +80,7 @@ function neverNote(scope: ActivityScope): string {
 }
 const parsedScope = (path: string) => parseActivityScope(path, data);
 export function activityPageTitle(path: string): { title: string; module: string } | null {
-  return isActivityPath(path) ? { title: "门店活跃分析", module: "系统使用分析" } : null;
+  return isActivityPath(path) ? { title: MERCHANT_ACTIVITY_TITLE, module: "系统使用分析" } : null;
 }
 function metrics(scope: ActivityScope): ActivityMetrics { return summarizeActivity(data, resolved, scope, state.period); }
 function summaryCards(items: { label: string; value: string; note: string }[]): string {
