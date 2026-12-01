@@ -744,8 +744,10 @@ var MainPageScreenSaver = (0, import_react.forwardRef)(function MainPageScreenSa
 	// Preview-only bridge: retain original renderer and transition styles; never save configuration.
 	(0, import_react.useEffect)(() => {
 		if (new URLSearchParams(location.search).get('adPreview') !== '1') return;
+		let playbackRevision = 0;
 		window.KioskNativeAdPreview = {
 			render(payload) {
+				const revision = ++playbackRevision;
 				clearScreenTimers();
 				window.__KIOSK_AD_MEDIA_ERROR__ = false;
 				const items = payload.items || [], current = items[payload.index] || {};
@@ -756,9 +758,23 @@ var MainPageScreenSaver = (0, import_react.forwardRef)(function MainPageScreenSa
 				syncStatusRef(screenSaverStatusRef, SCREENSAVERSTATUS.DISPLAY);
 				setScreenSaverStatus(SCREENSAVERSTATUS.DISPLAY);
 				setVedioLoading(false);
-				requestAnimationFrame(() => { const video = document.getElementById('videoRef'); if(video) { if(payload.playing) video.play().catch(() => {window.__KIOSK_AD_MEDIA_ERROR__ = true;}); else video.pause(); } });
+				requestAnimationFrame(() => {
+					if (revision !== playbackRevision) return;
+					const video = document.getElementById('videoRef');
+					if (!video) return;
+					if (!payload.playing) {
+						video.pause();
+						return;
+					}
+					video.play().catch(error => {
+						if (revision === playbackRevision && error.name !== 'AbortError') window.__KIOSK_AD_MEDIA_ERROR__ = true;
+					});
+				});
 			},
-			pause() { document.getElementById('videoRef')?.pause(); },
+			pause() {
+				playbackRevision++;
+				document.getElementById('videoRef')?.pause();
+			},
 			status() { return window.__KIOSK_AD_MEDIA_ERROR__ ? 'media-error' : 'ready'; }
 		};
 		return () => { delete window.KioskNativeAdPreview; };
@@ -813,7 +829,7 @@ var MainPageScreenSaver = (0, import_react.forwardRef)(function MainPageScreenSa
 					id: "videoRef",
 					loop: true,
 					muted: true,
-					autoPlay: true,
+					autoPlay: new URLSearchParams(location.search).get('adPreview') !== '1',
 					playsInline: true,
 					"webkit-playsinline": "true",
 					preload: "auto",
