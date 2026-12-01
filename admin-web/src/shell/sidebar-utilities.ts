@@ -65,7 +65,7 @@ function setSidebarPopupOpen(root: HTMLElement, open: boolean): void {
   root.querySelector("[data-sidebar-popup-menu]")?.classList.toggle("hidden", !open);
 }
 
-function bindSidebarPopup(root: HTMLElement): void {
+export function bindSidebarPopup(root: HTMLElement): void {
   const toggle = root.querySelector<HTMLButtonElement>("[data-sidebar-popup-toggle]");
   const menu = root.querySelector<HTMLElement>("[data-sidebar-popup-menu]");
   if (!toggle || !menu) return;
@@ -73,16 +73,16 @@ function bindSidebarPopup(root: HTMLElement): void {
   toggle.addEventListener("click", (event) => {
     const open = toggle.getAttribute("aria-expanded") !== "true";
     setSidebarPopupOpen(root, open);
-    if (!open || (event.detail !== 0 && root.hasAttribute("data-sidebar-more"))) return;
-    const option = root.hasAttribute("data-sidebar-locale")
-      ? menu.querySelector<HTMLElement>('[aria-pressed="true"]')
-      : menu.querySelector<HTMLElement>("button");
-    option?.focus();
+    const more = root.hasAttribute("data-sidebar-more");
+    if (!open || (event.detail !== 0 && !root.hasAttribute("data-sidebar-locale"))) return;
+    const option = more ? null : menu.querySelector<HTMLElement>('[aria-pressed="true"]');
+    (option ?? menu.querySelector<HTMLElement>("button"))?.focus();
   });
   menu.addEventListener("click", (event) => {
     if (!(event.target instanceof Element) || !event.target.closest("button")) return;
+    const restoreFocus = root.contains(document.activeElement);
     setSidebarPopupOpen(root, false);
-    if (toggle.isConnected && !event.target.closest("[data-ai-assistant-open]")) toggle.focus();
+    if (restoreFocus && toggle.isConnected && !event.target.closest("[data-ai-assistant-open]")) toggle.focus();
   });
   root.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || toggle.getAttribute("aria-expanded") !== "true") return;

@@ -48,6 +48,8 @@ import {
   isStoreScopeLocked,
   readScopeFilters,
   shouldShowBrandScopeFilter,
+  getBrandViewSwitchOptions,
+  switchBrandView,
   shouldShowHeaderStoreScopeFilter,
   isViewSwitchRestricted,
   clearLegacyHeaderRegionFilter,
@@ -66,9 +68,10 @@ import { bindOrderListUi, isOrderListPath, renderOrderListPageContent } from "./
 import { bindDemoCommerceStoreFilter, readDemoDashboardValues, renderDemoCommercePage } from "./config/demo-commerce-pages";
 import { formatScopeAggregationNote, resolveScopeAggregationMeta } from "./auth/scope-aggregation";
 import { bindEffectiveScopeChangeListener, describeEffectiveScope, resolveEffectiveScope } from "./auth/effective-scope-api";
-import { resolveDefaultAnchorBrandId, isBrandDataPerspective, writeChainDataPerspective } from "./auth/merchant-scope-context";
+import { resolveDefaultAnchorBrandId, isBrandDataPerspective } from "./auth/merchant-scope-context";
 import { bindSidebarUserCenter } from "./auth/user-center";
-import { bindSidebarUtilities, renderSidebarUtilities } from "./shell/sidebar-utilities";
+import { bindSidebarPopup, bindSidebarUtilities, renderSidebarUtilities } from "./shell/sidebar-utilities";
+import { openConfirmDialog } from "./ui/app-confirm-dialog";
 import { getMPlatformStoreScopeMeta } from "./permissions/m-platform-store-scope";
 import { bindLoginLogsPage, isLoginLogsPath, renderLoginLogsPage } from "./log-management/login-logs-ui";
 import {
@@ -4945,6 +4948,57 @@ function renderStoreMenuSidebar(path: string): string {
 }
 
 
+const MERCHANT_SIDEBAR_LOGO = `<span class="mb-nav-logo" aria-hidden="true">
+  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3zm0 0v7"/></svg>
+</span>`;
+
+function renderBrandViewSidebarIdentity(): string {
+  const scopedBrands = getScopedFilterOptions().brands;
+  const choices = getBrandViewSwitchOptions();
+  const current = resolveDefaultAnchorBrandId() ?? readScopeFilters().brand;
+  const active = choices.find((brand) => brand.merchantId === current)
+    ?? scopedBrands.find((brand) => brand.value === current) ?? scopedBrands[0];
+  const title = active ? ("name" in active ? active.name : active.labelZh) : t("shell.appName");
+  const caret = choices.length > 1
+    ? '<svg class="merchant-sidebar-brand-caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+    : "";
+  const identity = `${MERCHANT_SIDEBAR_LOGO}<span class="min-w-0 flex-1">
+    <span class="flex items-center justify-between gap-2">
+      <span class="merchant-sidebar-brand-title">
+        <span class="merchant-sidebar-brand-label" data-sidebar-brand-label>${escapeHtml(t("header.scopeBrand"))}</span>
+        <span class="min-w-0 truncate text-sm font-semibold tracking-tight ${SBR_TITLE}" data-sidebar-active-brand title="${escapeHtml(title)}">${escapeHtml(title)}</span>
+      </span>
+      ${caret}
+    </span>
+    <span class="mt-0.5 block truncate text-xs text-sidebar-muted">${escapeHtml(t("shell.appTagline"))}</span>
+  </span>`;
+  if (choices.length < 2) {
+    return `<div class="merchant-sidebar-identity flex items-center gap-2 ${SBR_DIVIDER_B}">${identity}</div>`;
+  }
+
+  const nameCounts = new Map<string, number>();
+  for (const brand of choices) nameCounts.set(brand.name, (nameCounts.get(brand.name) ?? 0) + 1);
+  const options = choices.map((brand) => {
+    const selected = brand.merchantId === current;
+    const code = (nameCounts.get(brand.name) ?? 0) > 1 ? brand.bid || brand.code : "";
+    return `<button type="button" data-sidebar-brand-option="${escapeHtml(brand.merchantId)}" aria-pressed="${selected}">
+      <span class="min-w-0"><span class="block truncate">${escapeHtml(brand.name)}</span>
+      ${code ? `<span class="merchant-sidebar-brand-code">${escapeHtml(code)}</span>` : ""}</span>
+      ${selected ? '<span class="merchant-sidebar-brand-check" aria-hidden="true">✓</span>' : ""}
+    </button>`;
+  }).join("");
+  const label = escapeHtml(t("shell.switchBrand"));
+  return `<div class="merchant-sidebar-identity merchant-sidebar-brand-switch ${SBR_DIVIDER_B}"
+      data-sidebar-brand-popup data-sidebar-utility-popup>
+    <button type="button" class="merchant-sidebar-brand-trigger" data-sidebar-brand-toggle data-sidebar-popup-toggle
+        aria-expanded="false" aria-controls="merchant-sidebar-brand-options" aria-label="${label} · ${escapeHtml(title)}">
+      ${identity}
+    </button>
+    <div class="merchant-sidebar-brand-menu hidden" id="merchant-sidebar-brand-options"
+        data-sidebar-popup-menu role="group" aria-label="${label}">${options}</div>
+  </div>`;
+}
+
 function renderSidebarBrandHeader(): string {
   const showGroupSwitcher = shouldShowMerchantGroupSwitcher();
   const groups = listMPlatformGroupsForMerchantBackend();
@@ -4981,7 +5035,7 @@ function renderSidebarBrandControl(): string {
   const brands = getScopedFilterOptions().brands;
   if (brands.length < 2) return "";
   const scope = readScopeFilters();
-  const selected = isBrandDataPerspective() ? resolveDefaultAnchorBrandId() ?? scope.brand : scope.brand;
+  const selected = scope.brand;
   const locale = getUiLocale();
   return `<select id="scope-brand-select" data-sidebar-brand-switch class="mt-1 w-full min-w-0 truncate rounded-md border border-sidebar-border bg-sidebar px-1.5 py-1 text-xs text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-active" aria-label="${escapeHtml(t("header.scopeBrandAria"))}">
     ${brands.map(({ value, labelZh, labelEn }) => `<option value="${escapeHtml(value)}"${value === selected ? " selected" : ""}>${escapeHtml(locale === "en" ? labelEn : labelZh)}</option>`).join("")}
@@ -5005,12 +5059,38 @@ function bindSidebarScopeSwitchers(): void {
   const brand = document.querySelector<HTMLSelectElement>("[data-sidebar-brand-switch]");
   brand?.addEventListener("change", () => {
     const brandId = brand.value;
-    if (isBrandDataPerspective()) writeChainDataPerspective("brand", brandId ? { brandId } : undefined);
     const scope = readScopeFilters();
     const stores = getHeaderStoreOptions(brandId);
     const store = stores.some((option) => option.value === scope.store) ? scope.store : stores[0]?.value ?? "";
     writeScopeFilters({ brand: brandId, region: "", store });
     document.querySelector<HTMLElement>("[data-sidebar-brand-switch]")?.focus();
+  });
+
+  const popup = document.querySelector<HTMLElement>("[data-sidebar-brand-popup]");
+  if (!popup) return;
+  bindSidebarPopup(popup);
+  popup.querySelectorAll<HTMLButtonElement>("[data-sidebar-brand-option]").forEach((option) => {
+    option.addEventListener("click", async () => {
+      const brandId = option.dataset.sidebarBrandOption;
+      if (!brandId || option.getAttribute("aria-pressed") === "true") return;
+      const pageKey = resolvePageSaveKey(readAppHashPath());
+      if (isPageSavePending(pageKey)) {
+        const confirmed = await openConfirmDialog({
+          title: t("shell.switchBrand"),
+          message: t("shell.switchBrandPending"),
+          confirmLabel: t("shell.switchBrandDiscard"),
+          danger: true,
+        });
+        if (!confirmed) {
+          popup.querySelector<HTMLElement>("[data-sidebar-brand-toggle]")?.focus();
+          return;
+        }
+        if (!getBrandViewSwitchOptions().some((brand) => brand.merchantId === brandId)) return;
+        discardPageDraft(pageKey);
+        window.dispatchEvent(new CustomEvent("menusifu:page-settings-discard", { detail: { pageKey } }));
+      }
+      if (switchBrandView(brandId)) document.querySelector<HTMLElement>("[data-sidebar-brand-toggle]")?.focus();
+    });
   });
 }
 
@@ -5049,14 +5129,10 @@ function renderSidebar(): string {
       : "transition-opacity duration-300";
   return `
     <aside id="merchant-sidebar" data-mb-navigation="b" class="flex h-full min-h-0 w-72 shrink-0 flex-col overflow-hidden border-r border-border bg-sidebar text-sidebar-foreground" aria-label="${escapeHtml(t("shell.navAside"))}">
-      <div class="flex h-14 shrink-0 items-center gap-2 ${SBR_DIVIDER_B} px-4">
-        <span class="flex size-9 items-center justify-center rounded-lg bg-sidebar-active text-sidebar-active-fg" aria-hidden="true">
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h0v7"/></svg>
-        </span>
-        <div class="min-w-0 flex-1">
-          ${renderSidebarBrandHeader()}
-        </div>
-      </div>
+      ${isBrandDataPerspective() ? renderBrandViewSidebarIdentity() : `<div class="flex h-14 shrink-0 items-center gap-2 ${SBR_DIVIDER_B} px-4">
+        ${MERCHANT_SIDEBAR_LOGO}
+        <div class="min-w-0 flex-1">${renderSidebarBrandHeader()}</div>
+      </div>`}
       <div class="relative min-h-0 flex flex-1 flex-col overflow-hidden">
         <nav class="sidebar-primary-nav-scroll min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2 py-3 ${navObscured}" id="nav-tree" aria-label="${escapeHtml(t("shell.navTree"))}">
           ${renderSidebarNavModuleItems(primaryNavModules, hash, customNavSortMode)}

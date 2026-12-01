@@ -4,7 +4,7 @@ import { currentBrandPrincipal, brandStoresForPath, brandStores, brandIdentity }
 /**
  * 登录会话的数据范围（品牌 / 区域 / 门店）与组织层级（单店 / 连锁）。
  */
-import { getAuthenticatedEmail } from "./login";
+import { DEMO_LOGIN_ACCOUNT, getAuthenticatedEmail } from "./login";
 import { getStaffLoginAccountByEmail, type StaffLoginAccount } from "../permissions/staff-account-store";
 import { getRbacSnapshot } from "../permissions/rbac-store";
 import {
@@ -118,11 +118,28 @@ export function readScopeFilters(): ScopeFilterState {
   }
 }
 
+function normalizeBrandViewScope(state: ScopeFilterState, access: StaffStoreAccess): ScopeFilterState | null {
+  if (!isBrandDataPerspective() || isViewSwitchRestricted()) return null;
+  const brandId = resolveDefaultAnchorBrandId();
+  if (!brandId || !getAuthorizedBrandIds(access).includes(brandId)) return null;
+  const brand = loadChainBrandOrgForContext()?.brands.find((candidate) => candidate.merchantId === brandId);
+  if (!brand) return null;
+  const allowed = new Set(getAllowedStoreIds(access));
+  const stores = brand.stores.filter(({ storeId }) => allowed.has(storeId));
+  return {
+    brand: brandId,
+    region: "",
+    store: stores.some(({ storeId }) => storeId === state.store) ? state.store : stores[0]?.storeId ?? "",
+  };
+}
+
 export function writeScopeFilters(state: ScopeFilterState): void {
   const previous=readScopeFilters();
   const ctx = getUserSessionContext();
   const principal=currentBrandPrincipal();
-  const scoped = principal && isChainScopeMode() ? {brand:principal.merchantId,region:state.region,store:ctx?.storeAccess.ids.includes(state.store)?state.store:''} : ctx ? clampScopeToStoreAccess(ctx.storeAccess, state) : state;
+  const scoped = principal && isChainScopeMode()
+    ? { brand: principal.merchantId, region: state.region, store: ctx?.storeAccess.ids.includes(state.store) ? state.store : "" }
+    : ctx ? normalizeBrandViewScope(state, ctx.storeAccess) ?? clampScopeToStoreAccess(ctx.storeAccess, state) : state;
   const next = readActiveImpersonation() ? scoped : { ...scoped, region: "" };
   try {
     sessionStorage.setItem(SCOPE_FILTER_STORAGE_KEYS.brand, next.brand);
@@ -228,6 +245,29 @@ export function shouldShowHeaderStoreScopeFilter(): boolean {
   return !usesInPageStorePicker();
 }
 
+export function getBrandViewSwitchOptions(): ChainBrandView[] {
+  if (!isBrandDataPerspective() || isViewSwitchRestricted() || currentBrandPrincipal()) return [];
+  const access = getUserSessionContext()?.storeAccess;
+  if (!access && getAuthenticatedEmail()?.trim().toLowerCase() !== DEMO_LOGIN_ACCOUNT) return [];
+  const brands = loadChainBrandOrgForContext()?.brands ?? [];
+  if (!access) return brands;
+  const allowed = new Set(getAuthorizedBrandIds(access));
+  return brands.filter(({ merchantId }) => allowed.has(merchantId));
+}
+
+export function switchBrandView(brandId: string): boolean {
+  const brand = getBrandViewSwitchOptions().find((option) => option.merchantId === brandId);
+  if (!brand || brandId === resolveDefaultAnchorBrandId()) return false;
+  const scope = readScopeFilters();
+  const access = getUserSessionContext()?.storeAccess;
+  const allowed = access ? new Set(getAllowedStoreIds(access)) : null;
+  const stores = brand.stores.filter(({ storeId }) => !allowed || allowed.has(storeId));
+  const store = stores.some(({ storeId }) => storeId === scope.store) ? scope.store : stores[0]?.storeId ?? "";
+  writeChainDataPerspective("brand", { brandId });
+  writeScopeFilters({ brand: brandId, region: "", store });
+  return true;
+}
+
 export function shouldShowBrandScopeFilter(): boolean {
   if (!isChainScopeMode()) return false;
   if (isGroupHqDataPerspective()) return true;
@@ -277,7 +317,7 @@ function resolveDefaultSingleStoreId(preferredStoreId = ""): string {
   if (cur && scoped.some((o) => o.value === cur)) return cur;
   const anchor = readChainAnchorStoreId();
   if (anchor && scoped.some((o) => o.value === anchor)) return anchor;
-  return scoped[0]?.value || DEFAULT_LOCKED_STORE_ID;
+  return scoped[0]?.value || (usesInPageStorePicker() ? "" : DEFAULT_LOCKED_STORE_ID);
 }
 
 /** 对外：解析当前可见门店列表中的默认门店 */
@@ -345,10 +385,16 @@ export function ensureScopeFiltersForSession(): void {
   const ctx = getUserSessionContext();
   if (isChainScopeMode()) {
     if (ctx) {
+      const currentBrand = resolveDefaultAnchorBrandId();
+      const availableBrands = getBrandViewSwitchOptions();
+      if (availableBrands.length && !availableBrands.some(({ merchantId }) => merchantId === currentBrand)) {
+        switchBrandView(availableBrands[0].merchantId);
+        return;
+      }
       const cur = readScopeFilters();
-      const clamped = clampScopeToStoreAccess(ctx.storeAccess, cur);
-      // 品牌多门店也需默认选店，避免各页选择器初始化为空
-      const nextStore = clamped.store || resolveDefaultSingleStoreId(clamped.store);
+      const brandScope = normalizeBrandViewScope(cur, ctx.storeAccess);
+      const clamped = brandScope ?? clampScopeToStoreAccess(ctx.storeAccess, cur);
+      const nextStore = brandScope ? brandScope.store : clamped.store || resolveDefaultSingleStoreId(clamped.store);
       const next = { ...clamped, store: nextStore };
       if (next.brand !== cur.brand || next.region !== cur.region || next.store !== cur.store) {
         writeScopeFilters(next);
@@ -521,7 +567,7 @@ function buildBrandPerspectiveMultiBrandScopeOptions(
       .map((b) => ({ value: b.merchantId, labelZh: b.name, labelEn: b.name })),
   ];
 
-  const activeBrandId = filters.brand ? migrateLegacyBrandId(filters.brand) : "";
+  const activeBrandId = resolveDefaultAnchorBrandId() ?? (filters.brand ? migrateLegacyBrandId(filters.brand) : "");
   const relevantBrands = activeBrandId
     ? snapshot.brands.filter(
         (b) => b.merchantId === activeBrandId && authorizedBrandIds.has(b.merchantId),
