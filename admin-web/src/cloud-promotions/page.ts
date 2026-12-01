@@ -140,13 +140,17 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
   }
 
   function render() {
+    const previousFields = page.querySelector<HTMLElement>("[data-cloud-step-body]");
+    const scroll = previousFields?.dataset.step === String(step) ? previousFields.scrollTop : 0;
     if (view === "list") { page.innerHTML = list(); return; }
     if (view === "choose") {
-      page.innerHTML = renderStandalonePageHeader({ titleHtml: "选择促销类型", backHtml: backButton() }) +
-        `<div class="cloud-type-grid">${typeKeys.map(type => {
+      page.innerHTML = `<div class="cloud-flow cloud-type-page">
+        ${renderStandalonePageHeader({ titleHtml: "选择促销类型", backHtml: backButton() })}
+        <div class="cloud-type-grid">${typeKeys.map(type => {
           const [name, example] = cloudTypes[type];
-          return `<article><h2>${name}</h2><p>${esc(example)}</p>${btn("创建促销", "type", `data-target="${type}" aria-label="创建${name}"`)}</article>`;
-        }).join("")}</div>`;
+          return btn(`<span class="cloud-type-content"><strong>${name}</strong><span>${esc(example)}</span></span><span class="cloud-type-arrow" aria-hidden="true">›</span>`,
+            "type", `class="cloud-type-choice" data-target="${type}" aria-label="创建${name}"`);
+        }).join("")}</div></div>`;
       return;
     }
     const c = editor!;
@@ -158,14 +162,35 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
         `<div class="cloud-editor cloud-detail">${renderCloudDetail(c)}</div>`;
       return;
     }
-    const progress = `<ol class="cloud-steps">${steps.map((name, i) => `<li ${i === step ? 'aria-current="step"' : ""}><span>${i < step ? "✓" : i + 1}</span>${name}</li>`).join("")}</ol>`;
-    page.innerHTML = renderStandalonePageHeader({ titleHtml: `${c.id ? "编辑" : "创建"}${type}`, backHtml: backButton(),
-      actionsHtml: btn("保存草稿", "draft") + (step === 2 ? btn("提交", "publish", 'class="cloud-primary"') : "") }) +
-      progress + `<form class="cloud-editor" data-cloud-editor>${renderStep[step](c)}<p role="alert" data-cloud-notice class="cloud-error">${esc(notice)}</p>
-      <div class="cloud-step-actions">${step > 0 ? btn("上一步", "back-step") : ""}${step < 2 ? '<button type="submit" class="cloud-primary">下一步</button>' : ""}</div></form>`;
+    const progress = `<ol class="cloud-steps" aria-label="创建步骤">${steps.map((name, i) => {
+      const content = `<span class="cloud-step-marker" aria-hidden="true">${i < step ? "✓" : i + 1}</span><span>${name}</span>`;
+      return `<li ${i === step ? 'aria-current="step"' : ""} class="${i < step ? "is-complete" : ""}">
+        ${i < step ? btn(content, "review-step", `data-target="${i}" aria-label="返回${name}"`) : content}</li>`;
+    }).join("")}</ol>`;
+    page.innerHTML = `<div class="cloud-flow cloud-wizard">
+      ${renderStandalonePageHeader({ titleHtml: `${c.id ? "编辑" : "创建"}${type}`, backHtml: backButton(),
+        actionsHtml: btn("保存草稿", "draft") + (step === 2 ? btn("提交", "publish", 'class="cloud-primary"') : "") })}
+      ${progress}
+      <form class="cloud-wizard-form" data-cloud-editor>
+        <div class="cloud-stage-fields" data-cloud-step-body data-step="${step}" tabindex="-1" aria-label="${steps[step]}">
+          ${renderStep[step](c)}
+        </div>
+        <div class="cloud-step-actions">
+          <p role="alert" data-cloud-notice class="cloud-error">${esc(notice)}</p>
+          <div class="cloud-actions">${step > 0 ? btn("上一步", "back-step") : ""}
+            ${step < 2 ? '<button type="submit" class="cloud-primary">下一步</button>' : ""}</div>
+        </div>
+      </form></div>`;
+    page.querySelector<HTMLElement>("[data-cloud-step-body]")!.scrollTop = scroll;
     syncStoreCheckbox();
   }
 
+  function moveToStep(next: number) {
+    step = next;
+    notice = "";
+    render();
+    page.querySelector<HTMLElement>("[data-cloud-step-body]")?.focus({ preventScroll: true });
+  }
   function showNotice(message: string) {
     notice = message;
     const target = page.querySelector<HTMLElement>("[data-cloud-notice]");
@@ -355,7 +380,7 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
       filter = next; filterInput = { ...next }; pageIndex = 1; notice = ""; render();
     } else if (form.matches("[data-cloud-editor]")) {
       event.preventDefault();
-      if (step < 2 && validateStep()) { step++; render(); page.scrollTop = 0; }
+      if (step < 2 && validateStep()) moveToStep(step + 1);
     }
   });
 
@@ -394,23 +419,62 @@ export function bindCloudPromotions(mount: ParentNode, scope: string, editable: 
     }
     if (view !== "edit" || !editor) return;
     const c = editor;
+    let focusTarget = "";
     switch (action) {
-      case "back-step": step--; notice = ""; break;
-      case "draft": save("draft"); return;
-      case "publish":
-        if (step === 2 && validateStep()) dialog("提交促销", `<p>提交「${esc(c.values.name)}」后，活动将按所选日期排期。</p>`, "提交", () => save("published"));
+      case "back-step": moveToStep(step - 1); return;
+      case "review-step": {
+        const selected = Number(target);
+        if (Number.isInteger(selected) && selected >= 0 && selected < step) moveToStep(selected);
         return;
+      }
+      case "draft": save("draft"); return;
+      case "publish": {
+        if (step !== 2 || !validateStep()) return;
+        const fields = [
+          ["活动名称", c.values.name],
+          ["促销类型", cloudTypes[c.type][0]],
+          ["活动日期", `${c.values.startDate} 至 ${c.values.endDate}`],
+          ["参与门店", `${c.stores.length} 家`],
+          ["提交后状态", cloudStatus({ ...c, lifecycle: "published" })],
+        ];
+        const review = `<dl class="cloud-publish-review">${fields.map(([label, value]) =>
+          `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>`;
+        dialog("提交促销", review, "提交", () => save("published"));
+        return;
+      }
       case "scope": openPicker(target, false); return;
       case "pricing": openPicker(target, true); return;
-      case "add-tier": c.tiers.push(emptyTier()); break;
-      case "remove-tier": c.tiers.splice(Number(target), 1); break;
-      case "add-slot": if (c.slots.length < maxTimeSlots) c.slots.push({ start: "00:00", end: "23:59" }); break;
-      case "remove-slot": c.slots.splice(Number(target), 1); break;
-      case "add-code": c.codes.push(""); break;
-      case "remove-code": c.codes.splice(Number(target), 1); break;
+      case "add-tier":
+        focusTarget = `[name="tier.${c.tiers.length}.threshold"]`;
+        c.tiers.push(emptyTier());
+        break;
+      case "remove-tier":
+        c.tiers.splice(Number(target), 1);
+        focusTarget = `[name="tier.${Math.min(Number(target), c.tiers.length - 1)}.threshold"]`;
+        break;
+      case "add-slot":
+        if (c.slots.length >= maxTimeSlots) return;
+        focusTarget = `[name="slot.${c.slots.length}.start"]`;
+        c.slots.push({ start: "00:00", end: "23:59" });
+        break;
+      case "remove-slot":
+        c.slots.splice(Number(target), 1);
+        focusTarget = `[name="slot.${Math.min(Number(target), c.slots.length - 1)}.start"]`;
+        break;
+      case "add-code":
+        focusTarget = `[name="code.${c.codes.length}"]`;
+        c.codes.push("");
+        break;
+      case "remove-code":
+        c.codes.splice(Number(target), 1);
+        focusTarget = c.codes.length
+          ? `[name="code.${Math.min(Number(target), c.codes.length - 1)}"]`
+          : '[data-cloud-action="add-code"]';
+        break;
       default: return;
     }
     render();
+    if (focusTarget) page.querySelector<HTMLElement>(focusTarget)?.focus();
   });
   render();
 }
