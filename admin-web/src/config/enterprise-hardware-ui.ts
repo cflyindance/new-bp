@@ -1,4 +1,6 @@
 import { renderPageStoreFilter } from "../ui/page-store-filter";
+import { bindFilterCapsules, renderFilterCapsule } from '../ui/admin-filter-capsules';
+import './enterprise-hardware-responsive.css';
 /**
  * M 平台 · 企业级硬件资产中心 · 页面 UI
  */
@@ -82,6 +84,30 @@ function renderFilterBar(
   const merchantStores = fixedMerchantId ? getMerchantStoreIdSet(fixedMerchantId) : null;
   const storeOptions = getDemoScopeStores().filter(store => !merchantStores || merchantStores.has(store.value));
 
+  if (!fixedMerchantId) {
+    const field = (name: keyof EnterpriseDeviceFilter, label: string, choices: [string, string][]) =>
+      renderFilterCapsule(name, label, choices, filter[name], `data-enterprise-hw-filter="${name}"`);
+    const brands: [string, string][] = [['', '全部品牌'], ...getMerchantsForSelect().map(brand => [brand.merchantId, brand.name] as [string, string])];
+    const regions = Array.from(new Set(listMPlatformStoreScopeEntries().map(entry => entry.regionName).filter(Boolean)));
+    const fields = [
+      includeDeviceType ? field('deviceType', '设备类型', [['', '全部类型'], ...ENTERPRISE_HARDWARE_TYPE_NAV.map(item => [item.deviceType, item.title] as [string, string])]) : '',
+      field('merchantId', '入驻品牌（门店归属）', brands),
+      field('brandId', '门店品牌', brands),
+      field('regionId', '区域', [['', '全部区域'], ...regions.map(region => [region, region] as [string, string])]),
+      field('storeId', '门店', [['', '全部门店'], ...storeOptions.map(store => [store.value, store.labelZh] as [string, string])]),
+      field('status', '连接状态', statuses.map(status => [status, status ? getStatusLabel(status) : '全部状态'])),
+    ];
+    return `<form id="${idPrefix}-filter-form" class="admin-list-filters shrink-0 rounded-xl border border-border bg-card p-4"
+      data-enterprise-hw-filter-form ${fixedDeviceType ? `data-enterprise-hw-fixed-type="${escapeHtml(fixedDeviceType)}"` : ''}>
+      <div class="admin-list-toolbar">
+        <input type="search" name="query" class="admin-list-search" data-enterprise-hw-filter="query"
+          aria-label="搜索设备" placeholder="设备名称 / SN / 设备 ID" value="${escapeHtml(filter.query ?? '')}">
+        <button type="reset" class="admin-filter-reset">重置</button>
+        <button type="button" class="ba-btn" data-enterprise-hw-export data-list-page-action>导出 CSV</button>
+      </div>
+      <div class="admin-filter-row">${fields.join('')}</div>
+    </form>`;
+  }
   const select = (name: string, label: string, optionsList: { value: string; label: string }[]) => name === "storeId"
     ? renderPageStoreFilter(optionsList.map(o => `<option value="${escapeHtml(o.value)}" ${filter.storeId === o.value ? "selected" : ""}>${escapeHtml(o.label)}</option>`).join(""), { label, attributes: `name="storeId" data-enterprise-hw-filter="storeId"` })
     : `
@@ -127,60 +153,11 @@ function renderFilterBar(
       ${fixedMerchantId ? `data-enterprise-hw-fixed-merchant="${escapeHtml(fixedMerchantId)}"` : ""}
       ${fixedDeviceType ? `data-enterprise-hw-fixed-type="${escapeHtml(fixedDeviceType)}"` : ""}
     >
-      ${fixedMerchantId ? brandSearch : ""}
+      ${brandSearch}
       ${deviceTypeField}
-      ${fixedMerchantId ? "" : `${select(
-        "merchantId",
-        "入驻品牌",
-        [{ value: "", label: "全部品牌" }, ...getMerchantsForSelect().map((m) => ({ value: m.merchantId, label: m.name }))],
-      )}
-      ${select(
-        "brandId",
-        "品牌",
-        [
-          { value: "", label: "全部品牌" },
-          ...getMerchantsForSelect().map((m) => ({ value: m.merchantId, label: m.name })),
-        ],
-      )}
-      ${select(
-        "regionId",
-        "区域",
-        [
-          { value: "", label: "全部区域" },
-          ...Array.from(
-            new Set(listMPlatformStoreScopeEntries().map((e) => e.regionName).filter(Boolean)),
-          ).map((name) => ({ value: name, label: name })),
-        ],
-      )}`}
-      ${select(
-        "storeId",
-        "门店",
-        [{ value: "", label: "全部门店" }, ...storeOptions.map((s) => ({ value: s.value, label: s.labelZh }))],
-      )}
-      ${select(
-        "status",
-        "连接状态",
-        statuses.map((s) => ({
-          value: s,
-          label: s ? getStatusLabel(s) : "全部状态",
-        })),
-      )}
-      ${fixedMerchantId ? `<button type="button" class="ba-btn brand-hardware-reset" data-brand-hardware-reset><span aria-hidden="true">⟳</span> 重置</button>` : `<label class="flex min-w-[10rem] flex-1 flex-col gap-1">
-        <span class="text-xs text-muted-foreground">搜索</span>
-        <input
-          type="search"
-          name="query"
-          data-enterprise-hw-filter="query"
-          value="${escapeHtml(filter.query ?? "")}"
-          placeholder="名称 / SN / 设备 ID"
-          class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-        />
-      </label>`}
-      ${fixedMerchantId ? "" : `<button
-        type="button"
-        data-enterprise-hw-export
-        class="inline-flex h-9 items-center rounded-md border border-border bg-background px-3 text-sm font-medium hover:bg-muted"
-      >导出 CSV</button>`}
+      ${select('storeId', '门店', [{ value: '', label: '全部门店' }, ...storeOptions.map(store => ({ value: store.value, label: store.labelZh }))])}
+      ${select('status', '连接状态', statuses.map(status => ({ value: status, label: status ? getStatusLabel(status) : '全部状态' })))}
+      <button type="button" class="ba-btn brand-hardware-reset" data-brand-hardware-reset><span aria-hidden="true">⟳</span> 重置</button>
     </form>`;
 }
 
@@ -201,7 +178,7 @@ function renderDeviceTypeSidebar(activeType: EnterpriseDeviceType): string {
   const counts = countEnterpriseDevicesByType();
   return `
     <nav
-      class="enterprise-hardware-type-subnav w-52 shrink-0 overflow-y-auto border-r border-border pr-4"
+      class="enterprise-hardware-type-subnav w-48 shrink-0 overflow-y-auto border-r border-border pr-4"
       aria-label="硬件类型"
     >
       <p class="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">硬件类型</p>
@@ -266,8 +243,8 @@ function renderDeviceTable(
 
   if (mobileTerminalLayout) {
     return `
-    <div class="overflow-x-auto rounded-xl border border-border">
-      <table class="w-full min-w-[72rem] text-sm">
+    <div class="admin-list-table-scroll rounded-xl border border-border" role="region" aria-label="设备列表" tabindex="0">
+      <table class="admin-list-table text-sm">
         <thead class="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
           <tr>
             ${showStore ? "<th class=\"px-3 py-2.5 font-medium\">门店</th>" : ""}
@@ -292,11 +269,11 @@ function renderDeviceTable(
               const store = stores.find((s) => s.storeId === d.storeId);
               return `
             <tr class="hover:bg-muted/30" data-enterprise-hw-device-row="${escapeHtml(d.uid)}">
-              ${showStore ? `<td class="px-3 py-2.5"><a href="${hardwareHref(`/stores/${encodeURIComponent(d.storeId)}`)}" class="text-primary hover:underline">${escapeHtml(store?.storeName ?? d.storeId)}</a></td>` : ""}
+              ${showStore ? `<td class="px-3 py-2.5"><a href="${hardwareHref(`/stores/${encodeURIComponent(d.storeId)}`)}" class="hardware-table-label text-primary hover:underline" title="${escapeHtml(store?.storeName ?? d.storeId)}">${escapeHtml(store?.storeName ?? d.storeId)}</a></td>` : ""}
               ${showType ? `<td class="px-3 py-2.5">${escapeHtml(getDeviceTypeLabel(d.deviceType))}</td>` : ""}
               <td class="px-3 py-2.5 font-medium text-card-foreground">
                 ${d.critical ? '<span class="mr-1 text-amber-600" title="关键设备">★</span>' : ""}
-                ${escapeHtml(d.name)}
+                <span class="hardware-table-label" title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</span>
               </td>
               <td class="px-3 py-2.5 font-mono text-xs text-muted-foreground">${escapeHtml(d.sn)}<br/>${escapeHtml(d.deviceId)}</td>
               <td class="px-3 py-2.5"><span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${statusBadgeClass(d.status)}">${escapeHtml(getStatusLabel(d.status))}</span></td>
@@ -321,8 +298,8 @@ function renderDeviceTable(
 
   const versionHeader = devices.some(isMobileTerminalDevice) ? "版本 / 终端" : "版本";
   return `
-    <div class="overflow-x-auto rounded-xl border border-border">
-      <table class="w-full min-w-[56rem] text-sm">
+    <div class="admin-list-table-scroll rounded-xl border border-border" role="region" aria-label="设备列表" tabindex="0">
+      <table class="admin-list-table text-sm">
         <thead class="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
           <tr>
             ${showStore ? "<th class=\"px-3 py-2.5 font-medium\">门店</th>" : ""}
@@ -342,11 +319,11 @@ function renderDeviceTable(
               const store = stores.find((s) => s.storeId === d.storeId);
               return `
             <tr class="hover:bg-muted/30" data-enterprise-hw-device-row="${escapeHtml(d.uid)}">
-              ${showStore ? `<td class="px-3 py-2.5"><a href="${hardwareHref(`/stores/${encodeURIComponent(d.storeId)}`)}" class="text-primary hover:underline">${escapeHtml(store?.storeName ?? d.storeId)}</a></td>` : ""}
+              ${showStore ? `<td class="px-3 py-2.5"><a href="${hardwareHref(`/stores/${encodeURIComponent(d.storeId)}`)}" class="hardware-table-label text-primary hover:underline" title="${escapeHtml(store?.storeName ?? d.storeId)}">${escapeHtml(store?.storeName ?? d.storeId)}</a></td>` : ""}
               ${showType ? `<td class="px-3 py-2.5">${escapeHtml(getDeviceTypeLabel(d.deviceType))}</td>` : ""}
               <td class="px-3 py-2.5 font-medium text-card-foreground">
                 ${d.critical ? '<span class="mr-1 text-amber-600" title="关键设备">★</span>' : ""}
-                ${escapeHtml(d.name)}
+                <span class="hardware-table-label" title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</span>
               </td>
               <td class="px-3 py-2.5 font-mono text-xs text-muted-foreground">${escapeHtml(d.sn)}<br/>${escapeHtml(d.deviceId)}</td>
               <td class="px-3 py-2.5"><span data-hardware-status="${d.status}" class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${statusBadgeClass(d.status)}">${escapeHtml(getStatusLabel(d.status))}</span></td>
@@ -380,13 +357,13 @@ function renderOverviewPage(): string {
       <p class="text-sm text-muted-foreground">
         跨门店硬件资产与运行态势 · 只读监控；设备配置请在商家后台「硬件管理中心」维护。
       </p>
-      <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="hardware-kpi-grid">
         ${kpi("设备总数", stats.totalDevices)}
         ${kpi("在线率", `${stats.onlineRate}%`, `在线 ${stats.onlineCount} · 离线 ${stats.offlineCount}`)}
-        ${kpi("未解决告警", stats.alertCount, "点击查看告警中心")}
+        ${kpi("未解决告警", stats.alertCount)}
         ${kpi("故障设备", stats.criticalDeviceCount, "健康度为故障")}
       </div>
-      <div class="grid gap-4 lg:grid-cols-2">
+      <div class="hardware-section-grid">
         ${cardShell(`
           <h2 class="text-sm font-semibold text-card-foreground">按类型分布</h2>
           <ul class="mt-3 space-y-2">
@@ -444,14 +421,11 @@ export function renderBrandHardwareAssets(merchantId: string): string {
 
 function renderDevicesAllPage(): string {
   return `
-    <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden" data-enterprise-hw-page="devices-all">
+    <div class="hardware-devices admin-list-shell flex min-h-0 flex-1 flex-col gap-4 overflow-hidden" data-enterprise-hw-page="devices-all">
       <div class="flex shrink-0 flex-wrap items-center justify-between gap-3">
         ${renderDevicesViewModeTabs("all")}
-        <p class="text-sm text-muted-foreground">
-          一张表检索全企业设备；支持品牌 / 区域 / 门店 / 状态筛选与 CSV 导出。
-        </p>
       </div>
-      ${renderFilterBar({}, "devices-all")}
+      ${renderFilterBar({}, "devices-all", { includeDeviceType: true })}
       <div class="min-h-0 flex-1 overflow-y-auto" data-enterprise-hw-device-table>
         ${renderDeviceTable(getEnterpriseDevices())}
       </div>
@@ -465,15 +439,13 @@ function renderDevicesByTypePage(path: string): string {
   const online = devices.filter((d) => d.status === "online").length;
 
   return `
-    <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden" data-enterprise-hw-page="devices-by-type">
+    <div class="hardware-devices admin-list-shell flex min-h-0 flex-1 flex-col gap-4 overflow-hidden" data-enterprise-hw-page="devices-by-type">
       <div class="flex shrink-0 flex-wrap items-center justify-between gap-3">
         ${renderDevicesViewModeTabs("by-type")}
-        <p class="text-sm text-muted-foreground">
-          按硬件类型分类查看，布局与商家后台「硬件管理中心」一致。
-        </p>
       </div>
-      <div class="flex min-h-0 flex-1 gap-4 overflow-hidden">
+      <div class="hardware-by-type-layout flex min-h-0 flex-1 gap-4 overflow-hidden">
         ${renderDeviceTypeSidebar(activeType)}
+        <label class="hardware-type-picker"><span class="sr-only">设备类型</span><select class="admin-list-search" data-hardware-type-picker aria-label="设备类型">${ENTERPRISE_HARDWARE_TYPE_NAV.map(type => `<option value="${escapeHtml(hardwareDevicesByTypeHref(type.deviceType))}"${type.deviceType === activeType ? " selected" : ""}>${escapeHtml(type.title)}</option>`).join("")}</select></label>
         <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden">
           <div class="shrink-0 rounded-xl border border-border bg-card px-4 py-3">
             <h2 class="text-sm font-semibold text-card-foreground">${escapeHtml(typeTitle)}</h2>
@@ -503,9 +475,6 @@ function renderAlertsPage(): string {
   const stores = getEnterpriseStores();
   return `
     <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-      <p class="text-sm text-muted-foreground">
-        企业值班台 · 离线、版本、许可证等告警汇总（演示数据）。
-      </p>
       ${
         alerts.length === 0
           ? cardShell('<p class="text-sm text-muted-foreground">暂无未解决告警</p>')
@@ -513,6 +482,7 @@ function renderAlertsPage(): string {
         ${alerts
           .map((a) => {
             const store = stores.find((s) => s.storeId === a.storeId);
+            const device = getEnterpriseDeviceByUid(a.deviceUid);
             return `
           <div class="rounded-xl border border-border bg-card p-4">
             <div class="flex flex-wrap items-start justify-between gap-2">
@@ -521,8 +491,8 @@ function renderAlertsPage(): string {
                   <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${alertSeverityClass(a.severity)}">${escapeHtml(a.severity === "critical" ? "严重" : a.severity === "warn" ? "警告" : "信息")}</span>
                   <span class="text-sm font-medium text-card-foreground">${escapeHtml(a.title)}</span>
                 </div>
-                <p class="mt-1 text-sm text-muted-foreground">${escapeHtml(a.detail)}</p>
-                <p class="mt-2 text-xs text-muted-foreground">${escapeHtml(store?.storeName ?? a.storeId)} · ${escapeHtml(formatRelativeLastSeen(a.openedAt))}</p>
+                <p class="mt-2 text-xs text-muted-foreground">${escapeHtml(device?.name ?? a.deviceUid)} · ${escapeHtml(store?.storeName ?? a.storeId)} · ${escapeHtml(formatRelativeLastSeen(a.openedAt))}</p>
+                <p class="mt-2 break-words text-sm text-muted-foreground">${escapeHtml(a.detail)}</p>
               </div>
               <a href="${hardwareHref(`/devices/${encodeURIComponent(a.deviceUid)}`)}" class="shrink-0 text-sm text-primary hover:underline">查看设备</a>
             </div>
@@ -549,32 +519,33 @@ function renderDeviceDetailPage(uid: string, inlineDevice?: EnterpriseDevice): s
   const row = (label: string, value: string) =>
     `<div class="grid gap-1 sm:grid-cols-[8rem_1fr] sm:gap-4 py-2 border-b border-border last:border-0">
       <dt class="text-xs text-muted-foreground">${escapeHtml(label)}</dt>
-      <dd class="text-sm text-card-foreground">${value}</dd>
+      <dd class="min-w-0 break-words text-sm text-card-foreground">${value}</dd>
     </div>`;
 
-  const mobileTerminalSection = isMobileTerminalDevice(device)
-    ? detailCard(`
-          <h2 class="text-sm font-semibold text-card-foreground">移动终端信息</h2>
+  const mobileTerminal = isMobileTerminalDevice(device);
+  const versionSection = detailCard(`
+          <h2 class="text-sm font-semibold text-card-foreground">版本与许可证</h2>
           <dl class="mt-2">
-            ${row("系统平台", escapeHtml(resolveDeviceMobileOs(device)))}
-            ${row("Webview 版本", cellText(device.webviewVersion))}
+            ${mobileTerminal ? row("系统平台", escapeHtml(resolveDeviceMobileOs(device))) : ""}
+            ${mobileTerminal ? row("Webview 版本", cellText(device.webviewVersion)) : ""}
             ${row("APP 版本", cellText(device.appVersion, true))}
             ${device.shellVersion ? row("壳子版本", cellText(device.shellVersion, true)) : ""}
             ${row("系统版本", cellText(device.systemVersion))}
-            ${row("屏幕分辨率", cellText(device.screenResolution))}
-            ${row("硬件时区", cellText(device.timezone))}
+            ${mobileTerminal ? row("屏幕分辨率", cellText(device.screenResolution)) : ""}
+            ${mobileTerminal ? row("硬件时区", cellText(device.timezone)) : ""}
+            ${row("许可证", device.licenseType ? escapeHtml(device.licenseType) : "—")}
+            ${device.licenseExpiresAt ? row("许可证到期", escapeHtml(device.licenseExpiresAt)) : ""}
           </dl>
-        `)
-    : "";
+        `);
 
   return `
     <div class="${inlineDevice?"brand-hardware-detail-content":"flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto"}">
       ${inlineDevice?"":`<div class="flex flex-wrap items-center gap-2">
         <a href="${hardwareHref("/devices")}" class="text-sm text-primary hover:underline">← 返回全量设备</a>
       </div>`}
-      <div class="${inlineDevice?"brand-hardware-detail-grid":"grid gap-4 lg:grid-cols-2"}">
+      <div class="${inlineDevice?"brand-hardware-detail-grid":"hardware-section-grid"}">
         ${detailCard(`
-          <h2 class="text-sm font-semibold text-card-foreground">基本信息</h2>
+          <h2 class="text-sm font-semibold text-card-foreground">设备识别信息</h2>
           <dl class="mt-2">
             ${row("名称", escapeHtml(device.name))}
             ${row("类型", escapeHtml(getDeviceTypeLabel(device.deviceType)))}
@@ -595,14 +566,10 @@ function renderDeviceDetailPage(uid: string, inlineDevice?: EnterpriseDevice): s
             ${row("连接状态", `<span data-hardware-status="${device.status}" class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${statusBadgeClass(device.status)}">${escapeHtml(getStatusLabel(device.status))}</span>`)}
             ${row("健康度", `<span data-hardware-health="${device.health}" class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${healthBadgeClass(device.health)}">${escapeHtml(getHealthLabel(device.health))}</span>`)}
             ${row("最后活跃", escapeHtml(formatRelativeLastSeen(device.lastSeenAt)))}
-            ${!isMobileTerminalDevice(device) && device.appVersion ? row("App 版本", escapeHtml(device.appVersion)) : ""}
-            ${!isMobileTerminalDevice(device) && device.shellVersion ? row("Shell 版本", escapeHtml(device.shellVersion)) : ""}
-            ${!isMobileTerminalDevice(device) && device.systemVersion ? row("系统版本", escapeHtml(device.systemVersion)) : ""}
-            ${device.licenseType ? row("License", escapeHtml(`${device.licenseType}${device.licenseExpiresAt ? ` · 到期 ${device.licenseExpiresAt}` : ""}`)) : ""}
           </dl>
         `)}
+        ${versionSection}
       </div>
-      ${mobileTerminalSection}
       ${
         deviceAlerts.length > 0
           ? detailCard(`
@@ -706,6 +673,24 @@ function downloadCsv(content: string, filename: string): void {
 export function bindEnterpriseHardware(onMount: () => void): void {
   const filterForm = document.querySelector<HTMLFormElement>("[data-enterprise-hw-filter-form]");
   const tableHost = document.querySelector<HTMLElement>("[data-enterprise-hw-device-table]");
+  const syncCapsules = filterForm ? bindFilterCapsules(filterForm) : undefined;
+  filterForm?.addEventListener('reset', event => {
+    event.preventDefault();
+    filterForm.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-enterprise-hw-filter]').forEach(field => {
+      field.value = field instanceof HTMLSelectElement
+        ? [...field.options].find(option => option.defaultSelected)?.value ?? field.options[0]?.value ?? ''
+        : field.defaultValue;
+    });
+    syncCapsules?.();
+    applyFilter();
+  });
+  filterForm?.addEventListener('submit', event => {
+    event.preventDefault();
+    applyFilter();
+  });
+  document.querySelector<HTMLSelectElement>('[data-hardware-type-picker]')?.addEventListener('change', event => {
+    location.hash = (event.currentTarget as HTMLSelectElement).value;
+  });
 
   const applyFilter = () => {
     if (!filterForm || !tableHost) return;
@@ -747,11 +732,6 @@ export function bindEnterpriseHardware(onMount: () => void): void {
   if (filterForm?.dataset.enterpriseHwFixedMerchant) {
     filterForm.querySelector("[data-brand-hardware-reset]")?.addEventListener("click", () => {
       filterForm.reset();
-      applyFilter();
-    });
-    filterForm.addEventListener("submit", event => {
-      event.preventDefault();
-      applyFilter();
     });
   }
 

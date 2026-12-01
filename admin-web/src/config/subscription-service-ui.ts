@@ -80,15 +80,13 @@ function statusBadge(status: string): string {
   return `<span class="inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${classes}">${esc(text)}</span>`;
 }
 
-function renderHeader(title: string, description: string, action = ""): string {
-  return `<section class="flex min-h-0 flex-1 flex-col overflow-hidden" data-subscription-service-page>
-    <div class="shrink-0 border-b border-border bg-card px-5 py-5 lg:px-7">
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div><h2 class="text-2xl font-semibold tracking-tight text-card-foreground">${esc(title)}</h2>${description ? `<p class="mt-1 max-w-3xl text-sm text-muted-foreground">${esc(description)}</p>` : ""}</div>
-        ${action ? `<div class="flex flex-wrap items-center gap-2">${action}</div>` : ""}
-      </div>
-      ${feedback ? `<div class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800" role="status">${esc(feedback)}</div>` : ""}
-    </div>`;
+function renderHeader(title: string, description: string): string {
+  return `<section class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" data-subscription-service-page>
+    ${description ? `<div class="shrink-0 border-b border-border bg-card p-6">
+      <h2 class="text-xl font-semibold text-card-foreground">${esc(title)}</h2>
+      <p class="mt-1 text-sm text-muted-foreground">${esc(description)}</p>
+    </div>` : ""}
+    ${feedback ? `<div class="mx-6 mt-4 rounded-lg border border-border bg-card px-4 py-2.5 text-sm" role="status">${esc(feedback)}</div>` : ""}`;
 }
 
 function renderPackageList(): string {
@@ -107,11 +105,11 @@ function renderPackageList(): string {
       <td class="px-5 py-4 text-right"><a href="#${SUBSCRIPTION_SERVICE_ROUTE_PREFIX}/${encodeURIComponent(pkg.id)}" class="inline-flex h-9 items-center rounded-lg border border-border bg-background px-3 text-sm font-semibold hover:bg-muted">编辑与版本</a> ${lifecycleActions(pkg)}</td>
     </tr>`;
   }).join("");
-  return `${renderHeader("服务包管理", "", `<a href="#${SUBSCRIPTION_SERVICE_CREATE_PATH}" class="inline-flex h-10 items-center rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800">＋ 创建服务包</a>`)}
+  return `${renderHeader("服务包管理", "")}
     <div class="min-h-0 flex-1 overflow-auto bg-muted/20 p-5 lg:p-7">
-      <div class="mx-auto max-w-[100rem]">${renderListFilters('packages',snapshot.packages)}<div class="overflow-auto rounded-2xl border border-border bg-card shadow-sm">
+      <div class="admin-list-shell">${renderListFilters('packages', snapshot.packages, `<a href="#${SUBSCRIPTION_SERVICE_CREATE_PATH}" class="ba-btn ba-primary" data-list-page-action>创建服务包</a>`)}<div class="overflow-hidden rounded-xl border border-border bg-card">
         <div class="flex items-center justify-between border-b border-border px-5 py-4"><div><h3 class="font-semibold">服务包目录</h3></div><div class="rounded-lg bg-slate-950 px-3 py-2 text-xs font-semibold text-white dark:bg-white dark:text-slate-950">${snapshot.packages.length} 个服务包</div></div>
-        <table class="w-full min-w-[1200px] text-left"><thead class="bg-muted/50 text-xs text-muted-foreground"><tr><th class="px-5 py-3 font-medium">服务包</th><th class="px-4 py-3 font-medium">收费类型</th><th class="px-4 py-3 font-medium">标准价格</th><th class="px-4 py-3 font-medium">试用政策</th><th class="px-4 py-3 font-medium">菜单能力</th><th class="px-4 py-3 font-medium">订阅主体</th><th class="px-4 py-3 font-medium">发布状态</th><th class="px-4 py-3 font-medium">更新时间</th><th class="px-5 py-3">操作</th></tr></thead><tbody>${rows || `<tr><td colspan="9" class="p-12 text-center text-sm text-muted-foreground">没有符合条件的服务包</td></tr>`}</tbody></table>
+        <div class="admin-list-table-scroll" tabindex="0" role="region" aria-label="服务包目录"><table class="admin-list-table text-left"><thead class="bg-muted/50 text-xs text-muted-foreground"><tr><th class="px-5 py-3 font-medium">服务包</th><th class="px-4 py-3 font-medium">收费类型</th><th class="px-4 py-3 font-medium">标准价格</th><th class="px-4 py-3 font-medium">试用政策</th><th class="px-4 py-3 font-medium">菜单能力</th><th class="px-4 py-3 font-medium">订阅主体</th><th class="px-4 py-3 font-medium">发布状态</th><th class="px-4 py-3 font-medium">更新时间</th><th class="px-5 py-3">操作</th></tr></thead><tbody>${rows || `<tr><td colspan="9" class="p-12 text-center text-sm text-muted-foreground">没有符合条件的服务包</td></tr>`}</tbody></table></div>
       </div>
     </div></div>${renderModal()}</section>`;
 }
@@ -151,8 +149,8 @@ function renderSubscriptions(): string {
     const actions=renderSubscriptionRowOperations(snapshot,subscription);
     return `<tr class="border-b border-border/70 last:border-0 hover:bg-muted/30" data-subscription-row="${esc(subscription.id)}"><td class="px-4 py-4 text-sm"><button type="button" data-subject-info="${esc(subscription.subjectId)}" data-subject-type="${esc(subscription.subjectType)}" aria-haspopup="dialog" class="text-left font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">${esc(label)}</button>${subscription.subjectType==='store'?`<div class="mt-1 text-xs text-muted-foreground">${esc(subscriptionBrand(subscription)?.name??'所属品牌未记录')}</div>`:''}<div class="mt-1 font-mono text-[11px] text-muted-foreground">${esc(publicId)}</div></td><td class="px-4 py-4"><span class="inline-flex rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-semibold">${typeLabel}</span></td><td class="px-4 py-4 text-sm">${packageName}</td><td class="px-4 py-4 text-sm whitespace-nowrap" data-subscription-method>${source}</td><td class="px-4 py-4 text-sm whitespace-nowrap" data-subscription-price><div>${esc(agreed.amount)}</div>${agreed.basis?`<div class="mt-1 text-xs text-muted-foreground">${esc(agreed.basis)}</div>`:""}</td><td class="px-4 py-4 text-xs leading-5 whitespace-nowrap"><div>${esc(formatDate(subscription.startAt))}</div><div class="text-muted-foreground">至 ${esc(formatDate(subscription.endAt))}</div></td><td class="px-4 py-4 text-sm whitespace-nowrap" data-subscription-remaining>${esc(subscriptionRemaining(subscription,pkg))}</td><td class="px-4 py-4" data-subscription-status>${statusBadge(status)}${renderPackageStateBadge(policy.packageState)}</td><td class="px-4 py-4 text-right"><div class="flex items-center justify-end gap-2 whitespace-nowrap">${actions}</div></td></tr>`;
   }).join('');
-  return `${renderHeader("商家订阅", "", `<button type="button" data-sub-open-create class="inline-flex h-10 items-center rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800">＋ 新增商家</button>`)}
-    <div class="min-h-0 flex-1 overflow-auto bg-muted/20 p-5 lg:p-7"><div class="mx-auto max-w-[100rem]">${renderListFilters('subscriptions',snapshot.packages)}<div class="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"><div class="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5"><div><h3 class="font-semibold">订阅明细</h3></div><div class="rounded-lg bg-slate-950 px-3 py-2 text-xs font-semibold text-white dark:bg-white dark:text-slate-950">品牌 / 门店</div></div><div class="overflow-auto"><table class="w-full min-w-[1120px] text-left"><thead class="bg-muted/50 text-xs text-muted-foreground"><tr><th class="px-4 py-3 font-medium">主体</th><th class="px-4 py-3 font-medium">主体类型</th><th class="px-4 py-3 font-medium">服务包</th><th class="px-4 py-3 font-medium">开通方式</th><th class="px-4 py-3 font-medium">成交单价</th><th class="px-4 py-3 font-medium">有效期</th><th class="px-4 py-3 font-medium">剩余天数</th><th class="px-4 py-3 font-medium">订阅状态</th><th class="px-4 py-3 text-right font-medium">操作</th></tr></thead><tbody>${rows || `<tr><td colspan="9" class="p-12 text-center text-sm text-muted-foreground">没有符合条件的订阅记录</td></tr>`}</tbody></table></div></div></div></div>${renderModal()}</section>`;
+  return `${renderHeader("商家订阅", "")}
+    <div class="min-h-0 flex-1 overflow-auto bg-muted/20 p-5 lg:p-7"><div class="admin-list-shell">${renderListFilters('subscriptions', snapshot.packages, '<button type="button" data-sub-open-create data-list-page-action class="ba-btn ba-primary">新增商家</button>')}<div class="overflow-hidden rounded-xl border border-border bg-card"><div class="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5"><div><h3 class="font-semibold">订阅明细</h3></div><div class="rounded-lg bg-slate-950 px-3 py-2 text-xs font-semibold text-white dark:bg-white dark:text-slate-950">品牌 / 门店</div></div><div class="admin-list-table-scroll" tabindex="0" role="region" aria-label="订阅明细"><table class="admin-list-table text-left"><thead class="bg-muted/50 text-xs text-muted-foreground"><tr><th class="px-4 py-3 font-medium">主体</th><th class="px-4 py-3 font-medium">主体类型</th><th class="px-4 py-3 font-medium">服务包</th><th class="px-4 py-3 font-medium">开通方式</th><th class="px-4 py-3 font-medium">成交单价</th><th class="px-4 py-3 font-medium">有效期</th><th class="px-4 py-3 font-medium">剩余天数</th><th class="px-4 py-3 font-medium">订阅状态</th><th class="px-4 py-3 text-right font-medium">操作</th></tr></thead><tbody>${rows || `<tr><td colspan="9" class="p-12 text-center text-sm text-muted-foreground">没有符合条件的订阅记录</td></tr>`}</tbody></table></div></div></div></div>${renderModal()}</section>`;
 }
 
 function resetCreateSubscriptionDraft(): void {

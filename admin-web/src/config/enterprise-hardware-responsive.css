@@ -1,0 +1,16 @@
+.hardware-devices { container: hardware-devices / inline-size; }
+.hardware-kpi-grid, .hardware-section-grid {
+  display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+.hardware-type-picker { display: none; }
+.hardware-devices .admin-list-table :is(th, td) { white-space: nowrap; }
+.hardware-devices .hardware-table-label {
+  display: inline-block; vertical-align: middle; max-inline-size: 13rem;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+@container hardware-devices (width < 760px) {
+  .hardware-by-type-layout { flex-direction: column; }
+  .hardware-by-type-layout > .enterprise-hardware-type-subnav { display: none; }
+  .hardware-type-picker { display: flex; flex: none; }
+}

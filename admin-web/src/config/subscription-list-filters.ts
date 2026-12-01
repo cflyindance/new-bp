@@ -1,3 +1,4 @@
+import { bindFilterCapsules, renderFilterCapsule } from '../ui/admin-filter-capsules';
 import {packageOnSale} from './service-package-lifecycle-domain';
 import {getMerchantById,getMerchants,getStoreById} from './enterprise-merchant-store';
 import {subscriptionStatusLabel,type ServicePackage,type MerchantSubscription} from './subscription-service-domain';
@@ -29,19 +30,54 @@ export function matchesSubscription(s:MerchantSubscription,p:ServicePackage|unde
  const expiry=!f.expiry||(f.expiry==='long'?!s.endAt:f.expiry==='expired'?Number.isFinite(end)&&end<=now:Number.isFinite(end)&&end>now&&end<=now+Number(f.expiry)*86400000);
  return (!f.q||hay.includes(f.q.trim().toLocaleLowerCase()))&&(!f.brand||brand?.merchantId===f.brand)&&(!f.type||s.subjectType===f.type)&&(!f.package||p?.id===f.package)&&(!f.status||subscriptionStatusLabel(s,p?.status,new Date(now))===f.status)&&(!f.method||subscriptionMethod(s)===f.method)&&expiry;
 }
-const select=(f:ListFilter,name:string,title:string,options:Array<[string,string]>)=>`<label class="min-w-0 text-xs text-muted-foreground">${title}<select name="${name}" class="mt-1.5 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option value="">全部</option>${options.map(([v,t])=>`<option value="${esc(v)}"${f[name]===v?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
-const input=(f:ListFilter,placeholder:string)=>`<label class="min-w-0 flex-1 text-xs text-muted-foreground">搜索<input name="q" value="${esc(f.q)}" placeholder="${placeholder}" type="search" class="mt-1.5 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"></label>`;
-const buttons='<div class="flex shrink-0 items-end gap-2"><button type="submit" class="h-10 rounded-lg bg-emerald-700 px-5 text-sm font-semibold text-white">查询</button><button type="reset" class="h-10 rounded-lg border border-border bg-background px-5 text-sm">重置</button></div>';
-export function renderListFilters(kind:'packages'|'subscriptions',list:ServicePackage[]):string {
- const f=kind==='packages'?packages:subscriptions;
- const formClass='mb-5 rounded-xl border border-border bg-card p-4';
- if(kind==='packages')return `<form data-service-list-filter="packages" class="${formClass}"><div class="grid grid-cols-1 items-end gap-3 md:grid-cols-2 xl:grid-cols-[minmax(240px,2fr)_1fr_1fr_1fr_1fr_auto]">${input(f,'服务包名称')}${select(f,'status','发布状态',[['unpublished','未发布'],['published','已发布']])}${select(f,'sale','服务状态',[['on','已上架'],['off','已下架'],['disabled','已停用']])}${select(f,'charge','收费类型',[['free','免费'],['paid','收费']])}${select(f,'trial','是否支持试用',[['yes','支持试用'],['no','不支持试用']])}${buttons}</div></form>`;
- const brands=getMerchants({allEnterprises:true}).map(b=>[b.merchantId,b.name] as [string,string]);
- return `<form data-service-list-filter="subscriptions" class="${formClass}"><div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">${select(f,'brand','所属品牌',brands)}${select(f,'type','主体类型',[['brand','品牌'],['store','门店']])}${select(f,'package','服务包',list.map(p=>[p.id,p.name]))}${select(f,'status','订阅状态',['待生效','生效中','已到期','已停用','已作废'].map(t=>[t,t]))}</div><div class="mt-3 grid grid-cols-1 items-end gap-3 md:grid-cols-2 xl:grid-cols-[1fr_1fr_minmax(260px,2fr)_auto]">${select(f,'method','开通方式',['标准订阅','免费开通','试用','付费开通','赠送'].map(t=>[t,t]))}${select(f,'expiry','到期范围',[['7','未来7天'],['30','未来30天'],['expired','已到期'],['long','长期有效']])}${input(f,'品牌名称 / 门店名称 / BID / MID')}${buttons}</div></form>`;
+const select = (f: ListFilter, name: string, label: string, options: [string, string][]) =>
+  renderFilterCapsule(name, label, [['', '全部'], ...options], f[name]);
+
+export function renderListFilters(kind: 'packages' | 'subscriptions', list: ServicePackage[], pageAction = ''): string {
+  const filters = kind === 'packages' ? packages : subscriptions;
+  const placeholder = kind === 'packages' ? '服务包名称' : '品牌名称 / 门店名称 / BID / MID';
+  const brands = kind === 'subscriptions' ? getMerchants({ allEnterprises: true }).map(brand => [brand.merchantId, brand.name] as [string, string]) : [];
+  const fields = kind === 'packages' ? [
+    select(filters, 'status', '发布状态', [['unpublished', '未发布'], ['published', '已发布']]),
+    select(filters, 'sale', '服务状态', [['on', '已上架'], ['off', '已下架'], ['disabled', '已停用']]),
+    select(filters, 'charge', '收费类型', [['free', '免费'], ['paid', '收费']]),
+    select(filters, 'trial', '试用政策', [['yes', '支持试用'], ['no', '不支持试用']]),
+  ] : [
+    select(filters, 'brand', '所属品牌', brands),
+    select(filters, 'type', '主体类型', [['brand', '品牌'], ['store', '门店']]),
+    select(filters, 'package', '服务包', list.map(pkg => [pkg.id, pkg.name])),
+    select(filters, 'status', '订阅状态', ['待生效', '生效中', '已到期', '已停用', '已作废'].map(status => [status, status])),
+    select(filters, 'method', '开通方式', ['标准订阅', '免费开通', '试用', '付费开通', '赠送'].map(method => [method, method])),
+    select(filters, 'expiry', '到期范围', [['7', '未来7天'], ['30', '未来30天'], ['expired', '已到期'], ['long', '长期有效']]),
+  ];
+  return `<form data-service-list-filter="${kind}" class="admin-list-filters mb-4 rounded-xl border border-border bg-card p-4">
+    <div class="admin-list-toolbar">
+      <input class="admin-list-search" name="q" type="search" aria-label="搜索" value="${esc(filters.q)}" placeholder="${placeholder}">
+      <button type="submit" class="ba-btn ba-primary">查询</button>
+      <button type="reset" class="admin-filter-reset">重置</button>
+      ${pageAction}
+    </div>
+    <div class="admin-filter-row">${fields.join('')}<span role="status" data-filter-pending class="text-xs text-muted-foreground" hidden>筛选已更改，待查询</span></div>
+  </form>`;
 }
-export function bindListFilters(onMount:()=>void):void {
- const form=document.querySelector<HTMLFormElement>('[data-service-list-filter]');if(!form)return;
- const set=(value:ListFilter)=>{if(form.dataset.serviceListFilter==='packages')packages=value;else subscriptions=value;onMount();};
- form.addEventListener('submit',e=>{e.preventDefault();set(Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,String(v).trim()])));});
- form.addEventListener('reset',e=>{e.preventDefault();set({});});
+
+export function bindListFilters(onMount: () => void): void {
+  const form = document.querySelector<HTMLFormElement>('[data-service-list-filter]');
+  if (!form) return;
+  bindFilterCapsules(form);
+  const isPackages = form.dataset.serviceListFilter === 'packages';
+  const applied = isPackages ? packages : subscriptions;
+  const collect = () => Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, String(value).trim()]));
+  const pending = form.querySelector<HTMLElement>('[data-filter-pending]')!;
+  const updatePending = () => { pending.hidden = !Object.entries(collect()).some(([key, value]) => value !== (applied[key] ?? '')); };
+  form.addEventListener('input', updatePending);
+  form.addEventListener('change', updatePending);
+  const set = (value: ListFilter, selector: string) => {
+    if (isPackages) packages = value;
+    else subscriptions = value;
+    onMount();
+    document.querySelector<HTMLButtonElement>(`[data-service-list-filter] ${selector}`)?.focus({ preventScroll: true });
+  };
+  form.addEventListener('submit', event => { event.preventDefault(); set(collect(), '[type=submit]'); });
+  form.addEventListener('reset', event => { event.preventDefault(); set({}, '[type=reset]'); });
 }

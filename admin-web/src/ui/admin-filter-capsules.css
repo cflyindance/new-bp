@@ -1,0 +1,52 @@
+.admin-list-shell { inline-size: 100%; min-inline-size: 0; }
+.admin-list-filters { display: grid; gap: 12px; min-inline-size: 0; }
+.admin-list-toolbar, .admin-filter-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-inline-size: 0;
+}
+.admin-list-toolbar > [data-list-page-action] { margin-inline-start: auto; }
+.admin-list-search {
+  inline-size: min(100%, 360px); min-inline-size: 0; block-size: 48px;
+  padding-inline: 14px; border: 1px solid var(--color-border); border-radius: 8px;
+  background: var(--color-background); color: var(--color-foreground);
+}
+.admin-list-toolbar .ba-btn { min-block-size: 48px; }
+.admin-filter-capsule {
+  display: inline-flex; align-items: center; min-inline-size: 0; max-inline-size: min(100%, 20rem);
+  min-block-size: 48px; border-radius: 24px; background: var(--color-muted); color: var(--color-muted-foreground);
+}
+.admin-filter-capsule[data-active="true"] {
+  background: color-mix(in srgb, var(--color-primary) 11%, var(--color-card)); color: var(--color-primary);
+}
+.admin-filter-capsule-control {
+  position: relative; display: flex; align-items: center; gap: 10px; min-inline-size: 0; min-block-size: 48px;
+  padding-inline: 14px; cursor: pointer; border-radius: 24px;
+}
+.admin-filter-capsule-control > [data-filter-label] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-filter-capsule-control select {
+  position: absolute; inset: 0; inline-size: 100%; block-size: 100%; opacity: 0; cursor: pointer;
+}
+.admin-filter-chevron {
+  flex: none; inline-size: 7px; block-size: 7px; border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg);
+}
+.admin-filter-clear, .admin-filter-reset { color: var(--color-muted-foreground); border: 0; background: none; }
+.admin-filter-clear { flex: none; inline-size: 32px; block-size: 32px; margin-inline-end: 4px; border-radius: 50%; font-size: 18px; }
+.admin-filter-clear[hidden] { display: none; }
+.admin-filter-reset { min-block-size: 40px; white-space: nowrap; padding-inline: 8px; }
+.admin-filter-clear:hover, .admin-filter-reset:hover { color: var(--color-foreground); background: var(--color-muted); }
+.admin-filter-capsule-control:has(select:focus-visible), .admin-filter-clear:focus-visible,
+.admin-filter-reset:focus-visible, .admin-list-search:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.admin-list-table-scroll { min-inline-size: 0; max-inline-size: 100%; overflow: auto; }
+.admin-list-table { inline-size: 100%; }
+.admin-list-table th { white-space: nowrap; }
+.admin-list-table td { overflow-wrap: break-word; }
+.admin-list-table td:first-child { min-inline-size: 7rem; }
+.admin-list-table td:nth-child(3) { min-inline-size: 6rem; }
+.admin-list-table td > :is(.rounded-full, .font-mono) { white-space: nowrap; }
+.admin-list-table thead { block-size: 48px; }
+.admin-list-table tbody tr { block-size: 64px; }
+.admin-list-table th:last-child, .admin-list-table td:last-child { text-align: end; white-space: nowrap; }
+.admin-list-table td:last-child[colspan] { text-align: center; white-space: normal; }
+.admin-list-table td > button { max-inline-size: 100%; overflow-wrap: anywhere; }
+.admin-list-table td > :is(button, a, div):first-child { min-inline-size: 0; }
+.admin-list-table-scroll:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
