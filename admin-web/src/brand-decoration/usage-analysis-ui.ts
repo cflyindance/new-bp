@@ -8,10 +8,11 @@ import {
   type UsageFilters, type UsageRow,
 } from './usage-analysis-domain';
 import type { Release } from './domain';
+import { bindUsageTabs, esc, optionHtml, renderUsageFilter, renderUsageTabs } from './usage-analysis-controls';
+import { bindAssetView, renderAssetView } from './usage-assets-ui';
 import { DECORATION_USAGE_PATH, DECORATION_USAGE_TITLE } from '../permissions/m-platform-catalog';
 const PAGE_SIZE = 8;
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const esc = (value: string) => value.replace(/[&<>"']/g, char => ESCAPES[char]);
 const unique = (values: readonly string[]) => [...new Set(values)];
 function formatTime(timestamp: number, timeZone?: string): string {
   const parts = new Intl.DateTimeFormat('zh-CN', {
@@ -31,15 +32,14 @@ export function isDecorationUsagePath(path: string): boolean {
 }
 
 function renderFilters(keys: Array<keyof typeof filterLabels>): string {
-  return keys.map(key =>
-    `<label class="brand-filter-pill"><span class="sr-only">${filterLabels[key]}</span>
-      <select name="${key}" aria-label="${filterLabels[key]}"><option value="">${filterLabels[key]}</option></select>
-    </label>`).join('');
+  return keys.map(key => renderUsageFilter(key, filterLabels[key])).join('');
 }
 
 export function renderDecorationUsage(): string {
   return `<section class="brand-list-card du-page" data-decoration-usage aria-label="${DECORATION_USAGE_TITLE}">
     <h1 id="main-content" tabindex="-1" class="sr-only">${DECORATION_USAGE_TITLE}</h1>
+    ${renderUsageTabs('品牌装修视角', [['du-brand-view', '品牌门店'], ['du-asset-view', '套件模板']])}
+    <div class="du-view" id="du-brand-view" role="tabpanel" aria-labelledby="du-brand-view-tab">
     <form class="brand-list-filters" aria-label="装修使用筛选">
       <div class="brand-list-toolbar">
         <label class="brand-list-search">${brandListSearchIcon}<span class="sr-only">搜索</span>
@@ -61,7 +61,7 @@ export function renderDecorationUsage(): string {
         <p class="du-data-status"><span>演示数据</span> <time data-du-at></time> <span>终端生效待确认</span></p>
       </header>
       <div class="brand-list-table-scroll du-table-wrap" role="region" aria-labelledby="du-results-title" tabindex="0">
-        <table class="brand-management-table du-table">
+        <table class="brand-management-table du-table du-brand-table">
           <colgroup><col><col><col><col><col><col><col></colgroup>
           <thead><tr><th scope="col">品牌</th><th scope="col">门店</th><th scope="col">产线</th>
           <th scope="col">生效状态</th><th scope="col">日常装修</th><th scope="col">当前限时装修</th>
@@ -78,12 +78,10 @@ export function renderDecorationUsage(): string {
         </nav>
       </div>
     </section>
+    </div>
+    ${renderAssetView()}
     <dialog class="du-drawer" aria-labelledby="du-detail-title" data-du-drawer></dialog>
   </section>`;
-}
-
-function optionHtml(options: Iterable<readonly [string, string]>): string {
-  return [...options].map(([key, label]) => `<option value="${esc(key)}">${esc(label)}</option>`).join('');
 }
 
 function filterOptions(rows: UsageRow[]): Record<keyof typeof filterLabels, Iterable<readonly [string, string]>> {
@@ -151,13 +149,14 @@ function renderRow(row: UsageRow, index: number): string {
       : '<span class="du-muted">—</span>'}${labels ? `<small>${labels}</small>` : ''}</td></tr>`;
 }
 
-function detailContent(row: UsageRow): string {
+function detailContent(row: UsageRow, hasBack: boolean): string {
   const { daily, activity } = row;
   const baseSuites = unique([daily, activity].flatMap(release => release?.snapshot.pageSuite
     ? [`${release.snapshot.pageSuite.name} V${release.snapshot.pageSuite.version}`] : []));
   const window = activity?.rules?.starts !== undefined && activity.rules.ends !== undefined
     ? `${formatTime(activity.rules.starts, row.store.timezone)} – ${formatTime(activity.rules.ends, row.store.timezone)}` : '—';
   return `<header class="du-drawer-title">
+    ${hasBack ? '<button class="du-button" type="button" aria-label="返回套件模板使用明细" data-du-back-to-assets>←</button>' : ''}
     <button class="du-button" type="button" aria-label="关闭" data-du-close autofocus>×</button>
     <div><h2 id="du-detail-title">${esc(row.store.name)} · ${USAGE_CHANNELS[row.channel]}</h2>
       <p>${esc(row.brand.name)} · MID ${esc(row.store.mid)} · ${esc(row.store.region)}</p></div>
@@ -198,24 +197,33 @@ function readFilters(values: FormData): UsageFilters {
 export function bindDecorationUsage(): void {
   const root = document.querySelector<HTMLElement>('[data-decoration-usage]');
   if (!root) return;
-  const form = root.querySelector('form')!;
+  const brandView = root.querySelector<HTMLElement>('#du-brand-view')!;
+  const form = brandView.querySelector('form')!;
   const drawer = root.querySelector('dialog')!;
   const overview = root.querySelector<HTMLElement>('[data-du-overview]')!;
-  const tbody = root.querySelector('tbody')!;
+  const tbody = brandView.querySelector('tbody')!;
   const count = root.querySelector<HTMLElement>('[data-du-count]')!;
   const pageNumber = root.querySelector<HTMLElement>('[data-du-page-number]')!;
   const prev = root.querySelector<HTMLButtonElement>('[data-du-prev]')!;
   const next = root.querySelector<HTMLButtonElement>('[data-du-next]')!;
   const at = Date.now();
-  const time = root.querySelector('time')!;
-  time.dateTime = new Date(at).toISOString();
-  time.textContent = `统计时点 ${formatTime(at)}`;
+  for (const time of root.querySelectorAll<HTMLTimeElement>('[data-du-at]')) {
+    time.dateTime = new Date(at).toISOString();
+    time.textContent = `统计时点 ${formatTime(at)}`;
+  }
   const rows = buildUsageRows(decorationUsageDemo(at), at);
   for (const [key, choices] of Object.entries(filterOptions(rows))) {
     form.querySelector<HTMLSelectElement>(`select[name="${key}"]`)?.insertAdjacentHTML('beforeend', optionHtml(choices));
   }
   let page = 0;
   let visible: UsageRow[] = [];
+  let backToAssets: (() => void) | undefined;
+  const openStore = (row: UsageRow, back?: () => void) => {
+    backToAssets = back;
+    drawer.innerHTML = detailContent(row, !!back);
+    if (drawer.open) drawer.querySelector<HTMLButtonElement>('[data-du-back-to-assets]')?.focus();
+    else drawer.showModal();
+  };
 
   const paintPage = () => {
     const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
@@ -243,11 +251,18 @@ export function bindDecorationUsage(): void {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-du-detail]');
     const row = button && visible[Number(button.dataset.duDetail)];
     if (!row || drawer.open) return;
-    drawer.innerHTML = detailContent(row);
-    drawer.showModal();
+    openStore(row);
   });
   drawer.addEventListener('click', event => {
-    if ((event.target as HTMLElement).closest('[data-du-close]') || event.target === drawer) drawer.close();
+    const target = event.target as Element;
+    if (target.closest('[data-du-back-to-assets]')) {
+      const back = backToAssets;
+      backToAssets = undefined;
+      back?.();
+    } else if (target.closest('[data-du-close]') || target === drawer) drawer.close();
   });
+  drawer.addEventListener('close', () => { backToAssets = undefined; });
+  bindUsageTabs(root.querySelector('[role="tablist"]')!);
+  bindAssetView(root.querySelector<HTMLElement>('#du-asset-view')!, drawer, rows, openStore);
   query();
 }

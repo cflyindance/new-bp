@@ -109,6 +109,8 @@ export function decorationUsageDemo(now: number): UsageBrand[] {
 
   grantSuite(harvest, 'kiosk', now);
   addPlan(harvest, 'kiosk', '丰禾 · 快速点餐', [food], now, scheme => useSuite(scheme, 'quick-order'));
+  addPlan(harvest, 'kiosk', '丰禾 · 菜单上新', [food], now, scheme => useSuite(scheme, GALLERY),
+    { from: -1, to: 7, pages: ['menu'] });
   addPlan(harvest, 'kiosk', '丰禾 · 周末推荐', [station], now,
     scheme => useSinglePage(scheme, 'home', 'soft'), { from: 2, to: 4, pages: ['home'] });
   addPlan(harvest, 'emenu', '丰禾 · 门店首页', [food], now, scheme => {

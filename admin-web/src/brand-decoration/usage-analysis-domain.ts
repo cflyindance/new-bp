@@ -40,6 +40,7 @@ export interface UsagePage {
   release?: Release;
   source: Source;
   template: string;
+  assetId?: string;
   templateVersion?: number;
   suite?: UsedSuite;
   pricing?: Pricing;
@@ -76,7 +77,8 @@ export function buildUsageRows(brands: readonly UsageBrand[], at: number): Usage
         const fromAI = template && brand.aiTemplateIds?.has(template.id);
         return {
           id, label, release, source: fromAI ? 'ai' : 'reference',
-          template: template?.name ?? '参考图布局', templateVersion: template?.version, pricing: fromAI ? 'unknown' : 'free',
+          template: template?.name ?? '参考图布局', assetId: template?.id,
+          templateVersion: template?.version, pricing: fromAI ? 'unknown' : 'free',
         };
       }
       const baseSuite = style.fromSuite ? release?.snapshot.pageSuite : undefined;
@@ -88,6 +90,7 @@ export function buildUsageRows(brands: readonly UsageBrand[], at: number): Usage
         id, label, release, pricing,
         source: baseSuite ? 'suite' : style.preset ? 'platform' : 'custom',
         template: baseSuite?.name ?? (style.preset ? layoutName(style) : '自定义布局'),
+        assetId: baseSuite?.id ?? (style.preset ? JSON.stringify([style.industry ?? null, style.preset]) : undefined),
         suite: usedSuite && {
           id: usedSuite.id, name: usedSuite.name, version: usedSuite.version,
           authorized: pricing === 'paid'
@@ -147,7 +150,7 @@ export function selectUsage(rows: readonly UsageRow[], filters: UsageFilters) {
 }
 
 const uniqueCount = (rows: readonly UsageRow[], key: (row: UsageRow) => string) => new Set(rows.map(key)).size;
-const storeKey = (row: UsageRow) => JSON.stringify([row.brand.id, row.store.id]);
+export const usageStoreKey = (row: UsageRow) => JSON.stringify([row.brand.id, row.store.id]);
 
 export function summarizeUsage(eligible: readonly UsageRow[], matched: readonly UsageRow[], filters: UsageFilters) {
   const withPage = (predicate: (page: UsagePage) => boolean) =>
@@ -155,14 +158,14 @@ export function summarizeUsage(eligible: readonly UsageRow[], matched: readonly 
   const covered = withPage(page => !!page.release);
   return {
     brands: uniqueCount(covered, row => row.brand.id),
-    stores: uniqueCount(covered, storeKey),
-    paid: uniqueCount(withPage(page => page.pricing === 'paid'), storeKey),
-    ai: uniqueCount(withPage(page => page.source === 'ai'), storeKey),
-    reference: uniqueCount(withPage(page => page.source === 'reference'), storeKey),
+    stores: uniqueCount(covered, usageStoreKey),
+    paid: uniqueCount(withPage(page => page.pricing === 'paid'), usageStoreKey),
+    ai: uniqueCount(withPage(page => page.source === 'ai'), usageStoreKey),
+    reference: uniqueCount(withPage(page => page.source === 'reference'), usageStoreKey),
     coverage: (Object.keys(USAGE_CHANNELS) as Channel[]).map(channel => ({
       channel,
-      numerator: uniqueCount(covered.filter(row => row.channel === channel), storeKey),
-      denominator: uniqueCount(eligible.filter(row => row.channel === channel), storeKey),
+      numerator: uniqueCount(covered.filter(row => row.channel === channel), usageStoreKey),
+      denominator: uniqueCount(eligible.filter(row => row.channel === channel), usageStoreKey),
     })),
   };
 }

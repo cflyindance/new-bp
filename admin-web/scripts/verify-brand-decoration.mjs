@@ -6,14 +6,52 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 const dir=await mkdtemp(join(process.env.BRAND_DECORATION_TEST_TEMP||tmpdir(),'brand-decoration-'));
 try{
-  await Promise.all(['domain','store','schedule','plans','palette','demo-data','industry-suites','usage-analysis-domain','usage-analysis-demo'].map(name=>build({entryPoints:[`src/brand-decoration/${name}.ts`],bundle:true,platform:'node',format:'esm',outfile:join(dir,name+'.mjs')})));
+  await Promise.all(['domain','store','schedule','plans','palette','demo-data','industry-suites','usage-analysis-domain','usage-analysis-demo','usage-assets'].map(name=>build({entryPoints:[`src/brand-decoration/${name}.ts`],bundle:true,platform:'node',format:'esm',outfile:join(dir,name+'.mjs')})));
   const D=await import(pathToFileURL(join(dir,'domain.mjs'))),S=await import(pathToFileURL(join(dir,'store.mjs')));
 
   const U = await import(pathToFileURL(join(dir, 'usage-analysis-domain.mjs')));
   const { decorationUsageDemo } = await import(pathToFileURL(join(dir, 'usage-analysis-demo.mjs')));
+  const { aggregateAssetUsage } = await import(pathToFileURL(join(dir, 'usage-assets.mjs')));
   const usageAt = Date.UTC(2026, 11, 1, 12);
   const usageDemo = decorationUsageDemo(usageAt);
   const usageRows = U.buildUsageRows(usageDemo, usageAt);
+
+  const assetFilters = { keyword: '', channel: '', source: '', pricing: '', brand: '', region: '' };
+  const assetUsage = filters => aggregateAssetUsage(usageRows, { ...assetFilters, ...filters });
+  const allAssets = assetUsage({});
+  const paidAssets = assetUsage({ pricing: 'paid' });
+  const paidKit = paidAssets.find(asset => asset.source === 'suite' && asset.channel === 'kiosk');
+  const paidPage = paidAssets.find(asset => asset.source === 'platform' && asset.channel === 'emenu');
+  assert.equal(paidKit.brands.length, 1);
+  assert.equal(paidKit.stores.length, 2);
+  assert.equal(paidKit.brands[0].storeCount, 2);
+  assert.ok(paidKit.stores.every(match => match.pages.length > 1 && match.row.brand.id === 'shanlan'));
+  assert.ok(!paidKit.stores.find(match => match.row.store.mid === '850001').pages.some(page => page.id === 'home'));
+  assert.equal(paidPage.name, paidKit.name);
+  assert.deepEqual(paidPage.stores.map(match => match.pages.map(page => page.id)), [['menu'], ['menu']]);
+  assert.equal(assetUsage({ brand: 'harvest', keyword: paidKit.name, channel: 'kiosk' }).length, 0);
+  assert.equal(assetUsage({ keyword: paidKit.name, channel: 'emenu', source: 'suite' }).length, 0);
+  assert.equal(assetUsage({ channel: 'emenu', source: 'platform', pricing: 'paid', region: '圣迭戈' })[0].stores.length, 2);
+  assert.deepEqual(assetUsage({ source: 'ai', pricing: 'unknown' }).map(asset => [asset.name, asset.stores.length]), [['桂花季首页', 1]]);
+  assert.ok(allAssets.every((asset, index) => index === 0 || asset.stores.length <= allAssets[index - 1].stores.length));
+  const sharedKit = allAssets.find(asset => asset.source === 'suite' && asset.name === '沉浸大图');
+  assert.deepEqual(sharedKit.brands.map(({ brand, storeCount }) => [brand.id, storeCount]), [['coastal', 2], ['harvest', 1]]);
+  assert.deepEqual(sharedKit.stores.find(match => match.row.brand.id === 'harvest').pages.map(page => page.id), ['menu']);
+
+  const sameName = paidKit.stores[0];
+  const kitPage = sameName.pages[0];
+  const versionedKit = { ...kitPage, suite: { ...kitPage.suite, version: kitPage.suite.version + 1 } };
+  const otherBrand = { ...sameName.row.brand, id: 'second-brand', name: '第二品牌' };
+  const usedPage = usageRows.flatMap(row => row.pages).find(page => page.source === 'ai');
+  const mockRows = [
+    { ...sameName.row, pages: [kitPage, usedPage] },
+    { ...sameName.row, brand: otherBrand, pages: [versionedKit, { ...usedPage, assetId: 'different-template' }] },
+    { ...sameName.row, channel: 'emenu', pages: [kitPage] },
+  ];
+  const kitRollup = aggregateAssetUsage(mockRows, { ...assetFilters, source: 'suite' });
+  assert.equal(kitRollup.length, 2);
+  assert.deepEqual(kitRollup.map(asset => [asset.channel, asset.brands.length, asset.stores.length]), [['kiosk', 2, 2], ['emenu', 1, 1]]);
+  assert.equal(aggregateAssetUsage(mockRows, { ...assetFilters, source: 'ai' }).length, 2);
   const baseFilters = { keyword: '', brand: '', region: '', channel: '', scheme: '', suite: '', source: '', pricing: '', coverage: '' };
   const queryUsage = (options = {}) => {
     const filters = { ...baseFilters, ...options };
