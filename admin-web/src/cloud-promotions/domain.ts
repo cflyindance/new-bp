@@ -1,12 +1,12 @@
 import { emptyBrandMenuStructureByLine, type BrandMenuStructureByLine } from "../config/brand-menu-structure-picker-ui";
 
 export const cloudTypes = {
-  discount: ["满减折扣", "满 $100 减 10%，或满 2 件减 $1"],
+  discount: ["满减折扣", "满 $100 减 $10"],
   amountGift: ["满金额赠菜", "满 $100 赠 1 份芝士蛋糕"],
-  quantity: ["M件N折", "第二杯半价、买二赠一"],
-  gift: ["买A赠B", "买汉堡加 $1 送可乐"],
+  quantity: ["M件N折", "买 2 杯饮品，第 2 杯半价"],
+  gift: ["买A赠B", "买汉堡赠可乐"],
   special: ["特价优惠", "奶茶特价 $3 一杯"],
-  member: ["会员价", "指定会员享奶茶半价"],
+  member: ["会员价", "会员购买奶茶享 $3 专属价"],
 } as const;
 
 export type CloudType = keyof typeof cloudTypes;

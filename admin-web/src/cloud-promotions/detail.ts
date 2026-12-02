@@ -1,5 +1,5 @@
 import { selectedBrandMenuDishesByLine } from "../config/brand-menu-structure-picker-ui";
-import { isPriced, offline, online, priceCatalog, pricingSource, weekdays, type Campaign, type CloudStore, type ProductRule } from "./domain";
+import { cloudStatus, cloudTypes, isPriced, offline, online, priceCatalog, pricingSource, weekdays, type Campaign, type CloudStore, type ProductRule } from "./domain";
 import { esc, pricedProducts } from "./form";
 
 function section(title: string, content: string) {
@@ -68,18 +68,75 @@ function rules(c: Campaign, stores: readonly CloudStore[]) {
   return section("活动规则", values(config) + table(headers, rows));
 }
 
-export function renderCloudDetail(c: Campaign, stores: readonly CloudStore[]) {
+function schedule(c: Campaign) {
   const v = c.values;
-  const participatingStores = stores.filter(store => c.stores.includes(store.id));
   const week = c.weekdays.map(day => weekdays[Number(day) - 1]).filter(Boolean).map(day => "周" + day).join("、");
   const cycle = v.cycle === "weekly" ? "每周" + (week ? " · " + week : "") :
     v.cycle === "monthly" ? "每月" + (c.monthdays.length ? " · " + c.monthdays.join("、") + " 日" : "") : "每天";
+  const time = v.timeMode === "custom"
+    ? c.slots.map(slot => [slot.start, slot.end].filter(Boolean).join("–")).filter(Boolean).join("、")
+    : "全天";
+  return { cycle, time };
+}
+
+export function renderCloudSubmission(c: Campaign, stores: readonly CloudStore[]): string {
+  const v = c.values;
+  const participating = stores.filter(store => c.stores.includes(store.id));
+  const { cycle, time } = schedule(c);
+  let offer: string[];
+  if (isPriced(c.type)) {
+    const center = pricingSource(c) === "center";
+    const priceLabel = c.type === "special" ? "特价" : "会员价";
+    offer = (center ? ["center"] : participating.map(store => store.id)).flatMap(key => {
+      const prices = (center ? c.centerPricing : c.pricing[key])?.prices;
+      const storeLabel = center ? "" : (stores.find(store => store.id === key)?.name ?? key) + " · ";
+      return pricedProducts(c, key).map(dish => `${storeLabel}${dish.dishName}（${dish.lineName}）${priceLabel} ${dollars(prices?.[`${dish.lineId}:${dish.dishId}`])}`);
+    });
+    if (c.type === "special" && v.specialThreshold === "amount") offer.unshift(`消费满 ${dollars(v.minimum)}`);
+    if (c.type === "special" && v.specialLimitMode === "limited") offer.push(`每笔订单最多购买 ${v.specialLimit} 件`);
+  } else {
+    offer = c.tiers.map(tier => {
+      const byQuantity = c.type === "gift" || c.type === "quantity" || v.trigger === "units";
+      const threshold = byQuantity ? `买 ${tier.threshold} 件` : `消费满 ${dollars(tier.threshold)}`;
+      if (c.type === "discount") return `${threshold} 减 ${tier.method === "percent" ? tier.amount + "%" : dollars(tier.amount)}`;
+      if (c.type === "quantity") return `${threshold}，其中 ${v.discountUnits} 件各减 ${tier.amount}%`;
+      const sameProduct = c.type === "gift" && v.crossProduct === "same";
+      const buy = c.type === "gift" ? `（${scopeText(tier.buy)}）` : "";
+      const reward = sameProduct ? "与购买商品相同" : scopeText(tier.reward);
+      const fee = Number(tier.surcharge) > 0 ? `，赠品加价 ${dollars(tier.surcharge)}` : "";
+      return `${threshold}${buy}，赠 ${tier.amount} 件（${reward}）${fee}`;
+    });
+  }
+  if (c.type === "discount" && v.capMode === "limited") offer.push(`最高减免 ${dollars(v.cap)}`);
+  if (c.type === "quantity" && v.quantityLimitMode === "limited") offer.push(`每笔订单最多参与 ${v.quantityLimit} 次`);
+  const fields: [string, string | string[]][] = [
+    ["活动名称", v.name],
+    ["促销类型", cloudTypes[c.type][0]],
+    ["优惠规则", offer],
+  ];
+  if (!isPriced(c.type) && c.type !== "gift") fields.push(["商品范围", scopeText(c.products)]);
+  fields.push(
+    ["生效时间", `${v.startDate} 至 ${v.endDate} · ${cycle} · ${time}`],
+    ["参与门店", `${participating.length} 家 · ${participating.map(store => store.name).join("、")}`],
+    ["适用渠道", c.channels.join("、")],
+    ["订单类型", c.orders.join("、")],
+    ["适用人群", v.audience === "members" ? "所有会员" : "所有食客"],
+    ["提交后状态", cloudStatus({ ...c, lifecycle: "published" })],
+  );
+  return `<dl class="cloud-publish-review">${fields.map(([label, value]) => `
+    <div><dt>${label}</dt><dd>${Array.isArray(value) ? value.map(line => `<span>${esc(line)}</span>`).join("") : esc(value)}</dd></div>`).join("")}</dl>`;
+}
+
+export function renderCloudDetail(c: Campaign, stores: readonly CloudStore[]) {
+  const v = c.values;
+  const participatingStores = stores.filter(store => c.stores.includes(store.id));
+  const { cycle, time } = schedule(c);
   const audience: [string, string][] = v.audience === "members" ? [["适用人群", "所有会员"],
     ["每人参与次数", limit(v.memberLimitMode, v.memberLimit)], ["每日个人参与上限", limit(v.dailyMemberLimitMode, v.dailyMemberLimit)]]
     : [["适用人群", "所有食客"], ["活动总次数", limit(v.limitMode, v.limit)]];
   return section("活动信息", values([["名称", v.name], ["详情", v.description], ["活动标签（英语）", v.english], ["活动标签（中文）", v.chinese]])) +
     rules(c, stores) + section("活动时间", values([["开始日期", v.startDate], ["结束日期", v.endDate], ["活动周期", cycle],
-      ["活动时段", v.timeMode === "custom" ? c.slots.map(slot => [slot.start, slot.end].filter(Boolean).join("–")).filter(Boolean).join("、") : "全天"]])) +
+      ["活动时段", time]])) +
     section("参与门店", table(["门店名", "MID", "地址", "参与活动商品"], participatingStores.map(store => [store.name, store.id, store.address,
       isPriced(c.type) ? (pricedProducts(c, pricingSource(c) === "center" ? "center" : store.id).length + " 件") : "已添加"]))) +
     section("适用渠道", values([["线下渠道", c.channels.filter(channel => offline.includes(channel)).join("、")],
