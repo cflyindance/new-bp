@@ -854,7 +854,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         if (!legacy) { drawPlanList(); return; }
         root.dataset.mbList = "page";
         const schemes = data.schemes.filter(s => matchesList(s, data.releases.some(r => r.snapshot.id === s.id)));
-        root.innerHTML = heading('页面装修', '统一品牌形象，分别管理 Kiosk 与 eMenu 的页面体验。', `<button data-bd-action="schedule-toggle">日常装修与活动排期</button><a class="bd-button" href="#${ROOT}/pages?channel=${channel}">返回装修方案</a>`) + tip() + listToolbar(true) + `<div class="bd-table-wrap" data-mb-list-scroll><table data-mb-list-table><thead><tr><th>方案名称</th><th>页面数量</th><th>自定义页面</th><th>演示版本</th><th>草稿更新时间</th><th data-mb-list-actions>操作</th></tr></thead><tbody>${schemes.map(s => { const release = data.releases.find(r => r.snapshot.id === s.id); return `<tr><td><strong>${esc(s.name)}</strong><small data-mb-list-muted>${lineLabel[s.channel]}</small></td><td>${pages(s.channel).length} 页</td><td>${Object.values(s.styles).filter(s => s.mode === 'custom').length} 页</td><td>${release ? `<span class="bd-tag">V${release.version}</span>` : '<span class="bd-muted">未发布</span>'}</td><td>${date(s.updatedAt)}</td><td data-mb-list-actions><a class="bd-link" href="#${ROOT}/pages/edit/${s.id}">${scope.canWrite ? '装修' : '查看'}</a><a class="bd-link" href="#${ROOT}/pages/edit/${esc(s.id)}?step=preview" aria-label="${esc(s.name)}效果预览">效果预览</a><button class="bd-link" data-bd-action="duplicate" data-id="${s.id}" ${writable()}>复制</button></td></tr>`; }).join('') || '<tr><td colspan="6" class="bd-empty">没有符合条件的装修方案，请调整筛选条件。</td></tr>'}</tbody></table></div><div class="bd-pagination">共 ${schemes.length} 个方案</div>`;
+        root.innerHTML = heading('页面装修', '统一品牌形象，分别管理 Kiosk 与 eMenu 的页面体验。', `<button data-bd-action="schedule-toggle">日常装修与活动排期</button><a class="bd-button" href="#${ROOT}/pages?channel=${channel}">返回装修方案</a>`) + tip() + listToolbar(true) + `<div class="bd-table-wrap" data-mb-list-scroll><table data-mb-list-table><thead><tr><th>方案名称</th><th>页面数量</th><th>自定义页面</th><th>演示版本</th><th>草稿更新时间</th><th data-mb-list-actions>操作</th></tr></thead><tbody>${schemes.map(s => { const release = data.releases.find(r => r.snapshot.id === s.id); return `<tr><td><strong>${esc(s.name)}</strong><small data-mb-list-muted>${lineLabel[s.channel]}</small></td><td>${pages(s.channel).length} 页</td><td>${Object.values(s.styles).filter(style => style.mode === 'custom' && !style.fromSuite).length} 页</td><td>${release ? `<span class="bd-tag">V${release.version}</span>` : '<span class="bd-muted">未发布</span>'}</td><td>${date(s.updatedAt)}</td><td data-mb-list-actions><a class="bd-link" href="#${ROOT}/pages/edit/${s.id}">${scope.canWrite ? '装修' : '查看'}</a><a class="bd-link" href="#${ROOT}/pages/edit/${esc(s.id)}?step=preview" aria-label="${esc(s.name)}效果预览">效果预览</a><button class="bd-link" data-bd-action="duplicate" data-id="${s.id}" ${writable()}>复制</button></td></tr>`; }).join('') || '<tr><td colspan="6" class="bd-empty">没有符合条件的装修方案，请调整筛选条件。</td></tr>'}</tbody></table></div><div class="bd-pagination">共 ${schemes.length} 个方案</div>`;
     }
     function pageSuiteControls(s: Scheme) {
         return `<section class="bd-card bd-suite-panel" aria-label="页面套件"><h2>页面套件</h2>
@@ -1823,26 +1823,27 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         const previewStores = scope.stores.filter(store => s.rules?.storeIds.includes(store.id));
         if (!previewStores.some(store => store.id === previewStore)) previewStore = previewStores[0]?.id ?? '';
         const storePicker = inherited && previewStores.length ? `<div class="page-store-filter-toolbar">${renderPageStoreFilter(previewStores.map(store => `<option value="${esc(store.id)}" ${store.id === previewStore ? 'selected' : ''}>${esc(store.name)}</option>`).join(''),{label:"预览门店",attributes:'data-bd-field="plan-store"'})}</div>` : '';
+        const suiteName = s.pageSuite?.name ?? '系统布局';
         const pageOptions = pages(channel).map(([id, name]) => {
             const inherits = activity && !s.rules!.pageIds.includes(id);
-            const suffix = inherits ? ' · 沿用日常装修' : s.styles[id].mode === 'custom' ? ' · 自定义布局' : '';
-            return `<option value="${id}" ${id === page ? 'selected' : ''}>${name}${suffix}</option>`;
+            const style = s.styles[id];
+            const suffix = inherits ? ' · 沿用日常装修' : style.fromSuite ? ' · ' + suiteName
+                : style.mode === 'custom' ? ' · 自定义布局' : '';
+            return `<option value="${id}" ${id === page ? 'selected' : ''}>${name}${esc(suffix)}</option>`;
         }).join('');
         const pageName = pages(channel).find(([id]) => id === page)?.[1] ?? '页面';
         const layoutTitle = pageName + (pageName.endsWith('页') || pageName.endsWith('页面') ? '布局' : '页面布局');
         const currentMode = inherited ? 'inherit' : style.mode;
-        const modes = activity
-            ? [['inherit', '沿用日常装修'], ['default', '系统布局'], ['custom', '自定义布局']]
-            : [['default', '系统布局'], ['custom', '自定义布局']];
-        if (s.pageSuite) modes.unshift(['suite', '使用套件']);
-        const selectedMode = !inherited && style.fromSuite ? 'suite' : currentMode;
+        const modes = [['suite', suiteName], ['custom', '自定义布局']];
+        if (activity) modes.unshift(['inherit', '沿用日常装修']);
+        const selectedMode = inherited ? 'inherit' : (style.fromSuite || style.mode === 'default' ? 'suite' : 'custom');
         const modeControls = modes.map(([value, title]) =>
-            `<label class="bd-radio"><input type="radio" name="bd-mode" data-bd-field="mode" value="${value}" ${selectedMode === value ? 'checked' : ''}>${title}</label>`).join('');
+            `<label class="bd-radio"><input type="radio" name="bd-mode" data-bd-field="mode" value="${value}" ${selectedMode === value ? 'checked' : ''}>${esc(title)}</label>`).join('');
         const components = workbenchMode === 'components';
         const sidebar = components
             ? `<label>共用组件<select data-bd-component-picker><option value="top-navigation">顶部导航</option></select></label>
                 ${sharedComponentControls(s)}`
-            : `<h2>页面与布局</h2>${pagePicker(s)}<fieldset ${writable()}><legend>${esc(layoutTitle)}</legend>${modeControls}</fieldset>${selectedMode === 'custom' ? layoutPresetControls(s) : ''}${selectedMode === 'suite' ? `<p class="bd-help">${layoutName(style)}</p>` : ''}${referenceTemplateControls(s, currentMode === 'custom')} ${storePicker}${legacy ? `<label>方案名称<input data-bd-field="name" value="${esc(s.name)}" maxlength="40" ${writable()}></label>` : ''}`;
+            : `<h2>页面与布局</h2>${pagePicker(s)}<fieldset ${writable()}><legend>${esc(layoutTitle)}</legend>${modeControls}</fieldset>${selectedMode === 'custom' ? layoutPresetControls(s) : ''}${referenceTemplateControls(s, currentMode === 'custom')} ${storePicker}${legacy ? `<label>方案名称<input data-bd-field="name" value="${esc(s.name)}" maxlength="40" ${writable()}></label>` : ''}`;
         root.innerHTML = (flow ? flowHeader.bind(null, 2) : renderStandalonePageHeader)({ titleHtml: esc(s.name), backHtml: `<a href="#${ROOT}/pages?channel=${channel}${legacy ? "&legacy=1" : ""}">返回方案列表</a>`, subtitleHtml: channel === 'kiosk' ? undefined : esc(label(channel)), actionsHtml: `${flow && scope.canWrite ? previousStep(s.id, "rules", "方案信息") : ""}<button data-bd-action="publish" class="bd-primary" ${writable()}>${flow ? "下一步：选择门店" : "发布演示版本"}</button>${flow && scope.canWrite ? draftButton() : ''}` }) + (flow ? `<div data-bd-notice class="bd-notice ${messageError ? 'bd-error' : ''}" role="${messageError ? 'alert' : 'status'}">${esc(message)}</div>` : tip()) + `<div class="bd-scheme-settings">${paletteControls(s)}${pageSuiteControls(s)}${motionPresetControl(s)}</div>` + `<div class="bd-workbench"><aside class="bd-card bd-config">${workbenchTabs()}<div class="bd-sidebar-panel" id="bd-workbench-panel" role="tabpanel" aria-labelledby="bd-workbench-${workbenchMode}-tab">${sidebar}</div></aside><section class="bd-preview"><div class="bd-preview-toolbar"><strong>顾客端效果预览</strong>${components ? `<select aria-label="预览页面" data-bd-field="page">${pageOptions}</select>${storePicker}` : ''}${postPaymentScenePicker()}${components ? '' : motionToggle()}${previewDirectionControls()}</div><div class="bd-preview-stage">${!trialOrder && inherited && !previewStores.length ? '<p class="bd-help">选择门店后可预览日常装修</p>' : `<iframe title="${label(channel)}页面样式预览" src="${PREVIEW_URL}" data-bd-frame sandbox="allow-scripts allow-same-origin"></iframe>`}</div></section>${components ? componentProperties(s) : editorProperties(s, currentMode)}</div>`;
         if (!components) restorePagePicker();
         scrollRegions.forEach((selector, index) => {
@@ -2303,16 +2304,17 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         return;
     }
     const value = input.value.trim(); if (mutate(next => { const current = next.schemes.find(item => item.id === s.id)!; if (field === 'mode') {
+        if (value !== 'suite' && value !== 'custom' && (value !== 'inherit' || current.rules?.kind !== 'activity'))
+            throw Error('请选择有效的页面布局');
         if (current.rules?.kind === 'activity') {
             current.rules.pageIds = value === 'inherit' ? current.rules.pageIds.filter(id => id !== page)
                 : [...new Set([...current.rules.pageIds, page])];
         }
-        if (value === 'suite') {
+        if (value === 'suite' && current.pageSuite) {
             requirePageSuitePurchase(next, current.channel, current.pageSuite);
             current.styles[page] = suitePageStyle(current, page);
-        }
-        else if (value !== 'inherit') {
-            current.styles[page].mode = value as 'default' | 'custom';
+        } else if (value !== 'inherit') {
+            current.styles[page].mode = value === 'suite' ? 'default' : 'custom';
             delete current.styles[page].fromSuite;
         }
     }

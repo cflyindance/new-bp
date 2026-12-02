@@ -187,7 +187,7 @@ export function applyPageSuite(s: Scheme, suite: PageSuite | undefined, resetOve
     else delete s.pageSuite;
 
     for (const [page] of pages(s.channel)) {
-        if (!previous || resetOverrides || s.styles[page].fromSuite)
+        if (!previous || resetOverrides || s.styles[page].fromSuite || s.styles[page].mode === 'default')
             s.styles[page] = suitePageStyle(s, page);
     }
 }

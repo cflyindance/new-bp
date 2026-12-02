@@ -201,9 +201,11 @@ try{
     assert.equal(draft.styles.menu.theme, first.layouts.menu);
     assert.ok(D.changes(before, draft).some(change => change.label === '页面套件'));
     draft.styles.menu = { mode: 'default', theme: 'jade' };
+    const manualLayout = { mode: 'custom', theme: 'noir' };
+    draft.styles.detail = manualLayout;
     D.applyPageSuite(draft, second, false);
-    assert.equal(draft.styles.menu.mode, 'default');
-    assert.equal(draft.styles.detail.theme, second.layouts.detail);
+    assert.deepEqual(draft.styles.menu, D.suitePageStyle(draft, 'menu'));
+    assert.deepEqual(draft.styles.detail, manualLayout);
     assert.equal(draft.paletteId, before.paletteId);
     assert.equal(draft.sharedHeader, 'custom');
     assert.deepEqual(draft.rules.pageIds, ['menu']);
@@ -233,6 +235,29 @@ try{
   assert.ok(D.changes(themed,changed).some(item=>item.label==='方案主题色'&&item.after==='靛蓝'));
   console.log('PASS: palette contrast, legacy compatibility and publication differences.');
   const values=new Map(),storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
+  for (const channel of ['kiosk', 'emenu']) {
+    const draft = D.newScheme(channel, '已选套件', '甲品牌');
+    const suite = D.pageSuites(channel).find(item => item.id === 'brand-display');
+    assert.ok(suite);
+    D.applyPageSuite(draft, suite, false);
+    const legacyLayout = { mode: 'default', theme: 'jade' };
+    const manualLayout = { mode: 'custom', theme: 'noir' };
+    draft.styles.menu = legacyLayout;
+    draft.styles.home = manualLayout;
+    const data = { schema: 1, revision: 1, schemes: [draft], releases: [] };
+    const release = D.publish(data, draft.id, 'demo', '甲品牌');
+    const scope = 'legacy-suite-' + channel;
+    const key = S.storageKey(scope);
+    const raw = JSON.stringify(data);
+    storage.setItem(key, raw);
+    const reloaded = S.readData(scope, '甲品牌', storage);
+    assert.deepEqual(reloaded.schemes[0].styles.menu, D.suitePageStyle(draft, 'menu'));
+    assert.deepEqual(reloaded.schemes[0].styles.home, manualLayout);
+    assert.deepEqual(reloaded.releases[0], release);
+    assert.equal(storage.getItem(key), raw, 'loading a legacy draft leaves storage untouched');
+    const saved = S.writeData(scope, reloaded, 1, storage);
+    assert.deepEqual(JSON.parse(storage.getItem(key)), saved);
+  }
   let data=S.readData('brand-a/store-a','甲品牌',storage);
   assert.equal(data.schemes[0].styles.home.mode,'default');assert.equal(Object.keys(data.schemes[0].styles).length,24);
   assert.equal(data.schemes[0].id,S.readData('brand-a/store-a','甲品牌',storage).schemes[0].id,'seed IDs survive route remount');

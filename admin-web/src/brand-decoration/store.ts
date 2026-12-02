@@ -1,9 +1,19 @@
-import { copy, newScheme, validateData, type DecorationData } from './domain';
+import { copy, newScheme, suitePageStyle, validateData, type DecorationData } from './domain';
 export interface StoragePort {
     getItem(key: string): string | null;
     setItem(key: string, value: string): void;
 }
 export const storageKey = (scope: string) => `menusifu:brand-decoration:v1:${encodeURIComponent(scope)}`;
+function normalizeSchemeLayouts(data: DecorationData) {
+    // Older editable schemes could use system layout on a page while a named suite was selected.
+    for (const scheme of data.schemes) {
+        if (!scheme.pageSuite) continue;
+        for (const [page, style] of Object.entries(scheme.styles)) {
+            if (style.mode === 'default') scheme.styles[page] = suitePageStyle(scheme, page);
+        }
+    }
+    return data;
+}
 export function readData(scope: string, brandName: string, storage: StoragePort = localStorage, initialize?: () => DecorationData | undefined): DecorationData {
     const text = storage.getItem(storageKey(scope));
     if (text !== null) {
@@ -16,7 +26,7 @@ export function readData(scope: string, brandName: string, storage: StoragePort 
         }
         ;
         validateData(data);
-        return data;
+        return normalizeSchemeLayouts(data);
     }
     const initial = initialize?.();
     if (initial) return writeData(scope, initial, 0, storage);
@@ -36,6 +46,7 @@ export function writeData(scope: string, data: DecorationData, expected: number,
     const next = copy(data);
     next.revision = expected + 1;
     validateData(next);
+    normalizeSchemeLayouts(next);
     try {
         storage.setItem(storageKey(scope), JSON.stringify(next));
     }
