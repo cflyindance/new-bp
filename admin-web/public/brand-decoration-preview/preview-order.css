@@ -42,3 +42,12 @@ html:not(:has(#screen)) .bd-trial-wait {width:min(520px,80%)}
 .bd-trial-picked {outline:3px solid var(--primary-color,#1677ff);outline-offset:-3px}
 body[data-bd-trial-scan] #root {visibility:hidden}
 #screen[data-trial-active] .em main {overflow:auto}
+
+.bd-trial-order-bar {left:0}
+.bd-trial-order-bar button[data-trial-action=review] {
+  width:100%;
+  border:0;
+  cursor:pointer;
+  color:var(--bd-native-on-primary,#000);
+}
+.bd-trial-order-bar .total___AKAyR::before {color:currentColor}

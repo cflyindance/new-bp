@@ -73,6 +73,43 @@
     for (const picked of root.querySelectorAll('.bd-trial-picked')) picked.classList.remove('bd-trial-picked');
   }
 
+  function nativeOrderBar(root, count, total) {
+    // Keep the native menu alive while re-rendering its order footer from the trial cart.
+    const footer = root.createElement('footer');
+    footer.className = 'footBtnBox___56UJ9 bd-trial-order-bar';
+    footer.dataset.trialPanel = '';
+    footer.setAttribute('aria-label', '当前订单');
+
+    const badge = root.createElement('div');
+    badge.className = 'cartIcon___bQToJ';
+    badge.setAttribute('aria-label', '已选 ' + count + ' 份餐品');
+    const icon = root.createElement('img');
+    icon.className = 'cart___vQfr4';
+    icon.src = new URL('assets/native/cart-bag.png', location.href).href;
+    icon.alt = '';
+    const quantity = root.createElement('span');
+    quantity.className = 'count___p40h4';
+    quantity.textContent = String(count);
+    badge.append(icon, quantity);
+
+    const actions = root.createElement('div');
+    actions.className = 'rightBtns___0siV6';
+    const review = root.createElement('button');
+    review.type = 'button';
+    review.className = 'footContent___8EC3U actived___C4Qjl';
+    review.dataset.trialAction = 'review';
+    const label = root.createElement('span');
+    label.className = 'text___7DjJ9';
+    label.textContent = '查看订单';
+    const amount = root.createElement('span');
+    amount.className = 'total___AKAyR';
+    amount.textContent = '$' + total.toFixed(2);
+    review.append(label, amount);
+    actions.append(review);
+    footer.append(badge, actions);
+    return footer;
+  }
+
   function setup(root, ctx) {
     const order = ctx.motion.order;
     if (!order) return;
@@ -93,11 +130,13 @@
         key.classList.toggle('bd-trial-picked', key.textContent.trim() === order.picks.party);
     }
     if (ctx.page === 'menu' && native) {
-      const panel = makePanel(root, 'bd-trial-footer');
       const count = order.cart.reduce((sum, item) => sum + item.quantity, 0);
-      if (count) button(panel, '查看购物车 · ' + count + ' 份 · $' + order.total.toFixed(2), 'review');
-      if (!count) button(panel, '会员登录', 'login');
-      host.append(panel);
+      if (count > 0) host.append(nativeOrderBar(root, count, order.total));
+      else {
+        const panel = makePanel(root, 'bd-trial-footer');
+        button(panel, '会员登录', 'login');
+        host.append(panel);
+      }
     }
     if (ctx.page === 'cardPayment') {
       const scan = order.method === 'scan';

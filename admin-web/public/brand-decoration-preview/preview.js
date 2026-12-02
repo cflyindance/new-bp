@@ -398,7 +398,7 @@ function renderNative(page, landscape, palette, headerPalette, elements, reportD
     const reactRoot = doc.getElementById('root');
     if (!reactRoot) return;
     const trialSelector = motionContext.motion.trial
-      ? { menu: '.itemCard___w7w8x', detail: '.dialogPanelInner___m4piZ' }[page]
+      ? { menu: '.orderPageBody___QFzHy', detail: '.dialogPanelInner___m4piZ' }[page]
       : undefined;
     const ready = () => {
       const rendered = trialSelector ? reactRoot.querySelector(trialSelector) : reactRoot.firstElementChild;
