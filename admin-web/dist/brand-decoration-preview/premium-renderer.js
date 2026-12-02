@@ -99,7 +99,7 @@
    inner=heading(c.comboTitle,c.comboNote,'CURATE YOUR PERFECT MEAL')+'<div class="pt-combo-groups">'+[['main','主食','招牌鸡腿饭','香煎牛肉饭',0],['side','配菜','田园时蔬','无需配菜',2],['drink','饮品','清爽柠檬茶','温水',3]].map(([group,title,a,b,n],i)=>'<section><div class="pt-combo-title"><span>0'+(i+1)+'</span><h3>'+title+'</h3><small>'+(i?'任选一份':'必选一份')+'</small></div><div class="pt-combo-options">'+[a,b].map((label,j)=>btn((j?'':photo(n))+'<span>'+label+'</span><i>'+(pick(s,group,a)===label?icon('check'):'+')+'</i>','pt-select','data-group="'+group+'" data-value="'+label+'" aria-pressed="'+(pick(s,group,a)===label)+'"','pt-combo-option '+(pick(s,group,a)===label?'is-selected':''))).join('')+'</div></section>').join('')+'</div>';
    actions=footer('加入购物车','native-detail-add','','继续看看','to-menu');
   }
-  return '<main class="pt-scroll pt-modal-scene"><div class="pt-scene-background">'+photo(0)+photo(1)+'</div><section class="pt-modal-card" role="dialog" aria-label="'+esc(P.catalog.find(p=>p.id===id).label)+'"><div class="pt-modal-top"><span>'+esc(c.name)+' · 为你精选</span>'+btn('×','to-menu','aria-label="关闭"','pt-icon-button')+'</div><div class="pt-modal-scroll">'+inner+'</div>'+actions+'</section></main>';
+  return '<main class="pt-scroll pt-modal-scene"><div class="pt-scene-background">'+photo(0)+photo(1)+'</div><section class="pt-modal-card" data-bd-motion-surface="dialog" role="dialog" aria-label="'+esc(P.catalog.find(p=>p.id===id).label)+'"><div class="pt-modal-top"><span>'+esc(c.name)+' · 为你精选</span>'+btn('×','to-menu','aria-label="关闭"','pt-icon-button')+'</div><div class="pt-modal-scroll">'+inner+'</div>'+actions+'</section></main>';
  }
  function render(c,s,opts={}){
   const id=c.pageTemplates[s.page],t=T.themes[id];if(!t)return previous(c,s,opts);
