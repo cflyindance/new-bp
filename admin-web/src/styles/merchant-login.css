@@ -1,0 +1,179 @@
+.merchant-login {
+  --merchant-login-action: color-mix(in srgb, var(--brand-blue, #1677ff) 82%, #000);
+  display: grid;
+  place-items: safe center;
+  block-size: 100dvh;
+  overflow-y: auto;
+  padding: clamp(16px, 4vw, 40px);
+  background: var(--color-background);
+}
+
+.merchant-login-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  inline-size: min(100%, 960px);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-card);
+  color: var(--color-card-foreground);
+  box-shadow: 0 16px 40px rgb(28 40 56 / 9%);
+}
+
+.merchant-login-brand {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: end;
+  min-block-size: 520px;
+  padding: 32px;
+  background: #202226;
+  color: #fff;
+}
+
+.merchant-login-brand img,
+.merchant-login-brand::before {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.merchant-login-brand img {
+  z-index: -2;
+  object-fit: cover;
+  object-position: center 55%;
+}
+
+.merchant-login-brand::before {
+  z-index: -1;
+  background: linear-gradient(0deg, rgb(10 14 18 / 72%), transparent 58%);
+  content: "";
+}
+
+.merchant-login-brand-icon {
+  display: grid;
+  inline-size: 38px;
+  block-size: 38px;
+  place-items: center;
+  margin-block-end: 12px;
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 9px;
+  background: rgb(20 24 28 / 45%);
+}
+
+.merchant-login-brand-copy p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: clamp(28px, 3.2vw, 40px);
+  font-weight: 650;
+  line-height: 1.15;
+}
+
+.merchant-login-brand-copy p span {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.merchant-login-form {
+  display: grid;
+  align-self: center;
+  gap: 20px;
+  min-inline-size: 0;
+  padding: clamp(28px, 5vw, 56px);
+}
+
+.merchant-login-form h1 {
+  margin: 0 0 4px;
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 36px;
+}
+
+.merchant-login-field {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.merchant-login-field label {
+  font-weight: 600;
+}
+
+.merchant-login-field p {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.merchant-login-field input,
+.merchant-login-submit {
+  inline-size: 100%;
+  block-size: 48px;
+  border-radius: 8px;
+}
+
+.merchant-login-field input {
+  border: 1px solid var(--color-border);
+  padding-inline: 12px;
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+
+.merchant-login-field input:focus-visible,
+.merchant-login-submit:focus-visible {
+  outline: 2px solid var(--merchant-login-action);
+  outline-offset: 2px;
+}
+
+.merchant-login-submit {
+  background: var(--merchant-login-action);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.merchant-login-submit:hover {
+  background: color-mix(in srgb, var(--merchant-login-action) 90%, #000);
+}
+
+.merchant-login-error {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--color-destructive) 32%, var(--color-border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-destructive) 9%, var(--color-card));
+  color: var(--color-destructive);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+@media (max-width: 700px) {
+  .merchant-login-card {
+    grid-template-columns: minmax(0, 1fr);
+    max-inline-size: 440px;
+    border-radius: 14px;
+  }
+
+  .merchant-login-brand {
+    min-block-size: 134px;
+    padding: 20px;
+  }
+
+  .merchant-login-brand::before {
+    background: linear-gradient(90deg, rgb(10 14 18 / 82%), rgb(10 14 18 / 36%));
+  }
+
+  .merchant-login-brand-icon {
+    display: none;
+  }
+
+  .merchant-login-form {
+    gap: 16px;
+    padding: 24px;
+  }
+}

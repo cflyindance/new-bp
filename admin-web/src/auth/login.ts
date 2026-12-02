@@ -5,6 +5,8 @@ import { validateBrandLogin,recordBrandSuccessfulLogin } from './brand-access-ru
 import { recordSystemLoginLog } from "./login-log-store";
 import { isMenusifuEmail } from "./email-utils";
 import { getStaffLoginAccountByEmail } from "../permissions/staff-account-store";
+import loginRestaurantUrl from "./login-restaurant.jpg";
+import "../styles/merchant-login.css";
 
 export const LOGIN_PATH = "/login";
 
@@ -82,69 +84,51 @@ export function validateLoginCredentials(email: string, password: string): strin
 
 export function renderLoginPage(): string {
   return `
-    <div class="flex h-dvh min-h-0 w-full items-center justify-center bg-background px-4 py-8">
-      <div class="w-full max-w-md animate-fade-in">
-        <div class="mb-8 text-center">
-          <span
-            class="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground"
-            aria-hidden="true"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h2v7"/></svg>
-          </span>
-          <h1 class="text-xl font-semibold tracking-tight text-foreground">MenuSifu 智慧餐饮管理中心</h1>
-          <p class="mt-1 text-sm text-muted-foreground">请登录后继续</p>
-        </div>
-        <form
-          class="rounded-xl border border-border bg-card p-6 shadow-sm"
-          data-login-form
-          novalidate
-        >
-          <div class="space-y-4">
-            <div>
-              <label for="login-email" class="mb-1.5 block text-sm font-medium text-card-foreground">登录账号</label>
-              <input
-                id="login-email"
-                name="email"
-                type="text"
-                inputmode="email"
-                autocomplete="username"
-                value="${DEMO_LOGIN_ACCOUNT}"
-                required
-                placeholder="输入演示账号或 Menusifu 企业邮箱"
-                class="flex h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                data-login-email
-              />
-              <p class="mt-1.5 text-xs text-muted-foreground">默认演示账号，也支持 Menusifu 企业邮箱（*@menusifu.cn/com）</p>
-            </div>
-            <div>
-              <label for="login-password" class="mb-1.5 block text-sm font-medium text-card-foreground">密码</label>
-              <input
-                id="login-password"
-                name="password"
-                type="password"
-                autocomplete="current-password"
-                value="${DEMO_LOGIN_PASSWORD}"
-                required
-                class="flex h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                data-login-password
-              />
-              <p class="mt-1.5 text-xs text-muted-foreground">已配置员工账号请使用管理员分配的密码；未配置账号演示密码为 ${DEMO_LOGIN_PASSWORD}</p>
-            </div>
-            <p
-              class="hidden rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-              role="alert"
-              data-login-error
-            ></p>
-            <button
-              type="submit"
-              class="flex h-10 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            >
-              登录
-            </button>
+    <main class="merchant-login">
+      <div class="merchant-login-card">
+        <div class="merchant-login-brand">
+          <img src="${loginRestaurantUrl}" alt="" width="960" height="1200">
+          <div class="merchant-login-brand-copy">
+            <span class="merchant-login-brand-icon"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h2v7"/></svg></span>
+            <p>MenuSifu<span>智慧餐饮系统</span></p>
           </div>
+        </div>
+        <form class="merchant-login-form" data-login-form novalidate>
+          <h1>登录</h1>
+          <div class="merchant-login-field">
+            <label for="login-email">登录账号</label>
+            <input
+              id="login-email"
+              name="email"
+              type="text"
+              inputmode="email"
+              autocomplete="username"
+              value="${DEMO_LOGIN_ACCOUNT}"
+              aria-describedby="login-email-hint"
+              required
+              data-login-email
+            />
+            <p id="login-email-hint">也支持 MenuSifu 企业邮箱（@menusifu.cn / @menusifu.com）</p>
+          </div>
+          <div class="merchant-login-field">
+            <label for="login-password">密码</label>
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              value="${DEMO_LOGIN_PASSWORD}"
+              aria-describedby="login-password-hint"
+              required
+              data-login-password
+            />
+            <p id="login-password-hint">演示密码已预填。员工账号请使用管理员分配的密码。</p>
+          </div>
+          <p class="merchant-login-error hidden" role="alert" data-login-error></p>
+          <button class="merchant-login-submit" type="submit">登录</button>
         </form>
       </div>
-    </div>`;
+    </main>`;
 }
 
 export function bindLoginPage(onSuccess: () => void): void {

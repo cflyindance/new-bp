@@ -162,9 +162,6 @@ function renderLegacyBMenuItem(current: ViewSwitchMode): string {
     </button>`;
 }
 
-const FLAT_CARD_CLASS =
-  "relative flex min-h-12 w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
 function renderFlatNonMvpContent(label: string): string {
   return `
     <span data-demo-switch-non-mvp-stack class="flex min-w-0 flex-1 flex-col items-start gap-1 leading-5">
@@ -179,7 +176,7 @@ function renderFlatStoreCard(current: ViewSwitchMode): string {
     <button
       type="button"
       data-view-switch-option="store"
-      class="${FLAT_CARD_CLASS} ${active ? "border-primary/25 bg-primary/10 font-semibold text-primary" : "border-transparent bg-muted/60 text-foreground hover:border-border hover:bg-muted"}"
+      class="demo-switch-choice"
       title="${escapeHtml(t("shell.navLayoutStoreHint"))}"
       aria-current="${active ? "true" : "false"}"
     >
@@ -196,7 +193,7 @@ function renderFlatChainCard(perspective: ChainViewSwitchPerspective): string {
     <button
       type="button"
       data-view-switch-chain-perspective="${perspective}"
-      class="${FLAT_CARD_CLASS} ${active ? "border-primary/25 bg-primary/10 font-semibold text-primary" : "border-transparent bg-muted/60 text-foreground hover:border-border hover:bg-muted"} ${allowed ? "" : "cursor-not-allowed opacity-50"}"
+      class="demo-switch-choice"
       title="${escapeHtml(allowed ? hintForChainPerspective(perspective) : t("shell.perspectiveRestrictedHint"))}"
       aria-current="${active ? "true" : "false"}"
       ${allowed ? "" : `disabled aria-disabled="true" aria-describedby="${reasonId}"`}
@@ -214,7 +211,7 @@ function renderFlatMPlatformCard(current: ViewSwitchMode): string {
     <button
       type="button"
       data-view-switch-option="m-platform"
-      class="${FLAT_CARD_CLASS} ${active ? "border-primary/25 bg-primary/10 font-semibold text-primary" : "border-transparent bg-muted/60 text-foreground hover:border-border hover:bg-muted"}"
+      class="demo-switch-choice"
       title="${escapeHtml(t("shell.mPlatformHint"))}"
       aria-current="${active ? "true" : "false"}"
     >
@@ -229,7 +226,7 @@ function renderFlatLegacyBCard(current: ViewSwitchMode): string {
     <button
       type="button"
       data-view-switch-option="legacy-b"
-      class="${FLAT_CARD_CLASS} ${active ? "border-primary/25 bg-primary/10 font-semibold text-primary" : "border-transparent bg-muted/60 text-foreground hover:border-border hover:bg-muted"}"
+      class="demo-switch-choice"
       title="${escapeHtml(t("shell.legacyBPlatformHint"))}"
       aria-current="${active ? "true" : "false"}"
     >
@@ -247,7 +244,7 @@ export function renderFlatViewSwitchGroup(): string {
         <h2 id="${labelId}" class="px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">${escapeHtml(t("shell.viewSwitch"))}</h2>
         <p id="${reasonId}" class="mt-1.5 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-950 dark:text-amber-100">${escapeHtml(t("shell.impersonationViewLocked"))}</p>
         <div class="mt-2 grid grid-cols-2 gap-2">
-          <button type="button" disabled aria-disabled="true" aria-describedby="${reasonId}" class="${FLAT_CARD_CLASS} cursor-not-allowed border-amber-500/20 bg-amber-500/10 font-semibold text-amber-950 opacity-70 dark:text-amber-100">
+          <button type="button" disabled aria-disabled="true" aria-describedby="${reasonId}" class="demo-switch-choice">
             <span class="flex size-4 shrink-0 items-center justify-center">${CHECK_ICON}</span>
             <span class="min-w-0 flex-1 leading-5">${escapeHtml(t("shell.demoSwitchMerchantChain"))}</span>
           </button>
@@ -263,8 +260,8 @@ export function renderFlatViewSwitchGroup(): string {
       <h2 id="${labelId}" class="px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">${escapeHtml(t("shell.viewSwitch"))}</h2>
       <div class="mt-2 grid grid-cols-2 gap-2" data-demo-switch-view-options>
         ${renderFlatStoreCard(current)}
-        ${shouldShowGroupHqViewSwitchOption() ? renderFlatChainCard("group-hq") : ""}
         ${renderFlatChainCard("brand")}
+        ${shouldShowGroupHqViewSwitchOption() ? renderFlatChainCard("group-hq") : ""}
         ${shouldShowMPlatformViewSwitchOption() ? renderFlatMPlatformCard(current) : ""}
         ${renderFlatLegacyBCard(current)}
       </div>

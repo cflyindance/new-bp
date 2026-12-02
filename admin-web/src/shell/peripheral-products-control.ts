@@ -49,7 +49,7 @@ function renderFlatProductCard(
     <button
       type="button"
       data-peripheral-product-option="${product}"
-      class="flex min-h-12 w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "border-primary/25 bg-primary/10 font-semibold text-primary" : "border-transparent bg-muted/60 text-foreground hover:border-border hover:bg-muted"} ${restricted ? "cursor-not-allowed opacity-50" : ""}"
+      class="demo-switch-choice"
       title="${escapeHtml(restricted ? t("shell.impersonationViewLocked") : hint)}"
       aria-current="${active ? "true" : "false"}"
       ${restricted ? `disabled aria-disabled="true" aria-describedby="${reasonId}"` : ""}

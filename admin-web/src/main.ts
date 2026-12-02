@@ -4970,7 +4970,6 @@ function renderBrandViewSidebarIdentity(): string {
       </span>
       ${caret}
     </span>
-    <span class="mt-0.5 block truncate text-xs text-sidebar-muted">${escapeHtml(t("shell.appTagline"))}</span>
   </span>`;
   if (choices.length < 2) {
     return `<div class="merchant-sidebar-identity flex items-center gap-2 ${SBR_DIVIDER_B}">${identity}</div>`;
@@ -5004,9 +5003,10 @@ function renderSidebarBrandHeader(): string {
   const groups = listMPlatformGroupsForMerchantBackend();
   const activeGroupId = showGroupSwitcher ? resolveChainBrandContext()?.groupId ?? "" : "";
   const groupName = groups.find((group) => group.groupId === activeGroupId)?.name ?? t("shell.appName");
-  const tagline = showGroupSwitcher ? t("shell.groupSwitchTagline") : t("shell.appTagline");
   const brandControl = renderSidebarBrandControl();
-  const subtitle = `<p class="mt-0.5 truncate text-xs text-sidebar-muted">${escapeHtml(tagline)}</p>`;
+  const subtitle = showGroupSwitcher
+    ? `<p class="mt-0.5 truncate text-xs text-sidebar-muted">${escapeHtml(t("shell.groupSwitchTagline"))}</p>`
+    : "";
   const groupLabel = escapeHtml(t("shell.groupSwitchAria"));
 
   if (showGroupSwitcher && groups.length > 1) {
@@ -5163,6 +5163,7 @@ function renderSidebar(): string {
         canViewMerchantServiceCenter() ? `#${MERCHANT_SERVICE_CENTER_PATH}` : undefined,
         renderSidebarMoreActions(navSortMode),
       )}
+      <p class="merchant-sidebar-system-name">${escapeHtml(t("shell.merchantSystemName"))}</p>
     </aside>
   `;
 }

@@ -239,6 +239,17 @@
   border-block-start: 1px solid var(--mb-nav-line);
   background: var(--color-sidebar);
 }
+.merchant-sidebar-system-name {
+  flex: none;
+  margin: 0;
+  padding: 0 12px 12px;
+  color: color-mix(in srgb, var(--color-sidebar-muted) 88%, var(--color-sidebar-foreground));
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .sidebar-utility-button {
   position: relative;
   display: grid;
