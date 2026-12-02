@@ -49,10 +49,16 @@ export function generatePayrollEntries(
   attendance: Record<string, DemoAttendance>,
   orders: Record<string, DemoOrder>,
 ): Record<string, DemoPayrollEntry> {
+  const tipsByEmployeeDate = new Map<string, number>();
+  for (const order of Object.values(orders)) {
+    const key = `${order.employeeId}:${order.businessDate}`;
+    tipsByEmployeeDate.set(key, (tipsByEmployeeDate.get(key) ?? 0) + order.tipMinor);
+  }
+
   const result: Record<string, DemoPayrollEntry> = {};
   for (const row of Object.values(attendance)) {
     const employee = employees[row.employeeId];
-    const tipsMinor = Object.values(orders).filter((order) => order.employeeId === row.employeeId && order.businessDate === row.businessDate).reduce((sum, order) => sum + order.tipMinor, 0);
+    const tipsMinor = tipsByEmployeeDate.get(`${row.employeeId}:${row.businessDate}`) ?? 0;
     const regularPayMinor = Math.round(employee.wageMinorPerHour * row.regularMinutes / 60);
     const overtimePayMinor = Math.round(employee.wageMinorPerHour * 1.5 * row.overtimeMinutes / 60);
     const payrollEntryId = stableDemoId("payroll", row.employeeId, row.businessDate);

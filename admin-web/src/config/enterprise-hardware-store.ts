@@ -4,6 +4,7 @@ import {getEnterpriseMerchantSnapshotForAuthorization} from './enterprise-mercha
  * M 平台 · 企业级硬件资产 · 演示数据与查询
  */
 import { getEnterpriseMerchantSnapshot, getMerchantStoreIdSet } from "./enterprise-merchant-store";
+import type { EnterpriseMerchantSnapshot } from "./enterprise-merchant-types";
 import {
   getMPlatformStoreScopeMeta,
   migrateLegacyStoreId,
@@ -505,11 +506,96 @@ function readSnapshot(): EnterpriseHardwareSnapshot {
   return seed;
 }
 
-function scopedHardwareSnapshot():EnterpriseHardwareSnapshot {
- const snap=readSnapshot();if(!providerScopeActive())return snap;
- const meta=getEnterpriseMerchantSnapshotForAuthorization();
- const stores=snap.stores.filter(s=>{const id=migrateLegacyStoreId(s.storeId),store=meta.stores.find(x=>x.storeId===id);return !!store&&providerTargetAllowed(store.merchantId,id);});
- const ids=new Set(stores.map(s=>s.storeId));return {...snap,stores,devices:snap.devices.filter(d=>ids.has(d.storeId)),alerts:snap.alerts.filter(a=>ids.has(a.storeId))};
+const EXPANSION_DEVICE_TEMPLATES: readonly Pick<EnterpriseDevice,
+  "deviceType" | "name" | "brand" | "model" | "area" | "critical" | "source" | "appVersion" |
+  "mobileOs" | "systemVersion" | "screenResolution" | "webviewVersion"
+>[] = [
+  {
+    deviceType: "pos", name: "主收银 POS", brand: "MenuSifu", model: "POS Terminal", area: "前厅",
+    critical: true, source: "terminal-report", appVersion: "5.6.2", systemVersion: "Windows 10 IoT",
+  },
+  {
+    deviceType: "payment", name: "主收银 · PAX A920", brand: "PAX", model: "A920", area: "前厅",
+    critical: true, source: "terminal-report", appVersion: "3.12.4",
+  },
+  {
+    deviceType: "printer", name: "后厨打印机", brand: "Epson", model: "TM-T88VI", area: "后厨",
+    critical: true, source: "manual-config",
+  },
+  {
+    deviceType: "kiosk", name: "自助点餐 · Kiosk Pro", brand: "MenuSifu", model: "Kiosk Pro", area: "入口",
+    critical: false, source: "terminal-report", appVersion: "4.2.0", mobileOs: "android",
+    systemVersion: "Android 11 (API 30)", screenResolution: "1920 × 1080", webviewVersion: "148.0.7778.120",
+  },
+];
+
+function addExpansionHardware(
+  snap: EnterpriseHardwareSnapshot,
+  org: EnterpriseMerchantSnapshot,
+): EnterpriseHardwareSnapshot {
+  const stores = new Map(snap.stores.map((store) => [store.storeId, store]));
+  const merchants = new Map(org.merchants.map((merchant) => [merchant.merchantId, merchant]));
+  const regions = new Map(org.regions.map((region) => [region.regionId, region.name]));
+  const devices = snap.devices.slice();
+  const existingTypes = new Set(devices.map((device) => device.storeId + ":" + device.deviceType));
+  const existingUids = new Set(devices.map((device) => device.uid));
+
+  for (const store of org.stores) {
+    const { storeId, merchantId } = store;
+    const current = stores.get(storeId);
+    if (!current && store.demoExpansionSlot == null) continue;
+    const merchant = merchants.get(merchantId);
+    const regionName = regions.get(store.regionId) ?? current?.regionName ?? "";
+    const storeStatus = store.status === "open" || store.status === "preparing" ? store.status : "closed";
+    stores.set(storeId, {
+      storeId,
+      storeName: store.name,
+      brandId: merchantId,
+      brandName: merchant?.name ?? current?.brandName ?? merchantId,
+      regionId: store.regionId,
+      regionName,
+      storeStatus,
+    });
+    if (store.demoExpansionSlot == null) continue;
+
+    const active = storeStatus === "open";
+    const lastSeenAt = active ? nowIso(store.demoExpansionSlot) : store.openedAt ?? store.mountedAt ?? "";
+    for (const template of EXPANSION_DEVICE_TEMPLATES) {
+      const { deviceType } = template;
+      // Keep the POS identifier aligned with the system usage reports for this MID.
+      const uid = "device-" + storeId + "-" + deviceType;
+      if (existingTypes.has(storeId + ":" + deviceType) || existingUids.has(uid)) continue;
+      devices.push({
+        ...template, uid, storeId, deviceId: uid, sn: deviceType.toUpperCase() + "-" + storeId,
+        status: active ? "online" : "unknown",
+        health: active ? "ok" : "warn",
+        lastSeenAt,
+        timezone: deviceType === "kiosk" ? merchant?.timezone : undefined,
+        merchantEditPath: getMerchantEditPathForDeviceType(deviceType),
+      });
+    }
+  }
+
+  return { ...snap, stores: [...stores.values()], devices };
+}
+
+function scopedHardwareSnapshot(): EnterpriseHardwareSnapshot {
+  const org = getEnterpriseMerchantSnapshotForAuthorization();
+  const snap = addExpansionHardware(readSnapshot(), org);
+  if (!providerScopeActive()) return snap;
+
+  const canonicalStores = new Map(org.stores.map((store) => [store.storeId, store]));
+  const stores = snap.stores.filter((store) => {
+    const id = migrateLegacyStoreId(store.storeId);
+    const target = canonicalStores.get(id);
+    return !!target && providerTargetAllowed(target.merchantId, id);
+  });
+  const ids = new Set(stores.map((store) => store.storeId));
+  return {
+    ...snap, stores,
+    devices: snap.devices.filter((device) => ids.has(device.storeId)),
+    alerts: snap.alerts.filter((alert) => ids.has(alert.storeId)),
+  };
 }
 export function getEnterpriseHardwareSnapshot(): EnterpriseHardwareSnapshot {
   return scopedHardwareSnapshot();
@@ -640,14 +726,15 @@ export function getStoreStatusLabel(status: EnterpriseHardwareStore["storeStatus
   return "停业";
 }
 
-function matchesFilter(device: EnterpriseDevice, filter: EnterpriseDeviceFilter, stores: EnterpriseHardwareStore[]): boolean {
-  const store = stores.find((s) => s.storeId === device.storeId);
-  if (filter.merchantId) {
-    const merchantStores = getMerchantStoreIdSet(filter.merchantId);
-    if (!merchantStores.has(device.storeId)) return false;
-  }
+function matchesFilter(
+  device: EnterpriseDevice,
+  filter: EnterpriseDeviceFilter,
+  store: EnterpriseHardwareStore | undefined,
+  merchantStores: ReadonlySet<string> | undefined,
+): boolean {
+  if (merchantStores && !merchantStores.has(device.storeId)) return false;
   if (filter.brandId && store?.brandId !== filter.brandId) return false;
-  if (filter.regionId && store?.regionId !== filter.regionId) return false;
+  if (filter.regionId && store?.regionId !== filter.regionId && store?.regionName !== filter.regionId) return false;
   if (filter.storeId && device.storeId !== filter.storeId) return false;
   if (filter.deviceType && device.deviceType !== filter.deviceType) return false;
   if (filter.status && device.status !== filter.status) return false;
@@ -665,7 +752,9 @@ function matchesFilter(device: EnterpriseDevice, filter: EnterpriseDeviceFilter,
 
 export function filterEnterpriseDevices(filter: EnterpriseDeviceFilter = {}): EnterpriseDevice[] {
   const snap = scopedHardwareSnapshot();
-  return snap.devices.filter((d) => matchesFilter(d, filter, snap.stores));
+  const stores = new Map(snap.stores.map((store) => [store.storeId, store]));
+  const merchantStores = filter.merchantId ? getMerchantStoreIdSet(filter.merchantId) : undefined;
+  return snap.devices.filter((device) => matchesFilter(device, filter, stores.get(device.storeId), merchantStores));
 }
 
 export function getEnterpriseOverviewStats(): EnterpriseHardwareOverviewStats {

@@ -12,10 +12,33 @@ export function generateOrders(input: {
   const orders: Record<string, DemoOrder> = {};
   const payments: Record<string, DemoPayment> = {};
   const refunds: Record<string, DemoRefund> = {};
+  const productsByStore = new Map<string, DemoStoreProduct[]>();
+  for (const item of Object.values(input.storeProducts)) {
+    if (!item.enabled) continue;
+    const products = productsByStore.get(item.storeId) ?? [];
+    products.push(item);
+    productsByStore.set(item.storeId, products);
+  }
+  const employeesByStore = new Map<string, DemoEmployee[]>();
+  for (const employee of Object.values(input.employees)) {
+    for (const storeId of new Set(employee.authorizedStoreIds)) {
+      const employees = employeesByStore.get(storeId) ?? [];
+      employees.push(employee);
+      employeesByStore.set(storeId, employees);
+    }
+  }
+  const campaignsByStore = new Map<string, DemoCampaign>();
+  for (const campaign of Object.values(input.campaigns)) {
+    for (const storeId of campaign.storeIds) {
+      if (input.stores[storeId]?.brandId === campaign.brandId && !campaignsByStore.has(storeId)) {
+        campaignsByStore.set(storeId, campaign);
+      }
+    }
+  }
   for (const store of Object.values(input.stores)) {
-    const sellable = Object.values(input.storeProducts).filter((item) => item.storeId === store.storeId && item.enabled);
-    const staff = Object.values(input.employees).filter((employee) => employee.authorizedStoreIds.includes(store.storeId));
-    const campaign = Object.values(input.campaigns).find((item) => item.brandId === store.brandId && item.storeIds.includes(store.storeId));
+    const sellable = productsByStore.get(store.storeId) ?? [];
+    const staff = employeesByStore.get(store.storeId) ?? [];
+    const campaign = campaignsByStore.get(store.storeId);
     const businessDates = store.archived ? input.dates.slice(0, -1) : input.dates;
     for (const date of businessDates) {
       const count = Math.max(1, Math.round(3 * store.volumeFactor));

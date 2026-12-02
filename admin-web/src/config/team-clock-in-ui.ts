@@ -15,7 +15,7 @@ import {
 import { getUiLocale, t } from "../i18n";
 import { type ClockTab } from './team-clock-in-navigation';
 import { readTeamRosterPeople, rosterEmployeeMatchesStores, type TeamRosterPerson } from "./team-employee-roster-scope";
-import { readDemoScenario } from "../demo-scenario/demo-scenario-browser";
+import { isMerchantDemoAccount, readDemoScenario } from "../demo-scenario/demo-scenario-browser";
 import {
   moduleSettingToggleStorageKey,
   readModuleSettingToggleOn,
@@ -330,7 +330,8 @@ function dateOffsetIso(daysAgo: number): string {
 }
 
 function pickSeedEmployees(): RosterEmployee[] {
-  return readEmployees().filter((employee) => employee.id !== "emp-boss");
+  const employees = isMerchantDemoAccount() ? readScopedEmployees() : readEmployees();
+  return employees.filter((employee) => employee.id !== "emp-boss");
 }
 
 /**
@@ -797,8 +798,8 @@ function getEffectiveShiftTimes(assignment: ShiftAssignment, shift: ShiftType): 
   };
 }
 
-function getEmployeePunches(employeeId: string, date: string): PunchRecord[] {
-  return readPunches()
+function getEmployeePunches(employeeId: string, date: string, punches = readPunches()): PunchRecord[] {
+  return punches
     .filter((p) => p.employeeId === employeeId && p.timestamp.slice(0, 10) === date)
     .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 }
@@ -1047,8 +1048,9 @@ function renderClockRow(
   emp: RosterEmployee,
   date: string,
   settings: ClockSettings,
+  records: PunchRecord[],
 ): { html: string; status: TimecardStatus } {
-  const punches = getEmployeePunches(emp.id, date);
+  const punches = getEmployeePunches(emp.id, date, records);
   const timecard = computeTimecard(punches);
   const alerts = computeAlerts(emp.id, date, timecard, settings);
   const scheduleText = formatScheduleText(emp.id, date);
@@ -1253,7 +1255,8 @@ function renderLiveClockPanel(): string {
     ? roleFiltered.filter((e) => e.id === pageState.employeeFilter)
     : roleFiltered;
 
-  const rowData = filteredEmployees.map((emp) => renderClockRow(emp, pageState.date, settings));
+  const punches = filteredEmployees.length ? readPunches() : [];
+  const rowData = filteredEmployees.map((emp) => renderClockRow(emp, pageState.date, settings, punches));
   const statusFiltered =
     pageState.statusFilter === "all"
       ? rowData
@@ -1338,15 +1341,20 @@ function renderAttendanceRecordsPanel(): string {
 
   if (!needsStore) {
     const allowedIds = new Set(filteredEmployees.map((e) => e.id));
+    const allowedDates = new Set(dates);
+    const punchesByEmployeeDate = new Map<string, PunchRecord[]>();
+    for (const punch of readPunches()) {
+      const date = punch.timestamp.slice(0, 10);
+      if (!allowedIds.has(punch.employeeId) || !allowedDates.has(date)) continue;
+      const key = `${punch.employeeId}:${date}`;
+      const punches = punchesByEmployeeDate.get(key) ?? [];
+      punches.push(punch);
+      punchesByEmployeeDate.set(key, punches);
+    }
     for (const date of dates) {
-      const dayPunches = readPunches().filter((p) => {
-        if (p.timestamp.slice(0, 10) !== date) return false;
-        if (!allowedIds.has(p.employeeId)) return false;
-        return true;
-      });
       for (const emp of filteredEmployees) {
-        const punches = dayPunches.filter((p) => p.employeeId === emp.id);
-        if (punches.length === 0) continue;
+        const punches = punchesByEmployeeDate.get(`${emp.id}:${date}`);
+        if (!punches?.length) continue;
         const timecard = computeTimecard(punches.sort((a, b) => a.timestamp.localeCompare(b.timestamp)));
         const totalMinutes = timecard.workedMinutes + timecard.breakMinutes;
         rows.push(`

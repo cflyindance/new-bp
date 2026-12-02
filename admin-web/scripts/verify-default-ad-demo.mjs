@@ -49,4 +49,30 @@ assert.equal(updated.length,2,'legacy migration preserves deleted samples');
 assert.equal(JSON.stringify(updated[1]),JSON.stringify(custom));
 assert.deepEqual(updated[0].defaultStoreIds,['M00000003']);
 const disabled=catalog.map(slot=>({...slot,enabled:false}));assert.equal(buildDefaultDemo([],disabled,'brand','http://localhost/ad-default-demo/',storeOptions).length,0);
-console.log('PASS 9 fixtures / 5 channels, media dimensions, scope and overlap isolation, no overwrite, gating and one-time initialization');
+const expandedStores=Array.from({length:5},(_,i)=>({mid:'M0000010'+(i+1),name:'新门店 '+(i+1),demoExpansionSlot:i+1}));
+const expandedContext={...context,stores:[...expandedStores,...storeOptions]};
+const publishedStores=ads=>new Set(ads.filter(ad=>ad.interactionScope==='brand'&&ad.publishStatus==='published').flatMap(ad=>ad.defaultStoreIds));
+
+data.clear();
+ensureDefaultAdDemo(storage,catalog,expandedContext);
+const freshExpanded=JSON.parse(data.get('kiosk_themes'));
+assert.equal(freshExpanded.length,10);
+assert.deepEqual(freshExpanded.find(ad=>ad.id.endsWith('-kiosk-idle')).defaultStoreIds,records[0].defaultStoreIds);
+assert(expandedStores.every(store=>publishedStores(freshExpanded).has(store.mid)));
+
+const existing=[...records,{...custom,defaultStoreIds:[expandedStores[0].mid]}];
+const existingJson=JSON.stringify(existing);
+data.clear();
+storage.setItem('kiosk_themes',existingJson);
+storage.setItem(DEFAULT_DEMO_VERSION+'brand','1');
+ensureDefaultAdDemo(storage,disabled,expandedContext);
+assert.equal(data.get('kiosk_themes'),existingJson,'no ad can be seeded into a disabled slot');
+ensureDefaultAdDemo(storage,catalog,expandedContext);
+const warmExpanded=JSON.parse(data.get('kiosk_themes'));
+assert.deepEqual(warmExpanded.slice(0,existing.length),existing);
+assert.deepEqual(warmExpanded.at(-1).defaultStoreIds,expandedStores.slice(1).map(store=>store.mid));
+
+storage.setItem('kiosk_themes','[]');
+ensureDefaultAdDemo(storage,catalog,expandedContext);
+assert.equal(data.get('kiosk_themes'),'[]','removed expansion advertisements stay removed');
+console.log('PASS 9 fixtures / 5 channels, media dimensions, scope and overlap isolation, gating and one-time initialization for legacy and expansion stores');

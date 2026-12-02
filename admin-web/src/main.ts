@@ -12224,11 +12224,8 @@ function mountInitializedPage(): void {
     return;
   }
   if (consumeDelegatedBackendEntry()) return;
-  if (isMerchantDemoAccount()) {
-    const scenario = ensureDemoScenario();
-    synchronizeDemoEmployeeRoster(scenario);
-    synchronizeDemoTeamSchedule(scenario);
-  }
+  const demoScenario = isMerchantDemoAccount() ? ensureDemoScenario() : null;
+  if (demoScenario) synchronizeDemoEmployeeRoster(demoScenario);
   ensureMvpDefaultPlatformPresetOnboardingSkipped();
   if (!shouldShowAiAssistantControl()) {
     setAiAssistantPanelOpen(false);
@@ -12368,6 +12365,7 @@ function mountInitializedPage(): void {
   }
 
   refreshSessionOnMount();
+  if (demoScenario) synchronizeDemoTeamSchedule(demoScenario, resolveEffectiveScope().storeIds);
   clearLegacyHeaderRegionFilter();
 
   const merchantPresetPath = readAppHashPath();

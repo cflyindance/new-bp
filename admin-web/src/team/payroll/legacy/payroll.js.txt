@@ -1100,10 +1100,18 @@
   }
 
   /** 报税报表中的员工姓名/角色(部门)来源统一到员工列表 */
-  function syncEmployeesFromUnifiedRoster(employeesMap) {
+  function syncEmployeesFromUnifiedRoster(employeesMap, periods = []) {
     if (!employeesMap || typeof employeesMap !== "object") return;
     const roster = getUnifiedRoster();
     if (!Array.isArray(roster) || roster.length === 0) return;
+    const generatedRoster = roster.filter((row) => String(row.id || "").startsWith("demo-employee-"));
+    const scopeApi = window.TipOutGlobalScopeFilter;
+    const visibleGeneratedIds = new Set(
+      (typeof scopeApi?.filterRosterByGlobalScope === "function"
+        ? scopeApi.filterRosterByGlobalScope(generatedRoster)
+        : generatedRoster).map((row) => row.id)
+    );
+    const periodStatuses = new Map(periods.map((period) => [period.id, period.status]));
     Object.keys(employeesMap).forEach((pid) => {
       const current = Array.isArray(employeesMap[pid]) ? employeesMap[pid] : [];
       const dates = current.find((employee) => employee?.segments?.length)?.segments.map((segment) => segment.date) || [];
@@ -1119,16 +1127,21 @@
         if (adp && !byAdp.has(store + ":" + adp)) byAdp.set(store + ":" + adp, e);
         if (name && !byName.has(store + ":" + name)) byName.set(store + ":" + name, e);
       });
-      const next = roster.map((r, idx) => {
+      const next = roster.flatMap((r, idx) => {
+        const generated = String(r.id || "").startsWith("demo-employee-");
+        if (generated && !visibleGeneratedIds.has(r.id)) {
+          const saved = byId.get(r.id);
+          return saved ? [saved] : [];
+        }
         const rosterAdp = String((r.adpFile || "")).trim();
         const rosterName = String((r.name || "")).trim();
         const store = String(r.store || "").trim().toLowerCase();
-        const generated = String(r.id || "").startsWith("demo-employee-");
         const existing =
           byId.get(r.id) || (generated ? null :
             (rosterAdp && byAdp.get(store + ":" + rosterAdp)) || byName.get(store + ":" + rosterName.toLowerCase())) || null;
-        if (existing?.confirmed && existing.californiaOvertimeSnapshot) return cloneData(existing);
-        return {
+        if (existing?.confirmed && existing.californiaOvertimeSnapshot) return [cloneData(existing)];
+        const status = periodStatuses.get(pid);
+        return [{
           ...(existing || {}),
           id: (existing && existing.id) || (r.id ? `emp-${String(r.id).replace(/^roster-seed-/, "seed-")}` : `emp-roster-${idx + 1}`),
           __rosterId: r.id,
@@ -1143,7 +1156,9 @@
           hireDate: String(
             (r.hireDate || (existing && existing.hireDate) || demoHireDateForSeedIndex(idx) || ""),
           ).trim(),
-          confirmed: !!(existing && existing.confirmed),
+          confirmed: existing ? !!existing.confirmed : generated && (
+            status === "confirmed" || (pid === "p2026-11" && status === "partial" && /-000[12]$/.test(r.id))
+          ),
           rate: Number.isFinite(Number(r.rate)) ? Number(r.rate) : Number((existing && existing.rate) || 0),
           otRate: Number.isFinite(Number(r.otRate)) ? Number(r.otRate) : Number((existing && existing.otRate) || 0),
           ot2Rate: Number.isFinite(Number(r.ot2Rate)) ? Number(r.ot2Rate) : Number((existing && existing.ot2Rate) || 0),
@@ -1167,7 +1182,7 @@
             eer60: 0,
             ...((existing && existing.adjustments) || {}),
           },
-        };
+        }];
       });
       employeesMap[pid] = next;
     });
@@ -5328,6 +5343,8 @@ html,body{height:auto!important;overflow:visible!important}
       return;
     }
     const apply = () => {
+      syncEmployeesFromUnifiedRoster(state.data.employees, state.data.periods);
+      syncPeriodStatuses(state.data.periods, state.data.employees);
       const list = state.data.employees[state.periodId] || [];
       resolveEmployeeStoreFilter(list);
       handleEmployeeStoreFilterChange();

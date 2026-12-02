@@ -12,7 +12,7 @@ import type {
   MerchantOrgType,
   MerchantStatus,
 } from "./enterprise-merchant-types";
-import { getAuthenticatedEmail } from "../auth/login";
+import { DEMO_LOGIN_ACCOUNT, getAuthenticatedEmail } from "../auth/login";
 import { getStaffLoginAccountByEmail } from "../permissions/staff-account-store";
 import { readSidebarNavLayoutPreset } from "./sidebar-nav-order";
 import { isMPlatformShellMode } from "../shell/app-shell-mode";
@@ -133,7 +133,7 @@ function enrichStoreView(
   };
 }
 
-function collectStoresForBrand(snap: EnterpriseMerchantSnapshot, merchant: EnterpriseMerchant): ChainStoreView[] {
+function collectStoresForBrand(snap: EnterpriseMerchantSnapshot, merchant: EnterpriseMerchant, ownedOnly: boolean): ChainStoreView[] {
   const seen = new Set<string>();
   const out: ChainStoreView[] = [];
 
@@ -144,12 +144,12 @@ function collectStoresForBrand(snap: EnterpriseMerchantSnapshot, merchant: Enter
   };
 
   for (const store of snap.stores) {
-    if (store.linkedMerchantId === merchant.merchantId) {
+    if (!ownedOnly && store.linkedMerchantId === merchant.merchantId) {
       pushStore(store);
     }
   }
 
-  if (merchant.orgType === "chain") {
+  if (ownedOnly || merchant.orgType === "chain") {
     for (const store of snap.stores) {
       if (store.merchantId === merchant.merchantId) {
         pushStore(store);
@@ -160,11 +160,11 @@ function collectStoresForBrand(snap: EnterpriseMerchantSnapshot, merchant: Enter
   return out.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
 }
 
-export function buildChainBrandOrgSnapshot(groupId: string): ChainBrandOrgSnapshot | null {
+export function buildChainBrandOrgSnapshot(groupId: string, { canonicalDemoOwners = false } = {}): ChainBrandOrgSnapshot | null {
   const snap = getEnterpriseMerchantSnapshot();
   const group = snap.groups.find((g) => g.groupId === groupId);
   if (!group) return null;
-
+  const ownedBrandIds = new Set(canonicalDemoOwners ? snap.demoExpandedMerchantIds : []);
   const brands = snap.merchants
     .filter((m) => m.groupId === groupId)
     .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"))
@@ -177,7 +177,7 @@ export function buildChainBrandOrgSnapshot(groupId: string): ChainBrandOrgSnapsh
       orgTypeLabel: merchantOrgTypeLabel(m.orgType),
       status: m.status,
       statusLabel: merchantStatusLabel(m.status),
-      stores: collectStoresForBrand(snap, m),
+      stores: collectStoresForBrand(snap, m, ownedBrandIds.has(m.merchantId)),
     }));
 
   return {
@@ -387,6 +387,12 @@ export function resolveChainBrandContext(): ChainBrandContext | null {
 export function loadChainBrandOrgForContext(): ChainBrandOrgSnapshot | null {
   const ctx = resolveChainBrandContext();
   if (!ctx) return null;
+  const universalDemo = getAuthenticatedEmail()?.trim().toLowerCase() === DEMO_LOGIN_ACCOUNT
+    && !readActiveImpersonation() && !currentBrandPrincipal() && !isMPlatformShellMode();
+  if (universalDemo) {
+    // Keep the persisted organization snapshot inclusive for direct brand and authorization consumers.
+    return buildChainBrandOrgSnapshot(ctx.groupId, { canonicalDemoOwners: true });
+  }
   if (ctx.demoFlow) {
     return syncChainBrandOrgForGroup(ctx.groupId);
   }

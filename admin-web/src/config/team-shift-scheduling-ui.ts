@@ -714,24 +714,29 @@ function readAssignments(): ShiftAssignment[] {
   }
 }
 
-export function synchronizeDemoTeamSchedule(scenario: DemoScenario): void {
-  if (shiftSchedulingDirty || localStorage.getItem(SCHEDULE_DRAFT_BASELINE_KEY)) return;
+export function synchronizeDemoTeamSchedule(
+  scenario: DemoScenario,
+  storeIds: readonly string[] = scenario.scopeIndex.storeIds,
+): void {
+  if (!storeIds.length || shiftSchedulingDirty || localStorage.getItem(SCHEDULE_DRAFT_BASELINE_KEY)) return;
   const morning = readShiftTypes().find((shift) => shift.id === "shift-morning");
   if (!morning) return;
   const raw = localStorage.getItem(DEMO_SCHEDULE_COVERAGE_KEY);
   let coverage: Record<string, string> = {};
   try {
-    if (raw) coverage = JSON.parse(raw) ?? {};
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) coverage = parsed;
   } catch {
     // Older or invalid seed metadata is safe to rebuild against the saved assignments.
   }
   const anchorDate = scenario.metadata.anchorDate;
-  const storeIds = scenario.scopeIndex.storeIds;
-  if (storeIds.every((storeId) => coverage[storeId] === anchorDate)) return;
+  const pendingStores = new Set(storeIds.filter((storeId) => coverage[storeId] !== anchorDate));
+  if (!pendingStores.size) return;
   const saved = readAssignments();
   const assigned = new Set(saved.map((row) => `${row.employeeId}:${row.date}`));
   const additions: ShiftAssignment[] = [];
   for (const shift of Object.values(scenario.shifts)) {
+    if (!pendingStores.has(shift.storeId)) continue;
     const previousAnchor = coverage[shift.storeId];
     if ((previousAnchor && shift.businessDate <= previousAnchor) || assigned.has(`${shift.employeeId}:${shift.businessDate}`)) continue;
     additions.push({
@@ -743,7 +748,7 @@ export function synchronizeDemoTeamSchedule(scenario: DemoScenario): void {
     });
   }
   if (additions.length) localStorage.setItem(ASSIGNMENTS_STORAGE_KEY, JSON.stringify([...saved, ...additions]));
-  for (const storeId of storeIds) coverage[storeId] = anchorDate;
+  for (const storeId of pendingStores) coverage[storeId] = anchorDate;
   localStorage.setItem(DEMO_SCHEDULE_COVERAGE_KEY, JSON.stringify(coverage));
 }
 
@@ -1165,12 +1170,14 @@ function formatWorkHoursDisplay(startTime: string, endTime: string): string {
   return `${rounded} 小时`;
 }
 
-function employeeTotalHours(employeeId: string, dates: string[]): number {
-  const types = readShiftTypes();
-  const typeMap = new Map(types.map((t) => [t.id, t]));
+function employeeTotalHours(
+  dates: string[],
+  assignmentsByDate: ReadonlyMap<string, ShiftAssignment> | undefined,
+  typeMap: ReadonlyMap<string, ShiftType>,
+): number {
   let total = 0;
   for (const date of dates) {
-    const a = getAssignment(employeeId, date);
+    const a = assignmentsByDate?.get(date);
     if (!a) continue;
     const shift = typeMap.get(a.shiftId);
     if (shift) total += assignmentDurationHours(a, shift);
@@ -1448,6 +1455,15 @@ function renderScheduleTableInnerHtml(): string {
   const employees = readScopedEmployees();
   const needsStore = usesInPageStorePicker() && !readScopeFilters().store;
   const validIds = new Set(employees.map((e) => e.id));
+  const assignmentsByEmployee = new Map<string, Map<string, ShiftAssignment>>();
+  if (!needsStore) {
+    for (const assignment of readAssignments()) {
+      if (!validIds.has(assignment.employeeId)) continue;
+      const dates = assignmentsByEmployee.get(assignment.employeeId) ?? new Map<string, ShiftAssignment>();
+      if (!dates.has(assignment.date)) dates.set(assignment.date, assignment);
+      assignmentsByEmployee.set(assignment.employeeId, dates);
+    }
+  }
   pageState.employeeFilterIds = pageState.employeeFilterIds.filter((id) => validIds.has(id));
   const filtered =
     pageState.employeeFilterIds.length > 0
@@ -1464,10 +1480,11 @@ function renderScheduleTableInnerHtml(): string {
     ? ""
     : filtered
         .map((emp) => {
-          const hours = employeeTotalHours(emp.id, dates);
+          const assignments = assignmentsByEmployee.get(emp.id);
+          const hours = employeeTotalHours(dates, assignments, typeMap);
           const cells = dates
             .map((d) => {
-              const a = getAssignment(emp.id, d);
+              const a = assignments?.get(d);
               const shift = a ? typeMap.get(a.shiftId) : undefined;
               return renderShiftCell(emp.id, d, a, shift, isWeekend(d));
             })

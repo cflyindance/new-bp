@@ -6,7 +6,7 @@ import {currentMAccess} from '../permissions/m-platform-store';
 import {mPageKey,mActionKey} from '../permissions/m-platform-catalog';
 import {providerScopeActive,providerTargetAllowed,providerBrandListed,assertProviderTarget} from '../auth/provider-access-runtime';
 import {fillBrandStoreDemoPresets} from './brand-store-demo-presets';
-import {listLifecycleDemoBrandIds} from './brand-lifecycle-demo';
+import { lifecycleDemoStoreTenantName, listLifecycleDemoBrandIds, listLifecycleDemoStoreTenantIds } from './brand-lifecycle-demo';
 import {listCustomBusinessTypes} from './enterprise-platform-preset-store';
 import { serviceStatus,serviceLabel } from './brand-service-policy';
 import { brandMenuChoices } from './brand-menu-choices';
@@ -379,6 +379,22 @@ export function listBuiltInDemoMerchantIds(): Set<string> {
   return new Set([...buildSeedMerchants().map((merchant) => merchant.merchantId), ...listLifecycleDemoBrandIds()]);
 }
 
+function ensureDemoStoreBrandRegion(snapshot: EnterpriseMerchantSnapshot, merchant: EnterpriseMerchant) {
+  const id = merchant.merchantId;
+  let brand = snapshot.brands.find((item) => item.merchantId === id && item.status === "active");
+  if (!brand) {
+    brand = { brandId: `brand-${id}`, merchantId: id, name: merchant.name, code: merchant.code, status: "active" };
+    snapshot.brands.push(brand);
+  }
+  let region = snapshot.regions.find((item) => item.merchantId === id && item.brandId === brand.brandId);
+  if (!region) {
+    const name = merchant.locale === "en-US" ? "Default region" : "默认区域";
+    region = { regionId: `region-${id}`, merchantId: id, brandId: brand.brandId, name, code: "default" };
+    snapshot.regions.push(region);
+  }
+  return { brandId: brand.brandId, regionId: region.regionId };
+}
+
 function ensureDemoOrganizationStores(snapshot: EnterpriseMerchantSnapshot): boolean {
   const version = snapshot.brandStoreDemoVersion === 2 ? 2 : 1;
   if ((snapshot.demoOrganizationStoresVersion ?? 0) >= version) return false;
@@ -390,17 +406,7 @@ function ensureDemoOrganizationStores(snapshot: EnterpriseMerchantSnapshot): boo
     if (snapshot.stores.some((store) => store.merchantId === id || store.linkedMerchantId === id)) continue;
     if (snapshot.changelog.some((entry) => entry.merchantId === id && entry.action === "org.store.remove")) continue;
 
-    let brand = snapshot.brands.find((item) => item.merchantId === id && item.status === "active");
-    if (!brand) {
-      brand = { brandId: `brand-${id}`, merchantId: id, name: merchant.name, code: merchant.code, status: "active" };
-      snapshot.brands.push(brand);
-    }
-    let region = snapshot.regions.find((item) => item.merchantId === id && item.brandId === brand.brandId);
-    if (!region) {
-      const name = merchant.locale === "en-US" ? "Default region" : "默认区域";
-      region = { regionId: `region-${id}`, merchantId: id, brandId: brand.brandId, name, code: "default" };
-      snapshot.regions.push(region);
-    }
+    const { brandId, regionId } = ensureDemoStoreBrandRegion(snapshot, merchant);
 
     const storeNames = merchant.orgType === "single-store" ? [merchant.name] : merchant.locale === "en-US"
       ? [`${merchant.name} · Downtown`, `${merchant.name} · Uptown`]
@@ -410,8 +416,8 @@ function ensureDemoOrganizationStores(snapshot: EnterpriseMerchantSnapshot): boo
         storeId: generateNextMid(snapshot),
         merchantId: id,
         linkedMerchantId: id,
-        brandId: brand.brandId,
-        regionId: region.regionId,
+        brandId,
+        regionId,
         name,
         code: merchant.orgType === "single-store" ? merchant.code : `${merchant.code}-${index + 1}`,
         status: merchant.status === "onboarding" ? "preparing" : "open",
@@ -421,6 +427,84 @@ function ensureDemoOrganizationStores(snapshot: EnterpriseMerchantSnapshot): boo
     deferChainBrandOrgSync(merchant.groupId);
   }
   snapshot.demoOrganizationStoresVersion = version;
+  return true;
+}
+
+const DEMO_EXPANSION_LOCATIONS = {
+  zh: [
+    { name: "滨江广场店", address: "滨江路 18 号", postalCode: "200120" },
+    { name: "松林街店", address: "松林街 26 号", postalCode: "200090" },
+    { name: "云谷中心店", address: "云谷大道 36 号", postalCode: "200135" },
+    { name: "南湖路店", address: "南湖路 42 号", postalCode: "200125" },
+    { name: "星港路店", address: "星港路 56 号", postalCode: "200124" },
+  ],
+  en: [
+    { name: "Riverside", address: "18 Riverside Walk", postalCode: "10023" },
+    { name: "Maple Street", address: "26 Maple Street", postalCode: "10003" },
+    { name: "Market Square", address: "36 Market Square", postalCode: "10012" },
+    { name: "Lakeside", address: "42 Lakeside Avenue", postalCode: "10024" },
+    { name: "Harbor Point", address: "56 Harbor Drive", postalCode: "10004" },
+  ],
+};
+
+const DEMO_EXPANSION_STORE_STATUS: Record<MerchantStatus, MerchantOrgStoreStatus> = {
+  draft: "preparing",
+  onboarding: "preparing",
+  active: "open",
+  suspended: "closed",
+  closing: "closed",
+  closed: "archived",
+};
+
+function ensureDemoOrganizationExpansion(snapshot: EnterpriseMerchantSnapshot): boolean {
+  if (getAuthenticatedEmail()?.trim().toLowerCase() !== DEMO_LOGIN_ACCOUNT) return false;
+  const expanded = new Set(snapshot.demoExpandedMerchantIds);
+  const fixtures = listBuiltInDemoMerchantIds();
+  for (const tenantId of listLifecycleDemoStoreTenantIds()) fixtures.add(tenantId);
+  const merchants = snapshot.merchants.filter(
+    (merchant) => merchant.groupId && fixtures.has(merchant.merchantId) && !expanded.has(merchant.merchantId),
+  );
+  if (!merchants.length) return false;
+
+  const nameKey = (name: string) => name.normalize("NFKC").trim().toLowerCase();
+  const usedNames = new Set(snapshot.stores.map((store) => nameKey(store.name)));
+  const updatedGroups = new Set<string>();
+  const mountedAt = "2025-08-01T00:00:00.000Z";
+  const storeCapabilities = (snapshot.storeCapabilities ??= []);
+  for (const merchant of merchants) {
+    const merchantId = merchant.merchantId;
+    const { brandId, regionId } = ensureDemoStoreBrandRegion(snapshot, merchant);
+    const mounted = findExternalOrgMount(snapshot, merchantId);
+    const expired = merchant.licenseStatus === "expired" && merchant.licenseAutoSuspend !== false;
+    const status = expired ? "closed" : mounted?.status ?? DEMO_EXPANSION_STORE_STATUS[merchant.status];
+    const slots = new Set(snapshot.stores.filter((store) => store.merchantId === merchantId).map((store) => store.demoExpansionSlot));
+    const locations = DEMO_EXPANSION_LOCATIONS[merchant.locale === "en-US" ? "en" : "zh"];
+    for (const [index, location] of locations.entries()) {
+      const slot = index + 1;
+      if (slots.has(slot)) continue;
+      const baseName = `${merchant.name} · ${location.name}`;
+      let name = baseName;
+      let suffix = 2;
+      while (usedNames.has(nameKey(name))) name = `${baseName} ${suffix++}`;
+      usedNames.add(nameKey(name));
+      const storeId = generateNextMid(snapshot);
+      snapshot.stores.push({
+        storeId, merchantId, linkedMerchantId: merchantId, brandId, regionId, name,
+        code: `demo-expansion-${merchant.code}-${slot}`,
+        status, address: location.address, postalCode: location.postalCode, mountedAt,
+        ...(status === "preparing" ? {} : { openedAt: mountedAt.slice(0, 10) }),
+        demoExpansionSlot: slot,
+      });
+      storeCapabilities.push({
+        storeId, merchantId, menuMode: "inherit", enabledKeys: [], updatedAt: mountedAt, updatedBy: "演示预设",
+      });
+    }
+    expanded.add(merchantId);
+    updatedGroups.add(merchant.groupId);
+  }
+
+  snapshot.demoExpandedMerchantIds = [...expanded];
+  for (const groupId of updatedGroups) deferChainBrandOrgSync(groupId);
   return true;
 }
 
@@ -484,6 +568,12 @@ function buildDefaultSlaMetrics(merchantId: string, seed = merchantId.length): M
     lastIncidentAt: seed % 3 === 0 ? "2026-06-10T08:00:00.000Z" : undefined,
   };
 }
+
+const CURATED_STORE_TENANT_NAMES: Record<string, { name: string; oldNames: string[] }> = {
+  "merchant-store-sh-ljz": { name: "浦江火锅", oldNames: ["张记火锅"] },
+  "merchant-store-gz-tzh": { name: "岭南火锅", oldNames: ["张记火锅"] },
+  "merchant-store-na-nyc": { name: "Metro Table NYC", oldNames: ["MenuSifu NA", "MenuSifu NA Demo"] },
+};
 
 function buildCuratedSeedMerchants(): EnterpriseMerchant[] {
   const t = "2025-08-01T00:00:00.000Z";
@@ -633,7 +723,7 @@ function buildCuratedSeedMerchants(): EnterpriseMerchant[] {
       enterpriseId: miju,
       groupId: "group-zhangji-holdings",
       bid: "B00000007",
-      name: "张记火锅",
+      name: CURATED_STORE_TENANT_NAMES["merchant-store-sh-ljz"].name,
       code: "sh-ljz",
       orgType: "single-store",
       status: "active",
@@ -651,7 +741,7 @@ function buildCuratedSeedMerchants(): EnterpriseMerchant[] {
       enterpriseId: miju,
       groupId: "group-zhangji-holdings",
       bid: "B00000008",
-      name: "张记火锅",
+      name: CURATED_STORE_TENANT_NAMES["merchant-store-gz-tzh"].name,
       code: "gz-tzh",
       orgType: "single-store",
       status: "active",
@@ -669,7 +759,7 @@ function buildCuratedSeedMerchants(): EnterpriseMerchant[] {
       enterpriseId: miju,
       groupId: "group-menusifu-cn",
       bid: "B00000009",
-      name: "MenuSifu NA",
+      name: CURATED_STORE_TENANT_NAMES["merchant-store-na-nyc"].name,
       code: "nyc-flag",
       orgType: "single-store",
       status: "active",
@@ -1002,6 +1092,7 @@ function normalizeSnapshot(raw: EnterpriseMerchantSnapshot): EnterpriseMerchantS
     brandStoreDemoVersion:raw.brandStoreDemoVersion,
     brandStoreDemoFresh:raw.brandStoreDemoFresh,
     demoOrganizationStoresVersion: raw.demoOrganizationStoresVersion,
+    demoExpandedMerchantIds: Array.isArray(raw.demoExpandedMerchantIds) ? raw.demoExpandedMerchantIds : undefined,
     enterprises: raw.enterprises ?? [],
     groups: raw.groups ?? [],
     merchants: raw.merchants ?? [],
@@ -1156,8 +1247,27 @@ function migrateBrandDisplayNames(snapshot: EnterpriseMerchantSnapshot): boolean
     merchant.updatedAt = nowIso();
     changed = true;
   }
+  const brandNameKey = (name: string) => name.normalize("NFKC").trim().toLowerCase();
+  const usedBrandNames = new Set(snapshot.merchants.map((merchant) => brandNameKey(merchant.name)));
   for (const merchant of snapshot.merchants) {
     if (renamed.has(merchant.merchantId)) continue;
+    const tenantName = CURATED_STORE_TENANT_NAMES[merchant.merchantId] ?? lifecycleDemoStoreTenantName(merchant.merchantId);
+    if (tenantName) {
+      if (tenantName.oldNames.includes(merchant.name)) {
+        let name = tenantName.name;
+        let suffix = 2;
+        while (usedBrandNames.has(brandNameKey(name))) name = tenantName.name + " " + suffix++;
+        usedBrandNames.add(brandNameKey(name));
+        merchant.name = name;
+        merchant.updatedAt = nowIso();
+        for (const brand of snapshot.brands) {
+          if (brand.merchantId === merchant.merchantId && tenantName.oldNames.includes(brand.name)) brand.name = name;
+        }
+        deferChainBrandOrgSync(merchant.groupId);
+        changed = true;
+      }
+      continue;
+    }
     const mount = findExternalOrgMount(snapshot, merchant.merchantId);
     if (!mount) continue;
     const org = snapshot.merchants.find((m) => m.merchantId === mount.merchantId);
@@ -1175,7 +1285,7 @@ function migrateBrandDisplayNames(snapshot: EnterpriseMerchantSnapshot): boolean
 function ensureSingleStoreSelfMount(snapshot: EnterpriseMerchantSnapshot, merchant: EnterpriseMerchant): void {
   if (merchant.orgType !== "single-store" || !merchant.bid) return;
   const existing = snapshot.stores.find(
-    (s) => s.merchantId === merchant.merchantId && s.linkedMerchantId === merchant.merchantId,
+    (s) => s.merchantId === merchant.merchantId && s.linkedMerchantId === merchant.merchantId && s.demoExpansionSlot == null,
   );
   if (existing) {
     if (!isMidFormat(existing.storeId)) {
@@ -1350,7 +1460,7 @@ function normalizeOrgStoreLinks(snapshot: EnterpriseMerchantSnapshot): boolean {
     }
     const linkedMerchant = linked ? snapshot.merchants.find((m) => m.merchantId === linked) : undefined;
     const orgMount = linked ? findExternalOrgMount(snapshot, linked) : undefined;
-    if (linkedMerchant?.orgType === "single-store" && !orgMount && store.name !== linkedMerchant.name) {
+    if (linkedMerchant?.orgType === "single-store" && !orgMount && store.demoExpansionSlot == null && store.name !== linkedMerchant.name) {
       store.name = linkedMerchant.name;
       changed = true;
     }
@@ -1363,6 +1473,7 @@ function normalizeOrgStoreLinks(snapshot: EnterpriseMerchantSnapshot): boolean {
 }
 
 function storeDedupeKey(snapshot: EnterpriseMerchantSnapshot, store: MerchantOrgStore): string {
+  if (store.demoExpansionSlot != null) return `${store.merchantId}::demo-expansion::${store.demoExpansionSlot}`;
   const linked = resolveStoreLinkedMerchantId(snapshot, store);
   if (linked) {
     const ownChainStore = linked === store.merchantId &&
@@ -1534,6 +1645,7 @@ function readSnapshot(): EnterpriseMerchantSnapshot {
           if (dedupeMerchantOrgStores(parsed)) changed = true;
           if (migrateBrandDisplayNames(parsed)) changed = true;
           if (ensureDemoOrganizationStores(parsed)) changed = true;
+          if (ensureDemoOrganizationExpansion(parsed)) changed = true;
           enrichLicenseFields(parsed);
           if (changed) writeSnapshot(parsed);
           cachedSnapshot = parsed;
@@ -1545,6 +1657,7 @@ function readSnapshot(): EnterpriseMerchantSnapshot {
     }
     const seed = buildSeedSnapshot();
     ensureDemoOrganizationStores(seed);
+    ensureDemoOrganizationExpansion(seed);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
     } catch {
@@ -1594,9 +1707,13 @@ export function recordMerchantFirstLogin(id:string):void {
 
 export function ensureBrandStoreDemoPresets():void {
   const snap = readSnapshot();
-  if (fillBrandStoreDemoPresets(snap, snap.brandStoreDemoFresh === true, getAuthenticatedEmail()?.toLowerCase() === DEMO_LOGIN_ACCOUNT)) {
+  const filled = fillBrandStoreDemoPresets(snap, snap.brandStoreDemoFresh === true, getAuthenticatedEmail()?.toLowerCase() === DEMO_LOGIN_ACCOUNT);
+  if (filled) {
     delete snap.brandStoreDemoFresh;
     ensureDemoOrganizationStores(snap);
+  }
+  const expanded = ensureDemoOrganizationExpansion(snap);
+  if (filled || expanded) {
     enrichLicenseFields(snap);
     writeSnapshot(snap);
   }

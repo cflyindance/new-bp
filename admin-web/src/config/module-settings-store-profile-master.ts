@@ -172,7 +172,7 @@ function buildMasterFromStore(
   const versionCert = `${linked?.bid ?? store.storeId} · POS v12.4 · ${license}`;
 
   return {
-    restaurantName: linked?.name ?? store.name,
+    restaurantName: store.demoExpansionSlot != null ? store.name : linked?.name ?? store.name,
     merchantNo,
     phone1: phones.phone1,
     phone2: phones.phone2,

@@ -3,19 +3,44 @@ import {enable,isDefault,sameScope,stores} from './default-ads';
 import {defaultAdDemoAssets as assets} from './default-ad-demo-assets';
 
 type Ad=Record<string,any>;
-export interface DefaultDemoStore { mid: string; name: string }
+export interface DefaultDemoStore { mid: string; name: string; demoExpansionSlot?: number }
 const LEGACY_DEMO_VERSION='menusifu:display-default-demo:v1:';
 export const DEFAULT_DEMO_VERSION='menusifu:display-default-demo:v2:';
+const EXPANSION_DEMO_STORES='menusifu:display-default-expanded-stores:v1:';
 const legacyStoreIds=['N789234560','K567890123','P901234567','R123456789','T345678901'];
 export function ensureDefaultAdDemo(storage:Pick<Storage,'getItem'|'setItem'>,catalog:AdSlot[],context:{demo:boolean;scope:string;canWrite:boolean;assetBase:string;stores:readonly DefaultDemoStore[]}):void {
-  if(!context.demo||!context.scope||!context.canWrite||!context.stores.length||storage.getItem(DEFAULT_DEMO_VERSION+context.scope))return;
+  if(!context.demo||!context.scope||!context.canWrite||!context.stores.length)return;
+
+  const {scope,assetBase}=context;
+  const baseKey=DEFAULT_DEMO_VERSION+scope;
+  const coverageKey=EXPANSION_DEMO_STORES+scope;
+  const baseSeeded=Boolean(storage.getItem(baseKey));
+  const covered=new Set(storage.getItem(coverageKey)?.split(','));
+  const pending=context.stores.filter(store=>store.demoExpansionSlot!=null&&!covered.has(store.mid));
+  if(baseSeeded&&!pending.length)return;
+
   const raw=storage.getItem('kiosk_themes'),records:unknown=raw?JSON.parse(raw):[];
   if(!Array.isArray(records))throw Error('广告数据格式无效，原数据已保留');
-  const migrated=migrateDefaultDemoStores(records,context.scope,context.stores);
-  const result=storage.getItem(LEGACY_DEMO_VERSION+context.scope) ? migrated
-    : buildDefaultDemo(migrated,catalog,context.scope,context.assetBase,context.stores);
-  storage.setItem('kiosk_themes',JSON.stringify(result));
-  storage.setItem(DEFAULT_DEMO_VERSION+context.scope,'1');
+  let result=records;
+  if(!baseSeeded){
+    const original=context.stores.filter(store=>store.demoExpansionSlot==null);
+    const available=original.length?original:context.stores;
+    result=migrateDefaultDemoStores(result,scope,available);
+    if(!storage.getItem(LEGACY_DEMO_VERSION+scope)){
+      result=buildDefaultDemo(result,catalog,scope,assetBase,available);
+    }
+  }
+
+  if(pending.length){
+    result=addExpansionDefaultAd(result,catalog,scope,assetBase,pending);
+  }
+  if(result!==records)storage.setItem('kiosk_themes',JSON.stringify(result));
+  if(!baseSeeded)storage.setItem(baseKey,'1');
+  if(pending.length){
+    const assigned=publishedDefaultStores(result,scope);
+    for(const store of pending)if(assigned.has(store.mid))covered.add(store.mid);
+    if(covered.size)storage.setItem(coverageKey,[...covered].join(','));
+  }
 }
 function selectDemoStores(storeIndices:readonly number[], available:readonly DefaultDemoStore[]): DefaultDemoStore[] {
   return [...new Map(storeIndices.map(index => {
@@ -56,48 +81,73 @@ const cases=[
   {key:'kiosk-home-spare',slot:'ad-kiosk-home',name:'Kiosk · 首页备用素材',art:['kiosk-home-l'],store:[0,1],disabled:true},
 ] as const;
 
-/** No writes here. Existing advertisements, including overlapping defaults, remain untouched. */
+function publishedDefaultStores(ads:Ad[],scope:string):Set<string> {
+  return new Set(ads.filter(ad=>isDefault(ad)&&ad.interactionScope===scope&&ad.publishStatus==='published').flatMap(stores));
+}
+
+function addExpansionDefaultAd(
+  existing:Ad[],catalog:AdSlot[],scope:string,assetBase:string,available:readonly DefaultDemoStore[],
+):Ad[] {
+  const assigned=publishedDefaultStores(existing,scope);
+  const selected=available.filter(store=>!assigned.has(store.mid)).map(({mid,name})=>({mid,name}));
+  if(!selected.length)return existing;
+
+  const now=new Date().toISOString();
+  for(const item of cases){
+    if('disabled' in item)continue;
+    const result=appendDemoAd(existing,catalog,scope,assetBase,item,selected,now,item.key+'-'+selected[0].mid);
+    if(result!==existing)return result;
+  }
+  return existing;
+}
+
 export function buildDefaultDemo(existing:Ad[],catalog:AdSlot[],scope:string,assetBase:string,available:readonly DefaultDemoStore[],now=new Date().toISOString()):Ad[] {
   if(!scope||!available.length)return existing;
   let result=existing.slice();
   for(const item of cases){
-    const id='display-default-demo-'+scope+'-'+item.key;
-    if(result.some(ad=>ad.id===id))continue;
-    const slot=catalog.find(slot=>slot.id===item.slot);
-    if(!slot?.enabled||!slot.productLine||!slot.bindings[slot.productLine]||!slot.specs?.length)continue;
-    const ref=snapshot(slot),bySpec:Record<string,Ad[]>={},portrait:Ad[]=[],landscape:Ad[]=[];
-    let invalid=false;
-    for(const key of item.art){
-      const first=assets[(key+'-1') as keyof typeof assets];
-      const spec=ref.specs.find(spec=>spec.width===first.width&&spec.height===first.height);
-      if(!spec){invalid=true;break;}
-      const list:Ad[]=[];
-      for(const number of [1,2]){
-        const image=assets[(key+'-'+number) as keyof typeof assets],url=new URL(image.file,assetBase).href;
-        const metadata={kind:'image' as const,mime:'image/png',bytes:image.bytes,width:image.width,height:image.height};
-        try{validateMedia(spec,metadata);}catch{invalid=true;break;}
-        list.push({assetId:id+'-'+spec.id+'-'+number,type:'image',src:url,dataUrl:url,adSpecId:spec.id,fit:spec.fit,metadata,clickAction:{type:'none'}});
-      }
-      if(invalid||list.length>spec.maxImages||!slot.bindings[slot.productLine].mediaKinds.includes('image')){invalid=true;break;}
-      bySpec[spec.id]=list;(spec.height>spec.width?portrait:landscape).push(...list);
-    }
-    if(invalid)continue;
-    let selected=selectDemoStores(item.store,available);
-    const ad:Ad={id,name:item.name,adPurpose:'default',interactionScope:scope,createTime:new Date(now).toLocaleString('sv-SE'),
-      publishStatus:'draft',publicationHistory:'never',effectTime:'--',adSlot:ref,adSlotAssets:bySpec,
-      portraitImages:portrait,landscapeImages:landscape,idleTimeoutSec:60,carouselIntervalSec:5,transitionEffect:'fade',
-      distributeChannels:[ref.productLine],distributePositions:[ref.code]};
-    if(!('disabled' in item)){
-      const occupied=new Set(result.filter(other=>isDefault(other)&&other.publishStatus==='published'&&sameScope(other,ad)).flatMap(stores));
-      selected=selected.filter(store=>!occupied.has(store.mid));
-      if(!selected.length)continue;
-      result=enable([...result,ad],id,selected,scope,now);
-    }else{
-      ad.defaultStoreIds=selected.map(s=>s.mid);
-      ad.distributedStores=selected.map(s=>({...s,channelStatuses:[{channel:ref.productLine}]}));
-      ad.lastDistributePrefs={stores:selected,channels:ad.distributeChannels,positions:ad.distributePositions};
-      result.push(ad);
-    }
+    const selected=selectDemoStores(item.store,available);
+    result=appendDemoAd(result,catalog,scope,assetBase,item,selected,now,item.key);
   }
   return result;
+}
+
+/** Existing advertisements, including overlapping defaults, remain untouched. */
+function appendDemoAd(
+  existing:Ad[],catalog:AdSlot[],scope:string,assetBase:string,item:typeof cases[number],
+  selected:readonly DefaultDemoStore[],now:string,key:string,
+):Ad[] {
+  const id='display-default-demo-'+scope+'-'+key;
+  if(existing.some(ad=>ad.id===id))return existing;
+  const slot=catalog.find(slot=>slot.id===item.slot);
+  if(!slot?.enabled||!slot.productLine||!slot.bindings[slot.productLine]?.mediaKinds.includes('image')||!slot.specs?.length)return existing;
+
+  const ref=snapshot(slot),bySpec:Record<string,Ad[]>={},portrait:Ad[]=[],landscape:Ad[]=[];
+  for(const key of item.art){
+    const first=assets[(key+'-1') as keyof typeof assets];
+    const spec=ref.specs.find(spec=>spec.width===first.width&&spec.height===first.height);
+    if(!spec||spec.maxImages<2)return existing;
+    const list:Ad[]=[];
+    for(const number of [1,2]){
+      const image=assets[(key+'-'+number) as keyof typeof assets],url=new URL(image.file,assetBase).href;
+      const metadata={kind:'image' as const,mime:'image/png',bytes:image.bytes,width:image.width,height:image.height};
+      try{validateMedia(spec,metadata);}catch{return existing;}
+      list.push({assetId:id+'-'+spec.id+'-'+number,type:'image',src:url,dataUrl:url,adSpecId:spec.id,fit:spec.fit,metadata,clickAction:{type:'none'}});
+    }
+    bySpec[spec.id]=list;
+    (spec.height>spec.width?portrait:landscape).push(...list);
+  }
+  const ad:Ad={id,name:item.name,adPurpose:'default',interactionScope:scope,createTime:new Date(now).toLocaleString('sv-SE'),
+    publishStatus:'draft',publicationHistory:'never',effectTime:'--',adSlot:ref,adSlotAssets:bySpec,
+    portraitImages:portrait,landscapeImages:landscape,idleTimeoutSec:60,carouselIntervalSec:5,transitionEffect:'fade',
+    distributeChannels:[ref.productLine],distributePositions:[ref.code]};
+  if(!('disabled' in item)){
+    const occupied=new Set(existing.filter(other=>isDefault(other)&&other.publishStatus==='published'&&sameScope(other,ad)).flatMap(stores));
+    const available=selected.filter(store=>!occupied.has(store.mid));
+    return available.length?enable([...existing,ad],id,available,scope,now):existing;
+  }
+
+  ad.defaultStoreIds=selected.map(store=>store.mid);
+  ad.distributedStores=selected.map(store=>({...store,channelStatuses:[{channel:ref.productLine}]}));
+  ad.lastDistributePrefs={stores:selected,channels:ad.distributeChannels,positions:ad.distributePositions};
+  return [...existing,ad];
 }

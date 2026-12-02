@@ -104,6 +104,8 @@ export interface MerchantOrgStore {
   postalCode?: string;
   openedAt?: string;
   mountedAt?: string;
+  /** Slot 1–5 identifies an added demonstration store independently of its editable name. */
+  demoExpansionSlot?: number;
 }
 
 export type MerchantServiceBillingType = "included" | "paid";
@@ -256,6 +258,7 @@ export interface EnterpriseMerchantSnapshot {
   brandStoreDemoVersion?:number;
   brandStoreDemoFresh?:boolean;
   demoOrganizationStoresVersion?: number;
+  demoExpandedMerchantIds?: string[];
   enterprises: EnterpriseTenant[];
   groups: EnterpriseGroup[];
   merchants: EnterpriseMerchant[];
