@@ -454,7 +454,35 @@ try{
   const motionSaved = S.readData(motionScope, '甲品牌', storage);
   assert.equal(motionSaved.schemes[0].motion.pages.menu.enter, 'fade');
   assert.equal(motionSaved.releases[0].snapshot.motion.pages.menu.enter, 'none');
-  console.log('PASS: motion defaults, page and element overrides, validation and immutable release snapshot.');
+  assert.equal(M.resolvePageMotion(kioskMotion.motion, 'detail', 'dialog').dialogOpen, 'slide');
+  const scenes = { preset: 'standard', scenes: { enter: 'slide', drawerOpen: 'fade' }, pages: {
+    menu: { scenes: { enter: 'none' }, elements: { motionProducts: 'rise' } },
+    finish: { scenes: { enter: 'slide', content: 'rise' } },
+  } };
+  for (const channel of ['kiosk', 'emenu']) {
+    assert.ok(M.validateMotion(channel, scenes));
+    assert.equal(M.resolvePageMotion(scenes, 'home').enter, 'slide');
+    assert.equal(M.resolvePageMotion({ ...scenes, preset: 'crisp' }, 'home').enter, 'slide');
+    assert.equal(M.resolvePageMotion(scenes, 'menu').enter, 'none');
+    assert.equal(M.resolvePageMotion(scenes, 'menu').content, 'fade');
+    assert.equal(M.resolvePageMotion(scenes, 'menu').elements.motionProducts, 'rise');
+    assert.equal(M.resolvePageMotion(scenes, 'finish').content, 'none');
+    assert.equal(M.resolveSchemeMotion(scenes).drawerOpen, 'fade');
+    assert.equal(M.resolveSchemeMotion({ preset: 'standard' }).drawerOpen, 'edge');
+    assert.equal(M.validateMotion(channel, { scenes: { drawerOpen: 'rise' } }), false);
+    assert.equal(M.validateMotion(channel, { pages: { home: { scenes: { feedback: 'slide' } } } }), false);
+    assert.equal(M.validateMotion(channel, { pages: { bogus: { scenes: { enter: 'fade' } } } }), false);
+    assert.ok(M.pageMotionScenes(channel, 'detail', true).includes(channel === 'kiosk' ? 'dialog' : 'page'));
+    const plan = D.newScheme(channel, '场景动效', '甲品牌');
+    plan.motion = D.copy(scenes);
+    const suite = D.pageSuites(channel)[0];
+    D.applyPageSuite(plan, suite, false);
+    assert.deepEqual(plan.motion, scenes, 'applying a suite preserves motion settings');
+    D.applyPageSuite(plan, undefined, false);
+    assert.deepEqual(plan.motion, scenes, 'applying system layout preserves motion settings');
+    assert.ok(D.changes(undefined, plan).some(item => item.label === '场景动效 · 进入页面' && item.after === '横向滑动'));
+  }
+  console.log('PASS: selected motion preset, five scene types, legacy settings, page overrides, critical pages, suite independence and immutable releases.');
 
   const O = await import(pathToFileURL(join(dir, 'order-trial.mjs')));
   const tap = (order, action, options = {}, channel = 'kiosk') => {

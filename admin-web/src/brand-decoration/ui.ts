@@ -14,7 +14,9 @@ import { decorationScope } from './scope';
 import { readData, writeData } from './store';
 import { createDecorationDemo } from './demo-data';
 import { LAYOUT_PRESETS, layoutName, presetTheme, pageTemplatePresets, recommendedTemplatePalette, pageTemplatePalette, type LayoutPreset, type TemplateColors, SHARED_HEADER_STYLES, sharedHeaderLayout, type SharedHeaderStyle, copy, newScheme, pages, changes, publish, validateScheme, type Channel, type Scheme, type Style, type DecorationData, type CatalogPageSuite, applyPageSuite, pageSuites, suitePageStyle, hasSuitePurchase, purchasePageSuite, requirePageSuitePurchase, paidSuiteForPreset, requireSchemeSuitePurchase } from './domain';
-import { MOTION_PRESETS, MOTION_EFFECTS, MOTION_SPEEDS, MOTION_ORDER, MOTION_FEEDBACK, isMotionPage, motionTargets, resolvePageMotion } from './motion';
+import { MOTION_PRESETS, MOTION_ACTIONS, MOTION_SCENES, MOTION_EFFECTS, MOTION_SPEEDS, MOTION_ORDER,
+    isMotionAction, motionEffectLabel, motionTargets, pageMotionScenes, pageMotionSurface, resolvePageMotion, resolveSchemeMotion,
+    type MotionAction, type MotionEvent, type PageMotion } from './motion';
 import { advanceOrderTrial, startOrderTrial, type OrderTrial } from './order-trial';
 const ROOT = '/brand-decoration';
 const PAGE_STAGES = [
@@ -311,7 +313,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
                     storeIds: rules?.storeIds ?? [],
                     pageIds: rules?.pageIds ?? pages(nextChannel).map(([id]) => id),
                 };
-                const next = { ...(current ?? newScheme(nextChannel, name, scope.brandName)), name, rules: nextRules, draftStep: draftOnly ? 'rules' as const : current?.draftStep ?? 'editor' as const, updatedAt: new Date().toISOString() };
+                const next = { ...(current ?? { ...newScheme(nextChannel, name, scope.brandName), motion: { preset: 'standard' as const } }), name, rules: nextRules, draftStep: draftOnly ? 'rules' as const : current?.draftStep ?? 'editor' as const, updatedAt: new Date().toISOString() };
                 validateScheme(next);
                 const save = () => {
                     if (mutate(draft => { draft.schemes = [...draft.schemes.filter(item => item.id !== next.id), next]; })) {
@@ -1067,7 +1069,10 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
                     data-bd-field="primary" value="${s.primary}" ${writable()}><code>${s.primary}</code></label>` : ''}
             </div></section>`;
     }
-    type MotionEvent = 'enter' | 'back' | 'open' | 'close' | 'feedback';
+    type MotionReplay = { event: MotionEvent; scheme: boolean };
+    const readyPreviewFrames = new WeakSet<HTMLIFrameElement>();
+    let pendingMotionReplay: { frame: HTMLIFrameElement; action: MotionReplay } | undefined;
+    let schemeMotionOpen = false;
     let inspector: 'content' | 'motion' = 'content';
     let motionTarget = 'page';
     let motionEvent: MotionEvent = 'enter';
@@ -1082,7 +1087,8 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     function motionPresetControl(s: Scheme) {
         return `<section class="bd-card bd-motion-preset"><label>方案动效<select data-bd-field="motion-preset" ${writable()}>
             ${Object.entries(MOTION_PRESETS).map(([key, name]) => `<option value="${key}" ${key === (s.motion?.preset ?? 'system') ? 'selected' : ''}>${name}</option>`).join('')}
-        </select></label></section>`;
+        </select></label><button type="button" class="bd-link" data-bd-action="scheme-motion"
+            aria-pressed="${schemeMotionOpen}">按场景设置</button></section>`;
     }
 
     function motionToggle() {
@@ -1090,33 +1096,67 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             ${[['edit', previewRoute ? '浏览' : '编辑'], ['trial', '试播']].map(([value, label]) => `<button type="button" data-bd-action="preview-motion-mode" data-value="${value}" aria-pressed="${(value === 'trial') === !!trialOrder}">${label}</button>`).join('')}</div>`;
     }
 
+    const motionReplayButton = (event: MotionEvent, title: string, scope: 'scheme' | 'page') =>
+        `<button type="button" class="bd-link" data-bd-action="replay-motion" data-value="${event}"
+            data-motion-scope="${scope}" aria-label="试播${title}">试播</button>`;
+
+    function motionActionControl(action: MotionAction, current: string | undefined, inherited: string, scope: 'scheme' | 'page') {
+        const { label, effects } = MOTION_ACTIONS[action];
+        const choices = current && !Object.hasOwn(effects, current)
+            ? { ...effects, [current]: motionEffectLabel(action, current) } : effects;
+        const reset = scope === 'scheme' ? '跟随预设' : '跟随方案';
+        return `<div class="bd-motion-action"><label>${label}<select data-bd-field="motion-setting" data-motion-key="${action}" data-motion-scope="${scope}" ${writable()}>
+            ${motionOptions(choices, current, reset + ' · ' + motionEffectLabel(action, inherited))}</select></label>
+            ${motionReplayButton(action, label, scope)}</div>`;
+    }
+
+    function schemeMotionProperties(s: Scheme) {
+        const preset = resolveSchemeMotion({ preset: s.motion?.preset });
+        const groups = MOTION_SCENES.map(scene => `<section class="bd-motion-group" aria-label="${scene.label}">
+            <h3>${scene.label}</h3>${scene.actions.map(action =>
+                motionActionControl(action, s.motion?.scenes?.[action], preset[action], 'scheme')).join('')}</section>`).join('');
+        return contentPanel('方案动效', `<div class="bd-page-content bd-scheme-motion-fields">${groups}</div>`,
+            `<div class="bd-motion-panel-heading"><h2>方案动效</h2><button type="button" class="bd-link"
+                data-bd-action="exit-scheme-motion">返回页面设置</button></div>`);
+    }
+
+    function legacyMotionKey(action: MotionAction, surface?: 'dialog'): 'enter' | 'back' | 'open' | 'close' | 'feedback' | undefined {
+        if (action === 'dialogOpen' || (action === 'enter' && !surface && page === 'detail')) return 'open';
+        if (action === 'dialogClose' || (action === 'back' && !surface && page === 'detail')) return 'close';
+        if (action === 'enter' || action === 'back' || action === 'feedback') return action;
+    }
+
     function pageMotionFields(s: Scheme, mode: string) {
         if (mode === 'inherit') return '<p class="bd-help">此页沿用门店日常装修。</p>';
         if (s.channel === 'emenu' && mode === 'default') return '<p class="bd-help">切换到自定义布局后可设置本页动效。</p>';
+        const custom = mode === 'custom';
+        const surface = pageMotionSurface(s.channel, page, custom);
         const settings = s.motion?.pages?.[page];
-        const resolved = resolvePageMotion(s.motion, page);
-        const targets = motionTargets(s.channel, page, mode === 'custom');
+        const inherited = resolvePageMotion({ preset: s.motion?.preset, scenes: s.motion?.scenes }, page, surface);
+        const targets = motionTargets(s.channel, page, custom);
         const selected = targets.find(item => item.id === motionTarget);
-        const setting = (key: string, title: string, choices: Record<string, string>, value: string | undefined, effective: string) =>
-            `<label>${title}<select data-bd-field="motion-setting" data-motion-key="${key}">${motionOptions(choices, value, '跟随方案 · ' + choices[effective])}</select></label>`;
-        const play = (event: MotionEvent, title: string) =>
-            `<button type="button" class="bd-link" data-bd-action="replay-motion" data-value="${event}">${title}</button>`;
-        const transitions = page === 'detail'
-            ? [['open', '打开详情'], ['close', '关闭详情']] as const
-            : [['enter', '进入页面'], ['back', '返回本页']] as const;
-        return `<fieldset class="bd-page-content bd-motion-fields" aria-label="页面动效" ${writable()}>
-            <label>设置对象<select data-bd-field="motion-target"><option value="page">整个页面</option>${targets.map(item =>
-                `<option value="${item.id}" ${item.id === selected?.id ? 'selected' : ''}>${esc(item.label)}</option>`).join('')}</select></label>
-            ${selected ? setting('element', '入场效果', MOTION_EFFECTS, settings?.elements?.[selected.id], resolved.elements[selected.id] ?? 'none') + play('enter', '播放当前动效')
-                : `<div class="bd-motion-transitions">${transitions.map(([key, title]) => `<div>${setting(key, title, MOTION_EFFECTS, settings?.[key], resolved[key])}${play(key, '播放' + title)}</div>`).join('')}</div>
-                ${page === 'menu' ? setting('feedback', '点击商品', MOTION_FEEDBACK, settings?.feedback, resolved.feedback) + play('feedback', '播放点击反馈') : ''}
-                ${setting('speed', '速度', MOTION_SPEEDS, settings?.speed, resolved.speed)}
-                ${setting('order', '元素入场顺序', MOTION_ORDER, settings?.order, resolved.order)}`}
-        </fieldset>`;
+        const groups = pageMotionScenes(s.channel, page, custom);
+        if (!groups.length) return '<p class="bd-help">支付进度即时显示。</p>';
+        const elementControls = `<label>设置对象<select data-bd-field="motion-target"><option value="page">全部内容</option>${targets.map(item =>
+            `<option value="${item.id}" ${item.id === selected?.id ? 'selected' : ''}>${esc(item.label)}</option>`).join('')}</select></label>
+            ${selected ? `<div class="bd-motion-action"><label>元素入场效果<select data-bd-field="motion-setting" data-motion-key="element" ${writable()}>
+                ${motionOptions(MOTION_EFFECTS, settings?.elements?.[selected.id], '跟随本页 · ' + motionEffectLabel('content',
+                    selected.entry ? settings?.scenes?.content ?? inherited.content : 'none'))}</select></label>
+                ${motionReplayButton('element', selected.label, 'page')}</div>` : ''}
+            <label>元素入场顺序<select data-bd-field="motion-setting" data-motion-key="order" ${writable()}>
+                ${motionOptions(MOTION_ORDER, settings?.order, '跟随方案 · ' + MOTION_ORDER[inherited.order])}</select></label>`;
+        return `<div class="bd-page-content bd-motion-fields" aria-label="页面动效">
+            ${MOTION_SCENES.filter(scene => groups.includes(scene.id)).map(scene => `<section class="bd-motion-group" aria-label="${scene.label}"><h3>${scene.label}</h3>
+                ${scene.actions.map(action => {
+                    const legacy = legacyMotionKey(action, surface);
+                    const value = settings?.scenes?.[action] ?? (legacy ? settings?.[legacy] : undefined);
+                    return motionActionControl(action, value, inherited[action], 'page');
+                }).join('')}${scene.id === 'content' ? elementControls : ''}</section>`).join('')}
+            <label>本页动效速度<select data-bd-field="motion-setting" data-motion-key="speed" ${writable()}>
+                ${motionOptions(MOTION_SPEEDS, settings?.speed, '跟随方案 · ' + MOTION_SPEEDS[inherited.speed])}</select></label></div>`;
     }
 
     function editorProperties(s: Scheme, mode: string) {
-        if (!isMotionPage(page)) return pageContentPanel(s, mode);
         const tabs = `<div class="bd-preview-view bd-property-switch" role="group" aria-label="页面属性">
             ${[['content', '页面内容'], ['motion', '动效']].map(([id, label]) => `<button type="button" data-bd-action="editor-inspector" data-value="${id}" aria-pressed="${inspector === id}">${label}</button>`).join('')}</div>`;
         return inspector === 'motion' ? contentPanel('动效', pageMotionFields(s, mode), tabs)
@@ -1125,7 +1165,12 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
 
     function refreshInspector(s: Scheme) {
         const old = root.querySelector('.bd-content-panel');
-        if (old) old.outerHTML = editorProperties(s, inheritsPage(s) ? 'inherit' : s.styles[page].mode);
+        if (!old) return;
+        const scroll = old.scrollTop;
+        old.outerHTML = schemeMotionOpen ? schemeMotionProperties(s) : workbenchMode === 'components' ? componentProperties(s)
+            : editorProperties(s, inheritsPage(s) ? 'inherit' : s.styles[page].mode);
+        const panel = root.querySelector('.bd-content-panel');
+        if (panel) panel.scrollTop = scroll;
     }
 
     function saveMotion(s: Scheme, update: (motion: NonNullable<Scheme['motion']>) => void) {
@@ -1133,7 +1178,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             const item = next.schemes.find(candidate => candidate.id === s.id)!;
             const motion = item.motion ?? (item.motion = {});
             update(motion);
-            if (!motion.preset && !Object.keys(motion.pages ?? {}).length) delete item.motion;
+            if (!motion.preset && !motion.scenes && !Object.keys(motion.pages ?? {}).length) delete item.motion;
             item.updatedAt = new Date().toISOString();
             validateScheme(item);
         });
@@ -1142,28 +1187,42 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     function changeMotionSetting(s: Scheme, input: HTMLSelectElement) {
         const key = input.dataset.motionKey;
         const value = input.value;
-        if (!isMotionPage(page) || inheritsPage(s)) return;
+        const global = input.dataset.motionScope === 'scheme';
+        if (global !== schemeMotionOpen || (!global && inheritsPage(s))) return;
+        const custom = s.styles[page].mode === 'custom';
+        if (isMotionAction(key)) {
+            if (value && !Object.hasOwn(MOTION_ACTIONS[key].effects, value)) return;
+            const scene = MOTION_SCENES.find(item => (item.actions as readonly MotionAction[]).includes(key));
+            if (!global && scene && !pageMotionScenes(s.channel, page, custom).includes(scene.id)) return;
+        } else if (global || !['element', 'speed', 'order'].includes(key ?? '')) return;
         saveMotion(s, motion => {
+            if (global && isMotionAction(key)) {
+                const scenes = motion.scenes ?? (motion.scenes = {});
+                if (value) Object.assign(scenes, { [key]: value });
+                else delete scenes[key];
+                return;
+            }
             const all = motion.pages ?? (motion.pages = {});
-            const settings = all[page] ?? (all[page] = {});
-            if (key === 'element') {
-                if (!motionTargets(s.channel, page, s.styles[page].mode === 'custom').some(item => item.id === motionTarget)) return;
+            const settings: PageMotion = all[page] ?? (all[page] = {});
+            if (isMotionAction(key)) {
+                const scenes = settings.scenes ?? (settings.scenes = {});
+                if (value) Object.assign(scenes, { [key]: value });
+                else delete scenes[key];
+                if (!Object.keys(scenes).length) delete settings.scenes;
+                const legacy = legacyMotionKey(key, pageMotionSurface(s.channel, page, custom));
+                if (legacy) delete settings[legacy];
+            } else if (key === 'element') {
+                if (!motionTargets(s.channel, page, custom).some(item => item.id === motionTarget)) return;
                 const elements = settings.elements ?? (settings.elements = {});
                 if (value) elements[motionTarget] = value as keyof typeof MOTION_EFFECTS;
                 else delete elements[motionTarget];
                 if (!Object.keys(elements).length) delete settings.elements;
-            } else if (key === 'enter' || key === 'back' || key === 'open' || key === 'close') {
-                if (value) settings[key] = value as keyof typeof MOTION_EFFECTS;
-                else delete settings[key];
             } else if (key === 'speed') {
                 if (value) settings.speed = value as keyof typeof MOTION_SPEEDS;
                 else delete settings.speed;
             } else if (key === 'order') {
                 if (value) settings.order = value as keyof typeof MOTION_ORDER;
                 else delete settings.order;
-            } else if (key === 'feedback') {
-                if (value) settings.feedback = value as keyof typeof MOTION_FEEDBACK;
-                else delete settings.feedback;
             }
             if (!Object.keys(settings).length) delete all[page];
         });
@@ -1174,7 +1233,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
 
     function startTrial(s: Scheme, on: boolean) {
         trialOrder = on ? startOrderTrial(page) : undefined;
-        trialEvent(page === 'detail' ? 'open' : 'enter');
+        trialEvent('enter');
         const control = root.querySelector('[data-bd-action=preview-motion-mode]')?.parentElement;
         if (inheritsPage(s) && !s.rules?.storeIds.length) draw();
         else if (control) control.outerHTML = motionToggle();
@@ -1193,8 +1252,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         const next = advanceOrderTrial(trialOrder, s.channel, action, data);
         if (!next) return;
         trialOrder = next;
-        if (next.page !== previous) trialEvent(next.page === 'detail' ? 'open'
-            : action === 'back' || action === 'home' || action === 'add' ? 'back' : 'enter');
+        if (next.page !== previous) trialEvent(action === 'back' || action === 'home' || action === 'add' ? 'back' : 'enter');
         sendPreview(s);
     }
 
@@ -1250,12 +1308,12 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         updateEditorPreview(s);
     }
     function sendPreview(s: Scheme, frame = root.querySelector<HTMLIFrameElement>('[data-bd-frame]'),
-        comparison?: { layout?: HomeLayout; orientation: string; pageId?: string; wheelPageNavigation?: boolean }, replay?: MotionEvent) {
+        comparison?: { layout?: HomeLayout; orientation: string; pageId?: string; wheelPageNavigation?: boolean }, replay?: MotionReplay) {
         const trial = !comparison && (previewRoute || workbenchMode === 'page') && !!trialOrder;
         const pageId = comparison?.pageId ?? (trial ? trialOrder!.page : page);
         if (previewRoute) s = previewPage(s, previewVersion(s), pageId);
-        else if (trial && inheritsPage(s, pageId)) s = previewPage(s, s, pageId);
-        if (trial && s.channel === 'emenu' && s.styles[pageId].mode === 'default')
+        else if ((trial || (replay && !replay.scheme)) && inheritsPage(s, pageId)) s = previewPage(s, s, pageId);
+        if ((trial || replay) && s.channel === 'emenu' && s.styles[pageId].mode === 'default')
             s = { ...s, styles: { ...s.styles, [pageId]: { ...s.styles[pageId], mode: 'custom' } } };
         const style = s.styles[pageId];
         const referenceLayout = comparison?.layout ?? (style.mode === 'custom'
@@ -1285,12 +1343,17 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         const selecting = !trial && !comparison && !previewRoute && workbenchMode === 'page' &&
             scheme()?.id === s.id && (selectingMotion || !!root.querySelector('[data-bd-field=content-region]'));
         const region = selecting && !selectingMotion ? currentContentRegion(s) : undefined;
-        const targets = !comparison && isMotionPage(pageId) ? motionTargets(s.channel, pageId, previewStyle.mode === 'custom') : [];
+        const custom = previewStyle.mode === 'custom';
+        const surface = pageMotionSurface(s.channel, pageId, custom);
+        const targets = comparison ? [] : motionTargets(s.channel, pageId, custom);
         frame?.contentWindow?.postMessage({
             selection: selecting ? { region: highlightContent ? region : undefined, field: selectingMotion ? motionTarget : selectedField, request, motion: selectingMotion } : undefined,
-            motion: trial || (!comparison && isMotionPage(pageId)) ? {
-                settings: resolvePageMotion(s.motion, pageId), targets, trial, step: trialStep,
-                event: replay ?? (trial ? motionEvent : undefined), target: selectingMotion && motionTarget !== 'page' ? motionTarget : undefined,
+            motion: !comparison && (trial || selectingMotion || replay) ? {
+                settings: resolvePageMotion(replay?.scheme ? { preset: s.motion?.preset, scenes: s.motion?.scenes ?? {} } : s.motion,
+                    pageId, surface),
+                targets, surface, trial, step: trialStep, replay: !!replay,
+                event: replay?.event ?? (trial ? motionEvent : undefined),
+                target: replay?.event === 'element' ? motionTarget : undefined,
                 order: trial ? trialOrder : undefined
             } : undefined,
             type: 'bd-render', defaultCopyRequest: root.querySelector('.bd-page-content') ? request : undefined, scheme: { ...previewScheme, brandName: scope.brandName },
@@ -1314,7 +1377,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         if (headerBackground && !s.sharedHeaderAppearance?.background)
             headerBackground.value = resolvePalette(s.paletteId, s.primary)?.primary ?? s.primary;
         const inherits = flow && s.rules?.kind === 'activity' && !s.rules.pageIds.includes(page);
-        if (!inherits || trialOrder) sendPreview(s);
+        if (!inherits || trialOrder || schemeMotionOpen) sendPreview(s);
     }
     let workbenchMode: 'page' | 'components' = 'page';
     let pageBeforeComponents = page;
@@ -1844,7 +1907,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             ? `<label>共用组件<select data-bd-component-picker><option value="top-navigation">顶部导航</option></select></label>
                 ${sharedComponentControls(s)}`
             : `<h2>页面与布局</h2>${pagePicker(s)}<fieldset ${writable()}><legend>${esc(layoutTitle)}</legend>${modeControls}</fieldset>${selectedMode === 'custom' ? layoutPresetControls(s) : ''}${referenceTemplateControls(s, currentMode === 'custom')} ${storePicker}${legacy ? `<label>方案名称<input data-bd-field="name" value="${esc(s.name)}" maxlength="40" ${writable()}></label>` : ''}`;
-        root.innerHTML = (flow ? flowHeader.bind(null, 2) : renderStandalonePageHeader)({ titleHtml: esc(s.name), backHtml: `<a href="#${ROOT}/pages?channel=${channel}${legacy ? "&legacy=1" : ""}">返回方案列表</a>`, subtitleHtml: channel === 'kiosk' ? undefined : esc(label(channel)), actionsHtml: `${flow && scope.canWrite ? previousStep(s.id, "rules", "方案信息") : ""}<button data-bd-action="publish" class="bd-primary" ${writable()}>${flow ? "下一步：选择门店" : "发布演示版本"}</button>${flow && scope.canWrite ? draftButton() : ''}` }) + (flow ? `<div data-bd-notice class="bd-notice ${messageError ? 'bd-error' : ''}" role="${messageError ? 'alert' : 'status'}">${esc(message)}</div>` : tip()) + `<div class="bd-scheme-settings">${paletteControls(s)}${pageSuiteControls(s)}${motionPresetControl(s)}</div>` + `<div class="bd-workbench"><aside class="bd-card bd-config">${workbenchTabs()}<div class="bd-sidebar-panel" id="bd-workbench-panel" role="tabpanel" aria-labelledby="bd-workbench-${workbenchMode}-tab">${sidebar}</div></aside><section class="bd-preview"><div class="bd-preview-toolbar"><strong>顾客端效果预览</strong>${components ? `<select aria-label="预览页面" data-bd-field="page">${pageOptions}</select>${storePicker}` : ''}${postPaymentScenePicker()}${components ? '' : motionToggle()}${previewDirectionControls()}</div><div class="bd-preview-stage">${!trialOrder && inherited && !previewStores.length ? '<p class="bd-help">选择门店后可预览日常装修</p>' : `<iframe title="${label(channel)}页面样式预览" src="${PREVIEW_URL}" data-bd-frame sandbox="allow-scripts allow-same-origin"></iframe>`}</div></section>${components ? componentProperties(s) : editorProperties(s, currentMode)}</div>`;
+        root.innerHTML = (flow ? flowHeader.bind(null, 2) : renderStandalonePageHeader)({ titleHtml: esc(s.name), backHtml: `<a href="#${ROOT}/pages?channel=${channel}${legacy ? "&legacy=1" : ""}">返回方案列表</a>`, subtitleHtml: channel === 'kiosk' ? undefined : esc(label(channel)), actionsHtml: `${flow && scope.canWrite ? previousStep(s.id, "rules", "方案信息") : ""}<button data-bd-action="publish" class="bd-primary" ${writable()}>${flow ? "下一步：选择门店" : "发布演示版本"}</button>${flow && scope.canWrite ? draftButton() : ''}` }) + (flow ? `<div data-bd-notice class="bd-notice ${messageError ? 'bd-error' : ''}" role="${messageError ? 'alert' : 'status'}">${esc(message)}</div>` : tip()) + `<div class="bd-scheme-settings">${paletteControls(s)}${pageSuiteControls(s)}${motionPresetControl(s)}</div>` + `<div class="bd-workbench"><aside class="bd-card bd-config">${workbenchTabs()}<div class="bd-sidebar-panel" id="bd-workbench-panel" role="tabpanel" aria-labelledby="bd-workbench-${workbenchMode}-tab">${sidebar}</div></aside><section class="bd-preview"><div class="bd-preview-toolbar"><strong>顾客端效果预览</strong>${components ? `<select aria-label="预览页面" data-bd-field="page">${pageOptions}</select>${storePicker}` : ''}${postPaymentScenePicker()}${components ? '' : motionToggle()}${previewDirectionControls()}</div><div class="bd-preview-stage">${!trialOrder && !schemeMotionOpen && inherited && !previewStores.length ? '<p class="bd-help">选择门店后可预览日常装修</p>' : `<iframe title="${label(channel)}页面样式预览" src="${PREVIEW_URL}" data-bd-frame sandbox="allow-scripts allow-same-origin"></iframe>`}</div></section>${schemeMotionOpen ? schemeMotionProperties(s) : components ? componentProperties(s) : editorProperties(s, currentMode)}</div>`;
         if (!components) restorePagePicker();
         scrollRegions.forEach((selector, index) => {
             const region = root.querySelector(selector);
@@ -1896,7 +1959,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         page = id;
         if (trialOrder) {
             trialOrder = startOrderTrial(id);
-            trialEvent(id === 'detail' ? 'open' : 'enter');
+            trialEvent('enter');
         }
         motionTarget = 'page';
         draw();
@@ -1907,6 +1970,20 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     }
     function act(action: string, el: HTMLElement) {
         if (scheduleAction(action, el)) return;
+        if (action === 'scheme-motion' || action === 'exit-scheme-motion') {
+            const s = scheme();
+            if (!s) return;
+            schemeMotionOpen = action === 'scheme-motion' && !schemeMotionOpen;
+            narrowContentOpen = true;
+            const trigger = root.querySelector('[data-bd-action=scheme-motion]');
+            trigger?.setAttribute('aria-pressed', String(schemeMotionOpen));
+            if (inheritsPage(s) && !s.rules?.storeIds.length) draw();
+            else refreshInspector(s);
+            if (schemeMotionOpen) root.querySelector<HTMLElement>('[data-bd-action=exit-scheme-motion]')?.focus({ preventScroll: true });
+            else root.querySelector<HTMLElement>('[data-bd-action=scheme-motion]')?.focus({ preventScroll: true });
+            updateEditorPreview(s);
+            return;
+        }
         if (action === 'editor-inspector' || action === 'preview-motion-mode' || action === 'replay-motion') {
             const s = scheme();
             if (!s) return;
@@ -1917,9 +1994,15 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
                 refreshInspector(s);
                 root.querySelector<HTMLElement>('[data-bd-action=editor-inspector][aria-pressed=true]')?.focus({ preventScroll: true });
                 if (!trialOrder) updateEditorPreview(s);
-            } else if (scope.canWrite && !inheritsPage(s)) {
-                if (trialOrder) startTrial(s, false);
-                sendPreview(s, undefined, undefined, el.dataset.value as MotionEvent);
+            } else {
+                const event = el.dataset.value;
+                const global = el.dataset.motionScope === 'scheme';
+                const frame = root.querySelector<HTMLIFrameElement>('[data-bd-frame]');
+                if (frame && (global || !inheritsPage(s)) && (isMotionAction(event) || event === 'element')) {
+                    const action: MotionReplay = { event, scheme: global };
+                    if (readyPreviewFrames.has(frame)) sendPreview(s, frame, undefined, action);
+                    else pendingMotionReplay = { frame, action };
+                }
             }
             return;
         }
@@ -1951,7 +2034,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
                 input.reportValidity();
                 input.setCustomValidity('');
                 return;
-            } const created = newScheme(channel, name, scope.brandName); if (mutate(next => { if (next.schemes.length >= 20)
+            } const created: Scheme = { ...newScheme(channel, name, scope.brandName), motion: { preset: 'standard' } }; if (mutate(next => { if (next.schemes.length >= 20)
                 throw Error('演示最多保存 20 个方案'); next.schemes.push(created); })) {
                 closeModal();
                 location.hash = `${ROOT}/pages/edit/${created.id}`;
@@ -2226,6 +2309,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     if (field === 'motion-preset') {
         if (!Object.hasOwn(MOTION_PRESETS, input.value)) return;
         saveMotion(s, motion => {
+            motion.scenes ??= {};
             if (input.value === 'system') delete motion.preset;
             else motion.preset = input.value as keyof typeof MOTION_PRESETS;
         });
@@ -2410,16 +2494,20 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             }
             return;
         }
-        if (event.data?.type !== 'bd-ready') return;
+        if (event.data?.type !== 'bd-ready' || !frame) return;
+        readyPreviewFrames.add(frame);
+        const replay = pendingMotionReplay?.frame === frame ? pendingMotionReplay?.action : undefined;
+        pendingMotionReplay = undefined;
         let s = showSchedule ? selectedPreview() : scheme();
-        if (!trialOrder && !previewRoute && s?.rules?.kind === 'activity' && !s.rules.storeIds.length && !s.rules.pageIds.includes(page)) {
-            if (frame) frame.hidden = true;
+        if (!trialOrder && !previewRoute && !schemeMotionOpen && s?.rules?.kind === 'activity' &&
+            !s.rules.storeIds.length && !s.rules.pageIds.includes(page)) {
+            frame.hidden = true;
             return;
         }
-        if (!previewRoute && !trialOrder && flow && s?.rules?.kind === 'activity' && !s.rules.pageIds.includes(page)) {
+        if (!previewRoute && !trialOrder && !replay?.scheme && flow && s?.rules?.kind === 'activity' && !s.rules.pageIds.includes(page)) {
             s = previewPage(s, s);
         }
-        if (s) sendPreview(s, frame);
+        if (s) sendPreview(s, frame, undefined, replay);
     };
     const storage = (event: StorageEvent) => { if (event.key?.startsWith('menusifu:brand-decoration:v1:'))
         notice('其他窗口的装修数据已变化，请刷新后继续编辑', true); };

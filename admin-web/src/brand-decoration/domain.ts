@@ -4,7 +4,7 @@ import { validatePageContent, type PageContent } from './page-content';
 import { DEFAULT_PALETTE_ID, PALETTES, describePalette, resolveIndustryTemplatePalette, type PaletteId } from './palette';
 import type { PlanRules } from './plans';
 import type { DecorationSchedule } from './schedule';
-import { MOTION_PRESETS, validateMotion, type SchemeMotion } from './motion';
+import { MOTION_ACTIONS, MOTION_PRESETS, motionEffectLabel, type MotionAction, validateMotion, type SchemeMotion } from './motion';
 
 export type Channel = 'kiosk' | 'emenu';
 export type Theme = 'jade' | 'noir' | 'terra';
@@ -359,6 +359,14 @@ export function changes(before: Scheme | undefined, after: Scheme): Array<{
     const previousMotion = before?.motion?.preset ?? 'system';
     const nextMotion = after.motion?.preset ?? 'system';
     if (previousMotion !== nextMotion) output.push({ label: '方案动效', before: MOTION_PRESETS[previousMotion], after: MOTION_PRESETS[nextMotion] });
+    for (const action of Object.keys(MOTION_ACTIONS) as MotionAction[]) {
+        const previous = before?.motion?.scenes?.[action];
+        const current = after.motion?.scenes?.[action];
+        if (previous === current) continue;
+        output.push({ label: '场景动效 · ' + MOTION_ACTIONS[action].label,
+            before: previous ? motionEffectLabel(action, previous) : '跟随预设',
+            after: current ? motionEffectLabel(action, current) : '跟随预设' });
+    }
     const text = (s: Style | undefined) => s ? (s.mode === 'default' ? '项目默认' : (s.referenceTemplate?.name ?? (s.referenceLayout ? '参考图布局' : layoutName(s)))) : '未发布';
     for (const [id, label] of pages(after.channel)) {
         const prev = before?.styles[id], next = after.styles[id];

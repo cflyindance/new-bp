@@ -491,6 +491,8 @@ header.standalone-page-header.bd-flow-header[data-standalone-page-header]{
 .bd-card.bd-motion-preset {
     display:flex;
     align-items:center;
+    flex-wrap:wrap;
+    gap:4px 12px;
     padding-block:8px;
 }
 .bd .bd-motion-preset label {
@@ -525,6 +527,12 @@ header.standalone-page-header.bd-flow-header[data-standalone-page-header]{
 }
 .bd-preview-toolbar .bd-preview-view {margin-inline-start:auto}
 .bd-property-switch {margin-bottom:14px}
-.bd .bd-motion-fields {display:grid;gap:14px}
-.bd-motion-transitions {display:grid;gap:12px}
-.bd .bd-motion-fields .bd-link {justify-self:start;min-height:30px;padding:4px 0}
+.bd .bd-motion-fields,.bd .bd-scheme-motion-fields {display:grid;gap:16px}
+.bd .bd-motion-group {display:grid;gap:10px;padding-block-end:14px;border-bottom:1px solid var(--bd-border)}
+.bd .bd-motion-group:last-child {padding-block-end:0;border-bottom:0}
+.bd .bd-motion-group h3 {margin:0;font-size:14px;font-weight:600}
+.bd .bd-motion-action {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+.bd .bd-motion-action .bd-link {min-height:48px;padding-inline:4px}
+.bd .bd-motion-preset .bd-link,.bd .bd-motion-panel-heading .bd-link {min-height:36px;padding-inline:0}
+.bd-motion-panel-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.bd .bd-motion-panel-heading h2 {margin:0}
