@@ -1,0 +1,44 @@
+/* Local hardware and external-service controls in the customer preview. */
+.bd-trial-footer,.bd-trial-wait {
+  position:absolute;
+  z-index:1200;
+  display:flex;
+  gap:12px;
+  align-items:center;
+  padding:12px;
+  color:#20262c;
+  background:#fff;
+  border:1px solid #d7dde2;
+  border-radius:12px;
+  font:16px/1.35 system-ui,sans-serif;
+}
+.bd-trial-footer {bottom:16px;right:16px;max-width:calc(100% - 32px);flex-wrap:wrap;}
+.bd-trial-secondary {bottom:78px}
+.bd-trial-footer strong {flex-basis:100%}
+.bd-trial-wait {
+  left:50%;top:50%;
+  width:min(340px,80%);
+  transform:translate(-50%,-50%);
+  flex-direction:column;
+  align-items:stretch;
+}
+.bd-trial-footer button,.bd-trial-wait button,.bd-trial-wait input {
+  min-height:40px;
+  border:1px solid #d0d6dc;
+  border-radius:8px;
+  padding:7px 12px;
+  color:inherit;
+  background:#f4f6f8;
+  font:inherit;
+}
+.bd-trial-wait label {display:grid;gap:8px}
+.bd-trial-footer button:first-of-type,.bd-trial-wait button:first-of-type {background:#243348;color:white}
+html:has(#screen) .bd-trial-footer {font-size:13px}
+html:not(:has(#screen)) :is(.bd-trial-footer,.bd-trial-wait) {font-size:28px}
+html:not(:has(#screen)) :is(.bd-trial-footer,.bd-trial-wait) button {min-height:66px}
+html:not(:has(#screen)) .bd-trial-wait {width:min(520px,80%)}
+.bd-trial-qty {display:inline-flex;align-items:center;gap:8px}
+.em :is(.bd-trial-qty,[data-payment-method]) button {width:auto;height:34px;padding:0 9px}
+.bd-trial-picked {outline:3px solid var(--primary-color,#1677ff);outline-offset:-3px}
+body[data-bd-trial-scan] #root {visibility:hidden}
+#screen[data-trial-active] .em main {overflow:auto}

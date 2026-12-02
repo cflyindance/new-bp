@@ -3,7 +3,7 @@
 function fit(){const scale=Math.min(innerWidth/width,innerHeight/height);Object.assign(screen.style,{width:width+'px',height:height+'px',left:(innerWidth-width*scale)/2+'px',top:(innerHeight-height*scale)/2+'px',transform:'scale('+scale+')'});}
 const esc=value=>KioskDemo.esc(String(value));
 function mobile(s,page,palette,landscape,trial){const theme=s.styles[page].theme,colors={jade:['#f7f4eb','#204d40','#fff'],noir:['#191c1b','#d3b67a','#191c1b'],terra:['#fbf1e4','#9c4831','#fff']}[theme],style=palette ? `--paper:${palette.background};--ink:${palette.ink};--on:${palette.onPrimary};--primary:${palette.primary};--accent:${palette.accent};--surface:${palette.surface};--line:${palette.line}` : `--paper:${colors[0]};--ink:${s.primary};--on:${colors[2]}`;
-let body='',action='开始点餐';const meal=(i)=>`<div class="food"><div class="meal" style="background-position:${i%2?'100%':'0'} ${i>1?'100%':'0'}"></div><b>${['炙烤鸡腿饭','时蔬谷物碗','慢炖牛肉饭','南瓜浓汤'][i]}</b><div class="em-food-action"><small>¥${[32,28,42,18][i]}.00</small><button type="button" class="em-add" aria-label="加购" tabindex="-1">＋</button></div></div>`;
+let body='',action='开始点餐';const total = trial ? KioskDemo.money(trial.total) : '¥60.00';const meal=(i)=>`<div class="food"><div class="meal" style="background-position:${i%2?'100%':'0'} ${i>1?'100%':'0'}"></div><b>${['炙烤鸡腿饭','时蔬谷物碗','慢炖牛肉饭','南瓜浓汤'][i]}</b><div class="em-food-action"><small>¥${[32,28,42,18][i]}.00</small><button type="button" class="em-add" aria-label="加购" tabindex="-1">＋</button></div></div>`;
 if(page==='home')body='<span class="eyebrow">GOOD FOOD, GOOD MOMENTS</span><h1>一餐一味，<br>认真款待。</h1><p>新鲜现做，把好味道带到你面前。</p><div class="hero"></div>';
 if(page==='menu'){
   const category = trial && BdMotionPreview.category() || 'recommended';
@@ -14,11 +14,21 @@ if(page==='menu'){
       +(id === 'recommended' ? '<b>'+name+'</b>' : name)+'</button>'
     : (id===category?'<b>':'<span>')+name+(id===category?'</b>':'</span>')).join('')+'</div>'
     + '<div class="grid">'+(choices.length ? choices.map(meal).join('') : '<p>当前分类暂无商品</p>')+'</div>';
-  action='查看购物车 · ¥60.00';
+  action='查看购物车 · '+total;
 }
-if(page==='detail'){body='<div class="hero"></div><h1>炙烤鸡腿饭</h1><p data-emenu-copy="detail-note">鲜嫩鸡腿，搭配当季时蔬与热米饭。</p><div class="row"><b>口味</b><span>原味　微辣</span></div><div class="row"><b>份量</b><span>标准份</span></div>';action='加入购物车 · ¥32.00';}
-if(page==='review'){body='<span class="eyebrow">YOUR ORDER</span><h1>确认这一餐</h1><div class="row"><b>炙烤鸡腿饭 × 1</b><span>¥32.00</span></div><div class="row"><b>时蔬谷物碗 × 1</b><span>¥28.00</span></div><div class="row"><b>合计</b><b>¥60.00</b></div>';action='确认订单';}
-if(page==='payment'){body='<span class="eyebrow">CHECKOUT</span><h1>选择支付方式</h1><p>应付金额</p><h1>¥60.00</h1><div class="row" data-payment-method="card"><b>信用卡／借记卡</b><span>○</span></div><div class="row" data-payment-method="scan"><b>扫码支付</b><span>○</span></div>';action='确认支付（演示）';}
+if(page==='detail'){body='<div class="hero"></div><h1>'+esc(trial?.product?.name ?? '炙烤鸡腿饭')+'</h1><p data-emenu-copy="detail-note">鲜嫩鸡腿，搭配当季时蔬与热米饭。</p><div class="row"><b>口味</b><span>原味　微辣</span></div><div class="row"><b>份量</b><span>标准份</span></div>';action='加入购物车 · '+KioskDemo.money(trial?.product?.price ?? 32);}
+if(page==='review'){
+  const lines = trial ? trial.cart.map(item => '<div class="row"><b>'+esc(item.name)+'</b><div class="bd-trial-qty">'
+    +'<button type="button" data-k="qty-minus" data-id="'+esc(item.id)+'" aria-label="减少数量">−</button><span>'+item.quantity+'</span>'
+    +'<button type="button" data-k="qty-plus" data-id="'+esc(item.id)+'" aria-label="增加数量">+</button></div><span>'+KioskDemo.money(item.price*item.quantity)+'</span></div>').join('')
+    : '<div class="row"><b>炙烤鸡腿饭 × 1</b><span>¥32.00</span></div><div class="row"><b>时蔬谷物碗 × 1</b><span>¥28.00</span></div>';
+  body='<span class="eyebrow">YOUR ORDER</span><h1>确认这一餐</h1>'+(lines||'<p>购物车为空</p>')+'<div class="row"><b>合计</b><b>'+total+'</b></div>';action='确认订单';}
+if(page==='payment'){
+  const methodRow = (id, name) => '<div class="row" data-payment-method="'+id+'"><b>'+name+'</b>'
+    +(trial?'<button type="button" data-trial-action="method" data-trial-value="'+id+'">模拟支付</button>':'<span>○</span>')+'</div>';
+  body='<span class="eyebrow">CHECKOUT</span><h1>选择支付方式</h1><p>应付金额</p><h1>'+total+'</h1>'
+    +methodRow('card','信用卡／借记卡')+methodRow('scan','扫码支付');action='模拟支付';
+}
 if(page==='finish'){body='<div class="success"><i>✓</i><p>THANK YOU FOR YOUR ORDER</p><h2>下单成功</h2><p>您的取餐号</p><h1>A038</h1><p>请留意取餐屏叫号</p></div>';action='返回菜单';}
 if(page==='login'){body='<span class="eyebrow">MEMBERSHIP</span><h1>欢迎回来</h1><p>登录会员，享受专属礼遇。</p><input aria-label="演示手机号" placeholder="输入手机号码" readonly>';action='登录（演示）';}
 return `<div class="em em-layout-${theme}${landscape ? ' em-landscape' : ''}" data-page="${esc(page)}" style="${style}"><header><strong>${esc(s.brandName)}</strong><span>电子菜单 · 演示</span></header><main>${body}</main><footer><button tabindex="-1">${page === 'menu' || page === 'detail'
@@ -312,11 +322,11 @@ function replaceScreen(content) {
 function preserveNativeMenu(page, orientation, trial) {
   const frame = screen.querySelector('iframe[data-native-preview]');
   const cached = screen.querySelector(menuCache);
-  if (!trial || !['detail', 'menu'].includes(page)) {
+  if (!trial || page === 'home') {
     cached?.remove();
     return;
   }
-  if (page !== 'detail' || cached || !frame) return;
+  if (page === 'menu' || cached || !frame) return;
   const params = new URL(frame.src).searchParams;
   if (params.get('page') !== 'menu' || params.get('orientation') !== orientation) return;
   delete frame.dataset.nativePreview;
@@ -330,6 +340,14 @@ function renderNative(page, landscape, palette, headerPalette, elements, reportD
   const device = landscape ? 'android-14-1' : 'android-24-1';
   const params = new URLSearchParams({ page, orientation: direction, device });
   if (page === 'afterCreditCardPay') params.set('postPaymentScene', postPaymentScene);
+  const order = motionContext.motion?.order;
+  if (order) {
+    if (page === 'menu') params.set('trial', '1');
+    else if (!['home', 'screensaver', 'orderType'].includes(page)) {
+      const { cart, product, dining, total, tip, paid } = order;
+      params.set('trial', JSON.stringify({ cart, product, dining, total, tip, paid }));
+    }
+  }
   const src = `native-app/index.html?${params}`;
   let frame = screen.querySelector('iframe[data-native-preview]');
   const cached = screen.querySelector(menuCache);
@@ -360,6 +378,7 @@ function renderNative(page, landscape, palette, headerPalette, elements, reportD
     applyNativePalette(frame, palette);
     const doc = frame.contentDocument;
     if (!doc?.head) return;
+    if (!motionContext.motion?.trial) BdOrderControls.clear(doc);
     if (wheelPreviewPage && !wheelDocuments.has(doc)) {
       wheelDocuments.add(doc);
       doc.addEventListener('wheel', preservePreviewScroll, { passive: false });
@@ -403,6 +422,7 @@ const style=s?.styles?.[page];
 if(!style)return;
 const motionContext = BdMotionPreview.begin(screen, page, s.channel, data.motion, () => renderPreview(data));
 preserveNativeMenu(page, orientation, data.motion?.trial);
+screen.toggleAttribute('data-trial-active', !!data.motion?.trial);
 const { headerPalette } = data;
 wheelPreviewPage = data.wheelPageNavigation === true ? page : undefined;
 const postPaymentScene = ['tip', 'signature'].includes(data.postPaymentScene) ? data.postPaymentScene : 'both';
@@ -425,10 +445,18 @@ const roleColors=palette?{
   'warning-fill':palette.warningFill,'warning-text':palette.warningText,
   'error-fill':palette.errorFill,'error-text':palette.errorText
 }:undefined;
-if(s.channel==='emenu'){const landscape=orientation==='landscape';width=landscape?844:390;height=landscape?390:844;replaceScreen(style.mode==='default'?'<div class="em-empty"><div><strong>项目默认页面</strong>eMenu 原生默认效果尚未接入。<br>切换自定义装修可查看移动端样式。</div></div>':mobile(s,page,palette,landscape,data.motion?.trial));}
+if(s.channel==='emenu'){const landscape=orientation==='landscape';width=landscape?844:390;height=landscape?390:844;replaceScreen(style.mode==='default'?'<div class="em-empty"><div><strong>项目默认页面</strong>eMenu 原生默认效果尚未接入。<br>切换自定义装修可查看移动端样式。</div></div>':mobile(s,page,palette,landscape,data.motion?.order));}
 else{const landscape=orientation==='landscape';width=landscape?960:540;height=landscape?540:960;
 if(style.mode==='default'){renderNative(page,landscape,s.paletteId==='system'?undefined:palette,headerPalette,elements,reportDefaults,postPaymentScene,data.selection,motionContext);}
-else{const config=KioskPremium.demoConfig(style.theme);config.name=s.brandName;const rgb=s.primary.match(/[a-f0-9]{2}/gi).map(x=>parseInt(x,16));const on=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000>150?'#17221d':'#ffffff';config.templateBrandOverrides={...config.templateBrandOverrides,primary:s.primary,onPrimary:on};replaceScreen(KioskPremium.render(config,{...KioskPremium.demoSession(page), ...(data.motion?.trial && BdMotionPreview.category() ? {category:BdMotionPreview.category()} : {})},{orientation,postPaymentScene}));
+else{const config=KioskPremium.demoConfig(style.theme);config.name=s.brandName;const rgb=s.primary.match(/[a-f0-9]{2}/gi).map(x=>parseInt(x,16));const on=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000>150?'#17221d':'#ffffff';config.templateBrandOverrides={...config.templateBrandOverrides,primary:s.primary,onPrimary:on};const session = KioskPremium.demoSession(page);
+const order = data.motion?.order;
+if (order) {
+  Object.assign(session, {
+    order, dining: order.dining ?? '堂食', category: BdMotionPreview.category() ?? '推荐',
+    picks: order.picks, inputs: order.inputs, orderTotal: order.total, paymentMethod: order.method ?? 'card'
+  });
+}
+replaceScreen(KioskPremium.render(config,session,{orientation,postPaymentScene}));
 if(palette){const item=activeScreen();const tokens={paper:palette.background,surface:palette.surface,ink:palette.ink,muted:palette.muted,line:palette.line,accent:palette.accent,primary:palette.primary,on:palette.onPrimary};
 for(const [name,color] of Object.entries(tokens))item.style.setProperty('--pt-'+name,color);}}}
 if (style.mode === 'custom' && style.preset && activeScreen()) {

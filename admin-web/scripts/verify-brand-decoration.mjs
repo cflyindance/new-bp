@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 const dir=await mkdtemp(join(process.env.BRAND_DECORATION_TEST_TEMP||tmpdir(),'brand-decoration-'));
 try{
-  await Promise.all(['domain','store','schedule','plans','palette','demo-data','industry-suites','motion','usage-analysis-domain','usage-analysis-demo','usage-assets'].map(name=>build({entryPoints:[`src/brand-decoration/${name}.ts`],bundle:true,platform:'node',format:'esm',outfile:join(dir,name+'.mjs')})));
+  await Promise.all(['domain','store','schedule','plans','palette','demo-data','industry-suites','motion','order-trial','usage-analysis-domain','usage-analysis-demo','usage-assets'].map(name=>build({entryPoints:[`src/brand-decoration/${name}.ts`],bundle:true,platform:'node',format:'esm',outfile:join(dir,name+'.mjs')})));
   const D=await import(pathToFileURL(join(dir,'domain.mjs'))),S=await import(pathToFileURL(join(dir,'store.mjs')));
 
   const U = await import(pathToFileURL(join(dir, 'usage-analysis-domain.mjs')));
@@ -430,6 +430,55 @@ try{
   assert.equal(motionSaved.schemes[0].motion.pages.menu.enter, 'fade');
   assert.equal(motionSaved.releases[0].snapshot.motion.pages.menu.enter, 'none');
   console.log('PASS: motion defaults, page and element overrides, validation and immutable release snapshot.');
+
+  const O = await import(pathToFileURL(join(dir, 'order-trial.mjs')));
+  const tap = (order, action, options = {}, channel = 'kiosk') => {
+    const next = O.advanceOrderTrial(order, channel, action, options);
+    assert.ok(next, order.page + ' / ' + action);
+    return next;
+  };
+  let order = tap(O.startOrderTrial('home'), 'start');
+  assert.equal(order.page, 'orderType');
+  order = tap(order, 'start', {value: '打包'});
+  assert.equal(order.dining, '打包');
+  const product = {name: '时蔬谷物碗', price: '¥28.00'};
+  const detail = tap(order, 'detail', {product});
+  assert.equal(tap(detail, 'back').page, 'menu');
+  order = tap(tap(detail, 'add'), 'review');
+  order = tap(order, 'quantity', {value: order.cart[0].id, group: 'more'});
+  assert.equal(order.total, 56);
+  assert.equal(order.cart[0].name, product.name);
+  order = tap(order, 'continue');
+  assert.equal(order.page, 'togoOption');
+  order = tap(order, 'skip');
+  assert.equal(order.page, 'enterName');
+  order = tap(tap(order, 'skip'), 'method', {value: 'card'});
+  assert.equal(order.page, 'tippingPanel');
+  order = tap(tap(order, 'pick', {group: 'tip', value: '15%'}), 'continue');
+  assert.equal(order.total, 64.4);
+  assert.equal(tap(order, 'payment-failed').page, 'connectionError');
+  order = tap(order, 'paid');
+  assert.equal(order.page, 'signature');
+  order = tap(tap(order, 'continue'), 'skip');
+  assert.equal(tap(order, 'print').notice, '小票已打印（模拟）');
+  assert.equal(tap(order, 'home').cart.length, 0);
+  const entryActions = {
+    screensaver:['start'], home:['start'], orderType:['start'], menu:['login'], detail:['add'], combo:['add'],
+    review:['continue'], payment:['method',{value:'card-later'}], finish:['home'], waitList:['party'],
+    tableService:['continue',{value:'送餐到桌'}], phoneInput:['skip'], reward:['skip'], enterName:['skip'],
+    partySizeSelection:['skip'], togoOption:['skip'], chooseTable:['continue',{value:'A01'}], tippingPanel:['continue'],
+    cardPayment:['paid'], afterCreditCardPay:['continue'], signature:['continue'], login:['skip'],
+    paymentMember:['skip'], connectionError:['retry']
+  };
+  for (const [page] of D.pages('kiosk')) {
+    const [action, options] = entryActions[page];
+    assert.notEqual(tap(O.startOrderTrial(page), action, options).page, page);
+  }
+  let mobile = tap(O.startOrderTrial('home'), 'start', {}, 'emenu');
+  mobile = tap(mobile, 'add', { product }, 'emenu');
+  mobile = tap(tap(mobile, 'review', {}, 'emenu'), 'continue', {}, 'emenu');
+  assert.equal(tap(mobile, 'method', {value:'scan'}, 'emenu').page, 'finish');
+  console.log('PASS: 24 Kiosk entry routes, live cart, payment branches, receipt and eMenu checkout.');
 
   console.log('PASS: multi-store plans, partial pages, overlaps, timezone and latest fallback.');
   console.log('PASS: activity boundaries, overlap, fallback, channel isolation and time zones.');

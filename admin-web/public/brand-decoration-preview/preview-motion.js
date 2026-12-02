@@ -45,7 +45,11 @@
     const { motion, page } = ctx;
     if (!motion) return;
     const scope = root.querySelector('.appContent___4gt1b, #root') ?? root.firstElementChild;
-    if (motion.trial) prepareTrial(root, ctx);
+    if (motion.trial) {
+      prepareTrial(root, ctx);
+      BdOrderControls.setup(root, ctx);
+      if (motion.order?.notice) toast(root, motion.order.notice);
+    }
     if (!motion.event || (motion.trial && renderedStep === motion.step && renderedPage === page)) return;
     renderedStep = motion.step;
     renderedPage = page;
@@ -126,7 +130,7 @@
         menuObservers.set(root, observer);
       }
     }
-    if (page === 'detail') {
+    if (['detail', 'combo'].includes(page)) {
       const nativeBack = root.querySelector('.backPrePage___sgnph');
       if (nativeBack) {
         nativeBack.tabIndex = 0;
@@ -134,24 +138,23 @@
         nativeBack.setAttribute('role', 'button');
         nativeBack.setAttribute('aria-label', '返回菜单');
       }
-      const em = root.querySelector('.em');
-      if (em && !em.querySelector('[data-motion-back]')) {
-        const back = document.createElement('button');
-        back.type = 'button';
-        back.className = 'bd-motion-back';
-        back.dataset.motionBack = '';
-        back.setAttribute('aria-label', '返回菜单');
-        back.textContent = '‹';
-        em.querySelector('header')?.prepend(back);
-      }
-      if (motion.product) {
+      const product = motion.order?.product;
+      if (product) {
         const name = root.querySelector('.pt-detail-copy h1, .em main h1, .header___WjzV9 .text___Sww5B');
         const price = root.querySelector('.pt-detail-copy > strong, .addCart___96Sp9 .price___uHDwh');
-        if (name) name.textContent = motion.product.name || name.textContent;
-        if (price) price.textContent = motion.product.price || price.textContent;
-        const mobilePrice = em?.querySelector('footer [data-emenu-copy]')?.nextSibling;
-        if (mobilePrice && motion.product.price) mobilePrice.textContent = ' · ' + motion.product.price;
+        if (name) name.textContent = product.name;
+        if (price) price.textContent = (root.nodeType === 9 ? '$' : '¥') + product.price.toFixed(2);
       }
+    }
+    const em = root.querySelector('.em');
+    if (em && page !== 'home') {
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'bd-motion-back';
+      back.dataset.motionBack = '';
+      back.setAttribute('aria-label', page === 'detail' ? '返回菜单' : '返回');
+      back.textContent = '‹';
+      em.querySelector('header')?.prepend(back);
     }
     for (const button of root.querySelectorAll('.em button')) button.removeAttribute('tabindex');
   }
@@ -159,10 +162,10 @@
   function productInfo(card) {
     const name = card.querySelector('.pt-product-copy h3, .em .food > b, .itemName___VVByi')?.textContent.trim();
     const price = card.querySelector('.pt-product-copy strong, .em .food small, .itemPrice___SLg7A')?.textContent.trim();
-    return { name: name ?? '', price: price ?? '' };
+    return { name: name ?? '', price: price ?? '', combo: card.dataset.combo === 'true' || name === '招牌双拼套餐' };
   }
 
-  function toast(root) {
+  function toast(root, message) {
     let status = root.querySelector('[data-motion-toast]');
     if (!status) {
       const doc = root.ownerDocument ?? root;
@@ -176,7 +179,7 @@
       });
       (root.body ?? root).append(status);
     }
-    status.textContent = '已加入购物车';
+    status.textContent = message;
     const displayed = status;
     setTimeout(() => displayed.remove(), 1300);
   }
@@ -194,13 +197,19 @@
   function dispatch(ctx, action, data) {
     if (ctx !== current || ctx.sent) return;
     ctx.sent = true;
-    parent.postMessage({ type: 'bd-motion-action', page: ctx.page, action, ...data }, location.origin);
+    setTimeout(() => {
+      if (current === ctx) {
+        ctx.sent = false;
+        ctx.closing = false;
+      }
+    }, 250);
+    parent.postMessage({ type: 'bd-motion-action', page: ctx.page, step: ctx.motion.step, action, ...data }, location.origin);
   }
 
   function click(event) {
     const ctx = current;
     if (!ctx?.motion?.trial) return;
-    const { page, motion, channel } = ctx;
+    const { page, motion } = ctx;
     const target = event.target;
     if (!target.closest) return;
     const doc = target.ownerDocument;
@@ -210,21 +219,12 @@
       category = { index: [...root.querySelectorAll(nativeCategory)].indexOf(nativeChoice), label: nativeChoice.textContent.trim() };
       return;
     }
+    const control = BdOrderControls.actionFor(root, target, ctx);
+    if (control?.pass || (!control && target.closest('input, label, textarea, canvas'))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (ctx.sent) return;
-    const control = target.closest('[data-k]');
-    const command = control?.dataset.k;
-    if (['home', 'orderType'].includes(page)) {
-      if (page === 'home' && (command === 'start' || target.closest('.orderingBtn___jUzMM, .em footer button')))
-        dispatch(ctx, 'start');
-      else if (page === 'orderType' && (command === 'to-menu' || target.closest('.orderTypeBtnList___JrfF7 .card___06Eu-')))
-        dispatch(ctx, 'start');
-      else if (page === 'orderType' && command === 'home') dispatch(ctx, 'home');
-      return;
-    }
+    if (ctx.sent || BdOrderControls.editLocal(root, target, ctx)) return;
     if (page === 'menu') {
-      if (command === 'home') return dispatch(ctx, 'home');
       const filter = target.closest('[data-k=category], [data-motion-category]');
       if (filter) {
         category = { value: filter.dataset.value ?? filter.dataset.motionCategory };
@@ -232,40 +232,42 @@
         return;
       }
       const card = target.closest(cards);
-      if (!card) return;
-      const add = target.closest('.pt-add, .em-add');
-      animate(add || card, motion.settings.feedback, motion.settings.speed);
-      if (add) {
-        if (!add.disabled) toast(root);
+      if (card) {
+        const add = target.closest('.pt-add, .em-add, [data-k=add]');
+        animate(add || card, motion.settings.feedback, motion.settings.speed);
+        if (add) {
+          if (!add.disabled) dispatch(ctx, 'add', { product: productInfo(card) });
+          return;
+        }
+        const nativeChoices = [...root.querySelectorAll(nativeCategory)];
+        const active = nativeChoices.find(choice => choice.matches('.selectedCtg___Wjl57, .selectedNoGroupCtg___VSgVy'));
+        if (active) category = { index: nativeChoices.indexOf(active), label: active.textContent.trim() };
+        menuScroll = scrollers(root).map(node => node.scrollTop);
+        dispatch(ctx, 'detail', { product: productInfo(card) });
         return;
       }
-      const nativeChoices = [...root.querySelectorAll(nativeCategory)];
-      const active = nativeChoices.find(choice => choice.matches('.selectedCtg___Wjl57, .selectedNoGroupCtg___VSgVy'));
-      if (active) category = { index: nativeChoices.indexOf(active), label: active.textContent.trim() };
-      menuScroll = scrollers(root).map(node => node.scrollTop);
-      dispatch(ctx, 'detail', { product: productInfo(card) });
-      return;
     }
-    if (page !== 'detail') return;
-    const back = target.closest('[data-motion-back], [data-k=to-menu], [class*="backBtn___"], [class*="closeBtn___"], [aria-label="关闭"]');
-    const add = command === 'native-detail-add' || (channel === 'emenu' && target.closest('.em footer button')) ||
-      (doc !== document && target.closest('.addCart___96Sp9'));
-    if (add) toast(root);
-    if (back || add || command === 'home' || target.matches('.dialogPanelOuter___IhQE0')) close(ctx, root);
+    if (['detail', 'combo'].includes(page) && target.matches('.dialogPanelOuter___IhQE0')) return close(ctx, root);
+    if (!control?.action) return;
+    if (page === 'menu' && control.action === 'review')
+      menuScroll = scrollers(root).map(node => node.scrollTop);
+    if (['detail', 'combo'].includes(page) && ['back', 'add'].includes(control.action)) close(ctx, root, control);
+    else dispatch(ctx, control.action, control);
   }
 
-  function close(ctx, root) {
+  function close(ctx, root, command = { action: 'back' }) {
     if (ctx.closing) return;
     ctx.closing = true;
     const { settings } = ctx.motion;
     const action = animate(detailPanel(root) ?? root.querySelector('#root'), settings.close, settings.speed, 0, true);
-    if (action) action.finished.then(() => dispatch(ctx, 'back')).catch(() => {});
-    else dispatch(ctx, 'back');
+    const finish = () => dispatch(ctx, command.action, command);
+    if (action) action.finished.then(finish).catch(() => {});
+    else finish();
   }
 
   function keydown(event) {
     if (!current?.motion?.trial) return;
-    if (event.key === 'Escape' && current.page === 'detail') {
+    if (event.key === 'Escape' && ['detail', 'combo'].includes(current.page)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       close(current, event.target.ownerDocument === document ? current.screen : event.target.ownerDocument);
