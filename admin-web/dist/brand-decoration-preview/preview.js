@@ -2,13 +2,33 @@
 (()=>{'use strict';const screen=document.querySelector('#screen');let width=540,height=960;
 function fit(){const scale=Math.min(innerWidth/width,innerHeight/height);Object.assign(screen.style,{width:width+'px',height:height+'px',left:(innerWidth-width*scale)/2+'px',top:(innerHeight-height*scale)/2+'px',transform:'scale('+scale+')'});}
 const esc=value=>KioskDemo.esc(String(value));
-function mobile(s,page,palette,landscape){const theme=s.styles[page].theme,colors={jade:['#f7f4eb','#204d40','#fff'],noir:['#191c1b','#d3b67a','#191c1b'],terra:['#fbf1e4','#9c4831','#fff']}[theme],style=palette ? `--paper:${palette.background};--ink:${palette.ink};--on:${palette.onPrimary};--primary:${palette.primary};--accent:${palette.accent};--surface:${palette.surface};--line:${palette.line}` : `--paper:${colors[0]};--ink:${s.primary};--on:${colors[2]}`;
-let body='',action='开始点餐';const meal=(i)=>`<div class="food"><div class="meal" style="background-position:${i%2?'100%':'0'} ${i>1?'100%':'0'}"></div><b>${['炙烤鸡腿饭','时蔬谷物碗','慢炖牛肉饭','南瓜浓汤'][i]}</b><div class="em-food-action"><small>¥${[32,28,42,18][i]}.00</small><button type="button" class="em-add" aria-label="加购" tabindex="-1">＋</button></div></div>`;
+function mobile(s,page,palette,landscape,trial){const theme=s.styles[page].theme,colors={jade:['#f7f4eb','#204d40','#fff'],noir:['#191c1b','#d3b67a','#191c1b'],terra:['#fbf1e4','#9c4831','#fff']}[theme],style=palette ? `--paper:${palette.background};--ink:${palette.ink};--on:${palette.onPrimary};--primary:${palette.primary};--accent:${palette.accent};--surface:${palette.surface};--line:${palette.line}` : `--paper:${colors[0]};--ink:${s.primary};--on:${colors[2]}`;
+let body='',action='开始点餐';const total = trial ? KioskDemo.money(trial.total) : '¥60.00';const meal=(i)=>`<div class="food"><div class="meal" style="background-position:${i%2?'100%':'0'} ${i>1?'100%':'0'}"></div><b>${['炙烤鸡腿饭','时蔬谷物碗','慢炖牛肉饭','南瓜浓汤'][i]}</b><div class="em-food-action"><small>¥${[32,28,42,18][i]}.00</small><button type="button" class="em-add" aria-label="加购" tabindex="-1">＋</button></div></div>`;
 if(page==='home')body='<span class="eyebrow">GOOD FOOD, GOOD MOMENTS</span><h1>一餐一味，<br>认真款待。</h1><p>新鲜现做，把好味道带到你面前。</p><div class="hero"></div>';
-if(page==='menu'){body='<div class="menu-tabs"><b>主厨推荐</b><span>当季轻食</span><span>饮品</span></div><div class="grid">'+[0,1,2,3].map(meal).join('')+'</div>';action='查看购物车 · ¥60.00';}
-if(page==='detail'){body='<div class="hero"></div><h1>炙烤鸡腿饭</h1><p data-emenu-copy="detail-note">鲜嫩鸡腿，搭配当季时蔬与热米饭。</p><div class="row"><b>口味</b><span>原味　微辣</span></div><div class="row"><b>份量</b><span>标准份</span></div>';action='加入购物车 · ¥32.00';}
-if(page==='review'){body='<span class="eyebrow">YOUR ORDER</span><h1>确认这一餐</h1><div class="row"><b>炙烤鸡腿饭 × 1</b><span>¥32.00</span></div><div class="row"><b>时蔬谷物碗 × 1</b><span>¥28.00</span></div><div class="row"><b>合计</b><b>¥60.00</b></div>';action='确认订单';}
-if(page==='payment'){body='<span class="eyebrow">CHECKOUT</span><h1>选择支付方式</h1><p>应付金额</p><h1>¥60.00</h1><div class="row" data-payment-method="card"><b>信用卡／借记卡</b><span>○</span></div><div class="row" data-payment-method="scan"><b>扫码支付</b><span>○</span></div>';action='确认支付（演示）';}
+if(page==='menu'){
+  const category = trial && BdMotionPreview.category() || 'recommended';
+  const tabs = [['recommended', '主厨推荐'], ['light', '当季轻食'], ['drink', '饮品']];
+  const choices = category === 'light' ? [1,3] : category === 'drink' ? [] : [0,1,2,3];
+  body='<div class="menu-tabs">'+tabs.map(([id,name]) => trial
+    ? '<button type="button" data-motion-category="'+id+'" aria-pressed="'+(category === id)+'">'
+      +(id === 'recommended' ? '<b>'+name+'</b>' : name)+'</button>'
+    : (id===category?'<b>':'<span>')+name+(id===category?'</b>':'</span>')).join('')+'</div>'
+    + '<div class="grid">'+(choices.length ? choices.map(meal).join('') : '<p>当前分类暂无商品</p>')+'</div>';
+  action='查看购物车 · '+total;
+}
+if(page==='detail'){body='<div class="hero"></div><h1>'+esc(trial?.product?.name ?? '炙烤鸡腿饭')+'</h1><p data-emenu-copy="detail-note">鲜嫩鸡腿，搭配当季时蔬与热米饭。</p><div class="row"><b>口味</b><span>原味　微辣</span></div><div class="row"><b>份量</b><span>标准份</span></div>';action='加入购物车 · '+KioskDemo.money(trial?.product?.price ?? 32);}
+if(page==='review'){
+  const lines = trial ? trial.cart.map(item => '<div class="row"><b>'+esc(item.name)+'</b><div class="bd-trial-qty">'
+    +'<button type="button" data-k="qty-minus" data-id="'+esc(item.id)+'" aria-label="减少数量">−</button><span>'+item.quantity+'</span>'
+    +'<button type="button" data-k="qty-plus" data-id="'+esc(item.id)+'" aria-label="增加数量">+</button></div><span>'+KioskDemo.money(item.price*item.quantity)+'</span></div>').join('')
+    : '<div class="row"><b>炙烤鸡腿饭 × 1</b><span>¥32.00</span></div><div class="row"><b>时蔬谷物碗 × 1</b><span>¥28.00</span></div>';
+  body='<span class="eyebrow">YOUR ORDER</span><h1>确认这一餐</h1>'+(lines||'<p>购物车为空</p>')+'<div class="row"><b>合计</b><b>'+total+'</b></div>';action='确认订单';}
+if(page==='payment'){
+  const methodRow = (id, name) => '<div class="row" data-payment-method="'+id+'"><b>'+name+'</b>'
+    +(trial?'<button type="button" data-trial-action="method" data-trial-value="'+id+'">模拟支付</button>':'<span>○</span>')+'</div>';
+  body='<span class="eyebrow">CHECKOUT</span><h1>选择支付方式</h1><p>应付金额</p><h1>'+total+'</h1>'
+    +methodRow('card','信用卡／借记卡')+methodRow('scan','扫码支付');action='模拟支付';
+}
 if(page==='finish'){body='<div class="success"><i>✓</i><p>THANK YOU FOR YOUR ORDER</p><h2>下单成功</h2><p>您的取餐号</p><h1>A038</h1><p>请留意取餐屏叫号</p></div>';action='返回菜单';}
 if(page==='login'){body='<span class="eyebrow">MEMBERSHIP</span><h1>欢迎回来</h1><p>登录会员，享受专属礼遇。</p><input aria-label="演示手机号" placeholder="输入手机号码" readonly>';action='登录（演示）';}
 return `<div class="em em-layout-${theme}${landscape ? ' em-landscape' : ''}" data-page="${esc(page)}" style="${style}"><header><strong>${esc(s.brandName)}</strong><span>电子菜单 · 演示</span></header><main>${body}</main><footer><button tabindex="-1">${page === 'menu' || page === 'detail'
@@ -240,6 +260,23 @@ function clearPreviewField(target) {
   delete target.dataset.bdSelectField;
   delete target.dataset.bdSelection;
 }
+function markMotionContent(root, targets, selection) {
+  for (const target of root.querySelectorAll('[data-bd-motion-select]')) {
+    clearPreviewField(target);
+    delete target.dataset.bdMotionSelect;
+  }
+  for (const field of targets) {
+    const matches = Array.from(root.querySelectorAll(field.selector));
+    const nodes = field.original ? matches.filter(node => Array.from(node.childNodes).some(child =>
+      child.nodeType === 3 && child.textContent.trim() === field.original)) : matches;
+    for (const node of nodes) {
+      node.dataset.bdMotionSelect = '';
+      node.dataset.bdSelectField = field.id;
+      if (selection.field === field.id) node.dataset.bdSelection = 'field';
+    }
+  }
+}
+
 function markSelectableContent(elements, selection) {
   if (!selection) return;
   const header = screen.querySelector('header');
@@ -273,13 +310,56 @@ function preservePreviewScroll(event) {
 }
 document.addEventListener('wheel', preservePreviewScroll, { passive: false });
 
-function renderNative(page, landscape, palette, headerPalette, elements, reportDefaults, postPaymentScene, selection) {
+const menuCache = '[data-bd-trial-menu]';
+const activeScreen = () => screen.querySelector(':scope > :not(' + menuCache + ')');
+
+function replaceScreen(content) {
+  for (const child of [...screen.children]) if (!child.matches(menuCache)) child.remove();
+  if (typeof content === 'string') screen.insertAdjacentHTML('beforeend', content);
+  else if (content && !screen.contains(content)) screen.append(content);
+}
+
+function preserveNativeMenu(page, orientation, trial) {
+  const frame = screen.querySelector('iframe[data-native-preview]');
+  const cached = screen.querySelector(menuCache);
+  if (!trial || page === 'home') {
+    cached?.remove();
+    return;
+  }
+  if (page === 'menu' || cached || !frame) return;
+  const params = new URL(frame.src).searchParams;
+  if (params.get('page') !== 'menu' || params.get('orientation') !== orientation) return;
+  delete frame.dataset.nativePreview;
+  frame.dataset.bdTrialMenu = '';
+  frame.inert = true;
+  frame.setAttribute('aria-hidden', 'true');
+}
+
+function renderNative(page, landscape, palette, headerPalette, elements, reportDefaults, postPaymentScene, selection, motionContext) {
   const direction = landscape ? 'landscape' : 'portrait';
   const device = landscape ? 'android-14-1' : 'android-24-1';
   const params = new URLSearchParams({ page, orientation: direction, device });
   if (page === 'afterCreditCardPay') params.set('postPaymentScene', postPaymentScene);
+  const order = motionContext.motion?.order;
+  if (order) {
+    if (page === 'menu') params.set('trial', '1');
+    else if (!['home', 'screensaver', 'orderType'].includes(page)) {
+      const { cart, product, dining, total, tip, paid } = order;
+      params.set('trial', JSON.stringify({ cart, product, dining, total, tip, paid }));
+    }
+  }
   const src = `native-app/index.html?${params}`;
   let frame = screen.querySelector('iframe[data-native-preview]');
+  const cached = screen.querySelector(menuCache);
+  if (page === 'menu' && cached?.getAttribute('src') === src) {
+    replaceScreen(cached);
+    delete cached.dataset.bdTrialMenu;
+    cached.dataset.nativePreview = '';
+    cached.inert = false;
+    cached.removeAttribute('aria-hidden');
+    motionContext.restored = true;
+    frame = cached;
+  } else if (page === 'menu') cached?.remove();
   if (frame?.getAttribute('src') !== src) {
     frame = document.createElement('iframe');
     frame.dataset.nativePreview = '';
@@ -291,13 +371,14 @@ function renderNative(page, landscape, palette, headerPalette, elements, reportD
       transform: 'scale(.5)', pointerEvents: 'none'
     });
     frame.src = src;
-    screen.replaceChildren(frame);
+    replaceScreen(frame);
   }
-  frame.style.pointerEvents = selection || wheelPreviewPage ? 'auto' : 'none';
+  frame.style.pointerEvents = selection || wheelPreviewPage || motionContext.motion?.trial ? 'auto' : 'none';
   const refresh = () => {
     applyNativePalette(frame, palette);
     const doc = frame.contentDocument;
     if (!doc?.head) return;
+    if (!motionContext.motion?.trial) BdOrderControls.clear(doc);
     if (wheelPreviewPage && !wheelDocuments.has(doc)) {
       wheelDocuments.add(doc);
       doc.addEventListener('wheel', preservePreviewScroll, { passive: false });
@@ -308,17 +389,45 @@ function renderNative(page, landscape, palette, headerPalette, elements, reportD
       }, { capture: true });
     }
     styleNativeHeader(doc, headerPalette);
+    for (const target of doc.querySelectorAll('[data-bd-motion-select]')) {
+      clearPreviewField(target);
+      delete target.dataset.bdMotionSelect;
+    }
     updateNativeContent(doc, elements, reportDefaults, selection);
+    if (!motionContext.motion) return;
+    const reactRoot = doc.getElementById('root');
+    if (!reactRoot) return;
+    const trialSelector = motionContext.motion.trial
+      ? { menu: '.orderPageBody___QFzHy', detail: '.dialogPanelInner___m4piZ' }[page]
+      : undefined;
+    const ready = () => {
+      const rendered = trialSelector ? reactRoot.querySelector(trialSelector) : reactRoot.firstElementChild;
+      if (!rendered) return false;
+      if (selection?.motion) markMotionContent(doc, motionContext.motion.targets, selection);
+      BdMotionPreview.attach(doc, motionContext);
+      return true;
+    };
+    if (!ready()) {
+      const observer = new MutationObserver(() => { if (ready()) observer.disconnect(); });
+      observer.observe(reactRoot, { childList: true, subtree: true });
+      setTimeout(() => observer.disconnect(), 3000);
+    }
   };
   frame.onload = refresh;
   if (frame.contentDocument?.URL !== 'about:blank') refresh();
 }
-window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==parent||event.data?.type!=='bd-render')return;const {scheme:s,palette,page,orientation}=event.data;const style=s?.styles?.[page];if(!style)return;
-const { headerPalette } = event.data;
-wheelPreviewPage = event.data.wheelPageNavigation === true ? page : undefined;
-const postPaymentScene = ['tip', 'signature'].includes(event.data.postPaymentScene) ? event.data.postPaymentScene : 'both';
-const elements = Array.isArray(event.data.elements) ? event.data.elements : [];
-const request = event.data.defaultCopyRequest;
+function renderPreview(data) {
+const {scheme:s,palette,page,orientation}=data;
+const style=s?.styles?.[page];
+if(!style)return;
+const motionContext = BdMotionPreview.begin(screen, page, s.channel, data.motion, () => renderPreview(data));
+preserveNativeMenu(page, orientation, data.motion?.trial);
+screen.toggleAttribute('data-trial-active', !!data.motion?.trial);
+const { headerPalette } = data;
+wheelPreviewPage = data.wheelPageNavigation === true ? page : undefined;
+const postPaymentScene = ['tip', 'signature'].includes(data.postPaymentScene) ? data.postPaymentScene : 'both';
+const elements = Array.isArray(data.elements) ? data.elements : [];
+const request = data.defaultCopyRequest;
 let previousDefaults = '';
 const reportDefaults = Number.isInteger(request) ? values => {
   const snapshot = JSON.stringify(values);
@@ -336,24 +445,32 @@ const roleColors=palette?{
   'warning-fill':palette.warningFill,'warning-text':palette.warningText,
   'error-fill':palette.errorFill,'error-text':palette.errorText
 }:undefined;
-if(s.channel==='emenu'){const landscape=orientation==='landscape';width=landscape?844:390;height=landscape?390:844;screen.innerHTML=style.mode==='default'?'<div class="em-empty"><div><strong>项目默认页面</strong>eMenu 原生默认效果尚未接入。<br>切换自定义装修可查看移动端样式。</div></div>':mobile(s,page,palette,landscape);}
+if(s.channel==='emenu'){const landscape=orientation==='landscape';width=landscape?844:390;height=landscape?390:844;replaceScreen(style.mode==='default'?'<div class="em-empty"><div><strong>项目默认页面</strong>eMenu 原生默认效果尚未接入。<br>切换自定义装修可查看移动端样式。</div></div>':mobile(s,page,palette,landscape,data.motion?.order));}
 else{const landscape=orientation==='landscape';width=landscape?960:540;height=landscape?540:960;
-if(style.mode==='default'){renderNative(page,landscape,s.paletteId==='system'?undefined:palette,headerPalette,elements,reportDefaults,postPaymentScene,event.data.selection);}
-else{const config=KioskPremium.demoConfig(style.theme);config.name=s.brandName;const rgb=s.primary.match(/[a-f0-9]{2}/gi).map(x=>parseInt(x,16));const on=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000>150?'#17221d':'#ffffff';config.templateBrandOverrides={...config.templateBrandOverrides,primary:s.primary,onPrimary:on};screen.innerHTML=KioskPremium.render(config,KioskPremium.demoSession(page),{orientation,postPaymentScene});
-if(palette){const item=screen.firstElementChild;const tokens={paper:palette.background,surface:palette.surface,ink:palette.ink,muted:palette.muted,line:palette.line,accent:palette.accent,primary:palette.primary,on:palette.onPrimary};
+if(style.mode==='default'){renderNative(page,landscape,s.paletteId==='system'?undefined:palette,headerPalette,elements,reportDefaults,postPaymentScene,data.selection,motionContext);}
+else{const config=KioskPremium.demoConfig(style.theme);config.name=s.brandName;const rgb=s.primary.match(/[a-f0-9]{2}/gi).map(x=>parseInt(x,16));const on=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000>150?'#17221d':'#ffffff';config.templateBrandOverrides={...config.templateBrandOverrides,primary:s.primary,onPrimary:on};const session = KioskPremium.demoSession(page);
+const order = data.motion?.order;
+if (order) {
+  Object.assign(session, {
+    order, dining: order.dining ?? '堂食', category: BdMotionPreview.category() ?? '推荐',
+    picks: order.picks, inputs: order.inputs, orderTotal: order.total, paymentMethod: order.method ?? 'card'
+  });
+}
+replaceScreen(KioskPremium.render(config,session,{orientation,postPaymentScene}));
+if(palette){const item=activeScreen();const tokens={paper:palette.background,surface:palette.surface,ink:palette.ink,muted:palette.muted,line:palette.line,accent:palette.accent,primary:palette.primary,on:palette.onPrimary};
 for(const [name,color] of Object.entries(tokens))item.style.setProperty('--pt-'+name,color);}}}
-if (style.mode === 'custom' && style.preset && screen.firstElementChild) {
-  screen.firstElementChild.dataset.layoutPreset = style.preset;
-  if (style.industry) applyIndustryPreview(screen.firstElementChild, style.industry, event.data.industryDesign, event.data.usingTemplateColors ? palette?.primary : undefined);
+if (style.mode === 'custom' && style.preset && activeScreen()) {
+  activeScreen().dataset.layoutPreset = style.preset;
+  if (style.industry) applyIndustryPreview(activeScreen(), style.industry, data.industryDesign, data.usingTemplateColors ? palette?.primary : undefined);
 }
-if(roleColors && style.mode==='custom' && screen.firstElementChild){
-  screen.firstElementChild.classList.add('has-scheme-palette');
-  for(const [role,color] of Object.entries(roleColors))screen.firstElementChild.style.setProperty('--bd-role-'+role,color);
+if(roleColors && style.mode==='custom' && activeScreen()){
+  activeScreen().classList.add('has-scheme-palette');
+  for(const [role,color] of Object.entries(roleColors))activeScreen().style.setProperty('--bd-role-'+role,color);
 }
-if (style.mode === 'custom' && screen.firstElementChild) {
-  const layout = event.data.referenceLayout ?? event.data.homeLayout;
+if (style.mode === 'custom' && activeScreen()) {
+  const layout = data.referenceLayout ?? data.homeLayout;
   if (layout) {
-    const root = screen.firstElementChild;
+    const root = activeScreen();
     const kioskHome = s.channel === 'kiosk' && page === 'home';
     root.classList.add(kioskHome ? 'pt-reference-home' : 'bd-reference-layout');
     root.dataset.imageFirst = layout.imageFirst === true ? 'true' : 'false';
@@ -366,13 +483,13 @@ if (style.mode === 'custom' && screen.firstElementChild) {
     const defaults = {};
     for (const {id, kind, selector, attribute} of elements) {
       if (kind !== 'text') continue;
-      const target = screen.firstElementChild.querySelector(selector);
+      const target = activeScreen().querySelector(selector);
       if (target) defaults[id] = (attribute === 'placeholder' ? target.getAttribute(attribute) ?? '' : target.innerText).trim();
     }
     reportDefaults(defaults);
   }
-  applyCustomContent(screen.firstElementChild, elements);
-  const header = screen.firstElementChild.querySelector('header');
+  applyCustomContent(activeScreen(), elements);
+  const header = activeScreen().querySelector('header');
   if (header && headerPalette) {
     header.classList.add('bd-themed-header');
     header.style.backgroundColor = headerPalette.primary;
@@ -380,7 +497,16 @@ if (style.mode === 'custom' && screen.firstElementChild) {
     header.style.boxShadow = headerPalette.divider ? 'inset 0 -1px 0 ' + headerPalette.onPrimary + '40' : 'none';
   }
 }
-selectionRequest = event.data.selection?.request;
-screen.style.pointerEvents = event.data.selection || wheelPreviewPage ? 'auto' : 'none';
-markSelectableContent(elements, style.mode === 'custom' ? event.data.selection : undefined);fit();});addEventListener('resize',fit);parent.postMessage({type:'bd-ready'},location.origin);
+selectionRequest = data.selection?.request;
+screen.style.pointerEvents = data.selection || wheelPreviewPage || data.motion?.trial ? 'auto' : 'none';
+markSelectableContent(elements, style.mode === 'custom' ? data.selection : undefined);
+if (style.mode === 'custom' && data.selection?.motion) markMotionContent(screen, data.motion.targets, data.selection);
+fit();
+if (style.mode !== 'default' || s.channel === 'emenu') BdMotionPreview.attach(screen, motionContext);
+}
+window.addEventListener('message', event => {
+  if (event.origin === location.origin && event.source === parent && event.data?.type === 'bd-render') renderPreview(event.data);
+});
+addEventListener('resize',fit);
+parent.postMessage({type:'bd-ready'},location.origin);
 })();

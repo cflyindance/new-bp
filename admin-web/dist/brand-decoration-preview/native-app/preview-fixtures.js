@@ -33,9 +33,28 @@ function addMenuSamples(state, goods) {
   state.currentSaleItems = menu.menuCategories.flatMap(category => category.saleItems);
 }
 
+const trialParam = new URLSearchParams(location.search).get('trial');
+let trial;
+if (trialParam && trialParam !== '1') {
+  try { trial = JSON.parse(trialParam); } catch {}
+}
+
+function trialItem(sample, item, id) {
+  return {...sample, id, name: item.name, displayName: item.name, price: item.price, basePrice: item.price,
+    quantity: item.quantity || 1, isCombo: item.combo === true};
+}
+
 window.KioskNativeFixtures = {
   prepare(state, page, goods) {
-    if (page === 'menu') addMenuSamples(state, goods);
+    if (page === 'menu') {
+      addMenuSamples(state, goods);
+      if (trialParam === '1') {
+        const combo = {...goods[0], id: 'preview-combo', name: '招牌双拼套餐', displayName: '招牌双拼套餐',
+          price: 42, basePrice: 42, isCombo: true, quantity: 1};
+        state.menuGroup[0].menuCategories[0].saleItems.push(combo);
+        state.currentSaleItems.push(combo);
+      }
+    }
     const cfg = state.selfConfig;
     const set = (id, value) => { cfg.configList.find(c => c.id === id).value = value; cfg.configMap['id_' + id] = value; };
     set(4, [0, 1]); set(8, 1); state.menuGroup.forEach(group => group.menuCategories.forEach(category => { category.groupId = group.id; }));
@@ -53,6 +72,29 @@ window.KioskNativeFixtures = {
     state.currentItem = {...goods[0], ...(page === 'combo' ? {isCombo: true, comboType: 'CHOICE_SELECTION', name: '招牌双拼套餐', comboSections: [{id: 101,name:'选择配菜',min:1,max:1,minNumOfSelectionAllowed:1,maxNumOfSelectionAllowed:1,numOfItemAllowed:1,comboSectionSaleItems:[{saleItemId:goods[1].id,addPrice:0}]}]} : {})};
     state.currentOrder.originalItemList = goods;
     Object.assign(state.currentOrder.saveOrderResult, {id: 38038, status: 'PAID', orderStatus: 'PAID', totalPrice: 60, subTotal: 60, tax: 0, totalTax: 0, totalTips: 0, remainingAmount: 0, customer: {phone: []}, discountList: []});
+    if (trial) {
+      const lines = Array.isArray(trial.cart) ? trial.cart.map(item => trialItem(goods[0], item, 'trial-' + item.id)) : [];
+      if (trial.dining === '打包') {
+        state.currentOrder.orderType = 'TO_GO';
+        state.systemConfig.IS_EXEMPT_TAX_ON_TAKEOUT_ORDER = {booleanValue: false};
+        if (page !== 'togoOption') cfg.charge = cfg.charge.map(charge => ({...charge, select: {id: 0, rate: 0}}));
+      }
+      state.currentOrder.tipAmount = Number(trial.tip) || 0;
+      state.currentOrder.itemList = lines;
+      state.currentOrder.originalItemList = lines;
+      if (trial.product && ['detail','combo'].includes(page)) {
+        state.currentItem = {...trialItem(state.currentItem, trial.product, state.currentItem.id),
+          comboSections: state.currentItem.comboSections};
+      }
+      if (Number.isFinite(trial.total)) {
+        const total = trial.total;
+        Object.assign(state.currentOrder.saveOrderResult, {
+          total, amount: total, totalPrice: total, subTotal: total,
+          paidAmount: trial.paid ? total : 0, remainingAmount: trial.paid ? 0 : total,
+          totalTips: state.currentOrder.tipAmount, itemList: lines
+        });
+      }
+    }
     state.togoList = cfg.charge.map(c => ({...c, select: {}}));
     state.allSysConfig = {...state.allSysConfig, RECEIPT_PRINT: 'true', ...(page === 'paymentMember' ? {CRM_INTEGRATION_SERVICE_ENABLED: 'true'} : {})};
     if (page === 'reward') state.crm = {...state.crm,memberCRMInfo: {_id: 'preview-member',id:'preview-member',pointBalance:200,phone:'2125550100'}};
@@ -71,7 +113,8 @@ window.KioskNativeFixtures = {
     if (page === 'reward') return {crmType:1};
     if (page === 'cardPayment') return {tipsLoading: false};
     if (page === 'waitList') return {manualRefresh: false};
-    if (page === 'detail') return {totalPrice: '28.00'};
+    if (page === 'detail') return {totalPrice: (trial?.product?.price ?? 28).toFixed(2)};
+    if (trial && page === 'payment') return {cardSubtotal: trial.total, cashSubtotal: trial.total};
     if (page === 'chooseTable') return {
       tabIndex: 1, tableLayout: {width: 900, height: 1050},
       areaList: [{id: 1, name: '大厅', tables: [1, 2, 3, 4].map((id, i) => ({id, name: 'A0' + id, number: 'A0' + id, guestNumber: 4, orders: [], x: .12 + Math.floor(i / 2) * .3, y: .18 + i % 2 * .35, width: .16, height: .16, shape: 'SQUARE'}))}]
