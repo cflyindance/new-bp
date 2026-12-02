@@ -14,6 +14,7 @@ import { decorationScope } from './scope';
 import { readData, writeData } from './store';
 import { createDecorationDemo } from './demo-data';
 import { LAYOUT_PRESETS, layoutName, presetTheme, pageTemplatePresets, recommendedTemplatePalette, pageTemplatePalette, type LayoutPreset, type TemplateColors, SHARED_HEADER_STYLES, sharedHeaderLayout, type SharedHeaderStyle, copy, newScheme, pages, changes, publish, validateScheme, type Channel, type Scheme, type Style, type DecorationData, type CatalogPageSuite, applyPageSuite, pageSuites, suitePageStyle, hasSuitePurchase, purchasePageSuite, requirePageSuitePurchase, paidSuiteForPreset, requireSchemeSuitePurchase } from './domain';
+import { MOTION_PRESETS, MOTION_EFFECTS, MOTION_SPEEDS, MOTION_ORDER, MOTION_FEEDBACK, isMotionPage, motionTargets, resolvePageMotion } from './motion';
 const ROOT = '/brand-decoration';
 const PAGE_STAGES = [
     { id: 'start', label: '点餐前', pages: ['screensaver', 'home', 'orderType', 'waitList', 'phoneInput', 'enterName', 'partySizeSelection', 'login'] },
@@ -531,9 +532,9 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         const release = previewRelease(s);
         return release?.snapshot ?? s;
     }
-    function previewPage(s: Scheme, version = previewVersion(s)) {
+    function previewPage(s: Scheme, version = previewVersion(s), pageId = page) {
         const rules = version.rules;
-        if (rules?.kind !== 'activity' || rules.pageIds.includes(page)) return version;
+        if (rules?.kind !== 'activity' || rules.pageIds.includes(pageId)) return version;
         const store = rules.storeIds.includes(previewStore) ? previewStore : previewRoute ? undefined : rules.storeIds[0];
         if (!store) return newScheme(s.channel, '项目原生样式', scope.brandName);
         const now = Date.now();
@@ -762,6 +763,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             ['使用方式', activity ? '限时装修' : '日常装修'],
             ['渠道', label(channel)],
             ['方案主题色', describePalette(s.paletteId, s.primary)],
+            ['方案动效', MOTION_PRESETS[s.motion?.preset ?? 'system']],
             ['页面顶部', SHARED_HEADER_STYLES[sharedHeaderLayout(s.sharedHeader)]],
             ['适用门店', storeNames(rules.storeIds)],
             ['生效时间', activity ? period(rules) : '长期有效'],
@@ -1063,6 +1065,153 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
                     data-bd-field="primary" value="${s.primary}" ${writable()}><code>${s.primary}</code></label>` : ''}
             </div></section>`;
     }
+    type MotionEvent = 'enter' | 'back' | 'open' | 'close' | 'feedback';
+    let inspector: 'content' | 'motion' = 'content';
+    let motionTarget = 'page';
+    let motionEvent: MotionEvent = 'enter';
+    let trialPage: string | undefined;
+    let trialStep = 0;
+    let trialProduct: { name: string; price: string } | undefined;
+
+    const inheritsPage = (s: Scheme, id = page) => flow && s.rules?.kind === 'activity' && !s.rules.pageIds.includes(id);
+    const motionOptions = (choices: Record<string, string>, value?: string, defaultLabel = '跟随方案') =>
+        '<option value="">'+ defaultLabel +'</option>' + Object.entries(choices).map(([key, name]) =>
+            `<option value="${key}" ${key === value ? 'selected' : ''}>${name}</option>`).join('');
+
+    function motionPresetControl(s: Scheme) {
+        return `<section class="bd-card bd-motion-preset"><label>方案动效<select data-bd-field="motion-preset" ${writable()}>
+            ${Object.entries(MOTION_PRESETS).map(([key, name]) => `<option value="${key}" ${key === (s.motion?.preset ?? 'system') ? 'selected' : ''}>${name}</option>`).join('')}
+        </select></label></section>`;
+    }
+
+    function motionToggle() {
+        return `<div class="bd-preview-view" role="group" aria-label="预览模式">
+            ${[['edit', '编辑'], ['trial', '试播']].map(([value, label]) => `<button type="button" data-bd-action="preview-motion-mode" data-value="${value}" aria-pressed="${(value === 'trial') === !!trialPage}">${label}</button>`).join('')}</div>`;
+    }
+
+    function pageMotionFields(s: Scheme, mode: string) {
+        if (mode === 'inherit') return '<p class="bd-help">此页沿用门店日常装修。</p>';
+        if (s.channel === 'emenu' && mode === 'default') return '<p class="bd-help">切换到自定义布局后可设置本页动效。</p>';
+        const settings = s.motion?.pages?.[page];
+        const resolved = resolvePageMotion(s.motion, page);
+        const targets = motionTargets(s.channel, page, mode === 'custom');
+        const selected = targets.find(item => item.id === motionTarget);
+        const setting = (key: string, title: string, choices: Record<string, string>, value: string | undefined, effective: string) =>
+            `<label>${title}<select data-bd-field="motion-setting" data-motion-key="${key}">${motionOptions(choices, value, '跟随方案 · ' + choices[effective])}</select></label>`;
+        const play = (event: MotionEvent, title: string) =>
+            `<button type="button" class="bd-link" data-bd-action="replay-motion" data-value="${event}">${title}</button>`;
+        const transitions = page === 'detail'
+            ? [['open', '打开详情'], ['close', '关闭详情']] as const
+            : [['enter', '进入页面'], ['back', '返回本页']] as const;
+        return `<fieldset class="bd-page-content bd-motion-fields" aria-label="页面动效" ${writable()}>
+            <label>设置对象<select data-bd-field="motion-target"><option value="page">整个页面</option>${targets.map(item =>
+                `<option value="${item.id}" ${item.id === selected?.id ? 'selected' : ''}>${esc(item.label)}</option>`).join('')}</select></label>
+            ${selected ? setting('element', '入场效果', MOTION_EFFECTS, settings?.elements?.[selected.id], resolved.elements[selected.id] ?? 'none') + play('enter', '播放当前动效')
+                : `<div class="bd-motion-transitions">${transitions.map(([key, title]) => `<div>${setting(key, title, MOTION_EFFECTS, settings?.[key], resolved[key])}${play(key, '播放' + title)}</div>`).join('')}</div>
+                ${page === 'menu' ? setting('feedback', '点击商品', MOTION_FEEDBACK, settings?.feedback, resolved.feedback) + play('feedback', '播放点击反馈') : ''}
+                ${setting('speed', '速度', MOTION_SPEEDS, settings?.speed, resolved.speed)}
+                ${setting('order', '元素入场顺序', MOTION_ORDER, settings?.order, resolved.order)}`}
+        </fieldset>`;
+    }
+
+    function editorProperties(s: Scheme, mode: string) {
+        if (!isMotionPage(page)) return pageContentPanel(s, mode);
+        const tabs = `<div class="bd-preview-view bd-property-switch" role="group" aria-label="页面属性">
+            ${[['content', '页面内容'], ['motion', '动效']].map(([id, label]) => `<button type="button" data-bd-action="editor-inspector" data-value="${id}" aria-pressed="${inspector === id}">${label}</button>`).join('')}</div>`;
+        return inspector === 'motion' ? contentPanel('动效', pageMotionFields(s, mode), tabs)
+            : pageContentPanel(s, mode, tabs);
+    }
+
+    function refreshInspector(s: Scheme) {
+        const old = root.querySelector('.bd-content-panel');
+        if (old) old.outerHTML = editorProperties(s, inheritsPage(s) ? 'inherit' : s.styles[page].mode);
+    }
+
+    function saveMotion(s: Scheme, update: (motion: NonNullable<Scheme['motion']>) => void) {
+        return mutate(next => {
+            const item = next.schemes.find(candidate => candidate.id === s.id)!;
+            const motion = item.motion ?? (item.motion = {});
+            update(motion);
+            if (!motion.preset && !Object.keys(motion.pages ?? {}).length) delete item.motion;
+            item.updatedAt = new Date().toISOString();
+            validateScheme(item);
+        });
+    }
+
+    function changeMotionSetting(s: Scheme, input: HTMLSelectElement) {
+        const key = input.dataset.motionKey;
+        const value = input.value;
+        if (!isMotionPage(page) || inheritsPage(s)) return;
+        saveMotion(s, motion => {
+            const all = motion.pages ?? (motion.pages = {});
+            const settings = all[page] ?? (all[page] = {});
+            if (key === 'element') {
+                if (!motionTargets(s.channel, page, s.styles[page].mode === 'custom').some(item => item.id === motionTarget)) return;
+                const elements = settings.elements ?? (settings.elements = {});
+                if (value) elements[motionTarget] = value as keyof typeof MOTION_EFFECTS;
+                else delete elements[motionTarget];
+                if (!Object.keys(elements).length) delete settings.elements;
+            } else if (key === 'enter' || key === 'back' || key === 'open' || key === 'close') {
+                if (value) settings[key] = value as keyof typeof MOTION_EFFECTS;
+                else delete settings[key];
+            } else if (key === 'speed') {
+                if (value) settings.speed = value as keyof typeof MOTION_SPEEDS;
+                else delete settings.speed;
+            } else if (key === 'order') {
+                if (value) settings.order = value as keyof typeof MOTION_ORDER;
+                else delete settings.order;
+            } else if (key === 'feedback') {
+                if (value) settings.feedback = value as keyof typeof MOTION_FEEDBACK;
+                else delete settings.feedback;
+            }
+            if (!Object.keys(settings).length) delete all[page];
+        });
+        refreshInspector(scheme()!);
+        root.querySelector<HTMLElement>(`[data-motion-key="${key}"]`)?.focus({ preventScroll: true });
+        updateEditorPreview(scheme()!);
+    }
+
+    function startTrial(s: Scheme, on: boolean) {
+        trialPage = on ? (isMotionPage(page) ? page : 'home') : undefined;
+        trialProduct = undefined;
+        trialEvent(trialPage === 'detail' ? 'open' : 'enter');
+        const control = root.querySelector('[data-bd-action=preview-motion-mode]')?.parentElement;
+        if (inheritsPage(s) && !s.rules?.storeIds.length) draw();
+        else if (control) control.outerHTML = motionToggle();
+        root.querySelector<HTMLElement>('[data-bd-action=preview-motion-mode][aria-pressed=true]')?.focus({ preventScroll: true });
+        sendPreview(s);
+    }
+
+    function trialEvent(event: MotionEvent) {
+        motionEvent = event;
+        trialStep++;
+    }
+
+    function handleTrialAction(s: Scheme, action: unknown, product: unknown) {
+        if (!trialPage) return;
+        if (trialPage === 'home' && action === 'start') {
+            trialPage = s.channel === 'kiosk' ? 'orderType' : 'menu';
+            trialEvent('enter');
+        } else if (trialPage === 'orderType' && action === 'start') {
+            trialPage = 'menu';
+            trialEvent('enter');
+        } else if (trialPage === 'menu' && action === 'detail') {
+            if (product && typeof product === 'object' && 'name' in product && 'price' in product &&
+                typeof product.name === 'string' && typeof product.price === 'string')
+                trialProduct = { name: product.name.slice(0, 100), price: product.price.slice(0, 30) };
+            trialPage = 'detail';
+            trialEvent('open');
+        } else if (trialPage === 'detail' && action === 'back') {
+            trialPage = 'menu';
+            trialEvent('back');
+        } else if (action === 'home') {
+            trialPage = 'home';
+            trialProduct = undefined;
+            trialEvent('back');
+        } else return;
+        sendPreview(s);
+    }
+
     let defaultCopyRequest = 0;
     let defaultCopyKey = '';
     let defaultCopy: Record<string, string> = {};
@@ -1115,8 +1264,12 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         updateEditorPreview(s);
     }
     function sendPreview(s: Scheme, frame = root.querySelector<HTMLIFrameElement>('[data-bd-frame]'),
-        comparison?: { layout?: HomeLayout; orientation: string; pageId?: string; wheelPageNavigation?: boolean }) {
-        const pageId = comparison?.pageId ?? page;
+        comparison?: { layout?: HomeLayout; orientation: string; pageId?: string; wheelPageNavigation?: boolean }, replay?: MotionEvent) {
+        const trial = !comparison && !previewRoute && workbenchMode === 'page' && !!trialPage;
+        const pageId = comparison?.pageId ?? (trial ? trialPage! : page);
+        if (trial && inheritsPage(s, pageId)) s = previewPage(s, s, pageId);
+        if (trial && s.channel === 'emenu' && s.styles[pageId].mode === 'default')
+            s = { ...s, styles: { ...s.styles, [pageId]: { ...s.styles[pageId], mode: 'custom' } } };
         const style = s.styles[pageId];
         const referenceLayout = comparison?.layout ?? (style.mode === 'custom'
             ? style.referenceLayout ?? style.referenceTemplate?.layout
@@ -1127,8 +1280,8 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             ? { ...s, styles: { ...s.styles, [pageId]: { ...previewStyle, preset: undefined, industry: undefined, templateColors: undefined,
                 theme: s.channel === 'kiosk' && pageId === 'home' ? style.theme : referenceTheme(referenceLayout) } } }
             : s;
-        const request = comparison ? undefined : ++defaultCopyRequest;
-        if (!comparison) {
+        const request = comparison || trial ? undefined : ++defaultCopyRequest;
+        if (!comparison && !trial) {
             const key = copyKey(s, pageId);
             if (defaultCopyKey !== key) {
                 defaultCopyKey = key;
@@ -1141,11 +1294,18 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         const headerColors = header?.background
             ? resolvePalette('custom', header.background)
             : resolvePalette(s.paletteId ?? 'custom', s.primary);
-        const selecting = !comparison && !previewRoute && workbenchMode === 'page' &&
-            scheme()?.id === s.id && !!root.querySelector('[data-bd-field=content-region]');
-        const region = selecting ? currentContentRegion(s) : undefined;
+        const selectingMotion = !trial && !!root.querySelector('.bd-motion-fields');
+        const selecting = !trial && !comparison && !previewRoute && workbenchMode === 'page' &&
+            scheme()?.id === s.id && (selectingMotion || !!root.querySelector('[data-bd-field=content-region]'));
+        const region = selecting && !selectingMotion ? currentContentRegion(s) : undefined;
+        const targets = !comparison && isMotionPage(pageId) ? motionTargets(s.channel, pageId, previewStyle.mode === 'custom') : [];
         frame?.contentWindow?.postMessage({
-            selection: selecting ? { region: highlightContent ? region : undefined, field: selectedField, request } : undefined,
+            selection: selecting ? { region: highlightContent ? region : undefined, field: selectingMotion ? motionTarget : selectedField, request, motion: selectingMotion } : undefined,
+            motion: targets.length || (!comparison && isMotionPage(pageId)) ? {
+                settings: resolvePageMotion(s.motion, pageId), targets, trial, step: trialStep,
+                event: replay ?? (trial ? motionEvent : undefined), target: selectingMotion && motionTarget !== 'page' ? motionTarget : undefined,
+                product: trial ? trialProduct : undefined
+            } : undefined,
             type: 'bd-render', defaultCopyRequest: root.querySelector('.bd-page-content') ? request : undefined, scheme: { ...previewScheme, brandName: scope.brandName },
             palette: templatePalette ?? resolvePalette(s.paletteId, s.primary),
             usingTemplateColors: !!templatePalette,
@@ -1158,7 +1318,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             referenceLayout,
             page: pageId, orientation: comparison?.orientation ?? orientation,
             industryDesign: shownStyle.industry ? INDUSTRY_DESIGNS[shownStyle.industry] : undefined,
-            wheelPageNavigation: comparison?.wheelPageNavigation ?? (!comparison && !!editorId && !showSchedule),
+            wheelPageNavigation: comparison?.wheelPageNavigation ?? (!trial && !comparison && !!editorId && !showSchedule),
             postPaymentScene: pageId === 'afterCreditCardPay' ? postPaymentScene : undefined,
         }, location.origin);
     }
@@ -1167,7 +1327,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         if (headerBackground && !s.sharedHeaderAppearance?.background)
             headerBackground.value = resolvePalette(s.paletteId, s.primary)?.primary ?? s.primary;
         const inherits = flow && s.rules?.kind === 'activity' && !s.rules.pageIds.includes(page);
-        if (!inherits) sendPreview(s);
+        if (!inherits || trialPage) sendPreview(s);
     }
     let workbenchMode: 'page' | 'components' = 'page';
     let pageBeforeComponents = page;
@@ -1184,6 +1344,8 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             }
         } else page = pageBeforeComponents;
         workbenchMode = mode;
+        trialPage = undefined;
+        motionTarget = 'page';
         draw();
         root.querySelector<HTMLElement>(`#bd-workbench-${mode}-tab`)?.focus();
     }
@@ -1208,11 +1370,11 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         const panel = root.querySelector<HTMLDetailsElement>('.bd-content-panel');
         if (panel) panel.open = wideWorkbench.matches || narrowContentOpen;
     }
-    function contentPanel(title: string, content: string) {
+    function contentPanel(title: string, content: string, tabs = '') {
         return `<details class="bd-card bd-content-panel" ${wideWorkbench.matches || narrowContentOpen ? 'open' : ''}>
             <summary data-bd-action="toggle-content-panel">${title}</summary>
             <div class="bd-content-panel-body">
-                <h2>${title}</h2>
+                ${tabs || `<h2>${title}</h2>`}
                 ${content}
             </div>
         </details>`;
@@ -1245,7 +1407,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         if (properties) properties.outerHTML = componentProperties(updated);
         if (saved) updateEditorPreview(updated);
     }
-    function pageContentPanel(s: Scheme, mode: string) {
+    function pageContentPanel(s: Scheme, mode: string, tabs = '') {
         const empty = mode === 'inherit' ? '此页沿用门店日常装修。' : '当前页面布局暂无可编辑内容。';
         const switchLayout = mode === 'default' && scope.canWrite && pageElements(s.channel, page).some(field => field.custom)
             ? '<button type="button" class="bd-link" data-bd-action="enable-page-content">切换自定义布局</button>'
@@ -1256,7 +1418,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             Object.entries(PAGE_CONTENT_GROUPS).filter(([group]) => regions.includes(group as ContentRegion))
                 .map(([group, name]) => `<option value="${group}" ${selected === group ? 'selected' : ''}>${name}</option>`).join('')
         }</select></label>` : '';
-        return contentPanel('页面内容', picker + pageContentControls(s, mode) || `<p class="bd-help">${empty}</p>${switchLayout}`);
+        return contentPanel('页面内容', picker + pageContentControls(s, mode) || `<p class="bd-help">${empty}</p>${switchLayout}`, tabs);
     }
     function pageContentControls(s: Scheme, mode: string) {
         if (mode === 'inherit') return '';
@@ -1694,7 +1856,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             ? `<label>共用组件<select data-bd-component-picker><option value="top-navigation">顶部导航</option></select></label>
                 ${sharedComponentControls(s)}`
             : `<h2>页面与布局</h2>${pagePicker(s)}<fieldset ${writable()}><legend>${esc(layoutTitle)}</legend>${modeControls}</fieldset>${selectedMode === 'custom' ? layoutPresetControls(s) : ''}${selectedMode === 'suite' ? `<p class="bd-help">${layoutName(style)}</p>` : ''}${referenceTemplateControls(s, currentMode === 'custom')} ${storePicker}${legacy ? `<label>方案名称<input data-bd-field="name" value="${esc(s.name)}" maxlength="40" ${writable()}></label>` : ''}`;
-        root.innerHTML = (flow ? flowHeader.bind(null, 2) : renderStandalonePageHeader)({ titleHtml: esc(s.name), backHtml: `<a href="#${ROOT}/pages?channel=${channel}${legacy ? "&legacy=1" : ""}">返回方案列表</a>`, subtitleHtml: channel === 'kiosk' ? undefined : esc(label(channel)), actionsHtml: `${flow && scope.canWrite ? previousStep(s.id, "rules", "方案信息") : ""}<button data-bd-action="publish" class="bd-primary" ${writable()}>${flow ? "下一步：选择门店" : "发布演示版本"}</button>${flow && scope.canWrite ? draftButton() : ''}` }) + (flow ? `<div data-bd-notice class="bd-notice ${messageError ? 'bd-error' : ''}" role="${messageError ? 'alert' : 'status'}">${esc(message)}</div>` : tip()) + `<div class="bd-scheme-settings">${paletteControls(s)}${pageSuiteControls(s)}</div>` + `<div class="bd-workbench"><aside class="bd-card bd-config">${workbenchTabs()}<div class="bd-sidebar-panel" id="bd-workbench-panel" role="tabpanel" aria-labelledby="bd-workbench-${workbenchMode}-tab">${sidebar}</div></aside><section class="bd-preview"><div class="bd-preview-toolbar"><strong>顾客端效果预览</strong>${components ? `<select aria-label="预览页面" data-bd-field="page">${pageOptions}</select>${storePicker}` : ''}${postPaymentScenePicker()}${previewDirectionControls()}</div><div class="bd-preview-stage">${inherited && !previewStores.length ? '<p class="bd-help">选择门店后可预览日常装修</p>' : `<iframe title="${label(channel)}页面样式预览" src="${PREVIEW_URL}" data-bd-frame sandbox="allow-scripts allow-same-origin"></iframe>`}</div></section>${components ? componentProperties(s) : pageContentPanel(s, currentMode)}</div>`;
+        root.innerHTML = (flow ? flowHeader.bind(null, 2) : renderStandalonePageHeader)({ titleHtml: esc(s.name), backHtml: `<a href="#${ROOT}/pages?channel=${channel}${legacy ? "&legacy=1" : ""}">返回方案列表</a>`, subtitleHtml: channel === 'kiosk' ? undefined : esc(label(channel)), actionsHtml: `${flow && scope.canWrite ? previousStep(s.id, "rules", "方案信息") : ""}<button data-bd-action="publish" class="bd-primary" ${writable()}>${flow ? "下一步：选择门店" : "发布演示版本"}</button>${flow && scope.canWrite ? draftButton() : ''}` }) + (flow ? `<div data-bd-notice class="bd-notice ${messageError ? 'bd-error' : ''}" role="${messageError ? 'alert' : 'status'}">${esc(message)}</div>` : tip()) + `<div class="bd-scheme-settings">${paletteControls(s)}${pageSuiteControls(s)}${motionPresetControl(s)}</div>` + `<div class="bd-workbench"><aside class="bd-card bd-config">${workbenchTabs()}<div class="bd-sidebar-panel" id="bd-workbench-panel" role="tabpanel" aria-labelledby="bd-workbench-${workbenchMode}-tab">${sidebar}</div></aside><section class="bd-preview"><div class="bd-preview-toolbar"><strong>顾客端效果预览</strong>${components ? `<select aria-label="预览页面" data-bd-field="page">${pageOptions}</select>${storePicker}` : ''}${postPaymentScenePicker()}${components ? '' : motionToggle()}${previewDirectionControls()}</div><div class="bd-preview-stage">${!trialPage && inherited && !previewStores.length ? '<p class="bd-help">选择门店后可预览日常装修</p>' : `<iframe title="${label(channel)}页面样式预览" src="${PREVIEW_URL}" data-bd-frame sandbox="allow-scripts allow-same-origin"></iframe>`}</div></section>${components ? componentProperties(s) : editorProperties(s, currentMode)}</div>`;
         if (!components) restorePagePicker();
         scrollRegions.forEach((selector, index) => {
             const region = root.querySelector(selector);
@@ -1744,6 +1906,8 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     }>, action: string, callback: () => void, subtitle = '确认后仅更新本机演示配置，不向设备下发。') => openModal(renderChangePreviewDialog({ mode: 'confirm', dialogId: 'bd-confirm', title, subtitle, changes: rows, confirmLabel: action, closeAttr: 'data-bd-modal-close', backdropAttr: 'data-bd-modal-close', confirmAttr: 'data-bd-modal-confirm', zClass: 'z-[10060]' }), callback);
     function setPreviewPage(id: string) {
         page = id;
+        trialPage = undefined;
+        motionTarget = 'page';
         draw();
         const grid = root.querySelector<HTMLElement>('[data-bd-page-cards]');
         const selected = grid?.querySelector<HTMLButtonElement>('[aria-pressed="true"]:not([hidden])');
@@ -1752,6 +1916,22 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     }
     function act(action: string, el: HTMLElement) {
         if (scheduleAction(action, el)) return;
+        if (action === 'editor-inspector' || action === 'preview-motion-mode' || action === 'replay-motion') {
+            const s = scheme();
+            if (!s) return;
+            if (action === 'preview-motion-mode') {
+                if ((el.dataset.value === 'trial') !== !!trialPage) startTrial(s, el.dataset.value === 'trial');
+            } else if (action === 'editor-inspector') {
+                inspector = el.dataset.value === 'motion' ? 'motion' : 'content';
+                refreshInspector(s);
+                root.querySelector<HTMLElement>('[data-bd-action=editor-inspector][aria-pressed=true]')?.focus({ preventScroll: true });
+                if (!trialPage) updateEditorPreview(s);
+            } else if (scope.canWrite && !inheritsPage(s)) {
+                if (trialPage) startTrial(s, false);
+                sendPreview(s, undefined, undefined, el.dataset.value as MotionEvent);
+            }
+            return;
+        }
         if (action === 'channel') {
             previewAt = undefined;
             page = 'home';
@@ -1980,7 +2160,11 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         if (!(target instanceof Element)) return;
         if (target.matches('.bd-workbench .bd-preview-stage') && !previewRoute && workbenchMode === 'page') {
             const current = scheme();
-            if (current && root.querySelector('[data-bd-field=content-region]')) clearContentSelection(current);
+            if (current && !trialPage && root.querySelector('.bd-motion-fields')) {
+                motionTarget = 'page';
+                refreshInspector(current);
+                updateEditorPreview(current);
+            } else if (current && !trialPage && root.querySelector('[data-bd-field=content-region]')) clearContentSelection(current);
             return;
         }
         const button = target.closest<HTMLElement>('[data-bd-action]');
@@ -2047,6 +2231,28 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         return;
     } const s = scheme();
     if (!s) return;
+    if (field === 'motion-preset') {
+        if (!Object.hasOwn(MOTION_PRESETS, input.value)) return;
+        saveMotion(s, motion => {
+            if (input.value === 'system') delete motion.preset;
+            else motion.preset = input.value as keyof typeof MOTION_PRESETS;
+        });
+        input.value = scheme()?.motion?.preset ?? 'system';
+        refreshInspector(scheme()!);
+        updateEditorPreview(scheme()!);
+        return;
+    }
+    if (field === 'motion-target') {
+        motionTarget = input.value;
+        refreshInspector(s);
+        root.querySelector<HTMLElement>('[data-bd-field=motion-target]')?.focus({ preventScroll: true });
+        updateEditorPreview(s);
+        return;
+    }
+    if (field === 'motion-setting' && input instanceof HTMLSelectElement) {
+        changeMotionSetting(s, input);
+        return;
+    }
     if (field === 'content-region') {
         selectContentRegion(s, input.value as ContentRegion);
         return;
@@ -2141,6 +2347,12 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     let lastPreviewPageTurn = -Infinity;
     const frameMessage = (event: MessageEvent) => { const frame = root.querySelector<HTMLIFrameElement>('[data-bd-frame]'); if (event.origin !== location.origin || event.source !== frame?.contentWindow)
         return;
+        if (event.data?.type === 'bd-motion-action') {
+            const current = scheme();
+            if (current && trialPage && !modal && event.data.page === trialPage)
+                handleTrialAction(current, event.data.action, event.data.product);
+            return;
+        }
         if (event.data?.type === 'bd-preview-wheel') {
             const direction: unknown = event.data.direction;
             if (!editorId || showSchedule || modal || event.data.page !== page ||
@@ -2164,8 +2376,16 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         }
         if (event.data?.type === 'bd-select-content' && event.data.request === defaultCopyRequest) {
             const current = scheme();
-            if (!current || previewRoute || workbenchMode !== 'page' ||
-                !root.querySelector('[data-bd-field=content-region]')) return;
+            if (!current || previewRoute || trialPage || workbenchMode !== 'page') return;
+            if (root.querySelector('.bd-motion-fields') && event.data.id !== 'top-navigation') {
+                const targets = motionTargets(current.channel, page, current.styles[page].mode === 'custom');
+                motionTarget = targets.find(item => item.id === event.data.id)?.id ?? 'page';
+                narrowContentOpen = true;
+                refreshInspector(current);
+                updateEditorPreview(current);
+                return;
+            }
+            if (!root.querySelector('[data-bd-field=content-region]') && event.data.id !== 'top-navigation') return;
             if (event.data.id === null) {
                 clearContentSelection(current);
                 return;
@@ -2199,12 +2419,12 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         }
         if (event.data?.type !== 'bd-ready') return;
         let s = showSchedule ? selectedPreview() : scheme();
-        if (!previewRoute && s?.rules?.kind === 'activity' && !s.rules.storeIds.length && !s.rules.pageIds.includes(page)) {
+        if (!trialPage && !previewRoute && s?.rules?.kind === 'activity' && !s.rules.storeIds.length && !s.rules.pageIds.includes(page)) {
             if (frame) frame.hidden = true;
             return;
         }
         if (previewRoute && s) s = previewPage(s);
-        else if (flow && s?.rules?.kind === 'activity' && !s.rules.pageIds.includes(page)) {
+        else if (!trialPage && flow && s?.rules?.kind === 'activity' && !s.rules.pageIds.includes(page)) {
             s = previewPage(s, s);
         }
         if (s) sendPreview(s, frame);

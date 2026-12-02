@@ -433,7 +433,7 @@ header.standalone-page-header.bd-flow-header[data-standalone-page-header]{
 
 .bd-plan-stores-dialog > header > .bd-button {white-space:nowrap}
 
-.bd-scheme-settings {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;margin-bottom:12px}
+.bd-scheme-settings {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;margin-bottom:12px}
 .bd-flow-header ~ .bd-scheme-settings {flex:none}
 .bd-scheme-settings .bd-palette-panel {margin-bottom:0}
 .bd-card.bd-suite-panel {display:flex;align-items:center;gap:12px;padding:8px 16px}
@@ -487,3 +487,44 @@ header.standalone-page-header.bd-flow-header[data-standalone-page-header]{
 .bd-template-swatch {display:block;width:12px;height:12px;flex:none;border-radius:50%;border:1px solid #0002}
 .bd-theme .bd-template-mark[data-layout=stacked] {background:linear-gradient(var(--muted) 0 0) center 5px/18px 12px no-repeat,linear-gradient(var(--muted-foreground) 0 0) center 16px/14px 5px no-repeat,linear-gradient(var(--muted) 0 0) center 26px/16px 3px no-repeat,var(--card)}
 .bd-theme .bd-template-mark[data-layout=spotlight] {background:linear-gradient(var(--muted-foreground) 0 0) 4px 8px/6px 18px no-repeat,linear-gradient(var(--muted) 0 0) 12px 8px/8px 18px no-repeat,var(--card)}
+
+.bd-card.bd-motion-preset {
+    display:flex;
+    align-items:center;
+    padding-block:8px;
+}
+.bd .bd-motion-preset label {
+    display:flex;
+    flex-direction:row;
+    align-items:center;
+    gap:10px;
+    white-space:nowrap;
+}
+.bd .bd-motion-preset select {min-height:36px;min-width:106px}
+.bd-preview-view {
+    display:inline-flex;
+    flex:none;
+    align-items:center;
+    gap:2px;
+    padding:3px;
+    border:1px solid var(--bd-border);
+    border-radius:8px;
+    background:var(--background,#f5f6f8);
+}
+.bd .bd-preview-view button {
+    min-height:28px;
+    padding:4px 12px;
+    background:transparent;
+    border:1px solid transparent;
+    white-space:nowrap;
+}
+.bd .bd-preview-view button[aria-pressed=true] {
+    background:var(--card,#fff);
+    border-color:var(--bd-border);
+    color:#1677ff;
+}
+.bd-preview-toolbar .bd-preview-view {margin-inline-start:auto}
+.bd-property-switch {margin-bottom:14px}
+.bd .bd-motion-fields {display:grid;gap:14px}
+.bd-motion-transitions {display:grid;gap:12px}
+.bd .bd-motion-fields .bd-link {justify-self:start;min-height:30px;padding:4px 0}

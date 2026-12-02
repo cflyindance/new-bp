@@ -4,6 +4,8 @@ import { validatePageContent, type PageContent } from './page-content';
 import { DEFAULT_PALETTE_ID, PALETTES, describePalette, resolveIndustryTemplatePalette, type PaletteId } from './palette';
 import type { PlanRules } from './plans';
 import type { DecorationSchedule } from './schedule';
+import { MOTION_PRESETS, validateMotion, type SchemeMotion } from './motion';
+
 export type Channel = 'kiosk' | 'emenu';
 export type Theme = 'jade' | 'noir' | 'terra';
 export const THEMES: Record<Theme, {
@@ -197,6 +199,7 @@ export function sharedHeaderLayout(style: Scheme['sharedHeader']): SharedHeaderS
 }
 
 export interface Scheme {
+    motion?: SchemeMotion;
     sharedHeader?: SharedHeaderStyle | 'light' | 'brand';
     sharedHeaderAppearance?: { background?: string; divider?: true };
     pageContent?: PageContent;
@@ -258,6 +261,8 @@ export function validateScheme(s: Scheme): void {
         throw Error('顶部导航属性无效');
     if (s.pageContent !== undefined && !validatePageContent(s.channel, s.pageContent))
         throw Error('页面内容配置无效');
+    if (s.motion !== undefined && !validateMotion(s.channel, s.motion))
+        throw Error('动效配置无效');
     if (!s.styles || Object.keys(s.styles).length !== pages(s.channel).length)
         throw Error('页面配置不完整');
     const suite = s.pageSuite;
@@ -351,9 +356,16 @@ export function changes(before: Scheme | undefined, after: Scheme): Array<{
     const palette = describePalette(after.paletteId, after.primary);
     const previousPalette = before ? describePalette(before.paletteId, before.primary) : '未发布';
     if (palette !== previousPalette) output.push({ label: '方案主题色', before: previousPalette, after: palette });
+    const previousMotion = before?.motion?.preset ?? 'system';
+    const nextMotion = after.motion?.preset ?? 'system';
+    if (previousMotion !== nextMotion) output.push({ label: '方案动效', before: MOTION_PRESETS[previousMotion], after: MOTION_PRESETS[nextMotion] });
     const text = (s: Style | undefined) => s ? (s.mode === 'default' ? '项目默认' : (s.referenceTemplate?.name ?? (s.referenceLayout ? '参考图布局' : layoutName(s)))) : '未发布';
     for (const [id, label] of pages(after.channel)) {
         const prev = before?.styles[id], next = after.styles[id];
+        const was = before?.motion?.pages?.[id];
+        const now = after.motion?.pages?.[id];
+        if (JSON.stringify(was) !== JSON.stringify(now))
+            output.push({ label: label + ' · 动效', before: was ? '自定义动效' : '跟随方案', after: now ? '自定义动效' : '跟随方案' });
         const previousColor = prev && pageTemplatePalette(prev)?.primary;
         const currentColor = pageTemplatePalette(next)?.primary;
         if (previousColor !== currentColor)

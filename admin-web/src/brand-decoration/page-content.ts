@@ -145,7 +145,7 @@ const EMENU_ELEMENTS: Record<string, readonly ElementSpec[]> = {
         { id: 'hero', label: '首页主图', kind: 'image', custom: '.em main .hero' },
     ],
     menu: [
-        text('heading', '推荐分类显示名', '.em .menu-tabs > b'),
+        text('heading', '推荐分类显示名', '.em .menu-tabs > b, .em [data-motion-category=recommended] > b'),
         button('cart', '购物车按钮文案', '.em footer [data-emenu-copy]'),
     ],
     detail: [

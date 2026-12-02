@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 const dir=await mkdtemp(join(process.env.BRAND_DECORATION_TEST_TEMP||tmpdir(),'brand-decoration-'));
 try{
-  await Promise.all(['domain','store','schedule','plans','palette','demo-data','industry-suites','usage-analysis-domain','usage-analysis-demo','usage-assets'].map(name=>build({entryPoints:[`src/brand-decoration/${name}.ts`],bundle:true,platform:'node',format:'esm',outfile:join(dir,name+'.mjs')})));
+  await Promise.all(['domain','store','schedule','plans','palette','demo-data','industry-suites','motion','usage-analysis-domain','usage-analysis-demo','usage-assets'].map(name=>build({entryPoints:[`src/brand-decoration/${name}.ts`],bundle:true,platform:'node',format:'esm',outfile:join(dir,name+'.mjs')})));
   const D=await import(pathToFileURL(join(dir,'domain.mjs'))),S=await import(pathToFileURL(join(dir,'store.mjs')));
 
   const U = await import(pathToFileURL(join(dir, 'usage-analysis-domain.mjs')));
@@ -403,6 +403,33 @@ try{
   assert.deepEqual(S.readData(demoScope, '甲品牌', storage, () => { throw Error('must not reseed'); }), edited);
   assert.equal(demo.createDecorationDemo('甲品牌', []), undefined);
   console.log('PASS: demo initialization, channel and store scenarios, fallback and existing-data preservation.');
+
+  const M = await import(pathToFileURL(join(dir, 'motion.mjs')));
+  const kioskMotion = D.newScheme('kiosk', '动效方案', '甲品牌');
+  assert.equal(M.resolvePageMotion(kioskMotion.motion, 'menu').enter, 'none');
+  kioskMotion.motion = { preset: 'gentle', pages: {
+    menu: { enter: 'none', speed: 'slow', elements: { motionProducts: 'rise' } },
+    detail: { open: 'slide', close: 'fade' }
+  } };
+  D.validateScheme(kioskMotion);
+  assert.equal(M.resolvePageMotion(kioskMotion.motion, 'menu').enter, 'none');
+  assert.equal(M.resolvePageMotion(kioskMotion.motion, 'menu').elements.motionProducts, 'rise');
+  assert.equal(M.resolvePageMotion(kioskMotion.motion, 'home').enter, 'fade');
+  assert.equal(M.resolvePageMotion(kioskMotion.motion, 'payment').enter, 'none');
+  assert.equal(M.validateMotion('emenu', { pages: { orderType: {} } }), false);
+  assert.equal(M.validateMotion('kiosk', { pages: { menu: { elements: { unsupported: 'rise' } } } }), false);
+  assert.equal(M.validateMotion('kiosk', { pages: { detail: { open: 'unknown' } } }), false);
+  assert.ok(D.changes(undefined, kioskMotion).some(item => item.label === '方案动效' && item.after === '轻柔'));
+
+  const motionData = { schema: 1, revision: 0, schemes: [kioskMotion], releases: [] };
+  D.publish(motionData, kioskMotion.id, '测试', '测试门店');
+  kioskMotion.motion.pages.menu.enter = 'fade';
+  const motionScope = 'motion-snapshot-check';
+  S.writeData(motionScope, motionData, 0, storage);
+  const motionSaved = S.readData(motionScope, '甲品牌', storage);
+  assert.equal(motionSaved.schemes[0].motion.pages.menu.enter, 'fade');
+  assert.equal(motionSaved.releases[0].snapshot.motion.pages.menu.enter, 'none');
+  console.log('PASS: motion defaults, page and element overrides, validation and immutable release snapshot.');
 
   console.log('PASS: multi-store plans, partial pages, overlaps, timezone and latest fallback.');
   console.log('PASS: activity boundaries, overlap, fallback, channel isolation and time zones.');
