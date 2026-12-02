@@ -1282,25 +1282,7 @@ var ALLOC_KEY = 'tipout_allocated';
       var estimated=item.estimatedContributionDays ? item.estimatedDeductedCents : 0;
       var invalid=confirmed==null || errors.length>0;
       var total=invalid ? '无法试算' : formatEmployeeSummaryMoney(confirmed+estimated,true);
-      var detail='贡献金额明细\n\n已分配日期：'+formatEmployeeSummaryMoney(confirmed,true)+'\n待分配日期（预计）：'+(errors.length ? '无法试算' : formatEmployeeSummaryMoney(estimated,true))+'\n合计：'+total+'\n\n待分配金额为试算结果，以实际分配结果为准。';
-      if(errors.length) detail+='\n'+errors.join('；');
-      return total+' <span class="tipout-contribution-help" data-tooltip="查看贡献入池明细" role="button" tabindex="0" aria-label="查看贡献入池金额明细" aria-haspopup="dialog" data-detail="'+escapeSummaryHtml(detail)+'" onclick="openContributionBreakdown(this,event)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){openContributionBreakdown(this,event);}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 10.5V17M12 7v.5"/></svg></span>';
-    }
-
-    function openContributionBreakdown(trigger,event) {
-      event.preventDefault(); event.stopPropagation();
-      var previous=document.getElementById('contributionBreakdown');
-      if(previous) previous.remove();
-      var popup=document.createElement('div');
-      popup.id='contributionBreakdown'; popup.className='tipout-contribution-popover';
-      popup.setAttribute('popover','auto'); popup.setAttribute('role','dialog');
-      popup.setAttribute('aria-label','贡献入池金额明细');
-      popup.textContent=trigger.dataset.detail;
-      document.body.appendChild(popup);
-      popup.showPopover();
-      var rect=trigger.getBoundingClientRect();
-      popup.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-popup.offsetWidth-8))+'px';
-      popup.style.top=Math.max(8,Math.min(rect.bottom+8,window.innerHeight-popup.offsetHeight-8))+'px';
+      return total;
     }
 
     function renderEmployeeRoleSummaryCards(roleAggregates) {
