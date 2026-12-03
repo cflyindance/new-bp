@@ -89,13 +89,9 @@ function toggle(
 function orderIntervalInput(line: Line, value: number, label: string): string {
   return `<div class="order-duration-parts"><label><input type="number" min="0" step="1" value="${Math.floor(value/60)}" data-order-duration-part="minutes" data-line="${line}" aria-label="${esc(label)} 分钟"><span>分</span></label><label><input type="number" min="0" max="59" step="1" value="${value%60}" data-order-duration-part="seconds" data-line="${line}" aria-label="${esc(label)} 秒"><span>秒</span></label></div>`;
 }
-function choices(
-  line: Line,
-  rule: number,
-  selected: string,
-  options: string[][],
-): string {
-  return `<div class="order-card-choices" role="radiogroup" aria-label="${lines.find(item => item.id === line)?.label ?? line} ${rule === 3 ? "授权模式" : "加购策略"}">${options.map(([value, label]) => `<label><input type="radio" name="order-card-${rule}-${line}" data-order-card-mode="${rule}" data-line="${line}" value="${value}" ${selected === value ? "checked" : ""}><span>${label}</span></label>`).join("")}</div>`;
+function allowCartSwitch(line: Line, rule: number, allowed: boolean): string {
+  const label = `${lines.find(item => item.id === line)?.label ?? line} ${rule === 1 ? "订单" : "商品"}间隔内允许加购`;
+  return `<label class="order-points-only-control"><input type="checkbox" role="switch" class="order-setting-switch" data-order-allow-cart="${rule}" data-line="${line}" aria-label="${esc(label)}" ${allowed ? "checked" : ""}><span data-order-allow-state>${allowed ? "允许加购" : "不允许加购"}</span></label>`;
 }
 function dependentControls(attribute: string, controls: string, available: boolean, id: string, reason: string): string {
   return `<div ${attribute} ${available ? "" : "hidden"}>${controls}</div>${renderUnavailableSetting(id, reason, available)}`;
@@ -111,12 +107,12 @@ function renderFeature(i: number): string {
         const config = readInterval()[line.id];
         return `<div class="order-matrix-interval"><label class="order-matrix-switch">${toggle(line.id, 0, config.enabled, `${line.label} ${titles[0]}`)}<span data-order-interval-state>${config.enabled ? "开启" : "关闭"}</span></label>${dependentControls("data-order-interval-controls", orderIntervalInput(line.id, config.seconds, `${line.label} 最小间隔`), config.enabled, `interval-unavailable-${line.id}`, "请先开启订单下单时间间隔")}</div>`;
       }},
-      {key:"order-cart", label:titles[1], description:help[1], rule:1, seq:589, cell:line => dependentControls('data-order-rule="1"', choices(line.id,1,readOrder()[line.id].mode,[["allowed","允许加购"],["blocked","不允许加购"]]),readInterval()[line.id].enabled, `cart-unavailable-${line.id}`, "请先开启订单下单时间间隔")},
+      {key:"order-cart", label:titles[1], description:help[1], rule:1, seq:589, cell:line => dependentControls('data-order-rule="1"', allowCartSwitch(line.id,1,readOrder()[line.id].mode === "allowed"),readInterval()[line.id].enabled, `cart-unavailable-${line.id}`, "请先开启订单下单时间间隔")},
     ];
   }
   if (i === 2) {
     title = titles[2];
-    rows = [{key:"product-cart",label:"加购策略",description:help[2],rule:2,seq:591,cell:line => choices(line.id,2,readMenu()[line.id].mode,[["allowed","允许加购"],["blocked","不允许加购"]])}];
+    rows = [{key:"product-cart",label:"加购策略",description:help[2],rule:2,seq:591,cell:line => allowCartSwitch(line.id,2,readMenu()[line.id].mode === "allowed")}];
   }
   if (i === 3) {
     title = titles[3];
@@ -128,7 +124,7 @@ function renderFeature(i: number): string {
   if (i === 4) {
     title = "可看不可点商品加购设置";
     rows = [
-      {key:"direct",label:"加购方式",description:"允许直接加购时无需本项授权，其他适用规则仍需校验。不允许直接加购时，可独立设置授权放行。",rule:4,seq:595,viewonly:true,cell:line => `<div class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 可看不可点商品加购方式">${[["direct","允许直接加购"],["restricted","不允许直接加购"]].map(([value,text])=>`<label><input type="radio" name="viewonly-cart-${line.id}" data-order-viewonly-direct data-line="${line.id}" value="${value}" ${readView(595).includes(line.id)===(value==="direct")?"checked":""}><span>${text}</span></label>`).join("")}</div>`},
+      {key:"direct",label:"加购方式",description:"允许直接加购时无需本项授权，其他适用规则仍需校验。不允许直接加购时，可独立设置授权放行。",rule:4,seq:595,viewonly:true,cell:line => `<label class="order-points-only-control"><input type="checkbox" role="switch" class="order-setting-switch" data-order-viewonly-direct data-line="${line.id}" aria-label="${esc(line.label)} 允许可看不可点商品直接加购" ${readView(595).includes(line.id)?"checked":""}><span data-order-direct-state>${readView(595).includes(line.id)?"允许直接加购":"不允许直接加购"}</span></label>`},
       {key:"view-validity",label:"授权有效范围",description:authValidityHelp,rule:5,seq:596,viewonly:true,cell:line => {
         const selected=readView(596).includes(line.id)?readViewValidity()[line.id]:"unsupported";
         return dependentControls("data-order-viewonly-auth-row",`<div data-order-viewonly-validity-row class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 可看不可点商品授权有效范围">${[["unsupported","不支持授权"],...AUTHORIZATION_VALIDITY_OPTIONS].map(([value,text])=>`<label><input type="radio" name="viewonly-validity-${line.id}" data-order-viewonly-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,!readView(595).includes(line.id), `view-validity-unavailable-${line.id}`, "当前允许直接加购，无需设置授权有效范围");
@@ -186,6 +182,13 @@ export function bindOrderSettingsCards(root: ParentNode): void {
       if (intervalState) intervalState.textContent = intervals[line].enabled ? "开启" : "关闭";
       const onlyState = card.querySelector<HTMLElement>("[data-order-only-order-state]");
       if (onlyState) onlyState.textContent = onlyOrderLines.includes(line) ? "允许下单" : "不允许下单";
+      const allow = card.querySelector<HTMLInputElement>("[data-order-allow-cart]");
+      if (allow) {
+        allow.checked = (allow.dataset.orderAllowCart === "1" ? readOrder() : readMenu())[line].mode === "allowed";
+        card.querySelector<HTMLElement>("[data-order-allow-state]")!.textContent = allow.checked ? "允许加购" : "不允许加购";
+      }
+      const directState = card.querySelector<HTMLElement>("[data-order-direct-state]");
+      if (directState) directState.textContent = directLines.includes(line) ? "允许直接加购" : "不允许直接加购";
       const addOn = card.querySelector<HTMLElement>('[data-order-rule="1"]');
       const setAvailable = (controls: HTMLElement | null, available: boolean) => {
         if (!controls) return;
@@ -295,11 +298,19 @@ export function bindOrderSettingsCards(root: ParentNode): void {
       }
       refreshDependencies(); return;
     }
+    if (input.matches("[data-order-allow-cart]")) {
+      const line = input.dataset.line as Line, rule = Number(input.dataset.orderAllowCart);
+      if (!lines.some(item => item.id === line) || ![1,2].includes(rule) || (rule === 1 && !readInterval()[line].enabled)) return;
+      const config = rule === 1 ? readOrder() : readMenu();
+      config[line].mode = input.checked ? "allowed" : "blocked";
+      if (rule === 1) writeOrder(config); else writeMenu(config);
+      refreshDependencies(); return;
+    }
     if (input.matches("[data-order-viewonly-direct]")) {
       const line = input.dataset.line as Line;
       if (!lines.some(item => item.id === line)) return;
       const current = readView(595);
-      writeView(595, lines.map(item => item.id).filter(id => id === line ? input.value === "direct" : current.includes(id)));
+      writeView(595, lines.map(item => item.id).filter(id => id === line ? input.checked : current.includes(id)));
       refreshDependencies(); return;
     }
     if (input.matches("[data-rule-hit-password-auth-field]")) {
