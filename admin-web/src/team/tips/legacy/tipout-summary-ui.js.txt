@@ -175,7 +175,7 @@
     return { kind: 'multiple', display: '按规则查看 ›', distinctCount: normalized.length, values: normalized };
   }
   function allocationHourEntryDisplay(entry) {
-    if(entry.usesHours===false) return '不适用';
+    if(entry.usesHours===false) return '不按工时分配';
     if(!entry.hoursValid) return '待补录';
     return formatHoursNumber(entry.hours)+(entry.eligibleDays>entry.validDays ? '（记录不完整）' : '');
   }
@@ -185,7 +185,7 @@
     return labels[entry.source] || '按规则记录的有效工时计入';
   }
   function allocationHourCoverage(entry) {
-    if(entry.usesHours===false) return '不适用';
+    if(entry.usesHours===false) return '不统计';
     return (entry.validDays===undefined ? (entry.hoursValid?1:0) : entry.validDays)+' / '+(entry.eligibleDays===undefined ? 1 : entry.eligibleDays)+' 天';
   }
   function shouldHighlightAllocationHours(punchHours, entry) {
