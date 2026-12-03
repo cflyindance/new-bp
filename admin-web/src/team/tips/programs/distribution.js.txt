@@ -406,7 +406,11 @@ var ALLOC_KEY = 'tipout_allocated';
         confirmed.pools.forEach(function(pool) {
           var ruleId = String(pool.ruleId || '');
           var rule = confirmedRules.find(function(item) { return String(item.id || '') === ruleId; });
-          if (!rule || rule.distribution !== 'hours') return;
+          var currentEmployeeId = String(emp.employeeId || '').replace(/^roster:/, '');
+          var exclusion = (pool.timeWindow?.ruleHoursExclusions || []).find(function(item) {
+            return String(item.employeeId) === currentEmployeeId;
+          });
+          if (!rule || (rule.distribution !== 'hours' && !exclusion)) return;
           var employee = (pool.employees || []).find(function(item) {
             var currentId = String(emp.employeeId || '').replace(/^roster:/, '');
             return currentId && item.employeeId ? String(item.employeeId) === currentId : item.name === emp.name;
@@ -416,10 +420,11 @@ var ALLOC_KEY = 'tipout_allocated';
           var entry = row.allocationHourEntries.find(function(item) { return item.poolId === poolId && item.ruleId === ruleId; });
           if (!entry) {
             entry = { poolId: poolId, poolName: pool.poolName || '未命名小费池', poolKind: pool.poolKind || 'tip',
-              ruleId: ruleId, ruleName: pool.ruleName || '未命名规则', usesHours: true, dateKey: dateKey };
+              ruleId: ruleId, ruleName: pool.ruleName || '未命名规则', usesHours: rule.distribution === 'hours', dateKey: dateKey };
             row.allocationHourEntries.push(entry);
           }
-          entry.hours = Number(employee.hours);
+          if (exclusion) entry.ruleHoursExclusion = exclusion.text;
+          entry.hours = exclusion && entry.usesHours ? 0 : Number(employee.hours);
           entry.hoursValid = isFinite(entry.hours) && entry.hours >= 0;
           if (employee.hoursSource === 'manual') entry.source = 'manual';
           if (employee.hoursSource === 'shift') entry.source = 'shift';

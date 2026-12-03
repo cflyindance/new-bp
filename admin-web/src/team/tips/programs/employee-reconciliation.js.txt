@@ -188,7 +188,25 @@ function detailNumber(value) { return Number(value) || 0; }
       (entries || []).forEach(function(entry) {
         var tr = document.createElement('tr');
         [entry.ruleName, TipOutSummaryUi.allocationHourPoolKindLabel(entry.poolKind), TipOutSummaryUi.allocationHourExplanation(entry), TipOutSummaryUi.allocationHourEntryDisplay(entry), TipOutSummaryUi.allocationHourCoverage(entry)].forEach(function(value, index) {
-          var td = document.createElement('td'); td.textContent = value; if (index === 3) { var strong = document.createElement('strong'); strong.textContent = value; td.textContent = ''; td.appendChild(strong); } tr.appendChild(td);
+          var td = document.createElement('td');
+          if (index === 2 && entry.ruleHoursExclusion) {
+            var reason = document.createElement('details');
+            reason.className = 'tipout-rule-hours-reason';
+            var label = document.createElement('summary');
+            label.textContent = value;
+            label.title = entry.ruleHoursExclusion;
+            var description = document.createElement('p');
+            description.textContent = entry.ruleHoursExclusion;
+            reason.append(label,description);
+            td.appendChild(reason);
+          } else if (index === 3) {
+            var strong = document.createElement('strong');
+            strong.textContent = value;
+            td.appendChild(strong);
+          } else {
+            td.textContent = value;
+          }
+          tr.appendChild(td);
         });
         body.appendChild(tr);
       });

@@ -34,6 +34,16 @@ function definition(id){
  if(id==='C13')rule.deductConfig={personalSalesPct:{scopeType:'role',roles:[id+'贡献员'],rate:.02,salesConditions:{revenueType:'Net Sales (税前营业额)',role:[id+'贡献员']}}};
  if(id==='C14'){rule.poolRules=[{type:'sales',pct:5,deduction:{version:1,role:id+'贡献员'}}];delete rule.deductConfig;}
  if(id==='C15')rule.deductConfig={tipIncome:{scopeType:'employee',employee:[a[0].name],rate:.2}};
+ if(id==='C17'){
+  a=[actor(id,'A','接收员',60,100,3),actor(id,'B','接收员',0,100,4)];
+  a[0].startHour=9;
+  a[1].startHour=14;
+  rule.poolRules=[{type:'tips',pct:100,conditions:{hours:{start:'09:00',end:'12:00'}}}];
+  rule.clockin='time_window';
+  rule.allocationScope='time_window';
+  rule.distribution='hours';
+  delete rule.deductConfig;
+ }
  if(id==='E07')rule.receivers[0].pct=80;
  return {actors:a,rules:id==='S06'?[]:[rule]};
 }
@@ -44,9 +54,11 @@ function facts(store,date){
  if(e.dates.indexOf(date)<0)return [];
  return definition(c.id).actors.map(function(a){var off=closed(store,date),hours=off?0:a.hours,tips=off?0:a.tips,sales=off?0:a.sales,count=off?0:a.orders;
  var offsetLabel=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',timeZoneName:'shortOffset'}).formatToParts(new Date(date+'T12:00:00Z')).find(function(p){return p.type==='timeZoneName';}).value,offsetHours=Number(offsetLabel.replace('GMT','')),offset=(offsetHours<0?'-':'+')+String(Math.abs(offsetHours)).padStart(2,'0')+':00';
- var start=date+'T08:00:00'+offset,end=date+'T'+String(8+hours).padStart(2,'0')+':00:00'+offset;
- var orders=Array.from({length:count},function(_,i){return {id:a.id+':'+date+':'+i,employeeId:a.id,businessDate:date,salesAmount:sales/count,tipAmount:tips/count,surcharge:0,orderType:'dine_in',area:'main',paymentMethod:'card',localTime:'11:30',completedPaymentAt:date+'T11:30:00'+offset,timeZone:'America/Chicago',lines:[{productId:'preset-main',productLine:'POS',category:'主菜',amount:sales/count}]};});
- return {version:'tipout-test-presets-v1',key:a.id+':'+date,storeId:store,dateKey:date,employeeId:a.id,name:a.name,role:a.role,scenarioId:c.id,contributionScenario:find(c.id).expected,orders:orders,reportedTipEvents:[],salesAmount:sales,orderTips:tips,reportedTips:0,originalTips:tips,surcharge:0,closed:off,attendance:{hours:hours,originalHours:hours,effectiveHours:hours,clockStatus:hours?'已打卡':'未打卡',punchSessions:hours?[{clockIn:'08:00',clockOut:String(8+hours).padStart(2,'0')+':00',clockInAt:start,clockOutAt:end,durationHours:hours,status:'complete'}]:[],adjustment:null}};
+ var startHour=a.startHour==null?8:a.startHour,clockIn=String(startHour).padStart(2,'0')+':00',clockOut=String(startHour+hours).padStart(2,'0')+':00';
+ var start=date+'T'+clockIn+':00'+offset,end=date+'T'+clockOut+':00'+offset;
+ var orderTime=c.id==='C17'&&startHour===14?'15:00':'11:30';
+ var orders=Array.from({length:count},function(_,i){return {id:a.id+':'+date+':'+i,employeeId:a.id,businessDate:date,salesAmount:sales/count,tipAmount:tips/count,surcharge:0,orderType:'dine_in',area:'main',paymentMethod:'card',localTime:orderTime,completedPaymentAt:date+'T'+orderTime+':00'+offset,timeZone:'America/Chicago',lines:[{productId:'preset-main',productLine:'POS',category:'主菜',amount:sales/count}]};});
+ return {version:'tipout-test-presets-v1',key:a.id+':'+date,storeId:store,dateKey:date,employeeId:a.id,name:a.name,role:a.role,scenarioId:c.id,contributionScenario:find(c.id).expected,orders:orders,reportedTipEvents:[],salesAmount:sales,orderTips:tips,reportedTips:0,originalTips:tips,surcharge:0,closed:off,attendance:{hours:hours,originalHours:hours,effectiveHours:hours,clockStatus:hours?'已打卡':'未打卡',punchSessions:hours?[{clockIn:clockIn,clockOut:clockOut,clockInAt:start,clockOutAt:end,durationHours:hours,status:'complete'}]:[],adjustment:null}};
  });
 }
 function beforeAllocation(store,date){var c=owned(store),e=entry(store);if(!c||!e||!e.fault)return;if(c.id==='E03'||((c.id==='E02'||c.id==='E04')&&e.dates.indexOf(date)%3===1))throw new Error(c.id+'测试注入：当日分配服务暂时失败（修复故障后可重试）');}

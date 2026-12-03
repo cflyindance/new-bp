@@ -113,3 +113,5 @@
 @media(max-width:760px){.dashboard-issue-grid{max-height:330px}}
 
 .store-summary-actions .export-menu{top:calc(100% + 8px);bottom:auto;z-index:50}.store-day-actions>div{z-index:60}
+
+.tipout-rule-hours-reason{display:inline-block}.tipout-rule-hours-reason summary{cursor:pointer;color:var(--primary,#1677ff)}.tipout-rule-hours-reason p{margin:6px 0 0;max-width:26rem;white-space:normal;overflow-wrap:anywhere}.tipout-rule-hours-exclusions{padding:12px 0}.tipout-rule-hours-exclusions ul{margin:8px 0;padding-inline-start:20px}

@@ -254,6 +254,51 @@
     });
     return {version:1,weightSchemaVersion:1,scope:'shift',scheduleSource:scheduleSource,shiftWorkHours:validateShiftWorkHours(rule.shiftWorkHours,rule.distribution),dateKey:dateKey,distribution:rule.distribution,lines:lines,poolAmount:lines.reduce(function(n,l){return n+cents(l.amount);},0)/100,unallocated:lines.reduce(function(n,l){return n+cents(l.unallocated);},0)/100,employeeAmounts:facts.map(function(f){return {employeeId:f.employeeId,name:f.name,role:f.role,amount:(totals[f.employeeId]||0)/100,allocationHours:lines.reduce(function(n,line){var p=line.participants.find(function(p){return p.employeeId===f.employeeId;});return n+(p?p.allocationMinutes/60:0);},0)};})};
   }
+  function ruleHoursExclusions(rule, facts, dateKey) {
+    if (rule.clockin !== 'time_window' || rule.allocationScope === 'shift') return [];
+    var formulas = rule.poolRules || [];
+    var clockTime = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (!formulas.length || !formulas.every(function(formula) {
+      var hours = (formula.conditions || {}).hours;
+      return formula.type !== 'manual' && hours && clockTime.test(hours.start) &&
+        clockTime.test(hours.end) && hours.start < hours.end;
+    })) return [];
+    var zones = new Set();
+    facts.forEach(function(fact) {
+      (fact.orders || []).forEach(function(order) { if (order.timeZone) zones.add(order.timeZone); });
+    });
+    if (zones.size !== 1) return [];
+    var zone = Array.from(zones)[0];
+    try {
+      var windows = formulas.map(function(formula) {
+        var h = formula.conditions.hours;
+        return { label:h.start+'–'+h.end, start:localInstant(dateKey,h.start,zone),
+          end:localInstant(dateKey,h.end,zone)+60000 };
+      });
+      var groups = root.TipOutEmployeeWeights.groups(rule.receivers);
+      var display = new Intl.DateTimeFormat('en-GB', { timeZone:zone, hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
+      return facts.flatMap(function(fact) {
+        if (!groups.some(function(group) {
+          return group.roles.indexOf(fact.role) >= 0 && (!group.employeeRefs.length ||
+            group.employeeRefs.some(function(ref) { return String(ref.employeeId) === String(fact.employeeId); }));
+        })) return [];
+        var sessions = (fact.attendance || {}).punchSessions || [];
+        if (sessions.some(function(session) {
+          return session.status !== 'break' && (session.status !== 'complete' || !session.clockInAt || !session.clockOutAt);
+        })) return [];
+        var punches = intervals(fact);
+        if (!punches.length || punches.some(function(punch) {
+          return windows.some(function(window) { return punch.start < window.end && window.start < punch.end; });
+        })) return [];
+        return [{ employeeId:fact.employeeId, name:fact.name,
+          text:'规则时段：'+Array.from(new Set(windows.map(function(window) { return window.label; }))).join('、')+
+            '；实际打卡：'+punches.map(function(punch) { return display.format(punch.start)+'–'+display.format(punch.end); }).join('、')+
+            '。两个时段无重叠，不参与本规则分配。' }];
+      });
+    } catch (error) {
+      return [];
+    }
+  }
   function allocateRule(rule, facts, dateKey) {
     if(rule.allocationScope==='shift')return allocateShifts(rule,facts,dateKey);
     var events = ruleEvents(rule, facts, dateKey), receivers = rule.receivers || [];
@@ -293,6 +338,7 @@
     });
     return { version: 1, weightSchemaVersion: 1, dateKey: dateKey, distribution: rule.distribution, lines: lines,
       poolAmount: events.reduce(function(sum, event) { return sum + cents(event.amount); }, 0) / 100,
+      ruleHoursExclusions: ruleHoursExclusions(rule,facts,dateKey),
       unallocated: unallocated / 100, employeeAmounts: facts.map(function(f) { return { employeeId: f.employeeId, name: f.name, role: f.role, amount: (totals[f.employeeId] || 0) / 100 }; }) };
   }
   root.TipOutTimeWindow = { validateShiftWorkHours:validateShiftWorkHours, validateShifts:validateShifts, overlapMinutes:overlapMinutes, shiftWindow:shiftWindow, moment: moment, intervals: intervals, sourceEvents: sourceEvents, ruleEvents: ruleEvents, allocate: allocate, allocateRule: allocateRule, split: split };
