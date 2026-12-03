@@ -11,9 +11,9 @@ import {
   getFohActiveLineFilterId,
 } from "./foh-settings-by-line-filter";
 import {
-  MENU_ORDER_LIMIT_OTHER_PRODUCT_LINE_IDS,
-  MENU_ORDER_LIMIT_OTHER_PRODUCT_LINES,
-  normalizeMenuOrderLimitOtherProductLineIds,
+  POINTS_ORDER_PRODUCT_LINE_IDS as MENU_ORDER_LIMIT_OTHER_PRODUCT_LINE_IDS,
+  POINTS_ORDER_PRODUCT_LINES as MENU_ORDER_LIMIT_OTHER_PRODUCT_LINES,
+  normalizePointsOrderProductLineIds as normalizeMenuOrderLimitOtherProductLineIds,
   type MenuOrderLimitOtherProductLineId,
 } from "./menu-order-limit-product-lines";
 import { MODULE_SETTING_CHOICE_CONTROL_CLASS } from "./module-settings-choice-ui";
@@ -173,14 +173,14 @@ export function readMemberPointsToggleFieldLines(
   seq: MemberPointsToggleFieldSeq,
 ): MemberPointsOnlyOrderProductLineId[] {
   const { linesStorageId } = TOGGLE_FIELD_CONFIG[seq];
-  const normalized = normalizeMenuOrderLimitOtherProductLineIds(
-    readModuleSettingJson<unknown>(linesStorageId, null),
-  );
-  if (normalized.length > 0) return normalized;
+  const stored = readModuleSettingJson<unknown>(linesStorageId, null);
+  const normalized = normalizeMenuOrderLimitOtherProductLineIds(stored);
+  if (Array.isArray(stored)) return normalized;
 
   if (readLegacyToggleOn(seq)) {
-    writeMemberPointsToggleFieldLines(seq, POINTS_ONLY_ORDER_LINE_IDS);
-    return [...POINTS_ONLY_ORDER_LINE_IDS];
+    const legacyLines = POINTS_ONLY_ORDER_LINE_IDS.filter(id => id === "emenu" || id === "sdi");
+    writeMemberPointsToggleFieldLines(seq, legacyLines);
+    return legacyLines;
   }
   return [];
 }

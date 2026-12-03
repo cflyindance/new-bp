@@ -3,9 +3,9 @@
  */
 
 import {
-  MENU_ORDER_LIMIT_OTHER_PRODUCT_LINE_IDS,
-  MENU_ORDER_LIMIT_OTHER_PRODUCT_LINES,
-  normalizeMenuOrderLimitOtherProductLineIds,
+  POINTS_ORDER_PRODUCT_LINE_IDS as MENU_ORDER_LIMIT_OTHER_PRODUCT_LINE_IDS,
+  POINTS_ORDER_PRODUCT_LINES as MENU_ORDER_LIMIT_OTHER_PRODUCT_LINES,
+  normalizePointsOrderProductLineIds as normalizeMenuOrderLimitOtherProductLineIds,
   type MenuOrderLimitOtherProductLineId,
 } from "./menu-order-limit-product-lines";
 import { readModuleSettingJson, writeModuleSettingJson } from "./module-settings-form-ui";
@@ -59,10 +59,10 @@ function normalizeLineIds(raw: unknown): PointsDishAuthOrderProductLineId[] {
 export function readPointsDishAuthOrderLines(): PointsDishAuthOrderProductLineId[] {
   const stored = readModuleSettingJson<unknown>(LINES_STORAGE_ID, null);
   const normalized = normalizeLineIds(stored);
-  if (normalized.length > 0) return normalized;
+  if (Array.isArray(stored)) return normalized;
 
   if (readLegacyToggleOn()) {
-    const all = [...ALL_LINE_IDS];
+    const all = ALL_LINE_IDS.filter(id => id === "emenu" || id === "sdi");
     writePointsDishAuthOrderLines(all);
     return all;
   }

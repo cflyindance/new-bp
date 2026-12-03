@@ -4,7 +4,7 @@ import {
   normalizeBrandMenuStructureByLine,
   selectedBrandMenuDishesByLine,
 } from "./brand-menu-structure-picker-ui";
-import { MENU_ORDER_LIMIT_OTHER_PRODUCT_LINES } from "./menu-order-limit-product-lines";
+import { MENU_ORDER_LIMIT_OTHER_PRODUCT_LINES, POINTS_ORDER_PRODUCT_LINES } from "./menu-order-limit-product-lines";
 import { getModuleSettingNestedGroup } from "./module-settings-nested-ui";
 import {
   PROMO_LOTTERY_CUSTOM_ANIM_CONFIG_FIELD,
@@ -467,7 +467,7 @@ function compactConfirmationChange(change: DeploymentConfigChange): DeploymentCo
   if (["订单间隔", "订单下单间隔"].includes(parts[0]) && parts[1] === "订单下单时间间隔") parts.shift();
   if (["商品间隔", "商品下单间隔"].includes(parts[0]) && parts[1] === "菜品下单时间间隔") parts.splice(0, 2, "商品下单间隔");
   const label = [...new Set(parts)].join(" · ");
-  const lineLabels = new Map<string, string>(MENU_ORDER_LIMIT_OTHER_PRODUCT_LINES.map(line => [line.id, line.label]));
+  const lineLabels = new Map<string, string>([...MENU_ORDER_LIMIT_OTHER_PRODUCT_LINES, ...POINTS_ORDER_PRODUCT_LINES].map(line => [line.id, line.label]));
   const details = change.details?.map(row => {
     const isOrderDuration = change.fieldKey === "588-order-place-interval-by-line" && /(^|\.)seconds$/.test(row.key);
     const segments = row.label.split(" · ").filter(part => part !== "按产线配置");

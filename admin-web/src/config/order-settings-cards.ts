@@ -12,6 +12,7 @@ import {
 } from "./menu-order-other-settings-navigation";
 import {
   MENU_ORDER_LIMIT_OTHER_PRODUCT_LINES as lines,
+  POINTS_ORDER_PRODUCT_LINES as pointsLines,
   type MenuOrderLimitOtherProductLineId as Line,
 } from "./menu-order-limit-product-lines";
 import {
@@ -96,7 +97,7 @@ function allowCartSwitch(line: Line, rule: number, allowed: boolean): string {
 function dependentControls(attribute: string, controls: string, available: boolean, id: string, reason: string): string {
   return `<div ${attribute} ${available ? "" : "hidden"}>${controls}</div>${renderUnavailableSetting(id, reason, available)}`;
 }
-type MatrixRow = { key: string; label: string; description: string; rule: number; seq: number; cell: (line: typeof lines[number]) => string; viewonly?: boolean };
+type MatrixRow = { key: string; label: string; description: string; rule: number; seq: number; cell: (line: { id: Line; label: string }) => string; viewonly?: boolean };
 function renderFeature(i: number): string {
   const authValidityHelp = "不支持授权：不提供服务员授权入口，该商品不能加购。" + VIEWONLY_AUTHORIZATION_VALIDITY_HELP;
   let title = "", rows: MatrixRow[] = [];
@@ -144,7 +145,8 @@ function renderFeature(i: number): string {
       }},
     ];
   }
-  return `<section class="order-feature" data-order-feature="${i}"><header class="order-settings-heading"><h3>${title}</h3></header><div class="order-feature-table-scroll" role="region" aria-label="${esc(title)}产线矩阵" tabindex="0"><table class="order-feature-table order-matrix" aria-label="${esc(title)}"><thead><tr><th scope="col">设置项</th>${lines.map(line=>`<th scope="col" data-matrix-line="${line.id}">${esc(line.label)}</th>`).join("")}</tr></thead><tbody>${rows.map(row=>`<tr data-order-setting-row="${row.key}"><th scope="row">${renderAuthorizationValidityLabel(`matrix-${i}-${row.key}-help`,row.description,row.label)}</th>${lines.map(line=>`<td><div data-order-line="${line.id}" data-order-rule="${row.rule}" data-module-setting-row-seq="${row.seq}" ${row.viewonly?"data-order-viewonly-card":""}>${row.cell(line)}</div></td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
+  const featureLines = i === 6 ? pointsLines : lines;
+  return `<section class="order-feature" data-order-feature="${i}"><header class="order-settings-heading"><h3>${title}</h3></header><div class="order-feature-table-scroll" role="region" aria-label="${esc(title)}产线矩阵" tabindex="0"><table class="order-feature-table order-matrix" aria-label="${esc(title)}"><thead><tr><th scope="col">设置项</th>${featureLines.map(line=>`<th scope="col" data-matrix-line="${line.id}">${esc(line.label)}</th>`).join("")}</tr></thead><tbody>${rows.map(row=>`<tr data-order-setting-row="${row.key}"><th scope="row">${renderAuthorizationValidityLabel(`matrix-${i}-${row.key}-help`,row.description,row.label)}</th>${featureLines.map(line=>`<td><div data-order-line="${line.id}" data-order-rule="${row.rule}" data-module-setting-row-seq="${row.seq}" ${row.viewonly?"data-order-viewonly-card":""}>${row.cell(line)}</div></td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
 }
 function renderCategoryCards(category: string): string {
   const indices = category === "interval" ? [0] : category === "product" ? [2] : category === "auth" ? [3] : category === "viewonly" ? [4] : [6];
@@ -179,7 +181,7 @@ export function bindOrderSettingsCards(root: ParentNode): void {
     host.querySelectorAll<HTMLElement>("[data-order-line]").forEach(card => {
       const line = card.dataset.orderLine as Line;
       const intervalState = card.querySelector<HTMLElement>("[data-order-interval-state]");
-      if (intervalState) intervalState.textContent = intervals[line].enabled ? "开启" : "关闭";
+      if (intervalState) intervalState.textContent = intervals[line]?.enabled ?? false ? "开启" : "关闭";
       const onlyState = card.querySelector<HTMLElement>("[data-order-only-order-state]");
       if (onlyState) onlyState.textContent = onlyOrderLines.includes(line) ? "允许下单" : "不允许下单";
       const allow = card.querySelector<HTMLInputElement>("[data-order-allow-cart]");
@@ -197,9 +199,9 @@ export function bindOrderSettingsCards(root: ParentNode): void {
         if (placeholder) placeholder.hidden = available;
       };
       setAvailable(card.querySelector<HTMLElement>("[data-order-points-auth-controls]"), onlyOrderLines.includes(line));
-      setAvailable(card.querySelector<HTMLElement>("[data-order-interval-controls]"), intervals[line].enabled);
-      setAvailable(addOn, intervals[line].enabled);
-      setAvailable(card.querySelector<HTMLElement>("[data-rule-hit-password-auth-validity]"), authorization[line].enabled);
+      setAvailable(card.querySelector<HTMLElement>("[data-order-interval-controls]"), intervals[line]?.enabled ?? false);
+      setAvailable(addOn, intervals[line]?.enabled ?? false);
+      setAvailable(card.querySelector<HTMLElement>("[data-rule-hit-password-auth-validity]"), authorization[line]?.enabled ?? false);
       const flow = card.matches("[data-order-viewonly-card]") ? card : null;
       if (flow) {
         const direct = directLines.includes(line);
@@ -278,10 +280,10 @@ export function bindOrderSettingsCards(root: ParentNode): void {
     const input = e.target as HTMLInputElement;
     if (input.matches("[data-order-points-validity]")) {
       const line = input.dataset.line as Line;
-      if (!lines.some(item => item.id === line) || !readOnly(527).includes(line)) return;
+      if (!pointsLines.some(item => item.id === line) || !readOnly(527).includes(line)) return;
       if (!["unsupported", "operation", "order"].includes(input.value)) return;
       const current = readPoints();
-      writePoints(lines.map(item => item.id).filter(id => id === line ? input.value !== "unsupported" : current.includes(id)));
+      writePoints(pointsLines.map(item => item.id).filter(id => id === line ? input.value !== "unsupported" : current.includes(id)));
       if (input.value === "operation" || input.value === "order") {
         const validity = readPointsValidity(); validity[line] = input.value; writePointsValidity(validity);
       }
@@ -346,6 +348,12 @@ export function bindOrderSettingsCards(root: ParentNode): void {
     )
       return;
     const line = input.dataset.line as Line;
+    if (input.dataset.orderCardToggle === "7") {
+      if (!pointsLines.some(item => item.id === line)) return;
+      const current = readOnly(527);
+      writeOnly(527, pointsLines.map(item => item.id).filter(id => id === line ? input.checked : current.includes(id)));
+      refreshDependencies(); return;
+    }
     if (!lines.some((l) => l.id === line)) return;
     const rule = Number(
       input.dataset.orderCardToggle ??

@@ -11,7 +11,7 @@ export const MENU_ORDER_LIMIT_OTHER_PRODUCT_LINES = [
 ] as const;
 
 export type MenuOrderLimitOtherProductLineId =
-  (typeof MENU_ORDER_LIMIT_OTHER_PRODUCT_LINES)[number]["id"];
+  (typeof MENU_ORDER_LIMIT_OTHER_PRODUCT_LINES)[number]["id"] | "kiosk" | "online-order";
 
 export const MENU_ORDER_LIMIT_OTHER_PRODUCT_LINE_IDS: MenuOrderLimitOtherProductLineId[] =
   MENU_ORDER_LIMIT_OTHER_PRODUCT_LINES.map((l) => l.id);
@@ -24,4 +24,16 @@ export function normalizeMenuOrderLimitOtherProductLineIds(
   return MENU_ORDER_LIMIT_OTHER_PRODUCT_LINE_IDS.filter((id) =>
     raw.some((item) => typeof item === "string" && item === id && valid.has(id)),
   );
+}
+
+/** 积分订单和兑换授权专用产线；不改变其他下单分类。 */
+export const POINTS_ORDER_PRODUCT_LINES = [
+  { id: "kiosk", label: "Kiosk" },
+  { id: "online-order", label: "OO" },
+  { id: "emenu", label: "eMenu" },
+  { id: "sdi", label: "SDI" },
+] as const;
+export const POINTS_ORDER_PRODUCT_LINE_IDS: MenuOrderLimitOtherProductLineId[] = POINTS_ORDER_PRODUCT_LINES.map(line => line.id);
+export function normalizePointsOrderProductLineIds(raw: unknown): MenuOrderLimitOtherProductLineId[] {
+  return Array.isArray(raw) ? POINTS_ORDER_PRODUCT_LINE_IDS.filter(id => raw.includes(id)) : [];
 }
