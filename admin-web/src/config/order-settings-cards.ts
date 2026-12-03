@@ -62,9 +62,9 @@ const titles = [
   "仅含积分商品的订单下单",
 ];
 const help = [
-  "两次订单提交的最小间隔。与商品下单间隔同时命中时保留两条结果，按当前产线的逐条规则授权或合并授权处理；不可授权的限制仍然阻断。",
-  "设置订单下单间隔内是否直接允许加购；不设置加购授权或数量阈值。",
-  "设置商品下单间隔内是否直接允许加购；不设置加购授权或数量阈值。",
+  "最小间隔：同一产线两次提交订单的最短时间。\n同时命中：订单与商品间隔分别生效，按规则授权配置逐条或合并授权。\n授权边界：不可授权的规则仍阻止操作。",
+  "允许加购：订单间隔内可继续加购。\n不允许加购：订单间隔内禁止加购。",
+  "允许加购：命中商品间隔规则的商品可在间隔内继续加购。\n不允许加购：命中商品间隔规则的商品在间隔内禁止加购。",
   "授权范围默认不支持授权，命中限制后不提供授权入口；选择逐条规则授权或合并授权后设置有效范围，不能覆盖规则本身禁止授权的限制。",
   "关闭时，添加可看不可点菜需密码授权。",
   "设置可看不可点菜是否需要服务员授权。",
@@ -99,7 +99,7 @@ function dependentControls(attribute: string, controls: string, available: boole
 }
 type MatrixRow = { key: string; label: string; description: string; rule: number; seq: number; cell: (line: { id: Line; label: string }) => string; viewonly?: boolean };
 function renderFeature(i: number): string {
-  const authValidityHelp = "不支持授权：不提供服务员授权入口，该商品不能加购。" + VIEWONLY_AUTHORIZATION_VALIDITY_HELP;
+  const authValidityHelp = VIEWONLY_AUTHORIZATION_VALIDITY_HELP;
   let title = "", rows: MatrixRow[] = [];
   if (i === 0) {
     title = "订单下单间隔";
@@ -112,20 +112,20 @@ function renderFeature(i: number): string {
     ];
   }
   if (i === 2) {
-    title = titles[2];
-    rows = [{key:"product-cart",label:"加购策略",description:help[2],rule:2,seq:591,cell:line => allowCartSwitch(line.id,2,readMenu()[line.id].mode === "allowed")}];
+    title = "间隔内加购策略";
+    rows = [{key:"product-cart",label:"允许加购",description:help[2],rule:2,seq:591,cell:line => allowCartSwitch(line.id,2,readMenu()[line.id].mode === "allowed")}];
   }
   if (i === 3) {
     title = titles[3];
     rows = [
-      {key:"scope",label:"授权范围",description:help[3]+"逐条规则授权：本次命中的不同规则分别授权。合并授权：一次授权放行本次命中的全部允许授权的待授权规则。",rule:3,seq:646,cell:line => renderRuleHitPasswordAuthFields(line.id,readAuth()[line.id],false,{includeUnsupported:true,layout:"controls",field:"authorizationScope"})},
+      {key:"scope",label:"授权范围",description:"不支持授权：命中限制后不提供授权入口。\n逐条规则授权：本次命中的不同规则分别授权。\n合并授权：一次放行本次命中且允许授权的全部待授权规则。\n授权边界：规则本身禁止授权时仍不可放行。",rule:3,seq:646,cell:line => renderRuleHitPasswordAuthFields(line.id,readAuth()[line.id],false,{includeUnsupported:true,layout:"controls",field:"authorizationScope"})},
       {key:"validity",label:"授权有效范围",description:RULE_AUTHORIZATION_VALIDITY_HELP,rule:3,seq:646,cell:line => renderRuleHitPasswordAuthFields(line.id,readAuth()[line.id],false,{includeUnsupported:true,layout:"controls",field:"validity"})},
     ];
   }
   if (i === 4) {
     title = "可看不可点商品加购设置";
     rows = [
-      {key:"direct",label:"加购策略",description:"允许加购时无需本项授权，其他适用规则仍需校验。不允许加购时，可独立设置授权放行。",rule:4,seq:595,viewonly:true,cell:line => `<label class="order-points-only-control"><input type="checkbox" role="switch" class="order-setting-switch" data-order-viewonly-direct data-line="${line.id}" aria-label="${esc(line.label)} 允许可看不可点商品加购" ${readView(595).includes(line.id)?"checked":""}><span data-order-direct-state>${readView(595).includes(line.id)?"允许加购":"不允许加购"}</span></label>`},
+      {key:"direct",label:"加购策略",description:"允许加购：可看不可点商品无需本项授权即可加购。\n不允许加购：按下方授权有效范围决定是否可授权加购。\n适用边界：仍需校验其他规则，与规则授权独立。",rule:4,seq:595,viewonly:true,cell:line => `<label class="order-points-only-control"><input type="checkbox" role="switch" class="order-setting-switch" data-order-viewonly-direct data-line="${line.id}" aria-label="${esc(line.label)} 允许可看不可点商品加购" ${readView(595).includes(line.id)?"checked":""}><span data-order-direct-state>${readView(595).includes(line.id)?"允许加购":"不允许加购"}</span></label>`},
       {key:"view-validity",label:"授权有效范围",description:authValidityHelp,rule:5,seq:596,viewonly:true,cell:line => {
         const selected=readView(596).includes(line.id)?readViewValidity()[line.id]:"unsupported";
         return dependentControls("data-order-viewonly-auth-row",`<div data-order-viewonly-validity-row class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 可看不可点商品授权有效范围">${[["unsupported","不支持授权"],...AUTHORIZATION_VALIDITY_OPTIONS].map(([value,text])=>`<label><input type="radio" name="viewonly-validity-${line.id}" data-order-viewonly-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,!readView(595).includes(line.id), `view-validity-unavailable-${line.id}`, "当前允许加购，无需设置授权有效范围");
@@ -135,23 +135,25 @@ function renderFeature(i: number): string {
   if (i === 6) {
     title = "积分商品设置";
     rows = [
-      {key:"pure-order",label:"仅含积分商品的订单",description:"设置订单仅包含积分商品时是否允许下单。允许下单后，仍需满足积分余额、兑换授权及其他适用规则。不允许时隐藏授权设置并保留选值。混合订单不受本项限制。",rule:7,seq:527,cell:line => {
+      {key:"pure-order",label:"仅含积分商品的订单",description:"允许下单：纯积分订单可提交，仍需校验积分余额、兑换授权及其他规则。\n不允许下单：禁止提交纯积分订单，隐藏并保留兑换授权设置。\n适用范围：仅纯积分订单，不影响含普通商品的混合订单。",rule:7,seq:527,cell:line => {
         const allowed=readOnly(527).includes(line.id);
         return `<label class="order-points-only-control" data-order-only-order-control>${toggle(line.id,7,allowed,`${line.label} 允许仅含积分商品的订单下单`)}<span data-order-only-order-state>${allowed?"允许下单":"不允许下单"}</span></label>`;
       }},
-      {key:"points-validity",label:"兑换授权有效范围",description:"不支持授权：不要求本项服务员授权，仍校验积分及其他适用规则。"+POINTS_AUTHORIZATION_VALIDITY_HELP,rule:6,seq:594,cell:line => {
+      {key:"points-validity",label:"兑换授权有效范围",description:POINTS_AUTHORIZATION_VALIDITY_HELP,rule:6,seq:594,cell:line => {
         const selected=readPoints().includes(line.id)?readPointsValidity()[line.id]:"unsupported";
         return dependentControls("data-order-points-auth-controls",`<div class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 积分商品授权有效范围">${[["unsupported","不支持授权"],...AUTHORIZATION_VALIDITY_OPTIONS].map(([value,text])=>`<label><input type="radio" name="points-validity-${line.id}" data-order-points-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,readOnly(527).includes(line.id), `points-validity-unavailable-${line.id}`, "请先允许仅含积分商品的订单下单");
       }},
     ];
   }
   const featureLines = i === 6 ? pointsLines : lines;
-  return `<section class="order-feature" data-order-feature="${i}"><header class="order-settings-heading"><h3>${title}</h3></header><div class="order-feature-table-scroll" role="region" aria-label="${esc(title)}产线矩阵" tabindex="0"><table class="order-feature-table order-matrix" aria-label="${esc(title)}"><thead><tr><th scope="col">设置项</th>${featureLines.map(line=>`<th scope="col" data-matrix-line="${line.id}">${esc(line.label)}</th>`).join("")}</tr></thead><tbody>${rows.map(row=>`<tr data-order-setting-row="${row.key}"><th scope="row">${renderAuthorizationValidityLabel(`matrix-${i}-${row.key}-help`,row.description,row.label)}</th>${featureLines.map(line=>`<td><div data-order-line="${line.id}" data-order-rule="${row.rule}" data-module-setting-row-seq="${row.seq}" ${row.viewonly?"data-order-viewonly-card":""}>${row.cell(line)}</div></td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
+  return `<section class="order-feature" data-order-feature="${i}"><header class="order-settings-heading">${i === 2 ? `<h4>${title}</h4>` : `<h3>${title}</h3>`}</header><div class="order-feature-table-scroll" role="region" aria-label="${esc(title)}产线矩阵" tabindex="0"><table class="order-feature-table order-matrix" aria-label="${esc(title)}"><thead><tr><th scope="col">设置项</th>${featureLines.map(line=>`<th scope="col" data-matrix-line="${line.id}">${esc(line.label)}</th>`).join("")}</tr></thead><tbody>${rows.map(row=>`<tr data-order-setting-row="${row.key}"><th scope="row">${renderAuthorizationValidityLabel(`matrix-${i}-${row.key}-help`,row.description,row.label)}</th>${featureLines.map(line=>`<td><div data-order-line="${line.id}" data-order-rule="${row.rule}" data-module-setting-row-seq="${row.seq}" ${row.viewonly?"data-order-viewonly-card":""}>${row.cell(line)}</div></td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
 }
 function renderCategoryCards(category: string): string {
   const indices = category === "interval" ? [0] : category === "product" ? [2] : category === "auth" ? [3] : category === "viewonly" ? [4] : [6];
-  const productRules = category === "product" ? `<section class="order-product-rules" data-module-setting-row-seq="590"><header class="order-settings-heading"><h3>商品下单间隔规则</h3></header>${renderGuestMenuOrderIntervalPanelHtml(true)}</section>` : "";
-  return `<section id="menu-order-other-${category}" class="order-settings-cards" data-menu-order-other-category="${category}">${productRules}${indices.map(renderFeature).join("")}</section>`;
+  const content = category === "product"
+    ? `<section class="order-product-module" aria-labelledby="order-product-module-title"><header class="order-settings-heading"><h3 id="order-product-module-title">商品下单间隔</h3></header><div class="order-product-module-body"><section class="order-product-rules" data-module-setting-row-seq="590" aria-labelledby="order-product-rules-title"><header class="order-settings-heading"><h4 id="order-product-rules-title">间隔规则</h4></header>${renderGuestMenuOrderIntervalPanelHtml(true)}</section>${renderFeature(2)}</div></section>`
+    : indices.map(renderFeature).join("");
+  return `<section id="menu-order-other-${category}" class="order-settings-cards" data-menu-order-other-category="${category}">${content}</section>`;
 }
 
 export function renderOrderSettingsCards(): string {
@@ -216,7 +218,7 @@ export function bindOrderSettingsCards(root: ParentNode): void {
     if (!help || !tooltip) return;
     const anchor = button.getBoundingClientRect();
     tooltip.style.width = "max-content";
-    tooltip.style.maxWidth = `${Math.min(340, innerWidth - 32)}px`;
+    tooltip.style.maxWidth = `${Math.min(560, innerWidth - 32)}px`;
     tooltip.style.setProperty("--order-tooltip-max-height", "280px");
     const natural = tooltip.getBoundingClientRect();
     const above = anchor.top - 28;

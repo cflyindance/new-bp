@@ -31,9 +31,14 @@ export const BRAND_MENU_LINE_OPTIONS = [
   { id: "sdi", label: "SDI" },
 ] as const;
 
-export type BrandMenuLineId = (typeof BRAND_MENU_LINE_OPTIONS)[number]["id"];
+export const ORDER_INTERVAL_MENU_LINE_OPTIONS = [
+  { id: "pos", label: "POS" }, { id: "paypad", label: "PayPad" },
+  { id: "pos-go", label: "POS GO" }, { id: "emenu", label: "eMenu" }, { id: "sdi", label: "SDI" },
+] as const;
+const ALL_BRAND_MENU_LINE_OPTIONS = [...BRAND_MENU_LINE_OPTIONS, ...ORDER_INTERVAL_MENU_LINE_OPTIONS.filter(line => !BRAND_MENU_LINE_OPTIONS.some(existing => String(existing.id) === line.id))];
+export type BrandMenuLineId = (typeof BRAND_MENU_LINE_OPTIONS)[number]["id"] | (typeof ORDER_INTERVAL_MENU_LINE_OPTIONS)[number]["id"];
 
-export type BrandMenuStructureByLine = Record<BrandMenuLineId, string[]>;
+export type BrandMenuStructureByLine = Record<(typeof BRAND_MENU_LINE_OPTIONS)[number]["id"], string[]> & Partial<Record<BrandMenuLineId, string[]>>;
 
 export const DEFAULT_BRAND_MENU_LINE_ID: BrandMenuLineId = "kiosk";
 
@@ -174,6 +179,9 @@ export const BRAND_MENU_STRUCTURE_BY_LINE: Record<
   BrandMenuLineId,
   BrandMenuGroupNode[]
 > = {
+  pos: cloneTree(BRAND_MENU_STRUCTURE_TREE),
+  paypad: cloneTree(BRAND_MENU_STRUCTURE_TREE),
+  "pos-go": cloneTree(BRAND_MENU_STRUCTURE_TREE),
   kiosk: (() => {
     const tree = cloneTree(BRAND_MENU_STRUCTURE_TREE).filter((g) =>
       ["g-hotpot", "g-drink"].includes(g.id),
@@ -210,13 +218,14 @@ export const BRAND_MENU_STRUCTURE_BY_LINE: Record<
 };
 
 export function emptyBrandMenuStructureByLine(): BrandMenuStructureByLine {
-  return { kiosk: [], emenu: [], sdi: [] };
+  return { kiosk: [], emenu: [], sdi: [], pos: [], paypad: [], "pos-go": [] };
 }
 
 export function cloneBrandMenuStructureByLine(
   byLine: BrandMenuStructureByLine,
 ): BrandMenuStructureByLine {
   return {
+    pos: [...(byLine.pos ?? [])], paypad: [...(byLine.paypad ?? [])], "pos-go": [...(byLine["pos-go"] ?? [])],
     kiosk: [...(byLine.kiosk ?? [])],
     emenu: [...(byLine.emenu ?? [])],
     sdi: [...(byLine.sdi ?? [])],
@@ -229,7 +238,7 @@ export function mergeBrandMenuStructureByLine(
   source: BrandMenuStructureByLine,
 ): BrandMenuStructureByLine {
   const out = emptyBrandMenuStructureByLine();
-  for (const line of BRAND_MENU_LINE_OPTIONS) {
+  for (const line of ALL_BRAND_MENU_LINE_OPTIONS) {
     out[line.id] = [
       ...new Set(
         [...(target[line.id] ?? []), ...(source[line.id] ?? [])].filter(
@@ -242,7 +251,7 @@ export function mergeBrandMenuStructureByLine(
 }
 
 export function isBrandMenuLineId(value: string): value is BrandMenuLineId {
-  return BRAND_MENU_LINE_OPTIONS.some((l) => l.id === value);
+  return ALL_BRAND_MENU_LINE_OPTIONS.some((l) => l.id === value);
 }
 
 export function normalizeBrandMenuStructureByLine(
@@ -251,7 +260,7 @@ export function normalizeBrandMenuStructureByLine(
   const empty = emptyBrandMenuStructureByLine();
   if (!raw || typeof raw !== "object") return empty;
   const obj = raw as Record<string, unknown>;
-  for (const line of BRAND_MENU_LINE_OPTIONS) {
+  for (const line of ALL_BRAND_MENU_LINE_OPTIONS) {
     const keys = obj[line.id];
     if (!Array.isArray(keys)) continue;
     empty[line.id] = [
@@ -287,7 +296,7 @@ export function flattenBrandMenuStructureByLine(
 ): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const line of BRAND_MENU_LINE_OPTIONS) {
+  for (const line of ALL_BRAND_MENU_LINE_OPTIONS) {
     for (const key of byLine[line.id] ?? []) {
       if (seen.has(key)) continue;
       seen.add(key);
@@ -314,8 +323,8 @@ export function dishKey(
 }
 
 function resolveTree(lineId?: BrandMenuLineId | null): BrandMenuGroupNode[] {
-  if (lineId && BRAND_MENU_STRUCTURE_BY_LINE[lineId]) {
-    return BRAND_MENU_STRUCTURE_BY_LINE[lineId];
+  if (lineId && BRAND_MENU_STRUCTURE_BY_LINE[lineId as keyof typeof BRAND_MENU_STRUCTURE_BY_LINE]) {
+    return BRAND_MENU_STRUCTURE_BY_LINE[lineId as keyof typeof BRAND_MENU_STRUCTURE_BY_LINE];
   }
   return BRAND_MENU_STRUCTURE_TREE;
 }
@@ -451,7 +460,7 @@ export function keysToSelection(
 
 /** Flatten only selected leaf dishes; line/group/category remain available as context. */
 export function selectedBrandMenuDishesByLine(byLine: BrandMenuStructureByLine) {
-  return BRAND_MENU_LINE_OPTIONS.flatMap((line) => {
+  return ALL_BRAND_MENU_LINE_OPTIONS.flatMap((line) => {
     const tree = resolveTree(line.id);
     const selection = keysToSelection(byLine[line.id] ?? [], tree);
     return tree.flatMap((group) => group.categories.flatMap((category) =>
@@ -502,7 +511,7 @@ export function formatBrandMenuStructureSummary(
 export function formatBrandMenuStructureByLineSummary(
   byLine: BrandMenuStructureByLine,
 ): string {
-  const parts = BRAND_MENU_LINE_OPTIONS.map((line) => {
+  const parts = ALL_BRAND_MENU_LINE_OPTIONS.map((line) => {
     const keys = byLine[line.id] ?? [];
     if (keys.length === 0) return null;
     const summary = formatBrandMenuStructureSummary(keys, resolveTree(line.id));
@@ -516,7 +525,7 @@ export function formatBrandMenuStructureByLineSummary(
 export function countBrandMenuStructureDishesByLine(
   byLine: BrandMenuStructureByLine,
 ): number {
-  return BRAND_MENU_LINE_OPTIONS.reduce((sum, line) => {
+  return ALL_BRAND_MENU_LINE_OPTIONS.reduce((sum, line) => {
     const tree = resolveTree(line.id);
     const selection = keysToSelection(byLine[line.id] ?? [], tree);
     let n = 0;
@@ -606,6 +615,7 @@ function readPickerExclusions(picker: HTMLElement): Partial<Record<BrandMenuLine
 
 export type RenderBrandMenuStructurePickerOptions = {
   enableLines?: boolean;
+  lineOptions?: readonly { id: BrandMenuLineId; label: string }[];
   /** Optional business-scope exclusions; selected legacy conflicts remain visible until resolved. */
   excludedDishIdsByLine?: Partial<Record<BrandMenuLineId, string[]>>;
   searchable?: boolean;
@@ -625,6 +635,7 @@ export function renderBrandMenuStructurePickerHtml(
   options?: RenderBrandMenuStructurePickerOptions,
 ): string {
   const enableLines = !!options?.enableLines;
+  const lineOptions = options?.lineOptions?.length ? options.lineOptions : BRAND_MENU_LINE_OPTIONS;
   const searchable = !!options?.searchable;
   const query = options?.query ?? "";
   const readOnly = !!options?.readOnly;
@@ -639,9 +650,9 @@ export function renderBrandMenuStructurePickerHtml(
   const activeLine: BrandMenuLineId =
     enableLines &&
     options?.activeLineId &&
-    isBrandMenuLineId(options.activeLineId)
+    lineOptions.some(line => line.id === options.activeLineId)
       ? options.activeLineId
-      : DEFAULT_BRAND_MENU_LINE_ID;
+      : lineOptions[0].id;
 
   const fullTree = treeLineId
     ? resolveTree(treeLineId)
@@ -663,7 +674,7 @@ export function renderBrandMenuStructurePickerHtml(
       : (group?.categories[0]?.id ?? "");
 
   const colLine = enableLines
-    ? BRAND_MENU_LINE_OPTIONS.map((line) =>
+    ? lineOptions.map((line) =>
         renderLineItem(
           line.id,
           line.label,
@@ -768,6 +779,7 @@ export function renderBrandMenuStructurePickerHtml(
       ${options?.excludedDishIdsByLine ? `data-excluded-dish-ids-by-line="${escapeHtml(JSON.stringify(options.excludedDishIdsByLine))}"` : ""}
       ${searchable ? `data-searchable="1" data-query="${escapeHtml(query)}"` : ""}
       ${enableLines ? 'data-enable-lines="1"' : ""}
+      ${enableLines ? `data-line-options="${escapeHtml(JSON.stringify(lineOptions))}"` : ""}
       ${readOnly ? 'data-read-only="1"' : ""}
       ${treeLineId ? `data-tree-line="${escapeHtml(treeLineId)}"` : ""}
       data-active-line="${escapeHtml(activeLine)}"
@@ -885,6 +897,7 @@ export function bindBrandMenuStructurePicker(picker: HTMLElement): void {
     const html = enableLines
       ? renderBrandMenuStructurePickerHtml([], activeGroup, activeCategory, {
           enableLines: true,
+          lineOptions: JSON.parse(picker.dataset.lineOptions ?? "null") ?? undefined,
           searchable: picker.dataset.searchable === "1",
           query: picker.dataset.query ?? "",
           selectionByLine: keysOrByLine as BrandMenuStructureByLine,

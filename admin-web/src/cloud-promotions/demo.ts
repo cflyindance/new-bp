@@ -30,7 +30,7 @@ function localPrices(c: Campaign, stores: readonly CloudStore[], index: number, 
   const previous = c.pricing[id];
   if (previous) {
     for (const line of Object.keys(pricing.picked) as Line[]) {
-      previous.picked[line] = [...new Set([...previous.picked[line], ...pricing.picked[line]])];
+      previous.picked[line] = [...new Set([...(previous.picked[line] ?? []), ...(pricing.picked[line] ?? [])])];
     }
     Object.assign(previous.prices, pricing.prices);
   } else c.pricing[id] = pricing;
@@ -240,7 +240,7 @@ export function normalizeLegacyCampaign(campaign: Campaign, stores: readonly Clo
     if (!previous) result.pricing[storeId] = structuredClone(pricing);
     else {
       for (const line of Object.keys(pricing.picked) as Line[]) {
-        previous.picked[line] = [...new Set([...previous.picked[line], ...pricing.picked[line]])];
+        previous.picked[line] = [...new Set([...(previous.picked[line] ?? []), ...(pricing.picked[line] ?? [])])];
       }
       Object.assign(previous.prices, pricing.prices);
     }

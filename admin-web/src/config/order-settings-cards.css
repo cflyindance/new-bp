@@ -396,7 +396,7 @@
 
 .order-authorization-label { display: inline-flex; align-items: center; gap: 8px; }
 .order-authorization-help { position: relative; display: inline-flex; }
-.order-authorization-tooltip { display: none; position: absolute; z-index: 30; top: 24px; left: 0; width: max-content; max-width: min(340px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 8px; background: var(--foreground); color: var(--card); box-shadow: 0 4px 16px color-mix(in srgb, var(--foreground) 18%, transparent); font-size: 12px; font-weight: 400; line-height: 20px; white-space: normal; text-align: left; }
+.order-authorization-tooltip { display: none; position: absolute; z-index: 30; top: 24px; left: 0; width: max-content; max-width: min(560px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 8px; background: var(--foreground); color: var(--card); box-shadow: 0 4px 16px color-mix(in srgb, var(--foreground) 18%, transparent); font-size: 12px; font-weight: 400; line-height: 20px; white-space: normal; text-align: left; }
 .order-tooltip-content { display: block; box-sizing: border-box; max-height: var(--order-tooltip-max-height, 280px); padding: 8px 12px; overflow-y: auto; border-radius: inherit; overflow-wrap: anywhere; }
 .order-authorization-tooltip::after { content: ""; position: absolute; width: 8px; height: 8px; top: -4px; left: var(--order-tooltip-arrow-x, 50%); transform: translateX(-50%) rotate(45deg); background: inherit; pointer-events: none; }
 .order-authorization-tooltip::before { content: ""; position: absolute; left: 0; right: 0; top: -12px; height: 12px; }
@@ -467,3 +467,12 @@
 
 /* Compact matrices still allow the final categories to reach the anchor position. */
 .order-settings-with-nav [data-menu-order-other-category]:last-child { min-height: 100%; }
+
+.order-tooltip-line { display: block; }
+.order-tooltip-line + .order-tooltip-line { margin-top: 4px; }
+
+/* 商品间隔规则与间隔内加购同属一个配置模块。 */
+.order-product-module-body { padding: 24px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); min-width: 0; }
+.order-product-module .order-settings-heading h4 { margin: 0; font-size: 14px; line-height: 24px; font-weight: 600; }
+.order-product-module .order-feature { margin-bottom: 0; }
+@media (max-width: 1100px) { .order-product-module-body { padding: 16px; } }
