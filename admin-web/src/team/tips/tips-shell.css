@@ -115,3 +115,88 @@
 .store-summary-actions .export-menu{top:calc(100% + 8px);bottom:auto;z-index:50}.store-day-actions>div{z-index:60}
 
 .tipout-rule-hours-reason{display:inline-block}.tipout-rule-hours-reason summary{cursor:pointer;color:var(--primary,#1677ff)}.tipout-rule-hours-reason p{margin:6px 0 0;max-width:26rem;white-space:normal;overflow-wrap:anywhere}.tipout-rule-hours-exclusions{padding:12px 0}.tipout-rule-hours-exclusions ul{margin:8px 0;padding-inline-start:20px}
+
+/* Confirmation with separate actions to finish or open store allocation. */
+#tipoutConfirmModal.tipout-rule-action-confirm {
+  --tipout-confirm-width: min(528px, calc(100vw - 32px));
+  --tipout-confirm-action: color-mix(in srgb, var(--primary, #1677ff) 84%, black);
+}
+#tipoutConfirmModal.tipout-rule-action-confirm:has(#tipoutConfirmOk.btn-danger) {
+  --tipout-confirm-action: #b42318;
+}
+#tipoutConfirmModal.tipout-rule-action-confirm .modal {
+  border-radius: 16px;
+  box-shadow: 0 18px 52px rgba(0,0,0,.23);
+}
+#tipoutConfirmModal.tipout-rule-action-confirm .modal-header {
+  border-bottom: 0;
+  gap: 12px;
+  padding: 20px 24px 6px;
+}
+#tipoutConfirmModal.tipout-rule-action-confirm .modal-header h3 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+}
+#tipoutConfirmModal.tipout-rule-action-confirm .modal-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--bg-secondary, #f4f4f4);
+  color: var(--text-secondary, #595959);
+}
+#tipoutConfirmModal.tipout-rule-action-confirm .modal-body {
+  padding: 8px 24px 24px;
+}
+#tipoutConfirmModal.tipout-rule-action-confirm .modal-footer {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  padding: 16px 24px;
+  background: var(--bg-secondary, #f7f7f7);
+}
+#tipoutConfirmModal.tipout-rule-action-confirm .modal-footer .btn {
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  white-space: normal;
+}
+#tipoutConfirmModal.tipout-rule-action-confirm #tipoutConfirmCancel {
+  justify-self: start;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-primary, #222);
+}
+#tipoutConfirmModal.tipout-rule-action-confirm #tipoutConfirmAlternate {
+  border-color: var(--border-light, #e5e5e5);
+  background: var(--card-bg, white);
+  color: var(--tipout-confirm-action);
+}
+#tipoutConfirmModal.tipout-rule-action-confirm #tipoutConfirmOk {
+  color: white;
+  background: var(--tipout-confirm-action);
+  border-color: var(--tipout-confirm-action);
+  font-weight: 600;
+}
+#tipoutConfirmModal.tipout-rule-action-confirm .modal-footer .btn:hover,
+#tipoutConfirmModal.tipout-rule-action-confirm .modal-close:hover {
+  filter: brightness(.92);
+}
+#tipoutConfirmModal.tipout-rule-action-confirm button:focus-visible {
+  outline: 2px solid var(--tipout-confirm-action);
+  outline-offset: 2px;
+}
+@media (max-width: 420px) {
+  #tipoutConfirmModal.tipout-rule-action-confirm .modal-header,
+  #tipoutConfirmModal.tipout-rule-action-confirm .modal-body,
+  #tipoutConfirmModal.tipout-rule-action-confirm .modal-footer {
+    padding-inline: 16px;
+  }
+  #tipoutConfirmModal.tipout-rule-action-confirm .modal-footer {
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  }
+  #tipoutConfirmModal.tipout-rule-action-confirm #tipoutConfirmCancel {
+    grid-column: 1 / -1;
+  }
+}
