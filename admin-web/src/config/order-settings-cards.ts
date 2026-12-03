@@ -151,7 +151,7 @@ function renderFeature(i: number): string {
 function renderCategoryCards(category: string): string {
   const indices = category === "interval" ? [0] : category === "product" ? [2] : category === "auth" ? [3] : category === "viewonly" ? [4] : [6];
   const content = category === "product"
-    ? `<section class="order-product-module" aria-labelledby="order-product-module-title"><header class="order-settings-heading"><h3 id="order-product-module-title">商品下单间隔</h3></header><div class="order-product-module-body"><section class="order-product-rules" data-module-setting-row-seq="590" aria-labelledby="order-product-rules-title"><header class="order-settings-heading"><h4 id="order-product-rules-title">间隔规则</h4></header>${renderGuestMenuOrderIntervalPanelHtml(true)}</section>${renderFeature(2)}</div></section>`
+    ? `<section class="order-product-module" aria-labelledby="order-product-module-title"><header class="order-settings-heading"><h3 id="order-product-module-title">商品下单间隔</h3></header><div class="order-product-module-body"><section class="order-product-rules" data-module-setting-row-seq="590" aria-labelledby="order-product-rules-title"><header class="order-settings-heading"><h4 id="order-product-rules-title">商品间隔规则</h4></header>${renderGuestMenuOrderIntervalPanelHtml(true)}</section>${renderFeature(2)}</div></section>`
     : indices.map(renderFeature).join("");
   return `<section id="menu-order-other-${category}" class="order-settings-cards" data-menu-order-other-category="${category}">${content}</section>`;
 }
