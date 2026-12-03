@@ -3,6 +3,8 @@ import contributorMethods from "./programs/contributor-methods-editor.js.txt?raw
 import { tipoutDashboardAssets } from "./tips-dashboard-assets";
 import { bindTipsPlanningHints } from "./tips-planning-hints";
 import { readTipOutSchedule } from "./tips-schedule-source";
+import { getEnterpriseMerchantSnapshot } from "../../config/enterprise-merchant-store";
+import { isMidFormat } from "../../config/enterprise-merchant-bid";
 import { TIPOUT_TEST_CATALOG, readTestPresetStores, testPresetStoreName } from './tips-test-preset-scope';
 import testPresets from './legacy/tipout-test-presets.js.txt?raw';
 import testPresetUi from './legacy/tipout-test-preset-ui.js.txt?raw';
@@ -101,6 +103,13 @@ function scopeAdapter(context: TipsPageContext, cleanups: Set<() => void>, route
     readTipOutSchedule,
     readGlobalScopeFilter: () => context.getScope(), readScopeMeta: () => context.getScope(),
     usesInPageStorePicker: () => true,
+    readDashboardStoreMetadata: (storeIds: string[]) => {
+      const addresses = new Map(getEnterpriseMerchantSnapshot().stores.map(store => [store.storeId, store.address]));
+      return new Map(storeIds.map(id => [id, {
+        mid: isMidFormat(id) ? id : "",
+        address: addresses.get(id)?.trim() ?? "",
+      }]));
+    },
     listScopedStoreOptions: () => readTestPresetStores(route.query) ?? context.getScope().stores.filter(s=>!TIPOUT_TEST_CATALOG.some(c=>testPresetStoreName(c.id)===(s.labelZh||s.labelEn||s.id))).map((s) => ({ value: s.id, labelZh: s.labelZh, labelEn: s.labelEn })),
     writeGlobalStoreFilter: (id: unknown) => context.setStoreScope(String(id ?? "")),
     bindGlobalScopeFilterListener: (fn: (scope: unknown) => void) => { const off = context.subscribeScopeChange(fn); cleanups.add(off); return context.getScope(); },
