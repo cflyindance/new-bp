@@ -25,7 +25,7 @@ async(page)=>{
  await page.getByRole('link',{name:'商品下单间隔',exact:true}).click();await product.check();await page.waitForTimeout(200);await page.screenshot({path:dest+'product.png',fullPage:true});
  await page.getByRole('link',{name:'可看不可点商品',exact:true}).click();
  await direct.uncheck();const validity=host.locator('[data-order-viewonly-validity][data-line="pos"][value="order"]');await validity.check();
- await direct.check();assert(!await validity.isVisible()&&(await direct.locator('..').innerText()).includes('允许直接加购'),'Direct cart hides authorization');
+ await direct.check();assert(!await validity.isVisible()&&(await direct.locator('..').innerText()).includes('允许加购'),'Direct cart hides authorization');
  await direct.uncheck();assert(await validity.isVisible()&&await validity.isChecked(),'Authorization restores saved choice');
  await page.waitForTimeout(200);await page.screenshot({path:dest+'viewonly.png',fullPage:true});
  await host.locator('[data-page-save-commit]').click();const confirm=page.getByRole('dialog',{name:'确认变更',exact:true});await confirm.waitFor();await confirm.getByRole('button',{name:'确认下发',exact:true}).click();await page.waitForTimeout(500);await page.reload();await host.waitFor();
