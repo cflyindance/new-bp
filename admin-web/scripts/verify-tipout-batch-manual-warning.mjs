@@ -58,8 +58,7 @@ assert.equal(writes.length,1);assert.equal(writes[0].store,'S');assert.equal(wri
 manualDates=[];opened=null;await s.submitTipAllocationScope();
 assert.equal(writes.length,2);assert.equal(writes[1].startDate,'2026-10-19');assert.equal(opened,null);
 assert.equal(s.allocationSubmitting,false);
-assert.match(feedback.at(-1).message,/小费分配完成，已保存 2 天/);
-assert.equal(feedback.at(-1).state,'success');
+assert.deepEqual(feedback.at(-1),{message:'',state:''});
 assert.equal(progressStates.at(-1).running,false);
 assert.equal(progressStates.at(-1).statuses.join(','),'success,success');
 s.executeTipAllocationScope=async()=>{throw Error('实际可分配金额已变化，请重新计算后确认');};

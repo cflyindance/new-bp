@@ -1630,14 +1630,14 @@ var ALLOC_KEY = 'tipout_allocated';
           openStoreSummaryAutoAllocation();
           renderStoreSummaryAutoProgress(progress);
         }
-        var allocationResult = await executeTipAllocationScope(scope, inspection, function(date, status, preparing) {
+        await executeTipAllocationScope(scope, inspection, function(date, status, preparing) {
           progress.items.find(function(item) { return item.date === date; }).status = status;
           progress.preparing = preparing;
           renderStoreSummaryAutoProgress(progress);
         });
         setAllocationSubmitting(false);
         if (progress) { progress.running = false; renderStoreSummaryAutoProgress(progress); }
-        showStoreAllocationFeedback(period + '：小费分配完成，已保存 ' + allocationResult.successCount + ' 天' + (allocationResult.paidSkippedCount ? '，已发放日期跳过 ' + allocationResult.paidSkippedCount + ' 天' : '') + (allocationResult.closedSkippedCount ? '，未营业日期跳过 ' + allocationResult.closedSkippedCount + ' 天' : ''), 'success');
+        showStoreAllocationFeedback('', '');
       } catch (error) {
         setAllocationSubmitting(false);
         if (progress) {
