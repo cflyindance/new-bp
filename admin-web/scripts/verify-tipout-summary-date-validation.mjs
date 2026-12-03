@@ -60,12 +60,12 @@ for(const [start,end,field,message]of cases){
 }
 // Guard every navigation or mutation using potentially stale results.
 for(const name of ['openDailyDetail','openEmployeeReconciliationDetail','quickAllocateDay',
- 'openConfirmPayoutModal','openTipAllocationModal','doCancelAllocate','setSummaryView','captureSummaryUiState'])
+ 'openConfirmPayoutModal','startTipAllocationFromSummary','doCancelAllocate','setSummaryView','captureSummaryUiState'])
  vm.runInContext(extract(source,name),context);
 for(const name of ['toggleExportMenu','exportAs','openEmailModal','sendEmail'])
  vm.runInContext(extract(exportSource,name),context);
 for(const name of ['openDailyDetail','openEmployeeReconciliationDetail','quickAllocateDay',
- 'openConfirmPayoutModal','openTipAllocationModal','doCancelAllocate','setSummaryView',
+ 'openConfirmPayoutModal','startTipAllocationFromSummary','doCancelAllocate','setSummaryView',
  'captureSummaryUiState','toggleExportMenu','exportAs','openEmailModal','sendEmail'])
  await context[name]('2026-10-20'); // Any unguarded downstream work would access missing collaborators and throw.
 els.dateStart.value='2026-10-20';els.dateEnd.value='2026-10-20';

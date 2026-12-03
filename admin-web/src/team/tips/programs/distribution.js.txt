@@ -1463,44 +1463,19 @@ var ALLOC_KEY = 'tipout_allocated';
       return null;
     }
 
-    function allocationFieldElement(field) {
-      var ids = { store: 'allocationStore', dateStart: 'allocationDateStart', dateEnd: 'allocationDateEnd' };
-      return document.getElementById(ids[field]);
-    }
-
-    function showAllocationScopeError(error) {
-      ['allocationStore', 'allocationDateStart', 'allocationDateEnd'].forEach(function(id) {
-        var field = document.getElementById(id);
-        if (field) field.removeAttribute('aria-invalid');
-      });
-      var message = document.getElementById('allocationScopeError');
-      message.hidden = !error;
-      message.textContent = error ? error.message : '';
-      if (error) {
-        var field = allocationFieldElement(error.field);
-        if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); }
-      }
-    }
-
     function setAllocationSubmitting(submitting) {
       allocationSubmitting = submitting;
-      ['confirmAllocateBtn', 'confirmTipOverwriteBtn', 'cancelTipAllocationBtn', 'closeTipAllocationModalBtn', 'allocateBtn'].forEach(function(id) {
+      ['confirmTipOverwriteBtn', 'cancelTipAllocationBtn', 'closeTipAllocationModalBtn', 'allocateBtn'].forEach(function(id) {
         var button = document.getElementById(id);
         if (button) button.disabled = submitting;
       });
-      var confirmButton = document.getElementById('confirmAllocateBtn');
-      if (confirmButton) confirmButton.textContent = submitting ? '分配中…' : '分配小费';
       var overwriteButton = document.getElementById('confirmTipOverwriteBtn');
       if (overwriteButton) overwriteButton.textContent = submitting ? '分配中…' : '重新分配';
-      ['allocationStore','allocationDateStart','allocationDateEnd'].forEach(function(id) { document.getElementById(id).disabled = submitting || !!allocationOverwriteDraft; });
     }
 
-    function openTipAllocationModal() {
-      if (!validateSummaryDateRange(true)) return;
-      resetAllocationOverwrite();
-      if (redirectToTipRulesWhenMissing()) return;
-      var pageStore = document.getElementById('storeSelect');
-      var selectedStore = pageStore ? pageStore.value : '';
+    function startTipAllocationFromSummary() {
+      if (!validateSummaryDateRange(true) || redirectToTipRulesWhenMissing()) return;
+      var selectedStore = document.getElementById('storeSelect').value;
       if (window.TipOutRosterDirectory && TipOutRosterDirectory.validateRuleReferences && window.ruleData) {
         var invalidRule = ruleData.getRulesForStore(selectedStore).find(function(rule) {
           return TipOutRosterDirectory.validateRuleReferences(rule, selectedStore).length > 0;
@@ -1510,41 +1485,34 @@ var ALLOC_KEY = 'tipout_allocated';
           return;
         }
       }
-      var modalStore = document.getElementById('allocationStore');
-      modalStore.innerHTML = pageStore.innerHTML;
-      modalStore.value = pageStore.value;
-      document.getElementById('allocationDateStart').value = document.getElementById('dateStart').value;
-      document.getElementById('allocationDateEnd').value = document.getElementById('dateEnd').value;
-      showAllocationScopeError(null);
+      return submitTipAllocationScope();
+    }
+
+    function openAllocationOverwrite(inspection) {
+      allocationOverwriteDraft = inspection;
+      document.getElementById('allocationOverwriteDayCount').textContent = inspection.manualDates.length + ' 天';
+      document.getElementById('allocationOverwriteDateList').textContent = inspection.manualDates.map(function(dateKey) { return dateKey.replace(/-/g, '/'); }).join('、');
       var modal = document.getElementById('tipAllocationModal');
       modal.classList.add('show');
       modal.setAttribute('aria-hidden', 'false');
-      var content = document.querySelector('.team-tips-page .content-area');
-      if (content) content.setAttribute('inert', '');
-      modalStore.focus();
+      document.getElementById('storeSummaryPage').inert = true;
+      document.getElementById('confirmTipOverwriteBtn').focus();
     }
 
     function closeTipAllocationModal(force) {
       if (allocationSubmitting && !force) return;
-      resetAllocationOverwrite();
+      if (!allocationOverwriteDraft) return;
+      allocationOverwriteDraft = null;
       var modal = document.getElementById('tipAllocationModal');
       modal.classList.remove('show');
       modal.setAttribute('aria-hidden', 'true');
-      var content = document.querySelector('.team-tips-page .content-area');
-      if (content) content.removeAttribute('inert');
+      document.getElementById('storeSummaryPage').inert = false;
       var trigger = document.getElementById('allocateBtn');
       if (trigger) trigger.focus();
     }
 
     function handleTipAllocationOverlayClick(event) {
       if (event.target === event.currentTarget) closeTipAllocationModal();
-    }
-
-    function syncPageFiltersToAllocationScope(scope) {
-      document.getElementById('storeSelect').value = scope.store;
-      document.getElementById('dateStart').value = scope.startDate;
-      document.getElementById('dateEnd').value = scope.endDate;
-      updateEmployeeFilter(true);
     }
 
     function readAllocationScopeRows(scope) {
@@ -1609,53 +1577,30 @@ var ALLOC_KEY = 'tipout_allocated';
       return { successCount: successCount, paidSkippedCount: inspection.paidSkippedCount, closedSkippedCount: inspection.closedSkippedCount };
     }
 
-    function resetAllocationOverwrite() {
-      allocationOverwriteDraft = null;
-      var warning = document.getElementById('allocationOverwriteWarning');
-      if (warning) { warning.hidden = true; warning.style.display = 'none'; }
-      ['allocationStore','allocationDateStart','allocationDateEnd'].forEach(function(id) { document.getElementById(id).disabled = false; });
-      document.getElementById('confirmAllocateBtn').style.display = '';
-      document.getElementById('confirmTipOverwriteBtn').style.display = 'none';
-      document.getElementById('tipAllocationModalTitle').textContent = '分配小费';
-      document.getElementById('tipAllocationModalDescription').style.display = '';
-      document.querySelectorAll('#tipAllocationModal .form-group').forEach(function(group) { group.style.display = ''; });
-    }
     async function submitTipAllocationScope(confirmed) {
-      if (allocationSubmitting) return;
+      if (allocationSubmitting || !validateSummaryDateRange(true)) return;
       var scope = Object.freeze({
-        store: (document.getElementById('allocationStore').value || '').trim(),
-        startDate: document.getElementById('allocationDateStart').value,
-        endDate: document.getElementById('allocationDateEnd').value
+        store: (document.getElementById('storeSelect').value || '').trim(),
+        startDate: document.getElementById('dateStart').value,
+        endDate: document.getElementById('dateEnd').value
       });
       var validationError = validateAllocationScope(scope);
-      if (validationError) { showAllocationScopeError(validationError); return; }
-      showAllocationScopeError(null);
+      if (validationError) { showNotification(validationError.message, 'error'); return; }
       try {
         var inspection = inspectAllocationOverwrite(scope);
         if (confirmed === true) {
           if (!allocationOverwriteDraft || allocationOverwriteDraft.fingerprint !== inspection.fingerprint) {
-            resetAllocationOverwrite();
-            showAllocationScopeError({ message: '分配数据或日期范围已变化，请重新检查并确认' }); return;
+            closeTipAllocationModal();
+            showNotification('分配数据或日期范围已变化，请重新检查并确认', 'error'); return;
           }
         } else if (inspection.manualDates.length) {
-          allocationOverwriteDraft = inspection;
-          ['allocationStore','allocationDateStart','allocationDateEnd'].forEach(function(id) { document.getElementById(id).disabled = true; });
-          document.getElementById('tipAllocationModalTitle').textContent = '重新分配小费？';
-          document.getElementById('tipAllocationModalDescription').style.display = 'none';
-          document.querySelectorAll('#tipAllocationModal .form-group').forEach(function(group) { group.style.display = 'none'; });
-          var warning = document.getElementById('allocationOverwriteWarning');
-          warning.hidden = false; warning.style.display = '';
-          document.getElementById('allocationOverwriteDayCount').textContent = inspection.manualDates.length + ' 天';
-          document.getElementById('allocationOverwriteDateList').textContent = inspection.manualDates.map(function(dateKey) { return dateKey.replace(/-/g, '/'); }).join('、');
-          document.getElementById('confirmAllocateBtn').style.display = 'none';
-          var confirmOverwrite = document.getElementById('confirmTipOverwriteBtn');
-          confirmOverwrite.style.display = ''; confirmOverwrite.focus(); return;
+          openAllocationOverwrite(inspection);
+          return;
         }
       } catch (error) { showNotification(error.message || '无法检查人工分配结果', 'error'); return; }
       setAllocationSubmitting(true);
       try {
         var allocationResult = await executeTipAllocationScope(scope);
-        syncPageFiltersToAllocationScope(scope);
         renderDailySummaryList();
         setAllocationSubmitting(false);
         closeTipAllocationModal(true);
@@ -1663,7 +1608,6 @@ var ALLOC_KEY = 'tipout_allocated';
       } catch (error) {
         setAllocationSubmitting(false);
         if (error && (error.allocationStage === 'write' || error.allocationStage === 'payroll')) {
-          syncPageFiltersToAllocationScope(scope);
           renderDailySummaryList();
           closeTipAllocationModal(true);
           showNotification(
@@ -1676,10 +1620,6 @@ var ALLOC_KEY = 'tipout_allocated';
         }
         showNotification(error && error.message ? error.message : '小费分配失败，请重试', 'error');
       }
-    }
-
-    function doAllocateTips() {
-      openTipAllocationModal();
     }
 
     var cancelAllocationDraft=null, cancelAllocationBusy=false;

@@ -531,7 +531,7 @@ for (const token of ["Employee Reconciliation Report", "Tip Pool Date Report", "
 for (const token of ["setSummaryView", "renderEmployeeReconciliationList", "openEmployeeReconciliationDetail", "canonicalEmployeeStore", "dedupeEmployees", "selectedStore"]) if (!distributionProgram.includes(token)) failures.push(`distribution: employee reconciliation program missing ${token}`);
 if (!distributionProgram.includes(" 分配汇总明细\">›")) failures.push("distribution: employee detail link accessible name missing renamed copy");
 if (distributionProgram.includes(" 对账明细\">›")) failures.push("distribution: obsolete employee detail link accessible name remains");
-for (const token of ["tipAllocationModal", "allocationStore", "allocationDateStart", "allocationDateEnd", "allocationScopeError", "confirmAllocateBtn"]) {
+for (const token of ["tipAllocationModal", "allocationOverwriteWarning", "confirmTipOverwriteBtn"]) {
   if (!distributionTemplate.includes(token)) failures.push(`distribution: allocation scope dialog missing ${token}`);
 }
 for (const token of ["openTipAllocationModal", "closeTipAllocationModal", "submitTipAllocationScope", "executeTipAllocationScope", "allocationSubmitting"]) {

@@ -55,7 +55,12 @@ test('only pending eligible dates of the selected store are saved; manual and pa
   await f.start();
   assert.deepEqual(f.calls, [['A', '2026-11-03']]); assert.equal(f.saved.get('A/2026-11-01'), manual); assert.equal(f.saved.get('A/2026-11-02'), paid);
   assert.equal(f.node('storeSummaryAutoPercent').textContent, '100%'); assert.equal(f.node('storeSummaryAutoRetry').hidden, true);
-  f.ctx.closeStoreSummaryAutoAllocation(); assert.equal(f.node('storeSummaryPage').inert, false); assert.equal(f.node('storeSummaryAutoModal').hidden, true);
+  assert.equal(f.ctx.storeSummaryAutoOpen, false);
+  assert.equal(f.node('storeSummaryPage').inert, false);
+  assert.equal(f.node('storeSummaryAutoModal')['aria-hidden'], 'true');
+  assert.equal(f.node('storeSummaryAutoModal').hidden, true);
+  assert.equal(f.ctx.document.activeElement, f.node('dateStart'));
+  assert.doesNotMatch(read('templates/distribution.html'), /id="storeSummaryAutoDone"/);
 });
 
 test('already allocated, closed, empty and unconfigured scopes do not open the progress UI', async () => {
@@ -73,10 +78,14 @@ test('running allocation locks the background and close; completed failures retr
   assert.equal(f.node('storeSummaryAutoRetry').hidden, true); f.ctx.closeStoreSummaryAutoAllocation(); assert.equal(f.ctx.storeSummaryAutoOpen, true);
   release(); await run;
   assert.equal(f.node('storeSummaryAutoState').textContent, '部分失败'); assert.equal(f.node('storeSummaryAutoRetry').hidden, false);
+  assert.equal(f.ctx.storeSummaryAutoOpen, true);
+  assert.equal(f.ctx.document.activeElement, f.node('storeSummaryAutoRetry'));
   assert.equal(f.node('storeSummaryAutoResults').hidden, false); assert.match(f.node('storeSummaryAutoRows').innerHTML, /日期来源异常/);
   f.fail(false); await f.ctx.retryStoreSummaryAutoAllocation();
   assert.deepEqual(f.calls, [['A', '2026-11-01'], ['A', '2026-11-02'], ['A', '2026-11-02']]);
   assert.equal(f.node('storeSummaryAutoRetry').hidden, true); assert.equal(f.node('storeSummaryAutoState').textContent, '分配完成');
+  assert.equal(f.node('storeSummaryAutoModal').hidden, true);
+  assert.equal(f.node('storeSummaryPage').inert, false);
 });
 
 test('concurrent allocations are retained and reported as skipped', async () => {
@@ -84,6 +93,7 @@ test('concurrent allocations are retained and reported as skipped', async () => 
   const run = f.ctx.startStoreSummaryAutoAllocation(0); await f.flush(); const manual = { snapshot: { allocationSource: 'manual' } };
   f.saved.set('A/2026-11-01', manual); release(); await run;
   assert.equal(f.saved.get('A/2026-11-01'), manual); assert.match(f.node('storeSummaryAutoStats').innerHTML, /跳过 1 天/);
+  assert.equal(f.node('storeSummaryAutoModal').hidden, true);
 });
 
 test('superseded preflight and inactive page cannot allocate', async () => {

@@ -116,7 +116,7 @@
 .store-auto-stats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:16px;margin-top:36px;color:var(--text-secondary);font-size:14px}
 .store-auto-stats span+span{border-left:1px solid var(--border-color)}
 .store-auto-results{margin-top:24px}.store-auto-results h3{font-size:16px;margin:0 0 12px}.store-auto-table{max-height:230px;overflow:auto}.store-auto-table td{white-space:normal;overflow-wrap:anywhere}
-.store-auto-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}.store-auto-actions:has(>#storeSummaryAutoRetry[hidden]):has(>#storeSummaryAutoDone[hidden]){display:none}
+.store-auto-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}.store-auto-actions:has(>#storeSummaryAutoRetry[hidden]){display:none}
 .store-auto-actions .btn{min-height:44px;padding:10px 20px!important}
 .store-auto-close:focus-visible,.store-auto-dialog button:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
 @media(max-width:760px){.store-auto-overlay{padding:12px}.store-auto-dialog{padding:16px;max-height:calc(100dvh - 24px)}.store-auto-header{gap:16px;margin-bottom:16px}.store-auto-header h2{font-size:20px}.store-auto-body{padding:16px}.store-auto-card{padding:20px}.store-auto-heading{flex-wrap:wrap;gap:12px}.store-auto-heading h3{font-size:20px}.store-auto-task-icon{flex-basis:44px;height:44px;border-radius:12px}#storeSummaryAutoState{margin-left:auto}.store-auto-notice{padding:16px;gap:12px}.store-auto-caption{font-size:16px}.store-auto-stats{gap:8px;font-size:12px;margin-top:24px}}

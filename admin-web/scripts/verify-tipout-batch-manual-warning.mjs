@@ -20,7 +20,7 @@ assert.match(p,/prepareTipoutQuickSnapshot\(scope.store, dateKey, true\)/);
 assert.match(p,/await TipOutAllocationResults.commit\(snapshot/);
 console.log('batch warning: single/range/manual/system/closed/locked/fingerprint and actual system-commit contracts passed');
 
-const execution=p.slice(end,p.indexOf('    function resetAllocationOverwrite(',end));
+const execution=p.slice(end,p.indexOf('    async function submitTipAllocationScope(',end));
 const committed=[];
 c.window={prepareTipoutQuickSnapshot:(s,d,system)=>{assert.equal(system,true);return {store:s,dateKey:d,allocationSource:'system'};}};
 c.getAllocatedDatesForStore=()=>new Set(['2026-10-19','2026-10-20']);
@@ -34,27 +34,31 @@ await assert.rejects(c.executeTipAllocationScope({store:'S',startDate:'2026-10-1
 assert.equal(committed.length,0);
 console.log('range execution prevalidates all dates, commits real system snapshots with optimistic protection');
 
-const submit=p.slice(p.indexOf('    async function submitTipAllocationScope('),p.indexOf('    function doAllocateTips(',p.indexOf('    async function submitTipAllocationScope(')));
-const nodes={};
-for(const id of ['allocationStore','allocationDateStart','allocationDateEnd','tipAllocationModalTitle','tipAllocationModalDescription','allocationOverwriteWarning','allocationOverwriteDates','allocationOverwriteDayCount','allocationOverwriteDateList','confirmAllocateBtn','confirmTipOverwriteBtn'])nodes[id]={value:'',style:{},focus(){}};
-nodes.allocationStore.value='S';nodes.allocationDateStart.value='2026-10-19';nodes.allocationDateEnd.value='2026-10-21';
-let fingerprint='before',writes=0,error='';
-const s={document:{getElementById:id=>nodes[id],querySelectorAll:()=>[]},Object,allocationSubmitting:false,allocationOverwriteDraft:null,
-  validateAllocationScope:()=>null,showAllocationScopeError:e=>{error=e?.message||'';},
-  inspectAllocationOverwrite:()=>({manualDates:['2026-10-19','2026-10-21'],fingerprint}),
+const submit=p.slice(p.indexOf('    async function submitTipAllocationScope('),p.indexOf('    var cancelAllocationDraft='));
+const nodes={
+  storeSelect:{value:'S'},dateStart:{value:'2026-10-19'},dateEnd:{value:'2026-10-21'}
+};
+let fingerprint='before',manualDates=['2026-10-19','2026-10-21'],writes=[],error='',opened;
+const s={document:{getElementById:id=>nodes[id]},allocationSubmitting:false,allocationOverwriteDraft:null,
+  validateSummaryDateRange:()=>true,validateAllocationScope:()=>null,
+  inspectAllocationOverwrite:scope=>({manualDates,fingerprint:JSON.stringify([scope,fingerprint])}),
+  openAllocationOverwrite(inspection){opened=inspection;s.allocationOverwriteDraft=inspection;},
   setAllocationSubmitting(v){s.allocationSubmitting=v;},
-  executeTipAllocationScope:async()=>{writes++;return {};},syncPageFiltersToAllocationScope(){},renderDailySummaryList(){},
-  closeTipAllocationModal(){},showNotification(){},
-  resetAllocationOverwrite(){s.allocationOverwriteDraft=null;}};
+  executeTipAllocationScope:async scope=>{writes.push(scope);return {};},renderDailySummaryList(){},
+  closeTipAllocationModal(){s.allocationOverwriteDraft=null;},showNotification(message){error=message;}};
 vm.createContext(s);vm.runInContext(submit,s);
-await s.submitTipAllocationScope();assert.equal(writes,0);assert.equal(nodes.allocationOverwriteDayCount.textContent,'2 天');
-assert.equal(nodes.allocationOverwriteDateList.textContent,'2026/10/19、2026/10/21');
-assert.equal(nodes.tipAllocationModalTitle.textContent,'重新分配小费？');
+await s.submitTipAllocationScope();assert.equal(writes.length,0);assert.equal(opened.manualDates.length,2);
+fingerprint='changed';await s.submitTipAllocationScope(true);assert.equal(writes.length,0);assert.match(error,/已变化/);
+await s.submitTipAllocationScope();nodes.dateEnd.value='2026-10-22';
+await s.submitTipAllocationScope(true);assert.equal(writes.length,0);assert.match(error,/已变化/);
+await s.submitTipAllocationScope();await s.submitTipAllocationScope(true);
+assert.equal(writes.length,1);assert.equal(writes[0].store,'S');assert.equal(writes[0].endDate,'2026-10-22');
+manualDates=[];opened=null;await s.submitTipAllocationScope();
+assert.equal(writes.length,2);assert.equal(writes[1].startDate,'2026-10-19');assert.equal(opened,null);
+assert.equal(s.allocationSubmitting,false);
 const template=fs.readFileSync('src/team/tips/templates/distribution.html','utf8');
-assert.doesNotMatch(template,/allocationOverwriteScope/);
+assert.match(template,/id="allocateBtn"[^>]*startTipAllocationFromSummary/);
+assert.doesNotMatch(template,/id="(?:allocationStore|allocationDateStart|allocationDateEnd|confirmAllocateBtn)"/);
 assert.match(template,/<strong>覆盖手动调整结果<\/strong>/);
 assert.match(template,/id="confirmTipOverwriteBtn"[^>]*>重新分配<\/button>/);
-fingerprint='changed';await s.submitTipAllocationScope(true);assert.equal(writes,0);assert.match(error,/已变化/);
-await s.submitTipAllocationScope();await s.submitTipAllocationScope(true);assert.equal(writes,1);
-assert.equal(s.allocationSubmitting,false);
-console.log('submit requires explicit manual overwrite confirmation; stale consent rejects before any write');
+console.log('PASS current summary range allocates directly; manual overwrite and stale scope guards');

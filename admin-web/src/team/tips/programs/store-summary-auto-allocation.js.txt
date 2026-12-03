@@ -52,13 +52,14 @@ function renderStoreSummaryAutoProgress(queue){
  document.getElementById('storeSummaryAutoCurrent').textContent=current?'正在分配 '+current.date:running?'正在准备任务':'所有日期已处理';
  document.getElementById('storeSummaryAutoStats').innerHTML='<span>成功 '+counts.success+' 天</span><span>失败 '+counts.failed+' 天</span><span>跳过 '+counts.skipped+' 天</span>';
  var close=document.getElementById('storeSummaryAutoClose');close.disabled=running;close.setAttribute('aria-label',running?'正在分配，暂不可关闭':'关闭自动分配结果');close.title=running?'正在分配，暂不可关闭':'关闭';
- var done=document.getElementById('storeSummaryAutoDone');done.hidden=running;done.disabled=running;
  var retry=document.getElementById('storeSummaryAutoRetry');retry.hidden=running||!failed;retry.disabled=running||!failed;
  document.getElementById('storeSummaryAutoResults').hidden=running||!failed;
  var labels={success:'分配成功',failed:'分配失败',skipped:'已跳过',running:'正在分配',pending:'等待分配'};
  var resultItems=queue.items.slice().sort(function(a,b){return Number(b.status==='failed')-Number(a.status==='failed');});
  document.getElementById('storeSummaryAutoRows').innerHTML=resultItems.map(function(i){return '<tr><td>'+escapeSummaryHtml(i.date)+'</td><td>'+labels[i.status]+'</td><td>'+escapeSummaryHtml(i.message||'—')+'</td></tr>';}).join('');
- if(!running){invalidateDayPipelineCache();renderSummaryViews();syncStoreSummaryHeader();document.getElementById(failed?'storeSummaryAutoRetry':'storeSummaryAutoDone').focus();}
+ if(running)return;
+ if(!failed){closeStoreSummaryAutoAllocation();return;}
+ invalidateDayPipelineCache();renderSummaryViews();syncStoreSummaryHeader();retry.focus();
 }
 
 async function startStoreSummaryAutoAllocation(revision,reallocate){
