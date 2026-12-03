@@ -139,15 +139,45 @@ function initStoreFilter() {
     }
 
     function deleteRule(el) {
-      confirmAction('确定要删除该规则吗？此操作不可恢复。', function() {
-        var row = el.closest('[data-rule-id]');
-        var id = row.getAttribute('data-rule-id');
-        ruleData.deleteRuleById(id);
-        row.style.opacity = '0';
-        row.style.transition = 'opacity 0.3s';
-        setTimeout(function() { renderRulesTable(); }, 300);
-        showNotification('规则已删除');
-      }, { title: '删除规则', okText: '删除', okClass: 'btn btn-danger' });
+      confirmRuleRemoval(el, true);
+    }
+
+    function confirmRuleRemoval(el, deleting) {
+      var row = el.closest('[data-rule-id]');
+      if (!row) return;
+      var id = row.getAttribute('data-rule-id');
+      var action = deleting ? '删除' : '禁用';
+      closeRuleActions();
+      var message = deleting ? '删除后无法恢复。若要更新分配结果，请前往门店分配汇总手动重新分配。'
+        : '禁用后，规则将退出后续分配。若要更新分配结果，请前往门店分配汇总手动重新分配。';
+      confirmAction(message, function(closeOnly) {
+        var rule;
+        try {
+          var rules = ruleData.getRules();
+          rule = rules.find(function(item) { return String(item.id) === id; });
+          if (!rule) { showNotification('规则不存在，请刷新后重试', 'error'); return; }
+          if (deleting) {
+            rules = rules.filter(function(item) { return item !== rule; });
+          } else {
+            rule.enabled = false;
+          }
+          ruleData.saveRules(rules);
+        } catch (error) {
+          showNotification(action + '失败，请重试', 'error');
+          return;
+        }
+        renderRulesTable();
+        showNotification('规则已' + action);
+        if (!closeOnly) {
+          var query = new URLSearchParams({ screen: 'store', store: rule.store || '', from: 'rule-change' });
+          window.location.href = 'index.html?' + query.toString();
+        }
+      }, {
+        title: action + '规则',
+        okText: action + '并重新分配',
+        alternateText: action + '并关闭',
+        okClass: deleting ? 'btn btn-danger' : 'btn btn-primary'
+      });
     }
 
     function openAddRuleModal() { location.href = buildRuleAddUrl(); }
@@ -205,12 +235,12 @@ function initStoreFilter() {
         var rules = ruleData.getRules();
         var rule = rules.find(function(item) { return String(item.id) === String(id); });
         if (!rule) { showNotification('规则不存在，请刷新后重试'); return; }
-        var enabled = rule.enabled === false;
-        rule.enabled = enabled;
+        if (rule.enabled !== false) { confirmRuleRemoval(el, false); return; }
+        rule.enabled = true;
         ruleData.saveRules(rules);
         closeRuleActions();
         renderRulesTable();
-        showNotification(enabled ? '规则已启用' : '规则已禁用');
+        showNotification('规则已启用');
       } catch (error) {
         showNotification('状态保存失败，请重试', 'error');
       }

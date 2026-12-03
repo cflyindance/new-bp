@@ -1911,11 +1911,13 @@ var ALLOC_KEY = 'tipout_allocated';
     function initializeSummaryPage() {
       if(window.TipOutDemoRules){try{window.TipOutDemoRules.ensure();}catch(_){}}
       initStoreSelect();applyDefaultSummaryDateRange();syncSummaryDateSortUi();
-      var queryView=new URLSearchParams(window.location.search).get('view');activeSummaryView=TipOutSummaryUi.resolveSummaryView(history.state,queryView);
+      var routeParams = new URLSearchParams(window.location.search);
+      activeSummaryView = TipOutSummaryUi.resolveSummaryView(history.state, routeParams.get('view'));
       if(!initializeDashboardPage())return;
       if(window.TipOutTestPresetUi)window.TipOutTestPresetUi.mount();
       if(isAllocationDashboard()){scheduleSummaryAutoAllocation();return;}
-      restoreSummaryUiState(true);syncSummaryViewUi();updateEmployeeFilter(true);renderSummaryViews();syncStoreSummaryHeader();scheduleSummaryAutoAllocation();
+      restoreSummaryUiState(true);syncSummaryViewUi();updateEmployeeFilter(true);renderSummaryViews();syncStoreSummaryHeader();
+      if (routeParams.get('from') !== 'rule-change') scheduleSummaryAutoAllocation();
     }
 
     document.addEventListener('DOMContentLoaded', initializeSummaryPage);

@@ -126,6 +126,7 @@ function ensureTipoutConfirmModal() {
       '</div>' +
       '<div class="modal-footer">' +
         '<button type="button" class="btn" id="tipoutConfirmCancel">取消</button>' +
+        '<button type="button" class="btn" id="tipoutConfirmAlternate" hidden></button>' +
         '<button type="button" class="btn btn-danger" id="tipoutConfirmOk">确定</button>' +
       '</div>' +
     '</div>';
@@ -137,18 +138,24 @@ function ensureTipoutConfirmModal() {
   }
   document.getElementById('tipoutConfirmCancel').addEventListener('click', dismissConfirm);
   document.getElementById('tipoutConfirmClose').addEventListener('click', dismissConfirm);
-  document.getElementById('tipoutConfirmOk').addEventListener('click', function() {
+  function acceptConfirm(alternate) {
     var cb = tipoutConfirmCallback;
-    tipoutConfirmCallback = null;
-    closeModal('tipoutConfirmModal');
-    if (typeof cb === 'function') cb();
+    dismissConfirm();
+    if (typeof cb === 'function') cb(alternate);
+  }
+  document.getElementById('tipoutConfirmOk').addEventListener('click', function() { acceptConfirm(false); });
+  document.getElementById('tipoutConfirmAlternate').addEventListener('click', function() { acceptConfirm(true); });
+  overlay.addEventListener('keydown', function(event) {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    dismissConfirm();
   });
 }
 
 /**
  * @param {string} message
  * @param {Function} callback 点击确认后执行
- * @param {{ title?: string, okText?: string, cancelText?: string, okClass?: string }} [options]
+ * @param {{ title?: string, okText?: string, cancelText?: string, okClass?: string, alternateText?: string }} [options]
  */
 function confirmAction(message, callback, options) {
   options = options || {};
@@ -168,7 +175,11 @@ function confirmAction(message, callback, options) {
     cancelBtn.textContent = options.cancelText || '取消';
     cancelBtn.style.display = options.hideCancel === true ? 'none' : '';
   }
+  var alternateBtn = document.getElementById('tipoutConfirmAlternate');
+  alternateBtn.textContent = options.alternateText || '';
+  alternateBtn.hidden = !options.alternateText;
   openModal('tipoutConfirmModal');
+  if (options.alternateText) cancelBtn.focus();
 }
 
 // Notification
