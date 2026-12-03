@@ -13,7 +13,7 @@ function fixture(rows = []) {
       querySelectorAll: () => [], focus() { ctx.document.activeElement = this; }, textContent: '', innerHTML: '' });
     return nodes.get(id);
   }
-  const ctx = { URLSearchParams, sessionStorage: { getItem: () => null, setItem() {} }, document: { getElementById: node, addEventListener() {}, activeElement: null },
+  const ctx = { allocationSubmitting: false, URLSearchParams, sessionStorage: { getItem: () => null, setItem() {} }, document: { getElementById: node, addEventListener() {}, activeElement: null },
     window: { location: { search: '?screen=store' }, tipoutIsPageActive: () => active, registerTipOutCleanup: fn => cleanups.push(fn),
       setTimeout(fn) { timers.set(++nextTimer, fn); return nextTimer; }, clearTimeout(id) { timers.delete(id); } },
   };
@@ -143,4 +143,26 @@ test('rule-change reallocation retains a snapshot updated after the plan was bui
   release(); await run;
   assert.equal(f.saved.get('A/2026-11-01'),newer);
   assert.match(f.node('storeSummaryAutoStats').innerHTML,/跳过 1 天/);
+});
+
+test('manual reallocation uses the selected range in the progress dialog and closes after success', () => {
+  const f = fixture();
+  const scope = { startDate: '2026-11-23', endDate: '2026-11-29' };
+  const items = [{ date: '2026-11-23', status: 'success' }, { date: '2026-11-24', status: 'running' }];
+  f.ctx.openStoreSummaryAutoAllocation();
+  f.ctx.renderStoreSummaryAutoProgress({ scope, running: true, items });
+  assert.equal(f.node('storeSummaryAutoTitle').textContent, '重新分配小费');
+  assert.match(f.node('storeSummaryAutoNotice').textContent, /2026-11-23 至 2026-11-29.*所选日期/);
+  assert.equal(f.node('storeSummaryAutoPercent').textContent, '50%');
+  assert.equal(f.node('storeSummaryAutoClose').disabled, true);
+  f.ctx.renderStoreSummaryAutoProgress({ scope, running: false, error: '分配结果已经变化', items });
+  assert.equal(f.node('storeSummaryAutoModal').hidden, false);
+  assert.equal(f.node('storeSummaryAutoRetry').hidden, true);
+  assert.match(f.node('storeSummaryAutoNotice').textContent, /分配结果已经变化/);
+  f.ctx.closeStoreSummaryAutoAllocation();
+  f.ctx.openStoreSummaryAutoAllocation();
+  items[1].status = 'success';
+  f.ctx.renderStoreSummaryAutoProgress({ scope, running: false, items });
+  assert.equal(f.node('storeSummaryAutoModal').hidden, true);
+  assert.equal(f.node('storeSummaryPage').inert, false);
 });

@@ -15,7 +15,7 @@ c.TipOutDateState.inspect=(s,d)=>({locked:d==='2026-10-19'});assert.equal(c.insp
 c.TipOutDateState.inspect=()=>({locked:false});snapshots['2026-10-19'].allocationSource='system';assert.equal(c.inspectAllocationOverwrite(scope).manualDates.length,0);
 snapshots['2026-10-19'].allocationSource='manual';let before=c.inspectAllocationOverwrite(scope).fingerprint;
 snapshots['2026-10-19'].snapshotHash='new';assert.notEqual(c.inspectAllocationOverwrite(scope).fingerprint,before);
-assert.match(p,/await executeTipAllocationScope\(scope, inspection\)/);
+assert.match(p,/await executeTipAllocationScope\(scope, inspection, function/);
 assert.match(p,/prepareTipoutQuickSnapshot\(scope.store, dateKey, true\)/);
 assert.match(p,/await TipOutAllocationResults.commit\(snapshot/);
 console.log('batch warning: single/range/manual/system/closed/locked/fingerprint and actual system-commit contracts passed');
@@ -38,14 +38,15 @@ const submit=p.slice(p.indexOf('    async function submitTipAllocationScope('),p
 const nodes={
   storeSelect:{value:'S'},dateStart:{value:'2026-10-19'},dateEnd:{value:'2026-10-21'}
 };
-const feedback=[];
+const feedback=[],progressStates=[];
 let fingerprint='before',manualDates=['2026-10-19','2026-10-21'],writes=[],error='',opened;
-const s={yieldToAllocationUi:async()=>{},document:{getElementById:id=>nodes[id]},allocationSubmitting:false,allocationOverwriteDraft:null,
+const s={yieldToAllocationUi:async()=>{},document:{getElementById:id=>nodes[id]},allocationSubmitting:false,allocationOverwriteDraft:null,storeSummaryAutoOpen:false,
   validateSummaryDateRange:()=>true,validateAllocationScope:()=>null,
-  inspectAllocationOverwrite:scope=>({manualDates,fingerprint:JSON.stringify([scope,fingerprint])}),
+  inspectAllocationOverwrite:scope=>({eligibleDates:[scope.startDate,scope.endDate],manualDates,fingerprint:JSON.stringify([scope,fingerprint])}),
   openAllocationOverwrite(inspection){opened=inspection;s.allocationOverwriteDraft=inspection;},
   setAllocationSubmitting(v){s.allocationSubmitting=v;},
-  executeTipAllocationScope:async scope=>{assert.equal(s.allocationSubmitting,true);assert.equal(feedback.at(-1).state,'pending');writes.push(scope);return {successCount:2};},renderDailySummaryList(){},
+  openStoreSummaryAutoAllocation(){s.storeSummaryAutoOpen=true;},renderStoreSummaryAutoProgress(progress){progressStates.push({running:progress.running,statuses:progress.items.map(item=>item.status),error:progress.error});if(!progress.running)s.storeSummaryAutoOpen=false;},
+  executeTipAllocationScope:async (scope,inspection,report)=>{assert.equal(s.allocationSubmitting,true);assert.equal(s.storeSummaryAutoOpen,true);assert.equal(feedback.at(-1).state,'pending');inspection.eligibleDates.forEach(date=>{report(date,'running',false);report(date,'success',false);});writes.push(scope);return {successCount:2};},renderDailySummaryList(){},
   closeTipAllocationModal(){s.allocationOverwriteDraft=null;},showStoreAllocationFeedback(message,state){error=message;feedback.push({message,state});}};
 vm.createContext(s);vm.runInContext(submit,s);
 await s.submitTipAllocationScope();assert.equal(writes.length,0);assert.equal(opened.manualDates.length,2);
@@ -59,10 +60,13 @@ assert.equal(writes.length,2);assert.equal(writes[1].startDate,'2026-10-19');ass
 assert.equal(s.allocationSubmitting,false);
 assert.match(feedback.at(-1).message,/小费分配完成，已保存 2 天/);
 assert.equal(feedback.at(-1).state,'success');
+assert.equal(progressStates.at(-1).running,false);
+assert.equal(progressStates.at(-1).statuses.join(','),'success,success');
 s.executeTipAllocationScope=async()=>{throw Error('实际可分配金额已变化，请重新计算后确认');};
 await s.submitTipAllocationScope();
 assert.equal(s.allocationSubmitting,false);
 assert.equal(feedback.at(-1).state,'error');
+assert.match(progressStates.at(-1).error,/实际可分配金额已变化/);
 assert.match(feedback.at(-1).message,/实际可分配金额已变化/);
 const template=fs.readFileSync('src/team/tips/templates/distribution.html','utf8');
 assert.match(template,/id="allocateBtn"[^>]*startTipAllocationFromSummary/);

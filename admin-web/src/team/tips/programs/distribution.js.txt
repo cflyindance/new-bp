@@ -1561,26 +1561,30 @@ var ALLOC_KEY = 'tipout_allocated';
       });
     }
 
-    async function executeTipAllocationScope(scope, inspection = inspectAllocationOverwrite(scope)) {
+    async function executeTipAllocationScope(scope, inspection = inspectAllocationOverwrite(scope), onProgress) {
       if (!inspection.eligibleDates.length) throw new Error('所选日期均未营业、已发放或不可修改，未执行分配');
       if (typeof window.prepareTipoutQuickSnapshot !== 'function') throw new Error('系统分配计算器尚未就绪，请刷新重试');
       // Validate the complete set before writing any date. Each date remains an independent atomic commit.
       var prepared = [];
       for (var dateKey of inspection.eligibleDates) {
+        if (onProgress) onProgress(dateKey, 'running', true);
         await yieldToAllocationUi();
         var previous = TipOutAllocationResults.read(scope.store, dateKey);
         var snapshot;
         try { snapshot = window.prepareTipoutQuickSnapshot(scope.store, dateKey, true); }
         catch (error) { error.message = dateKey + '：' + error.message; throw error; }
         prepared.push({ dateKey: dateKey, snapshot: snapshot, previous: previous });
+        if (onProgress) onProgress(dateKey, 'pending', true);
       }
       if (inspectAllocationOverwrite(scope).fingerprint !== inspection.fingerprint) throw new Error('分配数据已变化，请重新选择日期并确认');
       var successCount = 0;
       try {
         for (var item of prepared) {
+          if (onProgress) { onProgress(item.dateKey, 'running', false); await yieldToAllocationUi(); }
           var snapshot = item.snapshot;
           await TipOutAllocationResults.commit(snapshot, { expectedSnapshotFingerprint: JSON.stringify(item.previous), onlyIfUnallocated: !item.previous && !getAllocatedDatesForStore(scope.store).has(item.dateKey) });
           successCount++;
+          if (onProgress) onProgress(item.dateKey, 'success', false);
         }
       } catch (error) {
         error.allocationStage = 'write'; error.successCount = successCount;
@@ -1593,7 +1597,7 @@ var ALLOC_KEY = 'tipout_allocated';
     }
 
     async function submitTipAllocationScope(confirmed) {
-      if (allocationSubmitting || !validateSummaryDateRange(true)) return;
+      if (allocationSubmitting || storeSummaryAutoOpen || !validateSummaryDateRange(true)) return;
       var scope = Object.freeze({
         store: (document.getElementById('storeSelect').value || '').trim(),
         startDate: document.getElementById('dateStart').value,
@@ -1604,6 +1608,7 @@ var ALLOC_KEY = 'tipout_allocated';
       setAllocationSubmitting(true);
       var period = scope.startDate === scope.endDate ? scope.startDate : scope.startDate + ' 至 ' + scope.endDate;
       showStoreAllocationFeedback(period + '：正在分配小费…', 'pending');
+      var progress = null;
       try {
         await yieldToAllocationUi();
         var inspection = inspectAllocationOverwrite(scope);
@@ -1619,15 +1624,31 @@ var ALLOC_KEY = 'tipout_allocated';
           openAllocationOverwrite(inspection);
           return;
         }
-        var allocationResult = await executeTipAllocationScope(scope, inspection);
-        renderDailySummaryList();
+        if (inspection.eligibleDates.length) {
+          closeTipAllocationModal(true);
+          progress = { scope: scope, running: true, preparing: true, items: inspection.eligibleDates.map(function(date) { return {date: date, status: 'pending'}; }) };
+          openStoreSummaryAutoAllocation();
+          renderStoreSummaryAutoProgress(progress);
+        }
+        var allocationResult = await executeTipAllocationScope(scope, inspection, function(date, status, preparing) {
+          progress.items.find(function(item) { return item.date === date; }).status = status;
+          progress.preparing = preparing;
+          renderStoreSummaryAutoProgress(progress);
+        });
         setAllocationSubmitting(false);
-        closeTipAllocationModal(true);
+        if (progress) { progress.running = false; renderStoreSummaryAutoProgress(progress); }
         showStoreAllocationFeedback(period + '：小费分配完成，已保存 ' + allocationResult.successCount + ' 天' + (allocationResult.paidSkippedCount ? '，已发放日期跳过 ' + allocationResult.paidSkippedCount + ' 天' : '') + (allocationResult.closedSkippedCount ? '，未营业日期跳过 ' + allocationResult.closedSkippedCount + ' 天' : ''), 'success');
       } catch (error) {
         setAllocationSubmitting(false);
+        if (progress) {
+          var failedDate = progress.items.find(function(item) { return item.status === 'running'; });
+          progress.running = false;
+          progress.error = error?.message || '小费分配失败，请重试';
+          if (failedDate) { failedDate.status = 'failed'; failedDate.message = progress.error; }
+          renderStoreSummaryAutoProgress(progress);
+        }
         if (error && (error.allocationStage === 'write' || error.allocationStage === 'payroll')) {
-          renderDailySummaryList();
+          if (!progress) renderDailySummaryList();
           closeTipAllocationModal(true);
           showStoreAllocationFeedback(
             error.allocationStage === 'payroll'
