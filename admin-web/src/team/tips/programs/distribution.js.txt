@@ -1439,7 +1439,7 @@ var ALLOC_KEY = 'tipout_allocated';
       var allocatedDates = getAllocatedDates();
       var hasAllocated = dates.some(function(k) { return allocatedDates.has(k); });
       var btn = document.getElementById('allocateBtn');
-      if (btn) btn.textContent = hasAllocated ? '重新分配小费' : '批量分配小费';
+      if (btn) btn.textContent = allocationSubmitting ? '分配中…' : hasAllocated ? '重新分配小费' : '批量分配小费';
     }
 
     function hasTipRules() {
@@ -1463,8 +1463,16 @@ var ALLOC_KEY = 'tipout_allocated';
       return null;
     }
 
+    function showStoreAllocationFeedback(message, state) {
+      var feedback = document.getElementById('storeAllocationFeedback');
+      feedback.textContent = message;
+      feedback.dataset.state = state;
+      if (state === 'error' && allocationOverwriteDraft) showNotification(message, 'error');
+    }
+
     function setAllocationSubmitting(submitting) {
       allocationSubmitting = submitting;
+      updateAllocateButton();
       ['confirmTipOverwriteBtn', 'cancelTipAllocationBtn', 'closeTipAllocationModalBtn', 'allocateBtn'].forEach(function(id) {
         var button = document.getElementById(id);
         if (button) button.disabled = submitting;
@@ -1481,7 +1489,7 @@ var ALLOC_KEY = 'tipout_allocated';
           return TipOutRosterDirectory.validateRuleReferences(rule, selectedStore).length > 0;
         });
         if (invalidRule) {
-          showNotification('规则「' + (invalidRule.ruleName || '未命名规则') + '」引用的角色或员工已失效，请先修正规则', 'error');
+          showStoreAllocationFeedback('规则「' + (invalidRule.ruleName || '未命名规则') + '」引用的角色或员工已失效，请先修正规则', 'error');
           return;
         }
       }
@@ -1547,18 +1555,25 @@ var ALLOC_KEY = 'tipout_allocated';
       return { manualDates: manualDates, eligibleDates: eligibleDates, closedSkippedCount: closed, paidSkippedCount: paid,
         fingerprint: JSON.stringify([scope.store, scope.startDate, scope.endDate, states]) };
     }
-    async function executeTipAllocationScope(scope) {
-      var inspection = inspectAllocationOverwrite(scope);
+    function yieldToAllocationUi() {
+      return new Promise(function(resolve) {
+        window.requestAnimationFrame(function() { window.setTimeout(resolve, 0); });
+      });
+    }
+
+    async function executeTipAllocationScope(scope, inspection = inspectAllocationOverwrite(scope)) {
       if (!inspection.eligibleDates.length) throw new Error('所选日期均未营业、已发放或不可修改，未执行分配');
       if (typeof window.prepareTipoutQuickSnapshot !== 'function') throw new Error('系统分配计算器尚未就绪，请刷新重试');
       // Validate the complete set before writing any date. Each date remains an independent atomic commit.
-      var prepared = inspection.eligibleDates.map(function(dateKey) {
+      var prepared = [];
+      for (var dateKey of inspection.eligibleDates) {
+        await yieldToAllocationUi();
         var previous = TipOutAllocationResults.read(scope.store, dateKey);
         var snapshot;
         try { snapshot = window.prepareTipoutQuickSnapshot(scope.store, dateKey, true); }
         catch (error) { error.message = dateKey + '：' + error.message; throw error; }
-        return { dateKey: dateKey, snapshot: snapshot, previous: previous };
-      });
+        prepared.push({ dateKey: dateKey, snapshot: snapshot, previous: previous });
+      }
       if (inspectAllocationOverwrite(scope).fingerprint !== inspection.fingerprint) throw new Error('分配数据已变化，请重新选择日期并确认');
       var successCount = 0;
       try {
@@ -1585,32 +1600,36 @@ var ALLOC_KEY = 'tipout_allocated';
         endDate: document.getElementById('dateEnd').value
       });
       var validationError = validateAllocationScope(scope);
-      if (validationError) { showNotification(validationError.message, 'error'); return; }
+      if (validationError) { showStoreAllocationFeedback(validationError.message, 'error'); return; }
+      setAllocationSubmitting(true);
+      var period = scope.startDate === scope.endDate ? scope.startDate : scope.startDate + ' 至 ' + scope.endDate;
+      showStoreAllocationFeedback(period + '：正在分配小费…', 'pending');
       try {
+        await yieldToAllocationUi();
         var inspection = inspectAllocationOverwrite(scope);
         if (confirmed === true) {
           if (!allocationOverwriteDraft || allocationOverwriteDraft.fingerprint !== inspection.fingerprint) {
+            setAllocationSubmitting(false);
             closeTipAllocationModal();
-            showNotification('分配数据或日期范围已变化，请重新检查并确认', 'error'); return;
+            showStoreAllocationFeedback('分配数据或日期范围已变化，请重新检查并确认', 'error'); return;
           }
         } else if (inspection.manualDates.length) {
+          setAllocationSubmitting(false);
+          showStoreAllocationFeedback('', '');
           openAllocationOverwrite(inspection);
           return;
         }
-      } catch (error) { showNotification(error.message || '无法检查人工分配结果', 'error'); return; }
-      setAllocationSubmitting(true);
-      try {
-        var allocationResult = await executeTipAllocationScope(scope);
+        var allocationResult = await executeTipAllocationScope(scope, inspection);
         renderDailySummaryList();
         setAllocationSubmitting(false);
         closeTipAllocationModal(true);
-        showNotification('小费分配完成' + (allocationResult.paidSkippedCount ? '，已发放日期跳过 ' + allocationResult.paidSkippedCount + ' 天' : '') + (allocationResult.closedSkippedCount ? '，未营业日期跳过 ' + allocationResult.closedSkippedCount + ' 天' : ''), 'success');
+        showStoreAllocationFeedback(period + '：小费分配完成，已保存 ' + allocationResult.successCount + ' 天' + (allocationResult.paidSkippedCount ? '，已发放日期跳过 ' + allocationResult.paidSkippedCount + ' 天' : '') + (allocationResult.closedSkippedCount ? '，未营业日期跳过 ' + allocationResult.closedSkippedCount + ' 天' : ''), 'success');
       } catch (error) {
         setAllocationSubmitting(false);
         if (error && (error.allocationStage === 'write' || error.allocationStage === 'payroll')) {
           renderDailySummaryList();
           closeTipAllocationModal(true);
-          showNotification(
+          showStoreAllocationFeedback(
             error.allocationStage === 'payroll'
               ? '分配结果已保存，但薪资同步失败，请重试同步'
               : '分配未完整完成，已保存 ' + Number(error.successCount || 0) + ' 天，请检查结果后重试',
@@ -1618,7 +1637,7 @@ var ALLOC_KEY = 'tipout_allocated';
           );
           return;
         }
-        showNotification(error && error.message ? error.message : '小费分配失败，请重试', 'error');
+        showStoreAllocationFeedback(error && error.message ? error.message : '小费分配失败，请重试', 'error');
       }
     }
 

@@ -200,3 +200,7 @@
     grid-column: 1 / -1;
   }
 }
+
+.tipout-store-allocation-feedback { margin: 0 0 12px; font-size: 14px; color: var(--text-secondary); }
+.tipout-store-allocation-feedback:empty { margin: 0; }
+.tipout-store-allocation-feedback[data-state="error"] { color: var(--danger); }
