@@ -41,6 +41,27 @@ function initStoreFilter() {
       search.focus();
     }
 
+    function ruleStoreKey(value) {
+      var directory = window.TipOutRosterDirectory;
+      var name = directory?.canonicalRosterStoreName(value) || value || '';
+      return name.trim().toLowerCase();
+    }
+
+    function readRuleStoreMids() {
+      var scope = window.TipOutGlobalScopeFilter;
+      var stores = scope?.listScopedStoreOptions?.() || [];
+      var metadata = scope?.readDashboardStoreMetadata?.(stores.map(function(store) { return store.value; }));
+      var mids = new Map();
+      stores.forEach(function(store) {
+        var mid = metadata?.get(store.value)?.mid;
+        [store.value, store.labelZh, store.labelEn].filter(Boolean).forEach(function(key) {
+          key = ruleStoreKey(key);
+          mids.set(key, mids.has(key) && mids.get(key) !== mid ? '' : mid || '');
+        });
+      });
+      return mids;
+    }
+
     function renderRulesTable() {
       var rules = ruleData.getRules();
       var search = document.getElementById('ruleNameSearch');
@@ -74,7 +95,9 @@ function initStoreFilter() {
         tableBody.innerHTML = '<tr><td colspan="5"><div class="tipout-rule-empty" role="status">' + (keyword || filterStore || filterKind || filterStatus ? '暂无符合条件的规则' : '暂无规则，请点击「新增规则」创建') + '</div></td></tr>';
         return;
       }
+      var storeMids = readRuleStoreMids();
       rules.forEach(function(rule) {
+        var mid = storeMids.get(ruleStoreKey(rule.store));
         var referenceIssues = window.TipOutRosterDirectory && TipOutRosterDirectory.validateRuleReferences
           ? TipOutRosterDirectory.validateRuleReferences(rule, rule.store)
           : [];
@@ -93,7 +116,9 @@ function initStoreFilter() {
               (referenceIssues.length ? '<span class="status-chip status-warning">引用失效</span>' : '') +
             '</div>' +
           '</td>' +
-          '<td><span class="tipout-rule-store" title="' + escapeHtml(rule.store || '') + '">' + escapeHtml(rule.store || '') + '</span></td>' +
+          '<td><span class="tipout-rule-store" title="' + escapeHtml(rule.store || '') + '">' + escapeHtml(rule.store || '') + '</span>' +
+            (mid ? '<span class="tipout-rule-store-mid">MID ' + escapeHtml(mid) + '</span>' : '') +
+          '</td>' +
           '<td>' +
             '<div class="tipout-rule-pool-summary">' +
               '<span class="' + escapeHtml(poolKindTagClass) + '">' + escapeHtml(poolKindLabel) + '</span>' +
@@ -148,8 +173,8 @@ function initStoreFilter() {
       var id = row.getAttribute('data-rule-id');
       var action = deleting ? '删除' : '禁用';
       closeRuleActions();
-      var message = deleting ? '删除后无法恢复。若要更新分配结果，请前往门店分配汇总手动重新分配。'
-        : '禁用后，规则将退出后续分配。若要更新分配结果，请前往门店分配汇总手动重新分配。';
+      var message = (deleting ? '删除后无法恢复。' : '禁用后，规则将退出后续分配。') +
+        '选择“'+action+'并重新分配”后，将自动按本周重算未发放的日期，覆盖手动调整。已发放的结果保留。';
       confirmAction(message, function(closeOnly) {
         var rule;
         try {
@@ -169,7 +194,14 @@ function initStoreFilter() {
         renderRulesTable();
         showNotification('规则已' + action);
         if (!closeOnly) {
-          var query = new URLSearchParams({ screen: 'store', store: rule.store || '', from: 'rule-change' });
+          var store = rule.store || '';
+          var query = new URLSearchParams({ screen:'store', store:store, datePreset:'this-week' });
+          try {
+            query.set('ruleChangeIntent', createRuleChangeReallocationIntent(store));
+          } catch (error) {
+            showNotification('规则已'+action+'，无法启动自动重算，请进入门店汇总手动重算', 'error');
+            return;
+          }
           window.location.href = 'index.html?' + query.toString();
         }
       }, {

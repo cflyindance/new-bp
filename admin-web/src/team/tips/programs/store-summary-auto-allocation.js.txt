@@ -2,23 +2,35 @@
 var storeSummaryAutoOpen=false,storeSummaryAutoBusy=false,storeSummaryAutoRevision=0;
 var storeSummaryAutoFocus=null,storeSummaryAutoBackground=[];
 
-function storeSummaryAutoPlan(){
+function storeSummaryAutoPlan(reallocate){
  var store=document.getElementById('storeSelect').value;
  var allowed=dashboardAllowedStores().find(function(s){return s.store===store;});
  if(!allowed)throw new Error('当前门店不在可访问范围');
  if(!getRulesForCurrentStore().length)return [];
  var range=dashboardRange(),rows=readAllocationScopeRows({store:store,startDate:range.startDate,endDate:range.endDate});
+ var previous=new Map();
+ var historyAliases=reallocate?TipOutAllocationResults.listRecordedStoreKeys().filter(function(key){
+  return key!==store&&canonicalEmployeeStore(key)===canonicalEmployeeStore(store);
+ }):[];
  var days=rows.map(function(row){
   var state=TipOutDateState.inspect(store,row.dateKey);
-  return {date:row.dateKey,allocatable:!!(row.businessStatusResult&&row.businessStatusResult.allocatable),allocated:!!(state.snapshot||row.allocated||TipOutAllocationResults.isAllocated(store,row.dateKey)),paid:state.payoutStatus==='paid'};
+  var allocated=TipOutAllocationResults.isAllocated(store,row.dateKey);
+  if(reallocate)previous.set(row.dateKey,{
+   reallocate:true,wasAllocated:allocated,historyAliases:historyAliases,
+   expectedSnapshotFingerprint:JSON.stringify(TipOutAllocationResults.read(store,row.dateKey))
+  });
+  return {date:row.dateKey,allocatable:!!(row.businessStatusResult&&row.businessStatusResult.allocatable),
+   allocated:!reallocate&&!!(state.snapshot||row.allocated||allocated),paid:reallocate?!!state.locked||state.payoutStatus==='paid':state.payoutStatus==='paid'};
  });
- return TipOutDashboardModel.plan([{store:store,label:allowed.label,ruleCount:1,days:days}]);
+ var plan=TipOutDashboardModel.plan([{store:store,label:allowed.label,ruleCount:1,days:days}]);
+ if(reallocate)plan.forEach(function(item){Object.assign(item,previous.get(item.date));});
+ return plan;
 }
 
 function openStoreSummaryAutoAllocation(){
  var overlay=document.getElementById('storeSummaryAutoModal');
  storeSummaryAutoFocus=document.activeElement;
- storeSummaryAutoBackground=['storeSummaryPage','summaryActionBar'].map(function(id){var node=document.getElementById(id);return {node:node,inert:node.inert};});
+ storeSummaryAutoBackground=['storeSummaryPage'].map(function(id){var node=document.getElementById(id);return {node:node,inert:node.inert};});
  storeSummaryAutoBackground.forEach(function(x){x.node.inert=true;});
  storeSummaryAutoOpen=true;overlay.hidden=false;overlay.classList.add('show');overlay.setAttribute('aria-hidden','false');
  document.getElementById('storeSummaryAutoDialog').focus();
@@ -30,8 +42,9 @@ function renderStoreSummaryAutoProgress(queue){
  var counts=TipOutDashboardModel.counts(queue.items),current=queue.items.find(function(i){return i.status==='running';});
  var running=queue.running,failed=counts.failed>0,range=summaryAutoScope;
  var notice=document.getElementById('storeSummaryAutoNotice');
- notice.textContent=range.startDate+' 至 '+range.endDate+(running?' 有小费未分配。为确保数据准确，需先完成自动分配才能查看门店分配汇总。':failed?' 自动分配已结束，部分日期分配失败。可重试失败日期，或关闭查看已保存的结果。':' 自动分配已完成，分配结果已保存。');
- document.getElementById('storeSummaryAutoTaskTitle').textContent=running?'正在分配小费':failed?'部分日期分配失败':'小费分配已完成';
+ var runningNotice=range.reallocate?' 正在按最新规则重新分配本周未发放的日期。':' 有小费未分配。为确保数据准确，需先完成自动分配才能查看门店分配汇总。';
+ notice.textContent=range.startDate+' 至 '+range.endDate+(running?runningNotice:failed?' 自动分配已结束，部分日期分配失败。可重试失败日期，或关闭查看已保存的结果。':counts.skipped===counts.total?' 自动分配已结束，本次未改动分配结果。':' 自动分配已完成，分配结果已保存。');
+ document.getElementById('storeSummaryAutoTaskTitle').textContent=running?(range.reallocate?'正在重新分配小费':'正在分配小费'):failed?'部分日期分配失败':'小费分配已完成';
  var state=document.getElementById('storeSummaryAutoState');state.textContent=running?'分配中':failed?'部分失败':'分配完成';state.dataset.state=running?'running':failed?'failed':'success';
  var bar=document.getElementById('storeSummaryAutoProgress');bar.max=counts.total||1;bar.value=counts.processed;
  document.getElementById('storeSummaryAutoProcessed').textContent='已处理 '+counts.processed+' / '+counts.total+' 天';
@@ -48,15 +61,18 @@ function renderStoreSummaryAutoProgress(queue){
  if(!running){invalidateDayPipelineCache();renderSummaryViews();syncStoreSummaryHeader();document.getElementById(failed?'storeSummaryAutoRetry':'storeSummaryAutoDone').focus();}
 }
 
-async function startStoreSummaryAutoAllocation(revision){
+async function startStoreSummaryAutoAllocation(revision,reallocate){
  if(!summaryAutoPageIsActive()||!isStoreSummaryRoute()||storeSummaryAutoOpen||!validateSummaryDateRange(false))return;
- var scope=Object.assign(dashboardRange(),{key:dashboardScopeKey(),store:document.getElementById('storeSelect').value});
+ var scope=Object.assign(dashboardRange(),{key:dashboardScopeKey(),store:document.getElementById('storeSelect').value,reallocate:reallocate===true});
  try{
   // Yield before inspection so a newer date selection can invalidate this check.
   await new Promise(function(resolve){window.setTimeout(resolve,0);});
   if(revision!==storeSummaryAutoRevision||!summaryAutoPageIsActive()||scope.key!==dashboardScopeKey()||scope.store!==document.getElementById('storeSelect').value)return;
-  var plan=storeSummaryAutoPlan();
-  if(!plan.length)return;
+  var plan=storeSummaryAutoPlan(scope.reallocate);
+  if(!plan.length){
+   if(scope.reallocate)showNotification(getRulesForCurrentStore().length?'本周没有可重新分配的日期':'当前门店无可用规则，已保留历史分配结果','info');
+   return;
+  }
   summaryAutoScope=scope;storeSummaryAutoBusy=true;
   summaryAutoQueue=window.TipOutAutoAllocation.create(plan,executeSummaryAutoDate,renderSummaryAutoProgress);
   openStoreSummaryAutoAllocation();

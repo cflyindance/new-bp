@@ -25,5 +25,6 @@ const html=fs.readFileSync('src/team/tips/templates/distribution.html','utf8');
 assert.match(html,/id="cancelAllocationBtn" class="btn btn-lg btn-danger"/);
 assert.match(html,/id="cancelAllocationModal"/);
 assert.match(html,/不会撤回实际付款/);
-assert.match(fs.readFileSync('src/team/tips/legacy/tipout-scenario-list.js.txt','utf8'),/classList.add\('btn-lg','btn-danger'\)/);
+assert.match(html,/id="allocateBtn"[^\n]+\r?\n\s*<button[^\n]+id="cancelAllocationBtn"[^\n]+>取消分配-测试</);
+assert.doesNotMatch(html,/id="summaryTestActions"/);
 console.log('PASS cancel UI: page consent, preserve, stale all-range guard, paid+unpaid reset, closed skipped, Payroll failure, red borders');

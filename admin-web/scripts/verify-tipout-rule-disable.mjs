@@ -12,7 +12,7 @@ const notices = [];
 const forbidden = () => { throw new Error('Rule actions must not access allocation services'); };
 const window = { location: { href: '' }, prepareTipoutQuickSnapshot: forbidden };
 const context = {
-  URLSearchParams, window,
+  URLSearchParams, window, createRuleChangeReallocationIntent: store => "confirmed-"+store,
   ruleData: {
     getRules: () => structuredClone(persisted),
     saveRules: rules => {
@@ -59,6 +59,30 @@ assert.equal(persisted.length, 1);
 assert.equal(pending.options.okText, '删除并重新分配');
 pending.callback(false);
 assert.deepEqual(persisted, []);
-assert.equal(window.location.href, 'index.html?screen=store&store=Store&from=rule-change');
+assert.equal(window.location.href, 'index.html?screen=store&store=Store&datePreset=this-week&ruleChangeIntent=confirmed-Store');
 assert.ok(!source.includes('tipout_rule_status_recalculation_v1'));
-console.log('PASS confirmation, save failure, direct enable and store handoff without allocation');
+const common = fs.readFileSync('src/team/tips/legacy/common.js.txt','utf8');
+const session = new Map();
+const intentContext = {
+  TipOutDateState:{requestId:()=> 'nonce'},
+  sessionStorage:{setItem:(k,v)=>session.set(k,v),getItem:k=>session.get(k),removeItem:k=>session.delete(k)},
+};
+vm.runInNewContext(common.slice(common.indexOf('var RULE_CHANGE_REALLOCATION_KEY'),common.indexOf('// Notification')),intentContext);
+const params = new URLSearchParams({screen:'store',store:'Store',ruleChangeIntent:'nonce'});
+assert.equal(intentContext.consumeRuleChangeReallocationIntent(params),false);
+intentContext.createRuleChangeReallocationIntent('Other store');
+assert.equal(intentContext.consumeRuleChangeReallocationIntent(params),false);
+intentContext.createRuleChangeReallocationIntent('Store');
+assert.equal(intentContext.consumeRuleChangeReallocationIntent(params),true);
+assert.equal(intentContext.consumeRuleChangeReallocationIntent(params),false);
+console.log('PASS confirmation, save failure, direct enable and one-time same-store reallocation intent');
+
+vm.runInContext(source.slice(source.indexOf('    function ruleStoreKey('), source.indexOf('    function renderRulesTable(')), context);
+window.TipOutRosterDirectory = {canonicalRosterStoreName: value => value === 'Legacy Store' ? '门店' : value};
+window.TipOutGlobalScopeFilter = {
+  listScopedStoreOptions: () => [{value:'M00000001',labelZh:'门店'}],
+  readDashboardStoreMetadata: ids => new Map(ids.map(id => [id,{mid:id}])),
+};
+assert.equal(context.readRuleStoreMids().get(context.ruleStoreKey('Legacy Store')),'M00000001');
+assert.equal(context.readRuleStoreMids().get(context.ruleStoreKey('Unavailable')),undefined);
+console.log('PASS rule store MID resolves legacy aliases and remains absent for unknown stores');

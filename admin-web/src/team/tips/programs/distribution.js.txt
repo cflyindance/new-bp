@@ -651,7 +651,6 @@ var ALLOC_KEY = 'tipout_allocated';
       employeeTab.tabIndex = employeeActive ? 0 : -1;
       document.getElementById('dateTaskPanel').hidden = employeeActive;
       document.getElementById('employeeReconciliationPanel').hidden = !employeeActive;
-      var dateActions = document.getElementById('summaryDateActions');
       var allocateAction = document.getElementById('summaryAllocateAction');
       var dateAllocationStatusField = document.getElementById('dateAllocationStatusField');
       var dateBusinessStatusField = document.getElementById('dateBusinessStatusField');
@@ -659,7 +658,6 @@ var ALLOC_KEY = 'tipout_allocated';
       var dateSortField = document.getElementById('dateSortField');
       var employeeFilters = document.getElementById('employeeSummaryFilters');
       var dateMetrics = document.getElementById('dateSummaryMetrics');
-      if (dateActions) dateActions.hidden = employeeActive;
       if (allocateAction) allocateAction.hidden = employeeActive;
       if (dateAllocationStatusField) dateAllocationStatusField.hidden = employeeActive;
       if (dateBusinessStatusField) dateBusinessStatusField.hidden = employeeActive;
@@ -669,16 +667,6 @@ var ALLOC_KEY = 'tipout_allocated';
       if (dateMetrics) dateMetrics.hidden = employeeActive;
       var exportMenu = document.getElementById('exportMenu');
       if (exportMenu) exportMenu.classList.remove('show');
-      syncSummaryActionBarBounds();
-    }
-
-    function syncSummaryActionBarBounds() {
-      var root = document.querySelector('.tipout-page-summary');
-      var bar = document.getElementById('summaryActionBar');
-      if (!root || !bar) return;
-      var rect = root.getBoundingClientRect();
-      bar.style.setProperty('--tipout-summary-host-left', Math.max(0, rect.left) + 'px');
-      bar.style.setProperty('--tipout-summary-host-right', Math.max(0, window.innerWidth - rect.right) + 'px');
     }
 
     function setSummaryView(view, options) {
@@ -1395,7 +1383,6 @@ var ALLOC_KEY = 'tipout_allocated';
     }
 
     function renderSummaryViewsFromFacts() {
-      if (window.TipOutScenarioList) window.TipOutScenarioList.mount();
       var dailyRows = activeSummaryView === 'employee' ? buildEmployeeSummaryDailyDataset() : buildDailyDataset(getFilteredEmployees());
       var allocatedDates = getAllocatedDates();
       if (activeSummaryView === 'employee') {
@@ -1913,20 +1900,35 @@ var ALLOC_KEY = 'tipout_allocated';
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     });
 
-    function initializeSummaryPage() {
+    async function initializeSummaryPage() {
       if(window.TipOutDemoRules){try{window.TipOutDemoRules.ensure();}catch(_){}}
       initStoreSelect();applyDefaultSummaryDateRange();syncSummaryDateSortUi();
       var routeParams = new URLSearchParams(window.location.search);
-      activeSummaryView = TipOutSummaryUi.resolveSummaryView(history.state, routeParams.get('view'));
+      var reallocate = consumeRuleChangeReallocationIntent(routeParams);
+      activeSummaryView = reallocate ? 'date' : TipOutSummaryUi.resolveSummaryView(history.state, routeParams.get('view'));
+      if (isAllocationDashboard() && !window.tipoutTestPresetView) {
+        try {
+          await window.TipOutTestPresets.ensureDefaultDemos(TipOutSummaryDateSort.quickDateRange('this-week').endDate);
+        } catch (error) {
+          console.warn('默认小费演示数据加载失败', error);
+        }
+        if (!summaryAutoPageIsActive()) return;
+      }
       if(!initializeDashboardPage())return;
-      if(window.TipOutTestPresetUi)window.TipOutTestPresetUi.mount();
       if(isAllocationDashboard()){scheduleSummaryAutoAllocation();return;}
-      restoreSummaryUiState(true);syncSummaryViewUi();updateEmployeeFilter(true);renderSummaryViews();syncStoreSummaryHeader();
-      if (routeParams.get('from') !== 'rule-change') scheduleSummaryAutoAllocation();
+      if (reallocate) {
+        applyDefaultSummaryDateRange();
+        syncSummaryDatePresetUi();
+      } else {
+        restoreSummaryUiState(true);
+      }
+      syncSummaryViewUi();
+      updateEmployeeFilter(true);
+      renderSummaryViews();
+      scheduleSummaryAutoAllocation(reallocate);
     }
 
     document.addEventListener('DOMContentLoaded', initializeSummaryPage);
-    window.addEventListener('resize', syncSummaryActionBarBounds);
     window.addEventListener('pageshow', function() {
       if(isAllocationDashboard())return;
       restoreSummaryUiState();

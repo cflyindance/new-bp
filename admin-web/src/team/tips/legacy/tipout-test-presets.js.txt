@@ -88,7 +88,7 @@ async function load(ids,restore,today,onProgress){
  if(kind==='manual'){var es=snapshot.pools[0].employees.filter(function(a){return a.role===id+'接收员';});if(es.length>=2){es[0].amount+=10;es[1].amount-=10;es[0].percentage=60;es[1].percentage=40;es.forEach(function(e){e.percentageSource='manual';delete e.allocationBase;});snapshot=root.TipOutFunding.reconcileExisting(snapshot,spec.rules);}}
  snapshot=await root.TipOutAllocationResults.commit(snapshot,{onlyIfUnallocated:true});
  if(kind==='paid')await root.TipOutDateState.confirmPayout({storeId:name(id),businessDate:date,requestId:PREFIX+id+':'+date,expectedSnapshotId:snapshot.snapshotId,expectedSnapshotVersion:snapshot.snapshotVersion,expectedSnapshotHash:snapshot.snapshotHash,paidByDisplayName:'测试预设'});
- if(onProgress)onProgress(id+' · '+date);await new Promise(function(r){root.setTimeout(r,0);});
+ if(onProgress){onProgress(id+' · '+date);await new Promise(function(r){root.setTimeout(r,0);});}
  }}finally{if(id==='S09')removePresetSeedRule(id);}
  s=state();s.cases[id].status='ready';saveState(s);report.push({id:id,status:'加载完成',dates:range});
  }catch(error){var causes=[],err=error;while(err&&causes.length<5){causes.push(err.message||String(err));err=err.cause;}var reason=causes.join('：');s=state();s.cases[id].status='incomplete';s.cases[id].error=reason;saveState(s);report.push({id:id,status:'加载未完成：'+reason,dates:range});}
@@ -97,6 +97,13 @@ async function load(ids,restore,today,onProgress){
  });}finally{busy=false;}
 }
 async function repair(ids){if(busy)throw new Error('预设正在加载');return root.navigator.locks.request('tipout-test-preset-loader',async function(){var s=state();ids.forEach(function(id){find(id);if(s.cases[id])s.cases[id].fault=false;});var rules=object('tipout_rules',[]);if(ids.indexOf('E07')>=0&&s.cases.E07)rules.forEach(function(r){if(r.id===ruleId('E07')&&r.testPresetId==='E07'&&r.store===name('E07'))r.receivers[0].pct=100;});root.localStorage.setItem('tipout_rules',JSON.stringify(rules));saveState(s);});}
+var defaultDemoIds=['C17','S09'];
+function defaultDemoStores(){
+ return defaultDemoIds.filter(function(id){return entry(name(id))?.status==='ready';}).map(function(id){
+  var store=name(id);return {value:store,labelZh:store};
+ });
+}
+function ensureDefaultDemos(today){return load(defaultDemoIds,false,today);}
 function url(id){var c=find(id),e=entry(name(id));if(!e)throw new Error('请先加载该预设');var p=new URLSearchParams({testPresets:'1',startDate:e.dates[0],endDate:e.dates[e.dates.length-1],datePreset:'custom'});if(c.group==='E'){p.set('testGroup','E');p.set('testCase',id);}else if(id==='S09'){p.set('testCase',id);}else{p.set('screen','store');p.set('store',name(id));}return 'index.html?'+p.toString();}
-root.TipOutTestPresets={catalog:catalog,key:KEY,version:VERSION,name:name,ruleId:ruleId,owned:owned,entry:entry,dates:dates,definition:definition,facts:facts,closed:closed,beforeAllocation:beforeAllocation,load:load,repair:repair,url:url,state:state,isBusy:function(){return busy;}};
+root.TipOutTestPresets={catalog:catalog,defaultDemoStores:defaultDemoStores,ensureDefaultDemos:ensureDefaultDemos,key:KEY,version:VERSION,name:name,ruleId:ruleId,owned:owned,entry:entry,dates:dates,definition:definition,facts:facts,closed:closed,beforeAllocation:beforeAllocation,load:load,repair:repair,url:url,state:state,isBusy:function(){return busy;}};
 })(window);

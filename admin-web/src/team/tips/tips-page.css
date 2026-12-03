@@ -1817,43 +1817,9 @@ select.form-control {
   padding-bottom: 92px;
 }
 
-.tipout-page-summary .tipout-summary-action-bar {
-  position: fixed;
-  z-index: 40;
-  left: var(--tipout-summary-host-left, 0px);
-  right: var(--tipout-summary-host-right, 0px);
-  bottom: 0;
+#summaryAllocateAction:not([hidden]) {
   display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 12px;
-  min-height: 72px;
-  padding: 14px 32px;
-  border-top: 1px solid var(--border-light);
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.08);
-  backdrop-filter: blur(10px);
-}
-
-.tipout-summary-action-bar .tipout-summary-date-actions {
-  display: contents;
-}
-
-.tipout-summary-action-bar .tipout-summary-test-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-right: auto;
-}
-
-.tipout-summary-action-bar .tipout-summary-date-actions[hidden] {
-  display: none;
-}
-
-.tipout-summary-action-bar .export-menu {
-  top: auto;
-  bottom: calc(100% + 8px);
+  gap: 8px;
 }
 
 .tipout-fidelity .tipout-metric-strip {
@@ -2234,6 +2200,14 @@ select.form-control {
 }
 
 .tipout-page-rules .tipout-rule-store::after { display: none; }
+
+.tipout-page-rules .tipout-rule-store-mid {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  line-height: 16px;
+}
 
 .tipout-page-rules .tipout-rule-pool-summary small {
   color: var(--text-tertiary);
@@ -2822,12 +2796,6 @@ select.form-control {
   .tipout-fidelity .tipout-heading-actions { flex-wrap: wrap; }
   .tipout-fidelity .tipout-heading-actions .btn { flex: 1 1 auto; }
   .tipout-page-summary .tipout-page-section { padding-bottom: 112px; }
-  .tipout-page-summary .tipout-summary-action-bar {
-    flex-wrap: wrap;
-    gap: 8px;
-    min-height: 68px;
-    padding: 10px 16px;
-  }
   .tipout-fidelity .tipout-metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tipout-fidelity .tipout-metric-strip > div:nth-child(2) { border-right: 0; }
   .tipout-fidelity .tipout-metric-strip > div:nth-child(-n + 2) { border-bottom: 1px solid var(--border-light); }

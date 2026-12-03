@@ -24,14 +24,19 @@ function fixture(rows = []) {
     dashboardScopeKey: () => ['scope', node('dateStart').value, node('dateEnd').value].join('/'),
     getRulesForCurrentStore: () => [{}], readAllocationScopeRows: scope => rows.filter(r => r.dateKey >= scope.startDate && r.dateKey <= scope.endDate),
     TipOutDateState: { inspect: (store, date) => saved.get(`${store}/${date}`) || {} },
-    TipOutAllocationResults: { isAllocated: (store, date) => !!saved.get(`${store}/${date}`)?.snapshot },
+    canonicalEmployeeStore: name => name,
+    TipOutAllocationResults: {
+      isAllocated: (store, date) => !!saved.get(`${store}/${date}`)?.snapshot,
+      read: (store, date) => saved.get(`${store}/${date}`)?.snapshot ?? null,
+      listRecordedStoreKeys: () => [],
+    },
     invalidateDayPipelineCache() {}, renderSummaryViews() { renders++; }, syncStoreSummaryHeader() {},
     escapeSummaryHtml: value => String(value).replaceAll('<', '&lt;'), showNotification(message) { throw Error(message); },
   });
   ctx.executeSummaryAutoDate = async (date, item) => {
     calls.push([item.store, date]); if (gate) await gate;
     ctx.assertSummaryAutoActive();
-    const existing = ctx.summaryAutoExisting(item.store, date); if (existing) return existing;
+    const existing = item.reallocate ? ctx.reallocationSkip(item, date) : ctx.summaryAutoExisting(item.store, date); if (existing) return existing;
     if (fail && date.endsWith('02')) throw Error('日期来源异常');
     saved.set(`${item.store}/${date}`, { snapshot: { allocationSource: 'system' } });
     return { status: 'success', message: '系统分配已保存' };
@@ -39,7 +44,7 @@ function fixture(rows = []) {
   node('storeSelect').value = 'A'; node('dateStart').value = '2026-11-01'; node('dateEnd').value = '2026-11-03';
   const flush = async () => { const batch = [...timers.entries()]; batch.forEach(([id]) => timers.delete(id)); batch.forEach(([, fn]) => fn()); await Promise.resolve(); await Promise.resolve(); };
   return { ctx, node, saved, calls, timers, flush, cleanups, fail(value) { fail = value; }, hold(value) { gate = value; }, leave() { active = false; }, renders: () => renders,
-    async start() { const run = ctx.startStoreSummaryAutoAllocation(ctx.storeSummaryAutoRevision); await flush(); await run; } };
+    async start(reallocate = false) { const run = ctx.startStoreSummaryAutoAllocation(ctx.storeSummaryAutoRevision, reallocate); await flush(); await run; } };
 }
 const row = (date, allocatable = true, allocated = false) => ({ dateKey: date, allocated, businessStatusResult: { allocatable } });
 
@@ -104,4 +109,28 @@ test('rapid date changes debounce to the latest store range', async () => {
   assert.equal(f.timers.size, 1); await f.flush(); await f.flush();
   for (let i = 0; i < 20; i++) await Promise.resolve();
   assert.deepEqual(f.calls, [['A', '2026-11-02']]);
+});
+
+test('confirmed rule changes reallocate pending and already allocated unpaid dates, excluding paid and closed days', async () => {
+  const f=fixture([row('2026-11-01'),row('2026-11-02'),row('2026-11-03'),row('2026-11-04',false)]);
+  f.node('dateEnd').value='2026-11-04';
+  f.saved.set('A/2026-11-01',{snapshot:{allocationSource:'manual'}});
+  const paid={payoutStatus:'paid',locked:true,snapshot:{allocationSource:'manual'}};
+  f.saved.set('A/2026-11-02',paid);
+  await f.start(true);
+  assert.deepEqual(f.calls,[['A','2026-11-01'],['A','2026-11-03']]);
+  assert.equal(f.saved.get('A/2026-11-01').snapshot.allocationSource,'system');
+  assert.equal(f.saved.get('A/2026-11-02'),paid);
+});
+
+test('rule-change reallocation retains a snapshot updated after the plan was built', async () => {
+  const f=fixture([row('2026-11-01')]);
+  f.saved.set('A/2026-11-01',{snapshot:{allocationSource:'manual',version:1}});
+  let release; f.hold(new Promise(resolve=>{release=resolve;}));
+  const run=f.ctx.startStoreSummaryAutoAllocation(0,true); await f.flush();
+  const newer={snapshot:{allocationSource:'manual',version:2}};
+  f.saved.set('A/2026-11-01',newer);
+  release(); await run;
+  assert.equal(f.saved.get('A/2026-11-01'),newer);
+  assert.match(f.node('storeSummaryAutoStats').innerHTML,/跳过 1 天/);
 });

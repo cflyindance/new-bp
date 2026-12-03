@@ -7,7 +7,6 @@ import { getEnterpriseMerchantSnapshot } from "../../config/enterprise-merchant-
 import { isMidFormat } from "../../config/enterprise-merchant-bid";
 import { TIPOUT_TEST_CATALOG, readTestPresetStores, testPresetStoreName } from './tips-test-preset-scope';
 import testPresets from './legacy/tipout-test-presets.js.txt?raw';
-import testPresetUi from './legacy/tipout-test-preset-ui.js.txt?raw';
 import common from "./legacy/common.js.txt?raw";
 import funding from "./legacy/tipout-funding.js.txt?raw";
 import scope from "./legacy/global-scope-filter.js.txt?raw";
@@ -19,7 +18,6 @@ import scenarioData from "./legacy/tipout-scenario-data.js.txt?raw";
 import timeWindow from "./legacy/tipout-time-window.js.txt?raw";
 import employeeWeights from "./legacy/tipout-employee-weights.js.txt?raw";
 import scenarioSource from "./legacy/tipout-scenario-source.js.txt?raw";
-import scenarioList from "./legacy/tipout-scenario-list.js.txt?raw";
 import demoRules from "./legacy/tipout-demo-rules.js.txt?raw";
 import manualHours from "./legacy/tipout-manual-hours-store.js.txt?raw";
 import rosterDirectory from "./legacy/tipout-roster-directory.js.txt?raw";
@@ -65,7 +63,7 @@ const dependencies: Record<TipsView, string[]> = {
 };
 
 function runtimeSource(view: TipsView): string {
-  return [scope, ...dependencies[view], testPresets, testPresetUi, scenarioData, scenarioSource, employeeWeights, timeWindow, scenarioList, payoutRecordUi, funding,
+  return [scope, ...dependencies[view], testPresets, scenarioData, scenarioSource, employeeWeights, timeWindow, payoutRecordUi, funding,
     "window.TipOutSchedule={read:__scopeAdapter.readTipOutSchedule};",
     "window.TipOutGlobalScopeFilter=Object.assign(window.TipOutGlobalScopeFilter||{},__scopeAdapter);",
     "var TipOutGlobalScopeFilter=window.TipOutGlobalScopeFilter,ruleData=window.ruleData;",

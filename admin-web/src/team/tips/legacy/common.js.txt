@@ -183,6 +183,28 @@ function confirmAction(message, callback, options) {
   if (options.alternateText) cancelBtn.focus();
 }
 
+// Each confirmed rule change can authorize one automatic reallocation in this tab.
+var RULE_CHANGE_REALLOCATION_KEY = 'tipout-rule-change-reallocation-v1';
+
+function createRuleChangeReallocationIntent(store) {
+  var token = TipOutDateState.requestId();
+  sessionStorage.setItem(RULE_CHANGE_REALLOCATION_KEY, JSON.stringify({ token:token, store:store, createdAt:Date.now() }));
+  return token;
+}
+
+function consumeRuleChangeReallocationIntent(params) {
+  var token = params.get('ruleChangeIntent');
+  if (!token || params.get('screen') !== 'store') return false;
+  try {
+    var intent = JSON.parse(sessionStorage.getItem(RULE_CHANGE_REALLOCATION_KEY) || 'null');
+    if (!intent || intent.token !== token || intent.store !== params.get('store')) return false;
+    sessionStorage.removeItem(RULE_CHANGE_REALLOCATION_KEY);
+    return Date.now() - intent.createdAt < 60000;
+  } catch (error) {
+    return false;
+  }
+}
+
 // Notification
 function showNotification(message, type = 'success') {
   const notification = document.createElement('div');

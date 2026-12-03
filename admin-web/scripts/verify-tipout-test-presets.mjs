@@ -11,7 +11,17 @@ root.prepareTipoutQuickSnapshot=(store,date)=>{const d=api.definition(api.owned(
   }
   return pool;
 });return root.TipOutFunding.reconcileExisting({store,dateKey:date,scenarioFacts:facts,pools,summary:{}},d.rules);};
-const rows=await api.load(api.catalog.map(c=>c.id),false,'2026-11-06');assert.equal(rows.length,34);assert.ok(rows.every(r=>r.status==='加载完成'),JSON.stringify(rows.filter(r=>r.status!=='加载完成')));
+assert.equal(api.defaultDemoStores().length,0);
+const defaultRows=await api.ensureDefaultDemos('2026-11-06');
+assert.deepEqual(Array.from(defaultRows,r=>r.id),['C17','S09']);
+assert.ok(defaultRows.every(r=>r.status==='加载完成'));
+assert.deepEqual(Array.from(api.defaultDemoStores(),s=>s.value),['C17','S09'].map(api.name));
+const defaultState=new Map(storage);
+await api.ensureDefaultDemos('2026-11-07');
+assert.deepEqual(storage,defaultState,'returning to the dashboard preserves existing demo records');
+const rows=await api.load(api.catalog.map(c=>c.id),false,'2026-11-06');
+assert.equal(rows.length,34);
+assert.ok(rows.every(r=>['加载完成','保留现有预设'].includes(r.status)));
 const before=new Map(storage);await api.load(api.catalog.map(c=>c.id),false,'2026-11-06');for(const [k,v]of before)assert.equal(storage.get(k),v,'repeat load preserves '+k);
 for(const key of ['tipout_rules','tipout-employees-roster-v1'])assert.deepEqual(JSON.parse(storage.get(key)).filter(x=>x.store==='真实门店'),JSON.parse(before.get(key)).filter(x=>x.store==='真实门店'));
 for(const k of ['tipout_allocation_results_v1','tipout-payout-records-v1'])assert.deepEqual(JSON.parse(storage.get(k))['真实门店\u00002026-11-01'],JSON.parse(before.get(k))['真实门店\u00002026-11-01']);
