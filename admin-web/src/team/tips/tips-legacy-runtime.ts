@@ -104,11 +104,15 @@ function scopeAdapter(context: TipsPageContext, cleanups: Set<() => void>, route
     readGlobalScopeFilter: () => context.getScope(), readScopeMeta: () => context.getScope(),
     usesInPageStorePicker: () => true,
     readDashboardStoreMetadata: (storeIds: string[]) => {
-      const addresses = new Map(getEnterpriseMerchantSnapshot().stores.map(store => [store.storeId, store.address]));
-      return new Map(storeIds.map(id => [id, {
-        mid: isMidFormat(id) ? id : "",
-        address: addresses.get(id)?.trim() ?? "",
-      }]));
+      const storesById = new Map(getEnterpriseMerchantSnapshot().stores.map(store => [store.storeId, store]));
+      return new Map(storeIds.map(id => {
+        const store = storesById.get(id);
+        return [id, {
+          mid: isMidFormat(id) ? id : "",
+          address: store?.address?.trim() ?? "",
+          postalCode: store?.postalCode?.trim() ?? "",
+        }];
+      }));
     },
     listScopedStoreOptions: () => readTestPresetStores(route.query) ?? context.getScope().stores.filter(s=>!TIPOUT_TEST_CATALOG.some(c=>testPresetStoreName(c.id)===(s.labelZh||s.labelEn||s.id))).map((s) => ({ value: s.id, labelZh: s.labelZh, labelEn: s.labelEn })),
     writeGlobalStoreFilter: (id: unknown) => context.setStoreScope(String(id ?? "")),

@@ -967,7 +967,7 @@ var ALLOC_KEY = 'tipout_allocated';
       return rows;
     }
 
-    function buildDailyDataset(employeeList) {
+    function buildDailyDataset(employeeList, useSalesFacts) {
       var allocatedDates = getAllocatedDates();
       var requiresAttendance = TipOutSummaryUi.resolveRequiresAttendance(getLegacyRulesForCurrentStore());
       var scopedEmployees = Array.isArray(employeeList) ? employeeList : getFilteredEmployees();
@@ -978,7 +978,7 @@ var ALLOC_KEY = 'tipout_allocated';
           employeeResults = employeeResults.map(function(item) {
             return Object.assign({}, item, {
               before: 0, deducted: 0, received: 0, after: 0,
-              hours: 0, shifts: 0, clockStatus: '未打卡'
+              salesAmount: 0, hours: 0, shifts: 0, clockStatus: '未打卡'
             });
           });
         }
@@ -990,7 +990,7 @@ var ALLOC_KEY = 'tipout_allocated';
           ? Object.assign({}, projectedPoolSummary, confirmedSnapshot.summary || {}, { aggregateStatus: '已分配' })
           : projectedPoolSummary;
         var businessStatusResult = TipOutBusinessStatus.inspectFacts({
-          salesAmount: 0,
+          salesAmount: useSalesFacts ? employeeResults.reduce(function(sum,row){return sum+Number(row.salesAmount||0);},0) : 0,
           tipAmount: Number(poolSummary.originalTips || 0),
           punchRecords: employeeResults.filter(function(item) {
             return Number(item.hours) > 0 && item.clockStatus === '已打卡';
@@ -1561,7 +1561,7 @@ var ALLOC_KEY = 'tipout_allocated';
       try {
         inputs[0].value = scope.store; inputs[1].value = scope.startDate; inputs[2].value = scope.endDate;
         invalidateDayPipelineCache();
-        return buildDailyDataset(getStoreEmployees());
+        return buildDailyDataset(getStoreEmployees(scope.includeAllEmployees), scope.includeAllEmployees);
       } finally {
         inputs.forEach(function(input,index) { input.value = previous[index]; });
         invalidateDayPipelineCache();
@@ -1771,14 +1771,14 @@ var ALLOC_KEY = 'tipout_allocated';
       return list;
     }
 
-    function getStoreEmployees() {
+    function getStoreEmployees(includeAll) {
       var storeSelect = document.getElementById('storeSelect');
       var selectedStore = canonicalEmployeeStore(storeSelect ? storeSelect.value : '');
       if (!selectedStore) return employees.slice();
       var storeEmployees = employees.filter(function(employee) {
         return canonicalEmployeeStore(employee.store) === selectedStore;
       });
-      if (!window.TipOutRosterDirectory || !TipOutRosterDirectory.resolveReceiverEmployees || !window.ruleData) return storeEmployees;
+      if (includeAll || !window.TipOutRosterDirectory || !TipOutRosterDirectory.resolveReceiverEmployees || !window.ruleData) return storeEmployees;
       var rawStore = storeSelect ? storeSelect.value : '';
       var rules = ruleData.getRulesForStore ? ruleData.getRulesForStore(rawStore) : ruleData.getRules().filter(function(rule) {
         return canonicalEmployeeStore(rule.store) === selectedStore;

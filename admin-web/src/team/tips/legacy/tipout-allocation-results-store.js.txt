@@ -15,6 +15,14 @@
   }
   function allocatedDocument() { return parseDocument(ALLOC_KEY); }
   function resultDocument() { return parseDocument(RESULT_KEY); }
+  function listRecordedStoreKeys() {
+    var keys = Object.keys(allocatedDocument());
+    Object.keys(resultDocument()).forEach(function(key) {
+      var separator = key.lastIndexOf("\u0000");
+      if (separator > 0) keys.push(key.slice(0, separator));
+    });
+    return Array.from(new Set(keys));
+  }
   function isAllocated(store, dateKey) {
     var dates = allocatedDocument()[String(store || "")];
     return Array.isArray(dates) && dates.indexOf(String(dateKey || "")) >= 0;
@@ -156,6 +164,6 @@
     });
   }
   root.TipOutAllocationResults = { RESULT_KEY: RESULT_KEY, CANCEL_HISTORY_KEY:CANCEL_HISTORY_KEY,
-    read: read, isAllocated: isAllocated, validate: validate, commit: commit, cancel: cancel,
+    read: read, isAllocated: isAllocated, listRecordedStoreKeys: listRecordedStoreKeys, validate: validate, commit: commit, cancel: cancel,
     cancelFingerprint:cancelFingerprint,resetConfirmed:resetConfirmed };
 })(window);

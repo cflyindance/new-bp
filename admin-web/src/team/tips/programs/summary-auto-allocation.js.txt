@@ -25,14 +25,45 @@ function dashboardDatePreset(key){if(dashboardBusy)return;var r=TipOutSummaryDat
 function summaryAutoPageIsActive(){return !summaryAutoDisposed&&(typeof window.tipoutIsPageActive!=='function'||window.tipoutIsPageActive());}
 function assertSummaryAutoActive(){if(!summaryAutoPageIsActive())throw new Error('页面已离开，停止自动分配');if(summaryAutoScope&&(summaryAutoScope.key!==dashboardScopeKey()||(summaryAutoScope.store&&summaryAutoScope.store!==document.getElementById('storeSelect').value)))throw new Error('可访问门店或日期范围已变化，请重新进入页面');}
 function summaryAutoExisting(store,date){var state=TipOutDateState.inspect(store,date);if(state.error)throw new Error(state.error);if(state.payoutStatus==='paid')return {status:'skipped',message:'已发放，保留原结果'};if(state.snapshot||TipOutAllocationResults.isAllocated(store,date))return {status:'skipped',message:'已分配，保留原结果'};return null;}
+function dashboardSavedDay(store,date){
+ var keys=store.historyStores||[store.store];
+ var saved={allocated:false,paid:false};
+ keys.forEach(function(key){
+  var state=TipOutDateState.inspect(key,date);
+  if(state.error)throw new Error(state.error);
+  saved.allocated=saved.allocated||!!state.snapshot||TipOutAllocationResults.isAllocated(key,date);
+  saved.paid=saved.paid||state.payoutStatus==='paid';
+ });
+ return saved;
+}
 async function dashboardInspectStores(){
  var allowed=dashboardAllowedStores(),range=dashboardRange();dashboardStores=[];dashboardIssues=[];
  var metadata = window.TipOutGlobalScopeFilter?.readDashboardStoreMetadata?.(allowed.map(function(store) { return store.id; }));
+ var recordedStores=TipOutAllocationResults.listRecordedStoreKeys();
  for(var i=0;i<allowed.length;i++){
   assertSummaryAutoActive();var s=Object.assign({},allowed[i],metadata?.get(allowed[i].id));s.ruleCount=ruleData.getRulesForStore(s.store).length;s.days=[];
   document.getElementById('dashboardCurrent').textContent='正在检查 '+s.label+' · '+(i+1)+' / '+allowed.length+' 家门店';
   await new Promise(function(resolve){window.setTimeout(resolve,20);});assertSummaryAutoActive();
-  if(s.ruleCount){try{var rows=readAllocationScopeRows({store:s.store,startDate:range.startDate,endDate:range.endDate});s.days=rows.map(function(r){var state=TipOutDateState.inspect(s.store,r.dateKey);return {date:r.dateKey,allocatable:!!(r.businessStatusResult&&r.businessStatusResult.allocatable),allocated:!!(state.snapshot||r.allocated),paid:state.payoutStatus==='paid'};});}catch(error){s.error=error.message||'读取门店日期失败';dashboardIssues.push({store:s.store,storeLabel:s.label,message:s.error});}}
+  try {
+   if(!s.ruleCount){
+    var canonical=canonicalEmployeeStore(s.store);
+    var aliases=recordedStores.filter(function(key){return canonicalEmployeeStore(key)===canonical;});
+    s.historyStores=Array.from(new Set([s.store].concat(aliases)));
+   }
+   var rows=readAllocationScopeRows({store:s.store,startDate:range.startDate,endDate:range.endDate,includeAllEmployees:!s.ruleCount});
+   s.days=rows.map(function(row) {
+    var saved=dashboardSavedDay(s,row.dateKey);
+    return {
+     date:row.dateKey,
+     allocatable:!!(row.businessStatusResult&&row.businessStatusResult.allocatable),
+     allocated:saved.allocated,
+     paid:saved.paid
+    };
+   });
+  } catch(error) {
+   s.error=error.message||'读取门店日期失败';
+   dashboardIssues.push({store:s.store,storeLabel:s.label,message:s.error});
+  }
   dashboardStores.push(s);
  }
 }
@@ -49,7 +80,17 @@ async function executeSummaryAutoDate(date,item){
  try{if(window.TipOutPayrollBridge)TipOutPayrollBridge.syncAfterAllocation(store,date,date);}catch(_){message+='；薪资同步失败，请更新员工数据';}
  return {status:'success',message:message};
 }
-function dashboardRefreshSavedDays(){dashboardStores.forEach(function(s){s.days.forEach(function(d){var state=TipOutDateState.inspect(s.store,d.date);d.allocated=!!(state.snapshot||TipOutAllocationResults.isAllocated(s.store,d.date));d.paid=state.payoutStatus==='paid';});});}
+function dashboardRefreshSavedDays(){
+ dashboardStores.forEach(function(store){
+  if(store.error)return;
+  try{
+   store.days.forEach(function(day){Object.assign(day,dashboardSavedDay(store,day.date));});
+  }catch(error){
+   store.error=error.message||'读取门店日期失败';
+   dashboardIssues.push({store:store.store,storeLabel:store.label,message:store.error});
+  }
+ });
+}
 function dashboardSaveReport(){try{sessionStorage.setItem(dashboardReportKey,JSON.stringify({key:summaryAutoScope.key,items:dashboardLastItems,issues:dashboardIssues}));}catch(_){} }
 function dashboardReadReport(key){try{var r=JSON.parse(sessionStorage.getItem(dashboardReportKey)||'null');return r&&r.key===key&&Array.isArray(r.items)?r:null;}catch(_){return null;}}
 function renderDashboardProgress(){
@@ -73,6 +114,10 @@ async function startSummaryAutoAllocation(){
  if(!summaryAutoPageIsActive()||dashboardBusy||!isAllocationDashboard()||!validateSummaryDateRange(false))return;
  summaryAutoScope=Object.assign(dashboardRange(),{key:dashboardScopeKey()});summaryAutoQueue=null;dashboardLastItems=[];dashboardCompleted=false;dashboardInspecting=true;dashboardSetBusy(true);renderDashboardProgress();
  try{await dashboardInspectStores();assertSummaryAutoActive();var plan=TipOutDashboardModel.plan(dashboardStores),report=dashboardReadReport(summaryAutoScope.key);dashboardInspecting=false;
+  if(report){
+   var unconfiguredStores=new Set(dashboardStores.filter(function(store){return !store.ruleCount;}).map(function(store){return canonicalEmployeeStore(store.store); }));
+   report.items=report.items.filter(function(item){return item.status!=='failed'||!unconfiguredStores.has(canonicalEmployeeStore(item.store));});
+  }
   var failedKeys=report?report.items.filter(function(i){return i.status==='failed';}).map(function(i){return TipOutDashboardModel.key(i.store,i.date);}):[];
   if(report&&plan.every(function(i){return failedKeys.indexOf(TipOutDashboardModel.key(i.store,i.date))>=0;})){dashboardLastItems=report.items.map(function(i){if(i.status==='failed'&&summaryAutoExisting(i.store,i.date))return Object.assign({},i,{status:'skipped',message:'已另行分配，保留原结果'});return i;});dashboardCompleted=true;dashboardSetBusy(false);renderDashboardProgress();return;}
   if(!plan.length){dashboardCompleted=true;dashboardSetBusy(false);renderDashboardProgress();dashboardSaveReport();return;}
@@ -90,13 +135,15 @@ function scheduleSummaryAutoAllocation(){
 function retrySummaryAutoAllocation(){if(dashboardBusy||!summaryAutoPageIsActive())return;if(!summaryAutoQueue&&dashboardLastItems.length)summaryAutoQueue=window.TipOutAutoAllocation.create(dashboardLastItems.map(function(i){return Object.assign({},i);}),executeSummaryAutoDate,renderSummaryAutoProgress);if(summaryAutoQueue){dashboardSetBusy(true);summaryAutoQueue.run(true);}}
 function closeSummaryAutoAllocation(){} // No modal: completion stays on the dashboard.
 function dashboardStoreUrl(store,date){var r=dashboardRange();return 'index.html?screen=store&store='+encodeURIComponent(store)+'&startDate='+encodeURIComponent(date||r.startDate)+'&endDate='+encodeURIComponent(date||r.endDate)+'&datePreset='+encodeURIComponent(date?'custom':activeSummaryDatePreset||'custom');}
-function openDashboardStore(index,date){if(dashboardBusy)return;var s=dashboardStores[Number(index)];if(!s||!dashboardAllowedStores().some(function(a){return a.store===s.store;}))return;window.location.href=dashboardStoreUrl(s.store,date);}
+function openDashboardStore(index,date){if(dashboardBusy)return;var s=dashboardStores[Number(index)];if(!s||!dashboardAllowedStores().some(function(a){return a.id===s.id;}))return;window.location.href=dashboardStoreUrl(s.store,date);}
 function dashboardRules(){if(!dashboardBusy)window.location.href='rules.html';}
 function dashboardScrollStores(){if(!dashboardBusy)document.getElementById('dashboardStores').scrollIntoView({behavior:'smooth',block:'start'});}
 function renderDashboardStores(){
- var search=(document.getElementById('dashboardSearch').value||'').toLowerCase(),labels={error:'读取失败',missing:'未分配',running:'分配中',failed:'部分失败',complete:'分配完成',pending:'待分配','not-required':'无需分配'};
- document.getElementById('dashboardStoreRows').innerHTML=dashboardStores.map(function(s,index){if(s.label.toLowerCase().indexOf(search)<0&&s.store.toLowerCase().indexOf(search)<0)return '';var state=TipOutDashboardModel.status(s,dashboardLastItems);return '<tr><td><button class="dashboard-store-name" '+(dashboardBusy?'disabled ':'')+'onclick="openDashboardStore('+index+')">'+dashboardIcon('store')+escapeSummaryHtml(s.label)+'</button></td><td>'+escapeSummaryHtml(s.mid || '—')+
-  '</td><td class="dashboard-store-address">'+escapeSummaryHtml(s.address || '—')+'</td><td><span class="dashboard-rule-dot '+(s.ruleCount?'is-configured':'is-unconfigured')+'">'+(s.ruleCount?'已配置':'未配置')+'</span></td><td><span class="dashboard-status '+state.state+'">'+labels[state.state]+'</span></td><td>'+state.done+' / '+state.total+' 天</td><td><button class="dashboard-link" '+(dashboardBusy?'disabled ':'')+'onclick="openDashboardStore('+index+')">查看数据 '+dashboardIcon('arrow-right')+'</button></td></tr>';}).join('')||'<tr><td colspan="7">'+(dashboardStores.length?'未找到匹配门店':'当前作用域没有可访问门店')+'</td></tr>';
+ var search=(document.getElementById('dashboardSearch').value||'').toLowerCase(),labels={error:'读取失败',missing:'未分配',running:'分配中',failed:'部分失败',complete:'分配完成',partial:'部分分配',pending:'待分配','not-required':'无需分配'};
+ document.getElementById('dashboardStoreRows').innerHTML=dashboardStores.map(function(s,index){if(s.label.toLowerCase().indexOf(search)<0&&s.store.toLowerCase().indexOf(search)<0)return '';var state=TipOutDashboardModel.status(s,dashboardLastItems);
+  var statusNote=state.state==='partial' ? '<small class="dashboard-status-note">当前无可用规则，剩余日期待分配</small>' : '';
+  return '<tr><td><button class="dashboard-store-name" '+(dashboardBusy?'disabled ':'')+'onclick="openDashboardStore('+index+')">'+dashboardIcon('store')+escapeSummaryHtml(s.label)+'</button></td><td>'+escapeSummaryHtml(s.mid || '—')+
+  '</td><td class="dashboard-store-address">'+escapeSummaryHtml(s.address || '—')+'</td><td>'+escapeSummaryHtml(s.postalCode || '—')+'</td><td><span class="dashboard-rule-dot '+(s.ruleCount?'is-configured':'is-unconfigured')+'">'+(s.ruleCount?'已配置':'未配置')+'</span></td><td><span class="dashboard-status '+state.state+'">'+labels[state.state]+'</span>'+statusNote+'</td><td>'+state.done+' / '+state.total+' 天</td><td><button class="dashboard-link" '+(dashboardBusy?'disabled ':'')+'onclick="openDashboardStore('+index+')">查看数据 '+dashboardIcon('arrow-right')+'</button></td></tr>';}).join('')||'<tr><td colspan="8">'+(dashboardStores.length?'未找到匹配门店':'当前作用域没有可访问门店')+'</td></tr>';
 }
 function renderDashboardIssues(){var issues=dashboardIssues.concat(dashboardLastItems.filter(function(i){return i.status==='failed';}));document.getElementById('dashboardIssueRows').innerHTML=issues.map(function(i){var index=dashboardStores.findIndex(function(s){return s.store===i.store;});return '<article class="dashboard-issue"><span class="dashboard-issue-icon">'+dashboardIcon('circle-alert')+'</span>'+ '<div><strong>分配失败</strong><small>'+escapeSummaryHtml((i.storeLabel||'当前范围')+(i.date?' · '+i.date:''))+'</small><p>'+escapeSummaryHtml(i.message||'请查看当天分配明细')+'</p></div>'+(index>=0?'<button class="dashboard-issue-action" '+(dashboardBusy?'disabled ':'')+'onclick="openDashboardStore('+index+',\''+(i.date||'')+'\')">去处理 '+dashboardIcon('arrow-right')+'</button>':'')+'</article>';}).join('');document.getElementById('dashboardIssues').hidden=!issues.length;}
 function renderDashboardRules(){var linked=dashboardStores.filter(function(s){return !!s.ruleCount;}).length,missing=dashboardStores.length-linked;document.getElementById('dashboardRuleLinked').textContent=linked+' 家';document.getElementById('dashboardRuleMissing').textContent=missing+' 家';var canvas=document.getElementById('dashboardRuleChart'),ctx=canvas.getContext('2d');if(!ctx)return;ctx.clearRect(0,0,240,200);ctx.lineWidth=28;ctx.lineCap='round';var start=-Math.PI/2,gap=.12,total=linked+missing,portion=total?linked/total:1;ctx.strokeStyle='#e8e8e8';ctx.beginPath();ctx.arc(120,100,68,0,Math.PI*2);ctx.stroke();if(linked||!total){ctx.strokeStyle='#353535';ctx.beginPath();ctx.arc(120,100,68,start+gap,start+Math.max(gap+.02,portion*Math.PI*2-gap));ctx.stroke();}if(missing){ctx.strokeStyle='#ffb98f';ctx.beginPath();ctx.arc(120,100,68,start+portion*Math.PI*2+gap,start+Math.PI*2-gap);ctx.stroke();}}
