@@ -2410,8 +2410,25 @@ var ALLOC_KEY = 'tipout_allocated';
         var s = (r.store || '').trim();
         if (s && !seen[s]) { seen[s] = 1; stores.push(s); }
       });
-      var selectedStore = getDetailUrlParams().store || stores[0] || '';
-      sel.value = stores.indexOf(selectedStore) >= 0 ? selectedStore : '';
+      var params = getDetailUrlParams();
+      var selectedStore = params.store || stores[0] || '';
+      var hasRule = stores.indexOf(selectedStore) >= 0;
+      var hasAccessibleHistory = false;
+      if (!hasRule && selectedStore && params.date) {
+        var scope = window.TipOutGlobalScopeFilter;
+        var scopedStores = scope?.listScopedStoreOptions?.() || [];
+        var canonical = TipOutRosterDirectory.canonicalRosterStoreName;
+        var accessible = scopedStores.some(function(option) {
+          return [option.value, option.labelZh, option.labelEn].some(function(key) {
+            return key && canonical(key) === canonical(selectedStore);
+          });
+        });
+        if (accessible) {
+          try { hasAccessibleHistory = !!TipOutAllocationResults.read(selectedStore, params.date); }
+          catch (error) { hasAccessibleHistory = false; }
+        }
+      }
+      sel.value = hasRule || hasAccessibleHistory ? selectedStore : '';
       sel.title = sel.value;
       var name = document.getElementById('detailStoreName');
       if (name) { name.textContent = sel.value || '未选择门店'; name.title = sel.value; }
