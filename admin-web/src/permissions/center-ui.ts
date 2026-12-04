@@ -500,12 +500,14 @@ export function bindCenterPage(): void {
   function showBindingStores(id:string):void {
     const binding=employee()?.bindings.find(b=>b.id===id);
     if(!binding){error('该角色授权不存在，请重新打开员工详情');return;}
-    const name=draft.roles.find(r=>r.id===binding.roleId)?.name??'已失效角色';
-    showRoleStores(name,roleBindingScope(binding,draft.roles.find(r=>r.id===binding.roleId)));
-  }
-  function showRoleStores(name:string,scope:Scope):void {
-    const items=scopeStoreItems(scope,stores);
-    showStoreList('查看角色授权门店',`<p>角色：<strong>${esc(name)}</strong></p><p>${esc(scopeLabel(scope))} · 共 ${items.length} 家门店</p>`,items,renderScope(scope,stores,true));
+    const role=draft.roles.find(r=>r.id===binding.roleId);
+    const scope=roleBindingScope(binding,role);
+    const ids=scopeStoreItems(scope,stores).map(item=>item.id);
+    const title=`${role?.name??'已失效角色'} · 授权门店`;
+    const dialog=modal(title,roleStoreTable(ids,true),()=>true);
+    dialog.classList.add('pc-binding-stores-dialog');
+    dialog.setAttribute('aria-label',title);
+    styleWorkspaceModal(dialog);
   }
   function staffStoreLists(staff:typeof state.employees[number]) {
     const extraIds=new Set(accountExtraStoreIds(staff));
@@ -871,7 +873,37 @@ export function bindCenterPage(): void {
         if(current)showConfiguredRoleStores(current);
         return;
       }
-      if(b.dataset.removeBinding){const binding=employee()?.bindings.find(x=>x.id===b.dataset.removeBinding);if(!binding)return;modal('解除角色授权',`<p>员工：${esc(employee()!.name)}</p><p>解除角色：${esc(draft.roles.find(r=>r.id===binding.roleId)?.name??'已失效角色')}</p>${renderScope(roleBindingScope(binding,draft.roles.find(r=>r.id===binding.roleId)),stores,true)}`,()=>{const current=employee()!;current.bindings=current.bindings.filter(x=>x.id!==binding.id);if(!current.bindings.some(x=>x.roleId===binding.roleId)){for(const [storeId,ids] of Object.entries(current.extraStoreRoleIds??{})){const remaining=ids.filter(id=>id!==binding.roleId);if(remaining.length)current.extraStoreRoleIds![storeId]=remaining;else delete current.extraStoreRoleIds?.[storeId];}}mark();render();return true;},'解除角色');return;}
+      if(b.dataset.removeBinding){
+        const current=employee();
+        const binding=current?.bindings.find(item=>item.id===b.dataset.removeBinding);
+        if(!current||!binding)return;
+        const role=draft.roles.find(item=>item.id===binding.roleId);
+        const scope=roleBindingScope(binding,role);
+        const items=scopeStoreItems(scope,stores);
+        const scopeText=scope.mode==='stores'
+          ?items.length<=2?items.map(item=>item.title).join('、'):`共 ${items.length} 家门店`
+          :scopeLabel(scope);
+        const title='解除角色授权';
+        const message=`保存后解除${current.name}的${role?.name??'已失效角色'}授权${scopeText?`（${scopeText}）`:''}。`;
+        const dialog=modal(title,`<p>${esc(message)}</p>`,()=>{
+          current.bindings=current.bindings.filter(item=>item.id!==binding.id);
+          if(!current.bindings.some(item=>item.roleId===binding.roleId)){
+            for(const [storeId,ids] of Object.entries(current.extraStoreRoleIds??{})){
+              const remaining=ids.filter(id=>id!==binding.roleId);
+              if(remaining.length)current.extraStoreRoleIds![storeId]=remaining;
+              else delete current.extraStoreRoleIds?.[storeId];
+            }
+          }
+          mark();
+          render();
+          return true;
+        },'解除角色');
+        dialog.classList.add('pc-revoke-binding-dialog');
+        dialog.setAttribute('aria-label',title);
+        dialog.querySelector('.pc-heading [data-close]')?.remove();
+        dialog.querySelector<HTMLButtonElement>('footer [data-close]')?.focus();
+        return;
+      }
       switch(b.dataset.do){
         case 'reset-staff-filters':
           query=filter='';listIndex=0;render();root.querySelector<HTMLInputElement>('[data-query]')?.focus();break;
