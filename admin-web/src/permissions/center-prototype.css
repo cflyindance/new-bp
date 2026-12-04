@@ -395,6 +395,7 @@
 }
 
 #permission-center .pc-audit-scroll { flex: 1; min-height: 0; overflow: auto; }
+#permission-center[data-mb-list=page]:has(> .pc-staff-records) { width: 100%; max-width: none; }
 #permission-center .pc-staff-records { min-height: 0; height: 100%; display: flex; flex-direction: column; }
 #permission-center .pc-staff-records > .pc-heading { margin-bottom: 24px; }
 #permission-center .pc-staff-records > .pc-content { min-height: 0; flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 0; }
