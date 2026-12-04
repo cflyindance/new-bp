@@ -31,7 +31,7 @@ async (page) => {
   const points=value=>host.locator(`[data-order-points-validity][data-line="pos"][value="${value}"]`).check();
   const dest='docs/项目文档/assets/order-settings-matrix-20261130/';
   const shot=async name=>{await page.waitForTimeout(300);await page.screenshot({path:dest+name+'.png',fullPage:true});};
-  await toggle(true);await points('unsupported');await shot('points-unsupported');
+  await toggle(true);await points('operation');await shot('points-operation');
   await points('order');await toggle(true);await shot('points-supported');
   const authColumn=host.locator('#menu-order-other-points thead th').nth(1);const columnBefore=await authColumn.boundingBox();
   await toggle(false);assert(Math.abs((await authColumn.boundingBox()).x-columnBefore.x)<1,'Authorization column stays aligned when hidden');assert(await host.locator('[data-order-points-validity][data-line="pos"][value="order"]').isChecked(),'Blocking pure order preserves redemption authorization');await shot('points-only-blocked');

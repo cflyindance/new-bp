@@ -11,6 +11,8 @@ import {
 import { readModuleSettingJson, writeModuleSettingJson } from "./module-settings-form-ui";
 import { moduleSettingToggleStorageKey } from "./module-settings-toggle-ui";
 
+import { MEMBER_POINTS_ONLY_ORDER_SEQ, readMemberPointsToggleFieldLines } from "./module-settings-member-points-rewards-ui";
+
 export const POINTS_DISH_AUTH_ORDER_SEQ = 594;
 
 const LINES_STORAGE_ID = "594-points-dish-auth-order-lines";
@@ -58,19 +60,20 @@ function normalizeLineIds(raw: unknown): PointsDishAuthOrderProductLineId[] {
 
 export function readPointsDishAuthOrderLines(): PointsDishAuthOrderProductLineId[] {
   const stored = readModuleSettingJson<unknown>(LINES_STORAGE_ID, null);
-  const normalized = normalizeLineIds(stored);
-  if (Array.isArray(stored)) return normalized;
+  const configured = Array.isArray(stored) ? normalizeLineIds(stored) :
+    readLegacyToggleOn() ? ALL_LINE_IDS.filter(id => id === "emenu" || id === "sdi") : [];
+  const effective = includeRequiredPointsAuthorization(configured);
+  if (!Array.isArray(stored) && configured.length) writePointsDishAuthOrderLines(effective);
+  return effective;
+}
 
-  if (readLegacyToggleOn()) {
-    const all = ALL_LINE_IDS.filter(id => id === "emenu" || id === "sdi");
-    writePointsDishAuthOrderLines(all);
-    return all;
-  }
-  return [];
+function includeRequiredPointsAuthorization(lines: PointsDishAuthOrderProductLineId[]): PointsDishAuthOrderProductLineId[] {
+  const allowedOrders = readMemberPointsToggleFieldLines(MEMBER_POINTS_ONLY_ORDER_SEQ);
+  return ALL_LINE_IDS.filter(id => lines.includes(id) || allowedOrders.includes(id));
 }
 
 export function writePointsDishAuthOrderLines(lines: PointsDishAuthOrderProductLineId[]): void {
-  const unique = ALL_LINE_IDS.filter((id) => lines.includes(id));
+  const unique = includeRequiredPointsAuthorization(lines);
   writeModuleSettingJson(LINES_STORAGE_ID, unique);
 }
 
@@ -80,11 +83,13 @@ export function isPointsDishAuthOrderSeq(seq: number): boolean {
 
 function renderLinesMultiselectHtml(enabled: boolean): string {
   const selected = new Set(readPointsDishAuthOrderLines());
+  const requiredLines = new Set(readMemberPointsToggleFieldLines(MEMBER_POINTS_ONLY_ORDER_SEQ));
   const cells = POINTS_DISH_AUTH_ORDER_PRODUCT_LINES.map((line) => {
     const checked = selected.has(line.id);
+    const required = requiredLines.has(line.id);
     return `
       <label
-        class="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-3 text-sm text-foreground sm:px-8 ${enabled ? "cursor-pointer" : "cursor-not-allowed opacity-50"}"
+        class="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-3 text-sm text-foreground sm:px-8 ${enabled && !required ? "cursor-pointer" : "cursor-not-allowed opacity-50"}"
       >
         <input
           type="checkbox"
@@ -92,7 +97,7 @@ function renderLinesMultiselectHtml(enabled: boolean): string {
           value="${escapeHtml(line.id)}"
           data-points-dish-auth-order-line="${escapeHtml(line.id)}"
           ${checked ? "checked" : ""}
-          ${enabled ? "" : "disabled"}
+          ${enabled && !required ? "" : "disabled"}
           aria-label="${escapeHtml(line.label)}"
         />
         <span class="text-center leading-tight">${escapeHtml(line.label)}</span>
@@ -128,13 +133,15 @@ export function setPointsDishAuthOrderPanelVisible(seq: number, visible: boolean
     if (visible) panel.removeAttribute("aria-hidden");
     else panel.setAttribute("aria-hidden", "true");
 
+    const required = new Set<string>(readMemberPointsToggleFieldLines(MEMBER_POINTS_ONLY_ORDER_SEQ));
     panel.querySelectorAll<HTMLInputElement>("[data-points-dish-auth-order-line]").forEach((input) => {
-      input.disabled = !visible;
+      input.disabled = !visible || required.has(input.value);
+      if (required.has(input.value)) input.checked = true;
       const label = input.closest("label");
       if (!label) return;
-      label.classList.toggle("cursor-not-allowed", !visible);
-      label.classList.toggle("opacity-50", !visible);
-      label.classList.toggle("cursor-pointer", visible);
+      label.classList.toggle("cursor-not-allowed", input.disabled);
+      label.classList.toggle("opacity-50", input.disabled);
+      label.classList.toggle("cursor-pointer", !input.disabled);
     });
   });
 }

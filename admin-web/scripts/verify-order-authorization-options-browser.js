@@ -62,16 +62,16 @@ async (page) => {
   await viewValidity('pos', 'order').check(); assert(await viewValidity('paypad', 'unsupported').isChecked(), 'View-only sibling unaffected');
   await jump('积分商品规则');
   assert(await host.locator('[data-order-feature="6"] [data-order-card-toggle="6"]').count() === 0, 'No points authorization switch');
-  assert(await host.locator('[data-order-feature="6"] [data-order-points-validity][value="unsupported"]:checked').count() === 5, 'Points defaults to unsupported');
-  assert(await host.locator('[data-order-feature="6"] [data-order-points-validity]').count() === 15, 'Three points authorization options per line');
+  assert(await host.locator('[data-order-feature="6"] [data-order-points-validity][value="unsupported"]').count() === 0, 'Points offers no authorization bypass');
+  assert(await host.locator('[data-order-feature="6"] [data-order-points-validity]').count() === 10, 'Two points authorization options per line');
   const pureOrder = host.locator('[data-order-card-toggle="7"][data-line="pos"]');
   if (!await pureOrder.isChecked()) { await pureOrder.focus(); await pureOrder.press('Space'); }
   await pointsValidity('pos', 'operation').check(); state = await read();
   assert(state.points.includes('pos') && state.pointsValidity.pos === 'operation', 'Points operation maps to existing fields');
-  await pointsValidity('pos', 'order').check(); await pointsValidity('pos', 'unsupported').check(); state = await read();
-  assert(!state.points.includes('pos') && state.pointsValidity.pos === 'order', 'Points unsupported keeps prior validity without requiring staff authorization');
+  await pointsValidity('pos', 'order').check(); state = await read();
+  assert(state.points.includes('pos') && state.pointsValidity.pos === 'order', 'Order validity requires staff authorization');
   assert(!state.auth.pos.enabled && state.staff.includes('pos'), 'Points setting preserves general and view-only configuration');
-  assert(await pointsValidity('paypad', 'unsupported').isChecked(), 'Points sibling line unaffected');
+  assert(await pointsValidity('paypad', 'operation').isChecked(), 'Points sibling line unaffected');
   await pointsValidity('pos', 'order').check();
   await jump('规则授权'); await scope('pos', 'combined').check();
   await host.locator('[data-page-save-commit]').click();
@@ -81,13 +81,13 @@ async (page) => {
   assert(await scope('pos', 'combined').isChecked() && await authValidity('order').isChecked(), 'Legacy enabled/scope/validity restores supported selection');
   assert(await viewValidity('pos', 'order').isChecked(), 'View-only supported selection survives reload');
   assert(await pointsValidity('pos', 'order').isChecked(), 'Points supported selection survives reload');
-  await scope('pos', 'unsupported').check(); await jump('可看不可点商品'); await viewValidity('pos', 'unsupported').check(); await jump('积分商品规则'); await pointsValidity('pos', 'unsupported').check();
+  await scope('pos', 'unsupported').check(); await jump('可看不可点商品'); await viewValidity('pos', 'unsupported').check(); await jump('积分商品规则'); await pureOrder.press('Space');
   await save(); await page.reload(); await host.waitFor();
   assert(await scope('pos', 'unsupported').isChecked() && await viewValidity('pos', 'unsupported').isChecked(), 'Unsupported saves and reloads');
   state = await read();
   assert(!state.auth.pos.enabled && state.auth.pos.authorizationScope === 'combined' && state.auth.pos.validity === 'order', 'Existing general fields retained');
   assert(!state.staff.includes('pos') && state.validity.pos === 'order', 'Existing view-only fields retained');
-  assert(await pointsValidity('pos', 'unsupported').isChecked() && !state.points.includes('pos') && state.pointsValidity.pos === 'order', 'Points unsupported saves with existing fields retained');
+  assert(!await pointsValidity('pos', 'order').isVisible() && state.pointsValidity.pos === 'order', 'Blocked order hides retained validity');
   assert(await host.locator('[data-order-feature="6"] [data-authorization-help]').first().getAttribute('aria-describedby'), 'Points meaning has contextual help');
   const legacyFieldsUnchanged = await page.evaluate(async () => {
     const auth = await import('/src/config/module-settings-rule-hit-password-auth-ui.ts');

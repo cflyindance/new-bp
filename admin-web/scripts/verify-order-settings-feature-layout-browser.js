@@ -38,8 +38,7 @@ async (page) => {
  await page.getByRole('link',{name:'积分商品规则',exact:true}).click();
  await host.locator('[data-order-points-validity][data-line="pos"][value="order"]').check();
  await host.locator('[data-order-points-validity][data-line="pos"][value="order"]').check();
- await host.locator('[data-order-points-validity][data-line="pos"][value="unsupported"]').check();
- check(await host.locator('[data-order-points-validity][data-line="pos"][value="unsupported"]').isChecked(),'points authorization disabled');
+ check(await host.locator('[data-order-points-validity][data-line="pos"][value="unsupported"]').count()===0,'no points authorization bypass');
  await host.locator('[data-order-points-validity][data-line="pos"][value="order"]').check();
  check(await host.locator('[data-order-points-validity][data-line="pos"][value="order"]').isChecked(),'retain points');
  await host.locator('[data-page-save-commit]').click();

@@ -68,8 +68,8 @@ const help = [
   "授权范围默认不支持授权，命中限制后不提供授权入口；选择逐条规则授权或合并授权后设置有效范围，不能覆盖规则本身禁止授权的限制。",
   "关闭时，添加可看不可点菜需密码授权。",
   "设置可看不可点菜是否需要服务员授权。",
-  "不支持授权：不要求本项服务员授权，仍校验积分及其他适用规则。仅本次操作：每次兑换须重新授权；本单内有效：当前订单当前产线后续兑换免重复授权。",
-  "允许订单仅含积分商品时直接下单兑换。",
+  "允许下单时，纯积分订单必须经过服务员授权。",
+  "仅含积分商品的订单经服务员授权后可下单。",
 ];
 const esc = (v: string) =>
   v.replace(
@@ -135,13 +135,13 @@ function renderFeature(i: number): string {
   if (i === 6) {
     title = "积分商品设置";
     rows = [
-      {key:"pure-order",label:"仅含积分商品的订单",description:"允许下单：纯积分订单可提交，仍需校验积分余额、兑换授权及其他规则。\n不允许下单：禁止提交纯积分订单，隐藏并保留兑换授权设置。\n适用范围：仅纯积分订单，不影响含普通商品的混合订单。",rule:7,seq:527,cell:line => {
+      {key:"pure-order",label:"仅含积分商品的订单",description:"允许下单：纯积分订单经服务员授权后可提交，仍需校验积分余额及其他规则。\n不允许下单：禁止提交纯积分订单，隐藏并保留兑换授权设置。\n适用范围：仅纯积分订单，不影响含普通商品的混合订单。",rule:7,seq:527,cell:line => {
         const allowed=readOnly(527).includes(line.id);
         return `<label class="order-points-only-control" data-order-only-order-control>${toggle(line.id,7,allowed,`${line.label} 允许仅含积分商品的订单下单`)}<span data-order-only-order-state>${allowed?"允许下单":"不允许下单"}</span></label>`;
       }},
       {key:"points-validity",label:"兑换授权有效范围",description:POINTS_AUTHORIZATION_VALIDITY_HELP,rule:6,seq:594,cell:line => {
-        const selected=readPoints().includes(line.id)?readPointsValidity()[line.id]:"unsupported";
-        return dependentControls("data-order-points-auth-controls",`<div class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 积分商品授权有效范围">${[["unsupported","不支持授权"],...AUTHORIZATION_VALIDITY_OPTIONS].map(([value,text])=>`<label><input type="radio" name="points-validity-${line.id}" data-order-points-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,readOnly(527).includes(line.id), `points-validity-unavailable-${line.id}`, "请先允许仅含积分商品的订单下单");
+        const selected=readPointsValidity()[line.id];
+        return dependentControls("data-order-points-auth-controls",`<div class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 积分商品授权有效范围">${AUTHORIZATION_VALIDITY_OPTIONS.map(([value,text])=>`<label><input type="radio" name="points-validity-${line.id}" data-order-points-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,readOnly(527).includes(line.id), `points-validity-unavailable-${line.id}`, "请先允许仅含积分商品的订单下单");
       }},
     ];
   }
@@ -283,12 +283,11 @@ export function bindOrderSettingsCards(root: ParentNode): void {
     if (input.matches("[data-order-points-validity]")) {
       const line = input.dataset.line as Line;
       if (!pointsLines.some(item => item.id === line) || !readOnly(527).includes(line)) return;
-      if (!["unsupported", "operation", "order"].includes(input.value)) return;
-      const current = readPoints();
-      writePoints(pointsLines.map(item => item.id).filter(id => id === line ? input.value !== "unsupported" : current.includes(id)));
-      if (input.value === "operation" || input.value === "order") {
-        const validity = readPointsValidity(); validity[line] = input.value; writePointsValidity(validity);
-      }
+      if (input.value !== "operation" && input.value !== "order") return;
+      const validity = readPointsValidity();
+      validity[line] = input.value;
+      writePointsValidity(validity);
+      writePoints(readPoints());
       refreshDependencies(); return;
     }
     if (input.matches("[data-order-viewonly-validity]")) {
@@ -354,6 +353,7 @@ export function bindOrderSettingsCards(root: ParentNode): void {
       if (!pointsLines.some(item => item.id === line)) return;
       const current = readOnly(527);
       writeOnly(527, pointsLines.map(item => item.id).filter(id => id === line ? input.checked : current.includes(id)));
+      if (input.checked) writePoints(readPoints());
       refreshDependencies(); return;
     }
     if (!lines.some((l) => l.id === line)) return;
