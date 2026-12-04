@@ -1,4 +1,4 @@
-import { AUTHORIZATION_VALIDITY_OPTIONS, renderAuthorizationValidityLabel, renderUnavailableSetting, POINTS_AUTHORIZATION_VALIDITY_HELP, VIEWONLY_AUTHORIZATION_VALIDITY_HELP, RULE_AUTHORIZATION_VALIDITY_HELP } from "./authorization-validity-ui";
+import { AUTHORIZATION_VALIDITY_OPTIONS, VIEWONLY_AUTHORIZATION_OPTIONS, renderAuthorizationValidityLabel, renderUnavailableSetting, POINTS_AUTHORIZATION_VALIDITY_HELP, VIEWONLY_AUTHORIZATION_VALIDITY_HELP, RULE_AUTHORIZATION_VALIDITY_HELP } from "./authorization-validity-ui";
 import { combineIntervalParts } from "./interval-display";
 import { renderPageStorePickerBar } from "../shell/page-store-picker";
 import { renderPageSaveBar } from "./page-save-bar-ui";
@@ -53,8 +53,8 @@ import "./order-settings-cards.css";
 
 const titles = [
   "订单下单时间间隔",
-  "间隔时间内允许加购",
-  "间隔时间内允许加购",
+  "间隔时间内加购策略",
+  "间隔时间内加购策略",
   "命中规则后允许授权放行",
   "允许可看不可点菜直接加入购物车",
   "可看不可点菜需服务员授权",
@@ -112,7 +112,7 @@ function renderFeature(i: number): string {
     ];
   }
   if (i === 2) {
-    title = "间隔内加购策略";
+    title = "间隔时间内加购策略";
     rows = [{key:"product-cart",label:"允许加购",description:help[2],rule:2,seq:591,cell:line => allowCartSwitch(line.id,2,readMenu()[line.id].mode === "allowed")}];
   }
   if (i === 3) {
@@ -125,10 +125,10 @@ function renderFeature(i: number): string {
   if (i === 4) {
     title = "可看不可点商品加购设置";
     rows = [
-      {key:"direct",label:"加购策略",description:"不允许加购：服务员和食客均不可加购，且不可授权放行。\n允许加购：需服务员授权后加购，授权时效由下方设置决定。\n适用边界：与规则授权独立，其他限制仍需校验。",rule:4,seq:595,viewonly:true,cell:line => `<label class="order-points-only-control"><input type="checkbox" role="switch" class="order-setting-switch" data-order-viewonly-direct data-line="${line.id}" aria-label="${esc(line.label)} 允许可看不可点商品加购" ${readView(595).includes(line.id)?"checked":""}><span data-order-direct-state>${readView(595).includes(line.id)?"允许加购":"不允许加购"}</span></label>`},
-      {key:"view-validity",label:"授权有效范围",description:authValidityHelp,rule:5,seq:596,viewonly:true,cell:line => {
+      {key:"direct",label:"加购策略",description:"不允许加购：服务员和食客均不可加购，且不可授权放行。\n允许加购：需服务员授权后加购，按下方服务员授权方式执行。\n适用边界：与规则授权独立，其他限制仍需校验。",rule:4,seq:595,viewonly:true,cell:line => `<label class="order-points-only-control"><input type="checkbox" role="switch" class="order-setting-switch" data-order-viewonly-direct data-line="${line.id}" aria-label="${esc(line.label)} 允许可看不可点商品加购" ${readView(595).includes(line.id)?"checked":""}><span data-order-direct-state>${readView(595).includes(line.id)?"允许加购":"不允许加购"}</span></label>`},
+      {key:"view-validity",label:"服务员授权方式",description:authValidityHelp,rule:5,seq:596,viewonly:true,cell:line => {
         const selected=readViewValidity()[line.id];
-        return dependentControls("data-order-viewonly-auth-row",`<div data-order-viewonly-validity-row class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 可看不可点商品授权有效范围">${AUTHORIZATION_VALIDITY_OPTIONS.map(([value,text])=>`<label><input type="radio" name="viewonly-validity-${line.id}" data-order-viewonly-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,readView(595).includes(line.id), `view-validity-unavailable-${line.id}`, "当前不允许加购，且不可授权放行");
+        return dependentControls("data-order-viewonly-auth-row",`<div data-order-viewonly-validity-row class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 可看不可点商品服务员授权方式">${VIEWONLY_AUTHORIZATION_OPTIONS.map(([value,text])=>`<label><input type="radio" name="viewonly-validity-${line.id}" data-order-viewonly-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,readView(595).includes(line.id), `view-validity-unavailable-${line.id}`, "当前不允许加购，且不可授权放行");
       }},
     ];
   }

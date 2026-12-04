@@ -11,7 +11,7 @@ const INTERVAL_SETTINGS: SettingMeta[] = [
   },
   {
     seq: 589,
-    title: "间隔时间内允许加购（订单）",
+    title: "间隔时间内加购策略（订单）",
     sceneDesc:
       "各产线可分别选择允许加购或不允许加购；允许时直接加购，不设置授权次数或数量阈值。",
   },
@@ -23,7 +23,7 @@ const INTERVAL_SETTINGS: SettingMeta[] = [
   },
   {
     seq: 591,
-    title: "间隔时间内允许加购（菜品）",
+    title: "间隔时间内加购策略（菜品）",
     sceneDesc:
       "各产线可分别选择允许加购或不允许加购；允许时直接加入购物车，不设置授权次数或数量阈值。",
   },
@@ -47,9 +47,9 @@ const VIEWONLY_SETTINGS: SettingMeta[] = [
   },
   {
     seq: 596,
-    title: "可看不可点商品授权有效范围",
+    title: "可看不可点商品服务员授权方式",
     sceneDesc:
-      "仅允许加购时展示，默认仅本次操作，可选本单内有效；独立于规则授权。",
+      "仅允许加购时展示，默认每次加购均需授权，可选本单授权一次即可；独立于规则授权。",
   },
 ];
 

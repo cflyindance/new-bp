@@ -9,5 +9,6 @@ export function renderAuthorizationValidityLabel(id: string, description: string
   return `<span class="order-authorization-label">${label}<span class="order-authorization-help"><button type="button" class="order-rule-help" aria-label="${label}说明" aria-describedby="${id}" data-authorization-help aria-expanded="false">?</button><span id="${id}" role="tooltip" class="order-authorization-tooltip"><span class="order-tooltip-content">${description.split("\n").filter(Boolean).map(text => `<span class="order-tooltip-line">${text}</span>`).join("")}</span></span></span></span>`;
 }
 export const POINTS_AUTHORIZATION_VALIDITY_HELP = "允许下单时，纯积分订单必须经过服务员授权。\n仅本次操作：授权放行本次纯积分订单下单，再次操作需重新授权。\n本单内有效：本单、当前产线免重复授权，新订单需重新授权。\n适用范围：仅纯积分订单；仍需校验积分余额及其他规则。";
-export const VIEWONLY_AUTHORIZATION_VALIDITY_HELP = "仅本次操作：授权放行本次加购，再次加购需重新授权。\n本单内有效：本单、当前产线后续加购可看不可点商品免重复授权。\n重新授权：新订单或规则配置变化后需重新授权。\n授权边界：不放行其他限制。";
+export const VIEWONLY_AUTHORIZATION_OPTIONS = [["operation", "每次加购均需授权"], ["order", "本单授权一次即可"]] as const;
+export const VIEWONLY_AUTHORIZATION_VALIDITY_HELP = "每次加购均需授权：每次加购都需服务员授权。\n本单授权一次即可：本单、当前产线后续加购可看不可点商品免重复授权。\n重新授权：新订单或规则配置变化后需重新授权。\n授权边界：不放行其他限制。";
 export const RULE_AUTHORIZATION_VALIDITY_HELP = "仅本次操作：放行本次操作，再次命中需重新授权。\n本单内有效：本单、当前产线已授权规则免重复授权。\n重新授权：新订单、新命中规则或规则配置变化时需重新授权。\n授权边界：不包含积分商品兑换和可看不可点商品加购授权。";
