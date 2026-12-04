@@ -24,12 +24,12 @@ async(page)=>{
  const dest='docs/项目文档/assets/order-binary-switches-20261203/';await page.screenshot({path:dest+'order.png',fullPage:true});
  await page.getByRole('link',{name:'商品下单间隔',exact:true}).click();await product.check();await page.waitForTimeout(200);await page.screenshot({path:dest+'product.png',fullPage:true});
  await page.getByRole('link',{name:'可看不可点商品',exact:true}).click();
- await direct.uncheck();const validity=host.locator('[data-order-viewonly-validity][data-line="pos"][value="order"]');await validity.check();
- await direct.check();assert(!await validity.isVisible()&&(await direct.locator('..').innerText()).includes('允许加购'),'Direct cart hides authorization');
- await direct.uncheck();assert(await validity.isVisible()&&await validity.isChecked(),'Authorization restores saved choice');
+ await direct.check();const validity=host.locator('[data-order-viewonly-validity][data-line="pos"][value="order"]');await validity.check();
+ await direct.uncheck();assert(!await validity.isVisible(),'Blocked cart hides authorization');
+ await direct.check();assert(await validity.isVisible()&&await validity.isChecked(),'Authorization restores saved choice');
  await page.waitForTimeout(200);await page.screenshot({path:dest+'viewonly.png',fullPage:true});
  await host.locator('[data-page-save-commit]').click();const confirm=page.getByRole('dialog',{name:'确认变更',exact:true});await confirm.waitFor();await confirm.getByRole('button',{name:'确认下发',exact:true}).click();await page.waitForTimeout(500);await page.reload();await host.waitFor();
- assert(await order.isChecked()&&await product.isChecked()&&!await direct.isChecked(),'Save and reload retains binary values');
+ assert(await order.isChecked()&&await product.isChecked()&&await direct.isChecked(),'Save and reload retains binary values');
  await page.setViewportSize({width:1000,height:900});await page.getByRole('link',{name:'可看不可点商品',exact:true}).click();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Narrow page does not overflow');
  return 'PASS: defaults, keyboard, status, line/scene isolation, dependencies, authorization retention, save/reload and 1000px';
 }

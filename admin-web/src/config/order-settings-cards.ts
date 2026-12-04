@@ -125,10 +125,10 @@ function renderFeature(i: number): string {
   if (i === 4) {
     title = "可看不可点商品加购设置";
     rows = [
-      {key:"direct",label:"加购策略",description:"允许加购：可看不可点商品无需本项授权即可加购。\n不允许加购：按下方授权有效范围决定是否可授权加购。\n适用边界：仍需校验其他规则，与规则授权独立。",rule:4,seq:595,viewonly:true,cell:line => `<label class="order-points-only-control"><input type="checkbox" role="switch" class="order-setting-switch" data-order-viewonly-direct data-line="${line.id}" aria-label="${esc(line.label)} 允许可看不可点商品加购" ${readView(595).includes(line.id)?"checked":""}><span data-order-direct-state>${readView(595).includes(line.id)?"允许加购":"不允许加购"}</span></label>`},
+      {key:"direct",label:"加购策略",description:"不允许加购：服务员和食客均不可加购，且不可授权放行。\n允许加购：需服务员授权后加购，授权时效由下方设置决定。\n适用边界：与规则授权独立，其他限制仍需校验。",rule:4,seq:595,viewonly:true,cell:line => `<label class="order-points-only-control"><input type="checkbox" role="switch" class="order-setting-switch" data-order-viewonly-direct data-line="${line.id}" aria-label="${esc(line.label)} 允许可看不可点商品加购" ${readView(595).includes(line.id)?"checked":""}><span data-order-direct-state>${readView(595).includes(line.id)?"允许加购":"不允许加购"}</span></label>`},
       {key:"view-validity",label:"授权有效范围",description:authValidityHelp,rule:5,seq:596,viewonly:true,cell:line => {
-        const selected=readView(596).includes(line.id)?readViewValidity()[line.id]:"unsupported";
-        return dependentControls("data-order-viewonly-auth-row",`<div data-order-viewonly-validity-row class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 可看不可点商品授权有效范围">${[["unsupported","不支持授权"],...AUTHORIZATION_VALIDITY_OPTIONS].map(([value,text])=>`<label><input type="radio" name="viewonly-validity-${line.id}" data-order-viewonly-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,!readView(595).includes(line.id), `view-validity-unavailable-${line.id}`, "当前允许加购，无需设置授权有效范围");
+        const selected=readViewValidity()[line.id];
+        return dependentControls("data-order-viewonly-auth-row",`<div data-order-viewonly-validity-row class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 可看不可点商品授权有效范围">${AUTHORIZATION_VALIDITY_OPTIONS.map(([value,text])=>`<label><input type="radio" name="viewonly-validity-${line.id}" data-order-viewonly-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,readView(595).includes(line.id), `view-validity-unavailable-${line.id}`, "当前不允许加购，且不可授权放行");
       }},
     ];
   }
@@ -207,7 +207,7 @@ export function bindOrderSettingsCards(root: ParentNode): void {
       const flow = card.matches("[data-order-viewonly-card]") ? card : null;
       if (flow) {
         const direct = directLines.includes(line);
-        setAvailable(flow.querySelector<HTMLElement>("[data-order-viewonly-auth-row]"), !direct);
+        setAvailable(flow.querySelector<HTMLElement>("[data-order-viewonly-auth-row]"), direct);
       }
     });
   };
@@ -293,10 +293,10 @@ export function bindOrderSettingsCards(root: ParentNode): void {
     }
     if (input.matches("[data-order-viewonly-validity]")) {
       const line = input.dataset.line as Line;
-      if (!lines.some(item => item.id === line) || readView(595).includes(line)) return;
-      if (!["unsupported", "operation", "order"].includes(input.value)) return;
+      if (!lines.some(item => item.id === line) || !readView(595).includes(line)) return;
+      if (!["operation", "order"].includes(input.value)) return;
       const current = readView(596);
-      writeView(596, lines.map(item => item.id).filter(id => id === line ? input.value !== "unsupported" : current.includes(id)));
+      writeView(596, lines.map(item => item.id).filter(id => id === line || current.includes(id)));
       if (input.value === "operation" || input.value === "order") {
         const validity = readViewValidity(); validity[line] = input.value; writeViewValidity(validity);
       }

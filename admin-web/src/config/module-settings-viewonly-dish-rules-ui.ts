@@ -13,11 +13,10 @@ import {
 import { readModuleSettingJson, writeModuleSettingJson } from "./module-settings-form-ui";
 import { moduleSettingToggleStorageKey } from "./module-settings-toggle-ui";
 
-export type ViewonlyDishBehavior = "direct" | "authorize" | "blocked";
+export type ViewonlyDishBehavior = "authorize" | "blocked";
 /** Effective behavior for the current configuration; no terminal authorization is executed here. */
-export function resolveViewonlyDishBehavior(allowDirect: boolean, allowStaffAuthorization: boolean): ViewonlyDishBehavior {
-  if (allowDirect) return "direct";
-  return allowStaffAuthorization ? "authorize" : "blocked";
+export function resolveViewonlyDishBehavior(allowCart: boolean, _legacyStaffAuthorization?: boolean): ViewonlyDishBehavior {
+  return allowCart ? "authorize" : "blocked";
 }
 
 export const VIEWONLY_DISH_CART_SEQ = 595;
@@ -40,7 +39,10 @@ export type ViewonlyDishAuthorizationValidity = "operation" | "order";
 export const VIEWONLY_DISH_AUTH_VALIDITY_FIELD_ID = "596-viewonly-dish-auth-validity-by-line";
 export function readViewonlyDishAuthorizationValidity(): Record<ViewonlyDishRulesProductLineId, ViewonlyDishAuthorizationValidity> {
   const raw = readModuleSettingJson<Partial<Record<ViewonlyDishRulesProductLineId, unknown>>>(VIEWONLY_DISH_AUTH_VALIDITY_FIELD_ID, {});
-  return Object.fromEntries(ALL_LINE_IDS.map(line => [line, raw?.[line] === "order" ? "order" : "operation"])) as Record<ViewonlyDishRulesProductLineId, ViewonlyDishAuthorizationValidity>;
+  // Old direct-cart configurations did not require authorization. Their retained
+  // hidden validity must not silently grant order-wide authorization.
+  const authorizationConfigured = readViewonlyDishRuleLines(VIEWONLY_DISH_AUTH_SEQ);
+  return Object.fromEntries(ALL_LINE_IDS.map(line => [line, authorizationConfigured.includes(line) && raw?.[line] === "order" ? "order" : "operation"])) as Record<ViewonlyDishRulesProductLineId, ViewonlyDishAuthorizationValidity>;
 }
 export function writeViewonlyDishAuthorizationValidity(config: Record<ViewonlyDishRulesProductLineId, ViewonlyDishAuthorizationValidity>): void {
   writeModuleSettingJson(VIEWONLY_DISH_AUTH_VALIDITY_FIELD_ID, Object.fromEntries(ALL_LINE_IDS.map(line => [line, config[line] === "order" ? "order" : "operation"])));
@@ -128,7 +130,15 @@ export function writeViewonlyDishRuleLines(
 ): void {
   if (!isViewonlyDishRuleSeq(seq)) return;
   const unique = ALL_LINE_IDS.filter((id) => lines.includes(id));
+  const validity = seq === VIEWONLY_DISH_CART_SEQ ? readViewonlyDishAuthorizationValidity() : null;
   writeModuleSettingJson(linesStorageId(seq), unique);
+  if (validity) {
+    // Keep authorization history and validity when cart is disabled, so re-enabling
+    // restores an explicit choice. Effective access always checks cart first.
+    const retained = readViewonlyDishRuleLines(VIEWONLY_DISH_AUTH_SEQ);
+    writeModuleSettingJson(linesStorageId(VIEWONLY_DISH_AUTH_SEQ), ALL_LINE_IDS.filter(id => retained.includes(id) || unique.includes(id)));
+    writeViewonlyDishAuthorizationValidity(validity);
+  }
 }
 
 export function isViewonlyDishRuleSeq(seq: number): boolean {
