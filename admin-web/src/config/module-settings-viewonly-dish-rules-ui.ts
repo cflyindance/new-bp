@@ -35,17 +35,19 @@ const ALL_LINE_IDS: ViewonlyDishRulesProductLineId[] = [
   ...MENU_ORDER_LIMIT_OTHER_PRODUCT_LINE_IDS,
 ];
 
-export type ViewonlyDishAuthorizationValidity = "operation" | "order";
+export type ViewonlyDishAuthorizationValidity = "round" | "order";
 export const VIEWONLY_DISH_AUTH_VALIDITY_FIELD_ID = "596-viewonly-dish-auth-validity-by-line";
 export function readViewonlyDishAuthorizationValidity(): Record<ViewonlyDishRulesProductLineId, ViewonlyDishAuthorizationValidity> {
   const raw = readModuleSettingJson<Partial<Record<ViewonlyDishRulesProductLineId, unknown>>>(VIEWONLY_DISH_AUTH_VALIDITY_FIELD_ID, {});
+  // Legacy operation values normalize to round; order remains order.
+  // A round ends only after a successful order submission on the terminal.
   // Old direct-cart configurations did not require authorization. Their retained
   // hidden validity must not silently grant order-wide authorization.
   const authorizationConfigured = readViewonlyDishRuleLines(VIEWONLY_DISH_AUTH_SEQ);
-  return Object.fromEntries(ALL_LINE_IDS.map(line => [line, authorizationConfigured.includes(line) && raw?.[line] === "order" ? "order" : "operation"])) as Record<ViewonlyDishRulesProductLineId, ViewonlyDishAuthorizationValidity>;
+  return Object.fromEntries(ALL_LINE_IDS.map(line => [line, authorizationConfigured.includes(line) && raw?.[line] === "order" ? "order" : "round"])) as Record<ViewonlyDishRulesProductLineId, ViewonlyDishAuthorizationValidity>;
 }
 export function writeViewonlyDishAuthorizationValidity(config: Record<ViewonlyDishRulesProductLineId, ViewonlyDishAuthorizationValidity>): void {
-  writeModuleSettingJson(VIEWONLY_DISH_AUTH_VALIDITY_FIELD_ID, Object.fromEntries(ALL_LINE_IDS.map(line => [line, config[line] === "order" ? "order" : "operation"])));
+  writeModuleSettingJson(VIEWONLY_DISH_AUTH_VALIDITY_FIELD_ID, Object.fromEntries(ALL_LINE_IDS.map(line => [line, config[line] === "order" ? "order" : "round"])));
 }
 
 const LINES_ARIA_LABEL_BY_SEQ: Record<number, string> = {

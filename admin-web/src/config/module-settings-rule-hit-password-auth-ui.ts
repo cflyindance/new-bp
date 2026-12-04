@@ -332,8 +332,8 @@ export function renderRuleHitPasswordAuthFields(
     ["per-rule", "逐条规则授权"], ["combined", "合并授权"],
   ];
   const fields = [
-    { key: "authorizationScope", label: "授权范围", value: options.includeUnsupported && !config.enabled ? "unsupported" : config.authorizationScope, options: scopeOptions },
-    { key: "validity", label: "授权有效范围", value: config.validity, options: AUTHORIZATION_VALIDITY_OPTIONS },
+    { key: "authorizationScope", label: "授权处理方式", value: options.includeUnsupported && !config.enabled ? "unsupported" : config.authorizationScope, options: scopeOptions },
+    { key: "validity", label: "服务员授权方式", value: config.validity, options: AUTHORIZATION_VALIDITY_OPTIONS },
   ];
   const scopeHelp = (options.includeUnsupported ? "不支持授权：命中限制后不提供授权入口，规则仍然生效。" : "") + "逐条规则授权：本次命中的不同规则分别授权。合并授权：一次授权放行本次命中的全部允许授权的待授权规则。";
   return fields.filter(field => !options.field || field.key === options.field).map(field => {
@@ -344,7 +344,7 @@ export function renderRuleHitPasswordAuthFields(
       const content = `<div ${marker} ${hidden ? "hidden" : ""}>${choices}</div>${field.key === "validity" ? renderUnavailableSetting(`rule-validity-unavailable-${line}`, "请先选择逐条规则授权或合并授权", !hidden) : ""}`;
       return options.layout === "cells" ? `<td>${content}</td>` : content;
     }
-    const label = field.key === "validity" ? renderAuthorizationValidityLabel(`rule-validity-help-${line}`, RULE_AUTHORIZATION_VALIDITY_HELP) : `<span>${field.label}<button type="button" class="order-rule-help" aria-label="授权范围说明" title="${scopeHelp}">?</button></span>`;
+    const label = field.key === "validity" ? renderAuthorizationValidityLabel(`rule-validity-help-${line}`, RULE_AUTHORIZATION_VALIDITY_HELP, "服务员授权方式") : `<span>${field.label}<button type="button" class="order-rule-help" aria-label="授权处理方式说明" title="${scopeHelp}">?</button></span>`;
     return `<div class="order-card-field" ${marker} ${hidden ? "hidden" : ""}>${label}${choices}</div>`;
   }).join("");
 }
@@ -365,7 +365,7 @@ function renderByLineEditorHtml(enabled: boolean): string {
             ${item.enabled ? "checked" : ""}
             ${enabled ? "" : "disabled"}
             data-rule-hit-password-auth-line-enabled="${escapeHtml(line.id)}"
-            aria-label="${escapeHtml(line.label)} 命中规则后允许授权放行"
+            aria-label="${escapeHtml(line.label)} 多规则命中授权设置"
           />
         </label>
       </td>

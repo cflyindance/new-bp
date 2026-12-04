@@ -55,7 +55,7 @@ const titles = [
   "订单下单时间间隔",
   "间隔时间内加购策略",
   "间隔时间内加购策略",
-  "命中规则后允许授权放行",
+  "多规则命中授权设置",
   "允许可看不可点菜直接加入购物车",
   "可看不可点菜需服务员授权",
   "积分商品兑换需服务员授权",
@@ -113,13 +113,13 @@ function renderFeature(i: number): string {
   }
   if (i === 2) {
     title = "间隔时间内加购策略";
-    rows = [{key:"product-cart",label:"允许加购",description:help[2],rule:2,seq:591,cell:line => allowCartSwitch(line.id,2,readMenu()[line.id].mode === "allowed")}];
+    rows = [{key:"product-cart",label:"加购策略",description:help[2],rule:2,seq:591,cell:line => allowCartSwitch(line.id,2,readMenu()[line.id].mode === "allowed")}];
   }
   if (i === 3) {
     title = titles[3];
     rows = [
-      {key:"scope",label:"授权范围",description:"不支持授权：命中限制后不提供授权入口。\n逐条规则授权：本次命中的不同规则分别授权。\n合并授权：一次放行本次命中且允许授权的全部待授权规则。\n授权边界：规则本身禁止授权时仍不可放行。",rule:3,seq:646,cell:line => renderRuleHitPasswordAuthFields(line.id,readAuth()[line.id],false,{includeUnsupported:true,layout:"controls",field:"authorizationScope"})},
-      {key:"validity",label:"授权有效范围",description:RULE_AUTHORIZATION_VALIDITY_HELP,rule:3,seq:646,cell:line => renderRuleHitPasswordAuthFields(line.id,readAuth()[line.id],false,{includeUnsupported:true,layout:"controls",field:"validity"})},
+      {key:"scope",label:"授权处理方式",description:"不支持授权：命中限制后不提供授权入口。\n逐条规则授权：本次命中的不同规则分别授权。\n合并授权：一次放行本次命中且允许授权的全部待授权规则。\n授权边界：规则本身禁止授权时仍不可放行。",rule:3,seq:646,cell:line => renderRuleHitPasswordAuthFields(line.id,readAuth()[line.id],false,{includeUnsupported:true,layout:"controls",field:"authorizationScope"})},
+      {key:"validity",label:"服务员授权方式",description:RULE_AUTHORIZATION_VALIDITY_HELP,rule:3,seq:646,cell:line => renderRuleHitPasswordAuthFields(line.id,readAuth()[line.id],false,{includeUnsupported:true,layout:"controls",field:"validity"})},
     ];
   }
   if (i === 4) {
@@ -139,9 +139,9 @@ function renderFeature(i: number): string {
         const allowed=readOnly(527).includes(line.id);
         return `<label class="order-points-only-control" data-order-only-order-control>${toggle(line.id,7,allowed,`${line.label} 允许仅含积分商品的订单下单`)}<span data-order-only-order-state>${allowed?"允许下单":"不允许下单"}</span></label>`;
       }},
-      {key:"points-validity",label:"兑换授权有效范围",description:POINTS_AUTHORIZATION_VALIDITY_HELP,rule:6,seq:594,cell:line => {
+      {key:"points-validity",label:"服务员授权方式",description:POINTS_AUTHORIZATION_VALIDITY_HELP,rule:6,seq:594,cell:line => {
         const selected=readPointsValidity()[line.id];
-        return dependentControls("data-order-points-auth-controls",`<div class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 积分商品授权有效范围">${AUTHORIZATION_VALIDITY_OPTIONS.map(([value,text])=>`<label><input type="radio" name="points-validity-${line.id}" data-order-points-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,readOnly(527).includes(line.id), `points-validity-unavailable-${line.id}`, "请先允许仅含积分商品的订单下单");
+        return dependentControls("data-order-points-auth-controls",`<div class="order-card-choices" role="radiogroup" aria-label="${esc(line.label)} 积分商品服务员授权方式">${AUTHORIZATION_VALIDITY_OPTIONS.map(([value,text])=>`<label><input type="radio" name="points-validity-${line.id}" data-order-points-validity data-line="${line.id}" value="${value}" ${selected===value?"checked":""}><span>${text}</span></label>`).join("")}</div>`,readOnly(527).includes(line.id), `points-validity-unavailable-${line.id}`, "请先允许仅含积分商品的订单下单");
       }},
     ];
   }
@@ -293,10 +293,10 @@ export function bindOrderSettingsCards(root: ParentNode): void {
     if (input.matches("[data-order-viewonly-validity]")) {
       const line = input.dataset.line as Line;
       if (!lines.some(item => item.id === line) || !readView(595).includes(line)) return;
-      if (!["operation", "order"].includes(input.value)) return;
+      if (!["round", "order"].includes(input.value)) return;
       const current = readView(596);
       writeView(596, lines.map(item => item.id).filter(id => id === line || current.includes(id)));
-      if (input.value === "operation" || input.value === "order") {
+      if (input.value === "round" || input.value === "order") {
         const validity = readViewValidity(); validity[line] = input.value; writeViewValidity(validity);
       }
       refreshDependencies(); return;

@@ -32,7 +32,7 @@ const INTERVAL_SETTINGS: SettingMeta[] = [
 const AUTH_SETTINGS: SettingMeta[] = [
   {
     seq: 646,
-    title: "命中规则后允许授权放行",
+    title: "多规则命中授权设置",
     sceneDesc:
       "各产线选择不支持授权（默认）、逐条规则授权或合并授权；支持授权时再设置有效范围。",
   },
@@ -49,7 +49,7 @@ const VIEWONLY_SETTINGS: SettingMeta[] = [
     seq: 596,
     title: "可看不可点商品服务员授权方式",
     sceneDesc:
-      "仅允许加购时展示，默认每次加购均需授权，可选本单授权一次即可；独立于规则授权。",
+      "仅允许加购时展示，默认每轮加购均需授权，可选本单授权一次即可；独立于规则授权。",
   },
 ];
 
