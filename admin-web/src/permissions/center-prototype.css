@@ -104,3 +104,9 @@
 
 #permission-center .pc-staff-binding-card { padding-inline-end: 12px; }
 #permission-center .pc-staff-authorization-workspace .pc-heading h2 { margin: 0; }
+
+#permission-center .pc-role-permission-workspace { width: min(1250px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border-radius: 16px; }
+#permission-center .pc-role-permission-workspace > .pc { padding: 20px 24px; }
+#permission-center .pc-role-permission-workspace .pc-rt { height: min(62dvh, 680px); }
+.pc-role-store-workspace-dialog { width: min(960px, calc(100vw - 32px)); }
+#permission-center .pc-prototype-toolbar .primary { background: var(--pc-blue); color: #fff; }
