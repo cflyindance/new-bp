@@ -33,5 +33,5 @@ export function marketingAuthorizationRows(resources:Map<string,Resource>,page:s
   const [path,title]=entry;
   return [{contentKey:`content:${path}:page-content`,title,editTitle:`编辑${title}`,
     editKeys:[...resources.values()].filter(r=>r.parent===page&&r.type==='action').map(r=>r.key),
-    help:'不可见：隐藏页面；可见不可编辑：仅查看；可编辑：允许本页面的编辑操作。'}];
+    help:'不可见：隐藏页面；可见只读：仅查看；可编辑：允许本页面的编辑操作。'}];
 }

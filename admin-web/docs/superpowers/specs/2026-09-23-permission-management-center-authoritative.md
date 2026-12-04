@@ -230,7 +230,7 @@
 
 #### 所选角色预览
 
-![所选角色预览，功能分支实拍](images/merchant-permission-actions-20261204/staff-assignment-preview.png)
+![所选角色预览，功能分支实拍](images/merchant-staff-role-assignment-20261204/role-assignment.png)
 
 点击角色在同一弹层查看该角色的权限和门店。
 

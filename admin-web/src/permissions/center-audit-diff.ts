@@ -64,7 +64,7 @@ export function renderAuditDiff(log:Audit,ctx:Context,employeeId?:string,prototy
       add('角色资料','授权门店',scopeItems({mode:'stores',ids:a[key]}),scopeItems({mode:'stores',ids:b[key]}));
     }else if(key==='readonlyChildren'){
       const left=object(a[key]),right=object(b[key]);
-      for(const parent of new Set([...Object.keys(left),...Object.keys(right)]))scalar('新增子项默认权限',resourceName(parent),left[parent]?'可见不可编辑；操作默认禁止':undefined,right[parent]?'可见不可编辑；操作默认禁止':undefined);
+      for(const parent of new Set([...Object.keys(left),...Object.keys(right)]))scalar('新增子项默认权限',resourceName(parent),left[parent]?'可见只读；操作默认禁止':undefined,right[parent]?'可见只读；操作默认禁止':undefined);
     }else if(key==='grants')grants(object(a[key]),object(b[key]),'功能权限');
     else if(key==='overrides'){
       const left=object(a[key]),right=object(b[key]);

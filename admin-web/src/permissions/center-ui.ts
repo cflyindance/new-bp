@@ -1,6 +1,6 @@
 import { renderPageStoreFilter } from "../ui/page-store-filter";
 import {accountExtraStoreIds,accessibleEmployeeStores,roleBindingScope,type Scope} from './center-domain';
-import {renderRoleSummary,renderRoleTree,visibleRoleTree} from './center-role-tree';
+import {renderRoleGrantedTree,renderRoleSummary,renderRoleTree,visibleRoleTree} from './center-role-tree';
 import {createRoleTreeState,buildRoleTree,flattenRoleTree,roleSelectionTargets,roleSelectionState,toggleRoleSelection,applyTreeChoice,applyTreeBatch,selectSavedRolePermissions,countEffectiveRolePermissions} from './center-role-tree-model';
 import {listStaffLoginAccounts} from './staff-account-store';
 import {openCenterAccount,deleteCenterAccount} from './center-account-opening';
@@ -243,12 +243,13 @@ export function bindCenterPage(): void {
     });
     return `<div class="pc-toolbar pc-prototype-toolbar"><div class="pc-actions">${queryControl('搜索员工','员工姓名或邮箱')}<button type="button" class="pc-picker-filter" popovertarget="pc-staff-status-options" aria-label="账号状态">${esc(filter||'账号状态')}</button><div id="pc-staff-status-options" class="pc-picker-options pc-picker-radio" aria-label="账号状态选项" popover="auto">${statuses.map(status=>`<button type="button" data-staff-status-filter="${esc(status)}" aria-pressed="${filter===status}">${esc(status)}</button>`).join('')}</div>${btn('重置','reset-staff-filters')}</div>${btn('新增员工账号','invite','primary')}</div>${accountNotice?`<p class="pc-notice" role="status">${esc(accountNotice)}</p>`:''}<div class="pc-staff-cards-scroll" data-scroll="center-list"><ul class="pc-staff-cards">${cards.join('')||'<li class="pc-empty">暂无匹配员工</li>'}</ul></div>${pagination(matching.length)}`;
   }
-  function roleStoreTable(ids:string[]):string {
+  function roleStoreTable(ids:string[],showIcon=false):string {
     const items=scopeStoreItems({mode:'stores',ids},stores);
     if(!items.length)return '<p class="pc-picker-empty">未配置</p>';
     return `<div class="pc-prototype-inline-stores"><table><thead><tr><th>门店名称 / MID</th><th>地址</th><th>品牌</th><th>邮编</th></tr></thead><tbody>${items.map(item=>{
       const store=stores.find(entry=>entry.id===item.id);
-      return `<tr><td>${esc(item.title)}<br><small>${esc(item.id)}</small></td><td>${esc(store?.address||'—')}</td><td>${esc(brandNames.find(brand=>brand.id===store?.brand)?.name||'—')}</td><td>${esc(store?.postalCode||'—')}</td></tr>`;
+      const identity=`${esc(item.title)}<br><small>${esc(item.id)}</small>`;
+      return `<tr><td>${showIcon?`<span class="pc-assignment-store-name">${cardActionLabel('stores',identity)}</span>`:identity}</td><td>${esc(store?.address||'—')}</td><td>${esc(brandNames.find(brand=>brand.id===store?.brand)?.name||'—')}</td><td>${esc(store?.postalCode||'—')}</td></tr>`;
     }).join('')}</tbody></table></div>`;
   }
   function roleWorkspace(r:Role):string {
@@ -400,9 +401,8 @@ export function bindCenterPage(): void {
     const assigned=new Set(current.bindings.map(binding=>binding.roleId));
     const selected=new Set<string>();
     let active:Role|undefined=draft.roles.find(role=>assigned.has(role.id))??draft.roles[0];
-    let previewPage='',previewGroup='',previewSearch='';
     const items=draft.roles.map(role=>`<li data-assignment-role data-role-name="${esc(role.name.toLowerCase())}"><input type="checkbox" name="role" value="${esc(role.id)}" aria-label="${esc(assigned.has(role.id)?role.name+'，已分配':'选择 '+role.name)}" ${assigned.has(role.id)?'checked disabled':''}><button type="button" data-preview-assignment-role="${esc(role.id)}">${esc(role.name)}</button></li>`).join('');
-    const dialog=modal('分配员工角色',`<div class="pc-prototype-assignment"><div class="pc-prototype-assignment-left"><input type="search" data-assignment-search aria-label="搜索角色" placeholder="搜索角色名称"><ul aria-label="角色列表">${items}</ul><p class="pc-empty" data-assignment-empty hidden>暂无匹配角色</p></div><div class="pc-prototype-assignment-right" data-assignment-preview></div></div>`,()=>{
+    const dialog=modal('分配员工角色',`<div class="pc-prototype-assignment"><div class="pc-prototype-assignment-left"><label class="pc-prototype-store-search"><input type="search" data-assignment-search aria-label="搜索角色" placeholder="搜索角色名称"></label><ul aria-label="角色列表">${items}</ul><p class="pc-empty" data-assignment-empty hidden>暂无匹配角色</p></div><div class="pc-prototype-assignment-right" data-assignment-preview></div></div>`,()=>{
       if(!selected.size)throw Error('请至少选择一个角色');
       current.bindings.push(...[...selected].map(roleId=>({id:crypto.randomUUID(),roleId,scope:{mode:'stores' as const,ids:[]}})));
       mark();
@@ -410,6 +410,7 @@ export function bindCenterPage(): void {
       return true;
     },'确认分配');
     dialog.classList.add('pc-role-assignment-dialog','pc-prototype-assignment-dialog');
+    dialog.setAttribute('aria-label','分配员工角色');
     styleWorkspaceModal(dialog,true);
     const header=dialog.querySelector('.pc-prototype-modal-heading h2')!;
     const count=document.createElement('small');
@@ -419,26 +420,23 @@ export function bindCenterPage(): void {
     const preview=dialog.querySelector<HTMLElement>('[data-assignment-preview]')!;
     const refresh=()=>{
       submit.disabled=!selected.size;
-      count.textContent=`已选 ${assigned.size+selected.size} 个角色`;
+      count.innerHTML=`已选 <mark>${assigned.size+selected.size}</mark> 个角色`;
       for(const btn of dialog.querySelectorAll<HTMLButtonElement>('[data-preview-assignment-role]'))
         btn.setAttribute('aria-pressed',String(btn.dataset.previewAssignmentRole===active?.id));
       if(!active){preview.innerHTML='<p class="pc-empty">请选择角色</p>';return;}
-      const chosen=active;
-      const value=(key:string)=>roleAccess(chosen,key,catalog.resources);
-      previewPage=effectiveMenuView(catalog,value,previewPage).page;
-      const permission=permissionCount(chosen);
-      const entries=scopeStoreItems({mode:'stores',ids:chosen.defaultStoreIds??[]},stores);
-      preview.innerHTML=`<h3>${esc(chosen.name)}</h3><section><h4>角色权限</h4><p>共 ${permission} 项</p>${permission?renderPermissionEditor({catalog,page:previewPage,group:previewGroup,search:previewSearch,value,own:key=>chosen.grants[key]??'hidden',preview:false,readonly:true,staff:false,effectiveOnly:true,grantedOnly:true}):'<p class="pc-empty">未配置</p>'}</section><section><h4>授权门店</h4><p>共 ${entries.length} 家</p>${entries.length?`<table><thead><tr><th>门店名称 / MID</th><th>地址</th><th>品牌</th><th>邮编</th></tr></thead><tbody>${entries.map(entry=>{
-        const store=stores.find(item=>item.id===entry.id);
-        return `<tr><td>${esc(entry.title)}<br><small>${esc(entry.id)}</small></td><td>${esc(store?.address||'—')}</td><td>${esc(brandNames.find(brand=>brand.id===store?.brand)?.name||'—')}</td><td>${esc(store?.postalCode||'—')}</td></tr>`;
-      }).join('')}</tbody></table>`:'<p class="pc-empty">未配置</p>'}</section>`;
+      if(preview.dataset.activeRole===active.id)return;
+      preview.dataset.activeRole=active.id;
+      preview.scrollTop=0;
+      const permission=permissionCount(active);
+      const storeIds=active.defaultStoreIds??[];
+      const storeCount=scopeStoreItems({mode:'stores',ids:storeIds},stores).length;
+      preview.innerHTML=`<h3>${esc(active.name)}</h3><section><h4>角色权限</h4><p class="pc-assignment-count">共 <mark>${permission}</mark> 项</p>${renderRoleGrantedTree(catalog,active,treeNodes)}</section><section><h4>授权门店</h4><p class="pc-assignment-count">共 <mark>${storeCount}</mark> 家</p>${roleStoreTable(storeIds,true)}</section>`;
     };
     dialog.addEventListener('click',event=>{
       const trigger=(event.target as Element).closest<HTMLButtonElement>('[data-preview-assignment-role]');
-      if(trigger){active=draft.roles.find(role=>role.id===trigger.dataset.previewAssignmentRole);previewPage=previewGroup=previewSearch='';refresh();return;}
-      const button=(event.target as Element).closest<HTMLButtonElement>('[data-assignment-preview] [data-page],[data-assignment-preview] [data-group]');
-      if(button?.dataset.page){previewPage=button.dataset.page;previewGroup='';refresh();}
-      else if(button?.dataset.group){previewGroup=button.dataset.group;refresh();}
+      if(!trigger)return;
+      active=draft.roles.find(role=>role.id===trigger.dataset.previewAssignmentRole);
+      refresh();
     });
     dialog.addEventListener('change',event=>{
       const input=event.target as HTMLInputElement;
@@ -446,13 +444,6 @@ export function bindCenterPage(): void {
       if(input.checked)selected.add(input.value);else selected.delete(input.value);
       active=draft.roles.find(role=>role.id===input.value);
       refresh();
-    });
-    preview.addEventListener('input',event=>{
-      const input=event.target as HTMLInputElement;
-      if(!input.matches('[data-menu-search]'))return;
-      previewSearch=input.value;refresh();
-      const replacement=preview.querySelector<HTMLInputElement>('[data-menu-search]');
-      replacement?.focus();replacement?.setSelectionRange(input.selectionStart,input.selectionStart);
     });
     dialog.querySelector<HTMLInputElement>('[data-assignment-search]')!.addEventListener('input',event=>{
       const query=(event.target as HTMLInputElement).value.trim().toLowerCase();

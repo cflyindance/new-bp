@@ -41,7 +41,7 @@ export function authorizationRows(catalog:Catalog,page:string):AuthorizationRow[
   const marketing=marketingAuthorizationRows(catalog.resources,page);if(marketing)return marketing;
   const payroll=payrollAuthorizationRows(page);if(payroll)return payroll;
   if(page==='page:/team/tips/distribution')return [
-    {contentKey:'page:/team/tips/details',title:'小费分配',editKeys:[...['refresh-tip-data','confirm-allocation','confirm-payout'].map(id=>`action:/team/tips/details:${id}`),...['batch-allocate','cancel-allocation'].map(id=>`action:/team/tips/distribution:${id}`)],editTitle:'编辑小费分配',help:'不可见：隐藏分配内容及所有操作；可见不可编辑：仅查看；可编辑：允许更新小费数据、确认分配、确认已发放、批量分配及取消分配。导出单独授权。'},
+    {contentKey:'page:/team/tips/details',title:'小费分配',editKeys:[...['refresh-tip-data','confirm-allocation','confirm-payout'].map(id=>`action:/team/tips/details:${id}`),...['batch-allocate','cancel-allocation'].map(id=>`action:/team/tips/distribution:${id}`)],editTitle:'编辑小费分配',help:'不可见：隐藏分配内容及所有操作；可见只读：仅查看；可编辑：允许更新小费数据、确认分配、确认已发放、批量分配及取消分配。导出单独授权。'},
     {contentKey:'content:/team/tips/distribution:export-results',title:'导出操作',editKeys:['export-pdf','export-csv','email-result'].map(id=>`action:/team/tips/distribution:${id}`),editTitle:'导出或发送结果',help:'可见：允许导出PDF、CSV及发送到邮箱；不可见：隐藏全部导出入口。小费分配不可见时不生效。',mode:'visibility'},
   ];
   return [...catalog.resources.values()].filter(r=>r.type==='content'&&r.parent===page).flatMap(content=>{
@@ -51,11 +51,11 @@ export function authorizationRows(catalog:Catalog,page:string):AuthorizationRow[
     const editKeys=[action.key,...(saveActions[action.key]??[]).map(id=>`action:${content.path}:${id}`)];
     for(const key of editKeys){const r=catalog.resources.get(key);if(!r||r.type!=='action'||r.parent!==page||!r.requires?.includes(content.key))throw Error(`统一授权缺少对应操作：${key}`);}
     const object=action.title.replace(/^编辑/,'');
-    if(action.key==='action:/team/tips/rules:manage-rule')return [{contentKey:content.key,title:'分配规则管理',editKeys,editTitle:'编辑分配规则',help:'不可见：隐藏规则及编辑入口；可见不可编辑：仅查看；可编辑：允许新增、修改、删除及复制分配规则。不包含小费分配、确认结果、确认发放或导出操作。'}];
-    if(action.key==='action:/operations/queue-call/buffet-rules:manage-rule')return [{contentKey:content.key,title:'自助餐规则',editKeys,editTitle:'编辑自助餐规则',help:'不可见：隐藏整页及全部操作；可见不可编辑：仅查看；可编辑：允许新增、修改、删除、复制、启用及禁用自助餐规则，全部操作统一授权。'}];
-    if(action.key==='action:/team/shift-scheduling:save-schedule')return [{contentKey:content.key,title:'排班管理',editKeys,editTitle:'编辑排班',help:'不可见：隐藏排班内容与全部操作；可见不可编辑：仅查看；可编辑：允许排班表内全部变更，包括调整、保存/批量保存、清除、恢复默认及同步下周排班。不包含班次或规则设置的编辑权限。'}];
+    if(action.key==='action:/team/tips/rules:manage-rule')return [{contentKey:content.key,title:'分配规则管理',editKeys,editTitle:'编辑分配规则',help:'不可见：隐藏规则及编辑入口；可见只读：仅查看；可编辑：允许新增、修改、删除及复制分配规则。不包含小费分配、确认结果、确认发放或导出操作。'}];
+    if(action.key==='action:/operations/queue-call/buffet-rules:manage-rule')return [{contentKey:content.key,title:'自助餐规则',editKeys,editTitle:'编辑自助餐规则',help:'不可见：隐藏整页及全部操作；可见只读：仅查看；可编辑：允许新增、修改、删除、复制、启用及禁用自助餐规则，全部操作统一授权。'}];
+    if(action.key==='action:/team/shift-scheduling:save-schedule')return [{contentKey:content.key,title:'排班管理',editKeys,editTitle:'编辑排班',help:'不可见：隐藏排班内容与全部操作；可见只读：仅查看；可编辑：允许排班表内全部变更，包括调整、保存/批量保存、清除、恢复默认及同步下周排班。不包含班次或规则设置的编辑权限。'}];
     return [{contentKey:content.key,title:content.key.endsWith(':employee-info')?'员工信息管理':`${object}管理`,editKeys,editTitle:action.title,
-      help:`不可见：隐藏内容及编辑入口；可见不可编辑：仅查看；可编辑：${action.title}，${action.help??`允许${action.title}`}${editKeys.length>1?'，包含对应保存操作':''}。导出、发布等特殊操作独立授权。`}];
+      help:`不可见：隐藏内容及编辑入口；可见只读：仅查看；可编辑：${action.title}，${action.help??`允许${action.title}`}${editKeys.length>1?'，包含对应保存操作':''}。导出、发布等特殊操作独立授权。`}];
   });
 }
 export function authorizationSelection(row:AuthorizationRow,own:(key:string)=>Access|'inherit'):Access|'inherit'|'mixed' {
