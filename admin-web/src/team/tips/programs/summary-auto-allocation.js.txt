@@ -123,13 +123,36 @@ function dashboardRefreshSavedDays(){
 }
 function dashboardSaveReport(){try{sessionStorage.setItem(dashboardReportKey,JSON.stringify({key:summaryAutoScope.key,items:dashboardLastItems,issues:dashboardIssues}));}catch(_){} }
 function dashboardReadReport(key){try{var r=JSON.parse(sessionStorage.getItem(dashboardReportKey)||'null');return r&&r.key===key&&Array.isArray(r.items)?r:null;}catch(_){return null;}}
+function renderDashboardCurrent(items, counts, running) {
+ if(dashboardInspecting)return;
+ var caption=document.getElementById('dashboardCurrent');
+ var current=running&&items.find(function(item){return item.status==='running';});
+ var store=current?.store||(running?caption.dataset.store:'');
+ if(!store){
+  delete caption.dataset.store;
+  caption.textContent=running?'正在准备分配':'已处理 '+counts.processed+' / '+counts.total+' 个门店日任务';
+  return;
+ }
+ var storeItems=items.filter(function(item){return item.store===store;});
+ var progress=TipOutDashboardModel.counts(storeItems);
+ var label=current?.storeLabel||storeItems[0]?.storeLabel||store;
+ var row=caption.firstElementChild;
+ if(caption.dataset.store!==store||!row){
+  row=document.createElement('span');
+  row.className='dashboard-current-store';
+  caption.replaceChildren(row);
+  caption.dataset.store=store;
+ }
+ var text='正在分配 · '+label+'（'+progress.processed+' / '+progress.total+' 天）';
+ if(row.textContent!==text)row.textContent=text;
+}
 function renderDashboardProgress(){
  if(!summaryAutoPageIsActive()||!isAllocationDashboard())return;
- var items=summaryAutoQueue?summaryAutoQueue.items:dashboardLastItems;dashboardLastItems=items;var c=TipOutDashboardModel.counts(items),running=dashboardBusy,current=items.find(function(i){return i.status==='running';});
+ var items=summaryAutoQueue?summaryAutoQueue.items:dashboardLastItems;dashboardLastItems=items;var c=TipOutDashboardModel.counts(items),running=dashboardBusy;
  var root=document.getElementById('dashboardHero');root.classList.toggle('is-success',!running&&!c.failed&&!dashboardIssues.length);root.classList.toggle('is-active',running);
  document.getElementById('dashboardTaskTitle').textContent=dashboardInspecting?'正在检查分配任务':running?'正在自动分配小费':(c.failed||dashboardIssues.length)?'小费分配已结束':c.total?'小费分配已完成':'当前范围无需自动分配';
  document.getElementById('dashboardTaskState').textContent=running?'正在处理，请稍候':c.failed?'部分任务失败':dashboardIssues.length?'存在待处理事项':'结果已保存';
- document.getElementById('dashboardCurrent').textContent=dashboardInspecting?document.getElementById('dashboardCurrent').textContent:current?current.storeLabel+' · '+current.date:'已处理 '+c.processed+' / '+c.total+' 个门店日任务';
+ renderDashboardCurrent(items,c,running);
  document.getElementById('dashboardPercent').textContent=(c.total?Math.round(c.processed/c.total*100):running?0:100)+'%';var bar=document.getElementById('dashboardProgress');bar.max=c.total||1;bar.value=c.total?c.processed:running?0:1;document.getElementById('dashboardFailedTrack').style.width=(c.total?c.failed/c.total*100:0)+'%';document.getElementById('dashboardFailedTrack').style.left=(c.total?(c.success+c.skipped)/c.total*100:0)+'%';
  document.getElementById('dashboardSuccessTitle').textContent=c.total?'所选小费已完成分配':'当前范围无需自动分配';
  document.getElementById('dashboardSuccessText').textContent=c.total?'所选范围的小费已完成分配，分配结果已保存。':'所选范围没有符合条件的未分配日期。已分配和无需分配的日期保持原状。';
@@ -141,7 +164,9 @@ function renderDashboardProgress(){
 function renderSummaryAutoProgress(queue){if(!summaryAutoPageIsActive())return;if(isStoreSummaryRoute()){renderStoreSummaryAutoProgress(queue);return;}dashboardLastItems=queue.items;if(!queue.running){dashboardCompleted=true;dashboardSetBusy(false);dashboardSaveReport();}renderDashboardProgress();}
 async function startSummaryAutoAllocation(){
  if(!summaryAutoPageIsActive()||dashboardBusy||!isAllocationDashboard()||!validateSummaryDateRange(false))return;
- summaryAutoScope=Object.assign(dashboardRange(),{key:dashboardScopeKey()});summaryAutoQueue=null;dashboardLastItems=[];dashboardCompleted=false;dashboardInspecting=true;dashboardSetBusy(true);renderDashboardProgress();
+ summaryAutoScope=Object.assign(dashboardRange(),{key:dashboardScopeKey()});summaryAutoQueue=null;dashboardLastItems=[];dashboardCompleted=false;dashboardInspecting=true;dashboardSetBusy(true);
+ var caption=document.getElementById('dashboardCurrent');delete caption.dataset.store;caption.textContent='正在读取门店与规则';
+ renderDashboardProgress();
  try{await dashboardInspectStores();assertSummaryAutoActive();var plan=TipOutDashboardModel.plan(dashboardStores),report=dashboardReadReport(summaryAutoScope.key);dashboardInspecting=false;
   if(report){
    var unconfiguredStores=new Set(dashboardStores.filter(function(store){return !store.ruleCount;}).map(function(store){return canonicalEmployeeStore(store.store); }));

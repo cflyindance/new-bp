@@ -28,3 +28,30 @@ failB=false;await queue.run(true);assert.deepEqual(calls.map(x=>x[0]),['A','B','
 stores[0].days[0].allocated=true;stores[1].days[0].allocated=true;assert.equal(model.plan(stores).length,0);assert.equal(model.status(stores[0],[]).state,'complete');
 let legacyCalled='';const legacy=window.TipOutAutoAllocation.create(['2026-11-02'],async date=>{legacyCalled=date;return {status:'skipped'};},()=>{});await legacy.run();assert.equal(legacyCalled,'2026-11-02');assert.equal(legacy.items[0].status,'skipped');
 console.log('PASS dashboard: store/date task identity; skip paid, allocated, closed and missing rules; sequential failures; failed-only retry; completion and legacy queue compatibility');
+
+const source = fs.readFileSync('src/team/tips/programs/summary-auto-allocation.js.txt', 'utf8');
+const caption = {dataset:{},textContent:'',firstElementChild:null,replaceChildren(row){this.firstElementChild=row;}};
+const context=vm.createContext({dashboardInspecting:false,TipOutDashboardModel:model,
+  document:{getElementById:()=>caption,createElement:()=>({textContent:''})}});
+vm.runInContext(source.slice(source.indexOf('function renderDashboardCurrent('),source.indexOf('function renderDashboardProgress(')),context);
+const progressItems=[
+  {store:'A',storeLabel:'上海店',status:'success'},
+  {store:'A',storeLabel:'上海店',status:'running'},
+  {store:'B',storeLabel:'广州店',status:'pending'}
+];
+const progress=running=>context.renderDashboardCurrent(progressItems, model.counts(progressItems), running);
+progress(true);
+const firstStore=caption.firstElementChild;
+assert.equal(firstStore.textContent,'正在分配 · 上海店（1 / 2 天）');
+progressItems[1].status='skipped';
+progress(true);
+assert.equal(caption.firstElementChild,firstStore,'Same store does not restart the scroll animation');
+assert.equal(firstStore.textContent,'正在分配 · 上海店（2 / 2 天）');
+progressItems[2].status='running';
+progress(true);
+assert.notEqual(caption.firstElementChild,firstStore,'New current store receives a new animated row');
+assert.equal(caption.firstElementChild.textContent,'正在分配 · 广州店（0 / 1 天）');
+progressItems[2].status='failed';
+progress(false);
+assert.equal(caption.textContent,'已处理 3 / 3 个门店日任务');
+console.log('PASS dashboard caption follows the real active store and counts processed store-days');

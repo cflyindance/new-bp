@@ -30,7 +30,7 @@ function fixture() {
     TipOutDateState: { notify() {} },
     TipOutAllocationResults: { async commit(_snapshot, options) { options.assertActive(); writes++; } },
   });
-  context.document.getElementById = () => ({ value: '' });
+  context.document.getElementById = () => ({ value: '', dataset: {} });
   return { context, timers, cleanups, leave() { active = false; }, counts: () => ({ writes, prepared, checks }) };
 }
 
