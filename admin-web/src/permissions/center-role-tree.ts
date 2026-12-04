@@ -2,7 +2,7 @@ import {authorizationSelection} from './center-authorization';
 import type {Catalog} from './center-catalog';
 import type {Access,Role} from './center-domain';
 import {readonlyChildDefault} from './center-child-defaults';
-import {buildRoleTree,flattenRoleTree,treeSelection,treeEffective,treeRestriction,treeChanged,roleSelectionTargets,roleSelectionState,roleSelectionKey,type RoleTreeNode,type RoleTreeState} from './center-role-tree-model';
+import {buildRoleTree,flattenRoleTree,treeSelection,treeEffective,treeRestriction,treeChanged,countEffectiveRolePermissions,roleSelectionTargets,roleSelectionState,roleSelectionKey,type RoleTreeNode,type RoleTreeState} from './center-role-tree-model';
 import './center-role-tree.css';
 
 const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -96,4 +96,29 @@ export function renderPermissionCheckboxTree(roots:RoleTreeNode[],s:RoleTreeStat
   const displayNodes=prototype&&!s.search.trim()?nodes.flatMap(node=>node.id===category?.id?node.children:[node]):nodes;
   const foldable=displayNodes.flatMap(node=>flattenRoleTree([node])).filter(node=>node.children.length);
   return `${prototypeToolbar}<div class="pc-rt${prototype?' pc-rt-prototype':''}"><aside class="pc-rt-nav" data-scroll="role-categories" aria-label="权限分类"><div class="pc-rt-nav-label" ${prototype?'hidden':''}>菜单分类 <small>已选 / 总项</small></div>${roots.map(n=>{const selection=roleSelectionState([n],s.selected);return `<div class="pc-rt-category${category?.id===n.id?' active':''}"><input type="checkbox" data-role-tree-category-select="${esc(n.id)}" aria-label="批量选择整个${esc(n.title)}" title="选择本分类全部页面和内容；独立操作单独授权" ${selection.checked?'checked':''} ${selection.total?'':'disabled'}><button type="button" data-role-tree-category="${esc(n.id)}" ${category?.id===n.id?'aria-current="page"':''}><span>${esc(n.title)}</span><small aria-label="已选 ${selection.selectedCount} 项，共 ${selection.total} 项">${selection.selectedCount}${prototype?'/':' / '}${selection.total}</small></button></div>`;}).join('')}</aside><section class="pc-rt-pane"><div class="pc-rt-toolbar" ${prototype?'hidden':''}><label class="pc-rt-search"><span class="sr-only">搜索菜单或操作</span><input data-role-tree-search aria-label="搜索菜单或操作" placeholder="搜索菜单或操作" value="${esc(s.search)}"></label><label><input type="checkbox" data-role-tree-filter="granted" ${s.onlyGranted?'checked':''}>仅看已授权</label><label><input type="checkbox" data-role-tree-filter="changed" ${s.onlyChanged?'checked':''}>仅看本次修改</label><div class="pc-rt-expand"><button type="button" data-role-tree-expand="all">展开全部</button><button type="button" data-role-tree-expand="none">收起全部</button></div></div><div class="pc-rt-heading"><div><h2>${s.search?'搜索结果':esc(category?.title??'功能权限')}</h2>${prototype?'':'<p>新增子页面默认可见不可编辑，操作项默认禁止。</p>'}</div>${prototype?`<div class="pc-rt-expand"><button type="button" data-role-tree-expand="all" ${foldable.some(node=>s.collapsed.has(node.id))?'':'disabled'}>全部展开</button><button type="button" data-role-tree-expand="none" ${foldable.some(node=>!s.collapsed.has(node.id))?'':'disabled'}>全部收起</button></div>`:headingActions}</div><div class="pc-rt-table-head" ${prototype?'hidden':''}><label><input type="checkbox" data-role-tree-select-all aria-label="选择当前结果" title="选择当前分类或搜索、筛选结果" ${currentSelection.checked?'checked':''} ${!selectable.length?'disabled':''}> 菜单与功能</label><span>权限设置</span></div><div class="pc-rt-scroll" data-scroll="role-tree">${displayNodes.length?`<ul class="pc-rt-tree">${displayNodes.map(n=>row(n,[],0)).join('')}</ul>`:'<div class="pc-empty" role="status">没有匹配的权限项</div>'}</div></section></div>`;
+}
+
+/** Read-only overview of the current role draft, grouped by the same catalog as the picker. */
+export function renderRoleSummary(c:Catalog,role:Role,nodes:RoleTreeNode[],selected:string):string {
+  const visible=(node:RoleTreeNode):RoleTreeNode[]=>{
+    const children=node.children.flatMap(visible);
+    return children.length||node.key&&treeEffective(c,role,node)!=='hidden'?[{...node,children}]:[];
+  };
+  const categories=nodes.flatMap(visible).flatMap(node=>{
+    const count=countEffectiveRolePermissions(c,[node],role);
+    return count?[{node,count}]:[];
+  });
+  const active=categories.find(({node})=>node.id===selected)??categories[0];
+  if(!active)return '';
+  const row=(node:RoleTreeNode):string=>{
+    const value=treeEffective(c,role,node);
+    const status=treeChoices(node).find(([choice])=>choice===value)?.[1];
+    const content=`<span>${esc(node.title)}</span>${status&&value!=='hidden'?`<small>${esc(status)}</small>`:''}`;
+    return node.children.length
+      ?`<li><details open><summary>${content}</summary><ul>${node.children.map(row).join('')}</ul></details></li>`
+      :`<li><div class="pc-role-summary-row">${content}</div></li>`;
+  };
+  const {node}=active,entries=node.children.length?node.children:[node];
+  const expandable=entries.some(entry=>entry.children.length);
+  return `<div class="pc-role-summary"><nav aria-label="权限分类" data-scroll="role-summary-categories">${categories.map(({node:item,count})=>`<button type="button" data-role-summary-category="${esc(item.id)}" ${item.id===node.id?'aria-current="page"':''}><span>${esc(item.title)}</span><small>${count}</small></button>`).join('')}</nav><section class="pc-role-summary-detail" data-scroll="role-summary-detail" aria-label="${esc(node.title)}"><header><h3>${esc(node.title)}</h3><div><button type="button" data-role-summary-expand="open" ${expandable?'':'disabled'}>全部展开</button><button type="button" data-role-summary-expand="close" ${expandable?'':'disabled'}>全部收起</button></div></header><ul>${entries.map(row).join('')}</ul></section></div>`;
 }

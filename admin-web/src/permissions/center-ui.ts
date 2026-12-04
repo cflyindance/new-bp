@@ -1,6 +1,6 @@
 import { renderPageStoreFilter } from "../ui/page-store-filter";
 import {accountExtraStoreIds,accessibleEmployeeStores,roleBindingScope,type Scope} from './center-domain';
-import {renderRoleTree,visibleRoleTree} from './center-role-tree';
+import {renderRoleSummary,renderRoleTree,visibleRoleTree} from './center-role-tree';
 import {createRoleTreeState,buildRoleTree,flattenRoleTree,roleSelectionTargets,roleSelectionState,toggleRoleSelection,applyTreeChoice,applyTreeBatch,selectSavedRolePermissions,countEffectiveRolePermissions} from './center-role-tree-model';
 import {listStaffLoginAccounts} from './staff-account-store';
 import {openCenterAccount,deleteCenterAccount} from './center-account-opening';
@@ -76,7 +76,8 @@ export function bindCenterPage(): void {
   if (path === '/permissions/roles' || path === '/permissions/staff' || path === '/permissions/change-log' || staffView==='records') root.dataset.mbList = 'page';
   const role=()=>draft.roles.find(r=>r.id===roleId);
   const roleTree=createRoleTreeState();
-  const treeNodes=(roleId&&!roleView)||staffEditable||path==='/permissions/roles'?buildRoleTree(catalog):[];
+  let roleSummaryCategory='';
+  const treeNodes=roleId||staffEditable||path==='/permissions/roles'?buildRoleTree(catalog):[];
   const permissionCounts=new WeakMap<Role,number>();
   const permissionCount=(role:Role)=>{
     const cached=permissionCounts.get(role);
@@ -252,9 +253,10 @@ export function bindCenterPage(): void {
       actionsHtml:roleView?'':`<span class="pc-muted" data-role-workspace-status role="status">${hasPendingChanges()?'有未保存修改':''}</span>${btn('保存','save','primary')}`});
     const info=`<section id="pc-role-info" class="pc-role-config-surface"><h2>基本信息</h2><div class="pc-role-fields"><label><span>角色名称 <b class="pc-role-required" aria-hidden="true">*</b></span><input data-role-name value="${esc(r.name)}" maxlength="30" ${roleView?'readonly':'required'}></label><label>描述 <textarea data-role-description maxlength="160" ${roleView?'readonly':''}>${esc(r.description)}</textarea></label></div></section>`;
     const configure=roleView?link('配置','/permissions/roles/edit/'+id):btn(permissionCount(r)?'配置':'添加','open-role-permission-picker');
-    const permission=`<section id="pc-role-permissions" class="pc-role-config-surface"><div class="pc-role-section-heading"><h2>角色权限</h2><div class="pc-actions">${permissionCount(r)?btn('查看菜单效果','preview'):''}${configure}</div></div>${!permissionCount(r)?'<div class="pc-picker-empty">未配置</div>':editor()}</section>`;
+    const count=permissionCount(r);
+    const permission=`<section id="pc-role-permissions" class="pc-role-config-surface"><div class="pc-role-section-heading"><div><h2>角色权限</h2>${count?`<p class="pc-role-summary-count">共 <mark>${count}</mark> 项</p>`:''}</div><div class="pc-actions">${count?btn('查看菜单效果','preview'):''}${configure}</div></div>${count?renderRoleSummary(catalog,r,treeNodes,roleSummaryCategory):'<div class="pc-picker-empty">未配置</div>'}</section>`;
     const scope=`<section id="pc-role-stores" class="pc-role-config-surface"><div class="pc-role-section-heading"><div><h2>授权门店</h2>${r.defaultStoreIds?.length?`<p class="pc-muted">共 ${r.defaultStoreIds.length} 家</p>`:''}</div>${roleView?'':`<button type="button" data-role-default-stores="${esc(r.id)}">${r.defaultStoreIds?.length?'配置':'添加'}</button>`}</div>${roleStoreTable(r.defaultStoreIds??[])}</section>`;
-    return `<section class="pc-full pc-role-config">${heading}<div class="pc-role-config-scroll" data-scroll="role-config" data-role-config-start="${section==='stores'?'stores':section==='permissions'?'permissions':''}">${info+permission+scope}</div>${pickerRole?`<dialog class="pc-dialog pc-role-permission-workspace" aria-label="配置角色权限"><section class="pc"><header class="pc-heading"><div class="pc-actions"><button type="button" data-do="close-role-permission-picker" aria-label="关闭">×</button><div><h2>配置角色权限</h2><small class="pc-muted">已选 ${roleSelectionTargets(treeNodes).filter(node=>node.kind==='page'&&roleTree.selected.has(node.id)).length} 个页面</small></div></div>${btn('确定','confirm-role-permission-picker','primary')}</header><div class="pc-picker-body">${renderRoleTree(catalog,pickerRole,r,roleTree)}</div></section></dialog>`:''}</section>`;
+    return `<section class="pc-full pc-role-config" data-scroll="role-config">${heading}<div class="pc-role-config-scroll" data-role-config-start="${section==='stores'?'stores':section==='permissions'?'permissions':''}">${info+permission+scope}</div>${pickerRole?`<dialog class="pc-dialog pc-role-permission-workspace" aria-label="配置角色权限"><section class="pc"><header class="pc-heading"><div class="pc-actions"><button type="button" data-do="close-role-permission-picker" aria-label="关闭">×</button><div><h2>配置角色权限</h2><small class="pc-muted">已选 ${roleSelectionTargets(treeNodes).filter(node=>node.kind==='page'&&roleTree.selected.has(node.id)).length} 个页面</small></div></div>${btn('确定','confirm-role-permission-picker','primary')}</header><div class="pc-picker-body">${renderRoleTree(catalog,pickerRole,r,roleTree)}</div></section></dialog>`:''}</section>`;
   }
   function staffDetail():string {
     const e=employee();if(!e)return '<div class="pc-empty">员工不存在</div>';
@@ -310,7 +312,14 @@ export function bindCenterPage(): void {
       }
     }
     for(const el of root!.querySelectorAll<HTMLElement>('[data-scroll]'))el.scrollTop=scroll.get(el.dataset.scroll!)??0;
-    if(sectionStart&&!scroll.has('role-config'))root!.querySelector('#pc-role-'+sectionStart)?.scrollIntoView({block:'start'});
+    if(sectionStart&&!scroll.has('role-config')){
+      const section=root!.querySelector<HTMLElement>('#pc-role-'+sectionStart);
+      const viewport=root!.querySelector<HTMLElement>('.pc-role-config');
+      if(section&&viewport){
+        const heading=viewport.querySelector<HTMLElement>(':scope > .pc-heading');
+        viewport.scrollTop=section.getBoundingClientRect().top-viewport.getBoundingClientRect().top-(heading?.offsetHeight??0);
+      }
+    }
     for(const el of root!.querySelectorAll<HTMLDetailsElement>('[data-menu-node]'))if(expanded.has(el.dataset.menuNode!))el.open=expanded.get(el.dataset.menuNode!)!;
   }
   function error(message:string):void{modal('操作未完成',`<p class="pc-error">${esc(message)}</p>`,()=>true,'知道了');}
@@ -589,13 +598,26 @@ export function bindCenterPage(): void {
     let previewPage=page,previewGroup=group,previewSearch='';
     const first=[...catalog.resources.values()].find(r=>r.type==='page'&&value(r.key)!=='hidden');if(value(previewPage)==='hidden')previewPage=first?.key??'';
     const previewEditor=()=>editor(true,previewPage,previewGroup,previewSearch);
-    const dialog=modal('菜单效果预览',`<p class="pc-preview-note">当前草稿${employeeId?' · '+esc(stores.find(s=>s.id===storeId)?.title):''}；仅展示权限，不执行真实业务操作。</p><div data-preview>${previewEditor()}</div>`,()=>true,'关闭');dialog.classList.add('pc-preview');
+    const dialog=modal('菜单效果预览',`<p class="pc-preview-note">当前草稿${employeeId?' · '+esc(stores.find(s=>s.id===storeId)?.title):''}</p><div data-preview>${previewEditor()}</div>`,()=>true,'关闭');
+    dialog.classList.add('pc-role-menu-preview');
+    dialog.setAttribute('aria-label','菜单效果预览');
+    styleWorkspaceModal(dialog);
     const area=dialog.querySelector<HTMLElement>('[data-preview]')!;
     area.addEventListener('click',ev=>{const target=(ev.target as Element).closest<HTMLElement>('[data-page],[data-group],[data-demo]');if(!target)return;if(target.hasAttribute('data-demo'))return;ev.preventDefault();if(target.dataset.page){previewPage=target.dataset.page;previewGroup='';}if(target.dataset.group)previewGroup=target.dataset.group;const scroll=new Map([...area.querySelectorAll<HTMLElement>('[data-scroll]')].map(el=>[el.dataset.scroll!,el.scrollTop]));const expanded=new Map([...area.querySelectorAll<HTMLDetailsElement>('[data-menu-node]')].map(el=>[el.dataset.menuNode!,el.open]));area.innerHTML=previewEditor();for(const el of area.querySelectorAll<HTMLElement>('[data-scroll]'))el.scrollTop=el.dataset.scroll==='settings'?0:scroll.get(el.dataset.scroll!)??0;for(const el of area.querySelectorAll<HTMLDetailsElement>('[data-menu-node]'))if(expanded.has(el.dataset.menuNode!))el.open=expanded.get(el.dataset.menuNode!)!;
       // Replaced buttons lose focus to body: keep Escape inside the preview dialog.
       [...area.querySelectorAll<HTMLButtonElement>('[data-page],[data-group]')].find(b=>target.dataset.group?b.dataset.group===previewGroup:b.dataset.page===previewPage)?.focus({preventScroll:true});
     });
-    area.addEventListener('input',ev=>{if((ev.target as HTMLElement).hasAttribute('data-menu-search')){previewSearch=(ev.target as HTMLInputElement).value;const pos=(ev.target as HTMLInputElement).selectionStart;area.innerHTML=previewEditor();const input=area.querySelector<HTMLInputElement>('[data-menu-search]')!;input.focus();input.setSelectionRange(pos,pos);}});
+    area.addEventListener('input',ev=>{
+      const target=ev.target as HTMLInputElement;
+      if(!target.hasAttribute('data-menu-search'))return;
+      ev.stopPropagation();
+      previewSearch=target.value;
+      const position=target.selectionStart;
+      area.innerHTML=previewEditor();
+      const input=area.querySelector<HTMLInputElement>('[data-menu-search]');
+      input?.focus({preventScroll:true});
+      input?.setSelectionRange(position,position);
+    });
   }
   function staffAccountActions(e:Employee,login:ReturnType<typeof listStaffLoginAccounts>[number]|undefined,security=false):string {
     return `<div class="pc-actions" data-staff-account="${esc(e.id)}">
@@ -709,6 +731,17 @@ export function bindCenterPage(): void {
         calendar.innerHTML=auditCalendar();
         const attribute=b.hasAttribute('data-audit-day')?'data-audit-day':b.hasAttribute('data-audit-move')?'data-audit-move':'data-do';
         calendar.querySelector<HTMLButtonElement>(`[${attribute}="${CSS.escape(b.getAttribute(attribute)??'')}"]`)?.focus({preventScroll:true});
+        return;
+      }
+      if(b.dataset.roleSummaryCategory){
+        roleSummaryCategory=b.dataset.roleSummaryCategory;
+        render();
+        root.querySelector<HTMLElement>('.pc-role-summary-detail')?.scrollTo(0,0);
+        root.querySelector<HTMLElement>('[data-role-summary-category][aria-current]')?.focus({preventScroll:true});
+        return;
+      }
+      if(b.dataset.roleSummaryExpand){
+        b.closest('.pc-role-summary-detail')?.querySelectorAll('details').forEach(item=>{item.open=b.dataset.roleSummaryExpand==='open';});
         return;
       }
       if(b.dataset.staffStatusFilter){

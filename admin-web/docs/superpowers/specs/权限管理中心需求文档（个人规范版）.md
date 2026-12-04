@@ -50,9 +50,15 @@
 
 有关联员工时展示受限原因，确认按钮关闭提示。
 
+#### 角色权限概览
+
+![角色权限概览，功能分支实拍](images/merchant-menu-effect-preview-20261204/role-summary.png)
+
+角色编辑页使用窗口右侧滚动条，保存始终位于页头。角色权限区显示当前草稿中已授权的项目和各分类数量，可切换分类或展开权限层级。点「配置」进入编辑。
+
 #### 菜单效果预览
 
-![菜单效果预览，功能分支实拍](images/merchant-permission-actions-20261204/role-preview.png)
+![菜单效果预览，功能分支实拍](images/merchant-menu-effect-preview-20261204/menu-preview.png)
 
 展示当前角色草稿中可访问的菜单。
 
@@ -112,7 +118,7 @@
 
 #### 授权门店选择
 
-![授权门店选择，功能分支实拍](images/merchant-role-picker-visual-20261204/stores.png)
+![授权门店选择，功能分支实拍](images/merchant-menu-effect-preview-20261204/store-picker.png)
 
 按门店名称、编号、地址或邮编搜索。列表同时显示品牌。
 

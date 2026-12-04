@@ -435,3 +435,110 @@
 #permission-center .pc-picker-radio button[aria-pressed=true] { background: #e4f2ff; color: #005abe; }
 #permission-center #pc-audit-calendar :is(.pc-audit-days button,.pc-audit-month header button,[data-do=audit-today]) { border: 0; border-radius: 12px; }
 #permission-center #pc-audit-calendar [data-do=audit-today] { color: #005abe; }
+
+.pc-dialog.pc-role-menu-preview { width: min(1000px, calc(100vw - 32px)); }
+.pc-role-menu-preview::backdrop { background: rgb(0 0 0 / 35%); }
+.pc-role-menu-preview .pc-preview-note { margin: 12px 0; }
+.pc-role-menu-preview .pc-editor {
+  grid-template-columns: 250px minmax(0, 1fr);
+  height: clamp(360px, calc(100dvh - 220px), 620px);
+  min-height: 0;
+  border: 1px solid #e0e1e2;
+  overflow: hidden;
+}
+.pc-role-menu-preview .pc-tree { padding: 16px; border-color: #e0e1e2; }
+.pc-role-menu-preview .pc-search { display: block; margin: 0 0 16px; font-size: 0; }
+.pc-role-menu-preview .pc-search input { width: 100%; height: 48px; border: 1px solid #d6d6d6; border-radius: 12px; font-size: 14px; }
+.pc-role-menu-preview .pc-tree-group-label { font-weight: 400; }
+.pc-role-menu-preview .pc-tree-item { min-height: 40px; border-radius: 8px; }
+.pc-role-menu-preview .pc-detail { padding: 24px; }
+.pc-role-menu-preview .pc-detail-heading { margin: 0 0 16px; padding: 0 0 22px; }
+.pc-role-menu-preview .pc-detail-heading h2 { margin: 4px 0 10px; font-size: 16px; }
+.pc-role-menu-preview .pc-detail-heading .pc-tag { color: #005dc9; background: #e4f2ff; }
+.pc-role-menu-preview .pc-settings { grid-template-columns: minmax(110px, 25%) minmax(0, 1fr); gap: 28px; }
+.pc-role-menu-preview .pc-categories button { border-radius: 6px; }
+.pc-role-menu-preview th { background: #f5f5f5; }
+.pc-role-menu-preview .pc-category-controls .pc-muted { margin-block: 6px; }
+
+#permission-center .pc-role-summary-count { margin: 6px 0 0; color: #767676; font-size: 12px; }
+#permission-center .pc-role-summary-count mark { border-radius: 4px; padding: 0 4px; background: #e4f2ff; color: #0673f4; }
+#permission-center .pc-role-summary { display: grid; grid-template-columns: minmax(150px, 280px) minmax(0, 1fr); gap: 24px; height: 500px; margin-top: 24px; }
+#permission-center .pc-role-summary nav { min-width: 0; overflow: auto; padding: 16px; background: #f6f6f6; border-radius: 16px; }
+#permission-center .pc-role-summary nav button { display: flex; width: 100%; min-height: 48px; margin-bottom: 2px; justify-content: space-between; border: 0; border-radius: 12px; background: transparent; text-align: left; }
+#permission-center .pc-role-summary nav button[aria-current] { background: #e4f2ff; color: #0068df; }
+#permission-center .pc-role-summary nav small { padding: 3px 8px; border-radius: 8px; background: #e8e8e8; }
+#permission-center .pc-role-summary nav button[aria-current] small { background: #1677ff; color: #fff; }
+#permission-center .pc-role-summary-detail { min-width: 0; overflow: auto; }
+#permission-center .pc-role-summary-detail header { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; gap: 8px; }
+#permission-center .pc-role-summary-detail header button { border: 0; font-size: 12px; }
+#permission-center .pc-role-summary-detail ul { padding: 0; margin: 0; list-style: none; }
+#permission-center .pc-role-summary-detail li ul { padding-inline-start: 16px; }
+#permission-center .pc-role-summary-detail :is(summary,.pc-role-summary-row) { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 64px; padding: 12px; border-bottom: 1px solid #ededed; }
+#permission-center .pc-role-summary-detail summary { cursor: pointer; }
+#permission-center .pc-role-summary-detail summary::before { content: "▸"; }
+#permission-center .pc-role-summary-detail details[open] > summary::before { content: "▾"; }
+#permission-center .pc-role-summary-detail summary > span { flex: 1; }
+#permission-center #pc-role-permissions [data-do=preview] { border: 0; color: #1677ff; }
+@media (max-width: 680px) {
+  .pc-role-menu-preview .pc-editor { grid-template-columns: minmax(115px, 34%) minmax(0, 1fr); }
+  .pc-role-menu-preview :is(.pc-tree,.pc-detail) { padding: 10px; }
+  .pc-role-menu-preview .pc-settings { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .pc-role-menu-preview .pc-categories { max-height: 110px; }
+  #permission-center .pc-role-summary { grid-template-columns: minmax(100px, 34%) minmax(0, 1fr); gap: 8px; }
+  #permission-center .pc-role-summary nav { padding: 6px; }
+  #permission-center .pc-role-summary-detail header { flex-wrap: wrap; }
+}
+
+#permission-center .pc-role-config {
+  display: block;
+  overflow-y: auto;
+  padding-inline: 0;
+  scrollbar-gutter: stable;
+}
+#permission-center .pc-role-config > .pc-heading {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  padding: 12px 24px;
+  background: #eef0f1;
+}
+#permission-center .pc-role-config-scroll {
+  width: min(1080px, calc(100% - 32px));
+  margin-inline: auto;
+  overflow: visible;
+  padding-block: 8px 24px;
+}
+.pc-role-menu-preview .pc-search,.pc-role-store-workspace-dialog .pc-prototype-store-search { position: relative; }
+.pc-role-menu-preview .pc-search::before,.pc-role-store-workspace-dialog .pc-prototype-store-search::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 14px;
+  inset-block-start: 17px;
+  width: 10px;
+  height: 10px;
+  border: 1px solid #737373;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.pc-role-menu-preview .pc-search::after,.pc-role-store-workspace-dialog .pc-prototype-store-search::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 23px;
+  inset-block-start: 27px;
+  width: 5px;
+  height: 1px;
+  background: #737373;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.pc-role-menu-preview .pc-search input,.pc-role-store-workspace-dialog .pc-prototype-store-search input { padding-inline-start: 36px; }
+.pc-role-store-workspace-dialog .pc-prototype-store-search { width: min(320px, 100%); }
+.pc-role-store-workspace-dialog .pc-prototype-store-search input { width: 100%; border: 1px solid #d6d6d6; border-radius: 24px; }
+.pc-role-store-workspace-dialog [data-store-prototype-reset] { border: 0; color: #737373; background: transparent; }
+.pc-role-store-workspace-dialog [data-store-prototype-reset]::before { content: "↻"; }
+.pc-role-store-workspace-dialog .pc-store-picker-name { display: flex; align-items: center; gap: 12px; }
+.pc-role-store-workspace-dialog .pc-store-picker-name svg { flex: none; }
+.pc-role-store-workspace-dialog .pc-store-picker-table :is(td,th):first-child { width: 44px; text-align: center; }
+.pc-role-store-workspace-dialog .pc-store-picker-table th:nth-child(2) { width: 31%; }
+.pc-role-store-workspace-dialog .pc-store-picker-table th:nth-child(3) { width: 34%; }
+.pc-role-store-workspace-dialog .pc-store-picker-table :is(td,th) { border-bottom-color: #d6d6d6; }

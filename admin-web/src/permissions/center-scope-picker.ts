@@ -20,7 +20,7 @@ export function renderGroupedScope(scope:Scope,stores:Store[],names:ScopeBrand[]
 function storeTable(stores:Store[],selected:Set<string>,query:string,selectedOnly:boolean,prototype?:{names:ScopeBrand[];brand:string}):string {
   const brandLabel=(id:string)=>prototype?.names.find(item=>item.id===id)?.name??id;
   return `<div class="pc-store-picker-toolbar">
-    <input type="search" data-store-query aria-label="搜索门店" placeholder="搜索名称、编号、地址或邮编" value="${esc(query)}">
+    ${prototype?'<label class="pc-prototype-store-search">':''}<input type="search" data-store-query aria-label="搜索门店" placeholder="搜索名称、编号、地址或邮编" value="${esc(query)}">${prototype?'</label>':''}
     ${prototype?`<button type="button" class="pc-picker-filter" popovertarget="pc-store-picker-brands">${prototype.brand?esc(brandLabel(prototype.brand)):'品牌'}</button><div class="pc-rt-choice-options pc-picker-options pc-picker-radio" id="pc-store-picker-brands" popover="auto" aria-label="品牌筛选">${[...new Set(stores.map(store=>store.brand).filter(Boolean))].map(id=>`<button type="button" data-store-brand-choice="${esc(id)}" aria-pressed="${prototype.brand===id}">${esc(brandLabel(id))}</button>`).join('')}</div><button type="button" data-store-prototype-reset>重置</button>`:`<label><input type="checkbox" data-store-selected-only ${selectedOnly?'checked':''}>仅看已选</label>`}
     <span class="pc-muted" data-store-count aria-live="polite"></span>
   </div>
@@ -28,7 +28,7 @@ function storeTable(stores:Store[],selected:Set<string>,query:string,selectedOnl
     <thead><tr><th scope="col"><input type="checkbox" data-store-all aria-label="全选当前筛选门店"></th>${prototype?'<th scope="col">门店名称 / MID</th><th scope="col">地址</th><th scope="col">品牌</th><th scope="col">邮编</th>':'<th scope="col">门店名称</th><th scope="col">门店编号</th><th scope="col">地址</th><th scope="col">邮编</th>'}</tr></thead>
     <tbody>${stores.map(store=>`<tr data-store-row data-brand="${esc(store.brand)}" data-search="${esc([store.title,store.id,store.address,store.postalCode].join(' '))}">
       <td><input type="checkbox" name="scope" value="${esc(store.id)}" aria-label="选择 ${esc(store.title)}（${esc(store.id)}）" ${selected.has(store.id)?'checked':''}></td>
-      ${prototype?`<td>${esc(store.title)}<br><small>${esc(store.id)}</small></td><td>${esc(store.address?.trim()||'—')}</td><td>${esc(brandLabel(store.brand)||'—')}</td><td>${esc(store.postalCode?.trim()||'—')}</td>`:`<td>${esc(store.title)}</td><td>${esc(store.id)}</td><td>${esc(store.address?.trim()||'—')}</td><td>${esc(store.postalCode?.trim()||'—')}</td>`}
+      ${prototype?`<td><div class="pc-store-picker-name"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"><path d="M3 7.6v5.6h10V7.6M2.2 5.7 3.6 3h8.8l1.4 2.7v.8a1.5 1.5 0 0 1-2.9.4 1.5 1.5 0 0 1-2.9 0 1.5 1.5 0 0 1-2.9 0 1.5 1.5 0 0 1-2.9-.4v-.8ZM6.5 13.2V9.7h3v3.5"/></svg><span>${esc(store.title)}<br><small>${esc(store.id)}</small></span></div></td><td>${esc(store.address?.trim()||'—')}</td><td>${esc(brandLabel(store.brand)||'—')}</td><td>${esc(store.postalCode?.trim()||'—')}</td>`:`<td>${esc(store.title)}</td><td>${esc(store.id)}</td><td>${esc(store.address?.trim()||'—')}</td><td>${esc(store.postalCode?.trim()||'—')}</td>`}
     </tr>`).join('')}<tr data-store-empty hidden><td colspan="5" class="pc-empty">没有匹配门店</td></tr></tbody>
   </table></div>`;
 }
