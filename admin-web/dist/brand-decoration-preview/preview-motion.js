@@ -16,10 +16,9 @@
   const nativeCard = '.itemCard___w7w8x';
   const cards = '.pt-product, .em .food, ' + nativeCard;
   const nativeCategory = '.categoryBtn___xsofI';
-  const speeds = { fast: 130, normal: 185, slow: 245 };
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-  function animate(node, effect, speed, delay = 0, exiting = false, edge = 'bottom') {
+  function animate(node, effect, duration, delay = 0, exiting = false, edge = 'bottom') {
     if (!node || !effect || effect === 'none' || reducedMotion.matches || !node.animate) return;
     const travel = { left: '-100% 0', right: '100% 0', top: '0 -100%', bottom: '0 100%' };
     const keyframes = {
@@ -31,9 +30,8 @@
     }[effect];
     if (!keyframes) return;
     running.get(node)?.cancel();
-    const duration = effect === 'press' ? 115 : speeds[speed] ?? speeds.normal;
     const action = node.animate(exiting ? [...keyframes].reverse() : keyframes, {
-      duration: exiting ? Math.round(duration * .75) : duration,
+      duration,
       delay,
       easing: exiting ? 'ease-in' : 'ease-out',
       fill: delay ? 'backwards' : 'none'
@@ -74,9 +72,11 @@
     if (!panel) return;
     const layer = panel.closest('.pt-modal-scene, .dialogPanelOuter___IhQE0, .ant-modal-root, .ant-drawer, [data-bd-motion-example]');
     const mask = layer?.querySelector('.pt-scene-background, .ant-modal-mask, .ant-drawer-mask, .bd-motion-example-mask');
-    const effect = settings[kind + (closing ? 'Close' : 'Open')];
-    if (mask) animate(mask, effect === 'none' ? 'none' : 'fade', settings.speed, 0, closing);
-    return animate(panel, effect, settings.speed, 0, closing, surfaceEdge(panel));
+    const action = kind + (closing ? 'Close' : 'Open');
+    const effect = settings[action];
+    const duration = settings.durationMs[action];
+    if (mask) animate(mask, effect === 'none' ? 'none' : 'fade', duration, 0, closing);
+    return animate(panel, effect, duration, 0, closing, surfaceEdge(panel));
   }
 
   function playContent(root, ctx, targetOnly) {
@@ -95,7 +95,7 @@
       for (const node of candidates) {
         // Default content groups enter together. Delays apply only to explicitly arranged elements.
         const stagger = motion.settings.order === 'stagger' && motion.settings.elements[target.id] !== undefined;
-        animate(node, effect, motion.settings.speed, stagger ? Math.min(index++ * 22, 88) : 0);
+        animate(node, effect, motion.settings.durationMs.content, stagger ? Math.min(index++ * 22, 88) : 0);
       }
     }
   }
@@ -142,7 +142,7 @@
       (motion.surface && surfaceType(node) === motion.surface));
     if (event === 'feedback') {
       animate(root.querySelector(cards) ?? scope?.querySelector('button:not(:disabled)') ?? root.querySelector('main button:not(:disabled), footer button:not(:disabled)'),
-        settings.feedback, settings.speed);
+        settings.feedback, settings.durationMs.feedback);
     } else if (event === 'element' || event === 'content') {
       playContent(root, ctx, event === 'element');
     } else if (event.startsWith('dialog') || event.startsWith('drawer')) {
@@ -153,7 +153,7 @@
       else playExample(ctx, kind, closing);
     } else {
       if (surface && !motion.replay) playSurface(surface, surfaceType(surface), false, settings);
-      else animate(scope, settings[event], settings.speed, 0, false, event === 'back' ? 'left' : 'right');
+      else animate(scope, settings[event], settings.durationMs[event], 0, false, event === 'back' ? 'left' : 'right');
       if (!motion.replay && event === 'enter') playContent(root, ctx, false);
     }
   }
@@ -177,7 +177,8 @@
       for (const [node, rect] of previous) {
         if (next.has(node) || reducedMotion.matches) continue;
         const kind = surfaceType(node);
-        const effect = ctx.motion.settings[kind + 'Close'];
+        const action = kind + 'Close';
+        const effect = ctx.motion.settings[action];
         if (!effect || effect === 'none' || !rect.width || !rect.height) continue;
         const visual = node.cloneNode(true);
         visual.dataset.bdMotionLeaving = '';
@@ -190,7 +191,7 @@
           width: rect.width + 'px', height: rect.height + 'px', margin: '0', zIndex: '2000', pointerEvents: 'none'
         });
         doc.body.append(visual);
-        const animation = animate(visual, effect, ctx.motion.settings.speed, 0, true, surfaceEdge(node));
+        const animation = animate(visual, effect, ctx.motion.settings.durationMs[action], 0, true, surfaceEdge(node));
         if (animation) animation.finished.then(() => visual.remove(), () => visual.remove());
         else visual.remove();
       }
@@ -348,7 +349,7 @@
       const card = target.closest(cards);
       if (card) {
         const add = target.closest('.pt-add, .em-add, [data-k=add]');
-        animate(add || card, motion.settings.feedback, motion.settings.speed);
+        animate(add || card, motion.settings.feedback, motion.settings.durationMs.feedback);
         if (add) {
           if (!add.disabled) dispatch(ctx, 'add', { product: productInfo(card) });
           return;
@@ -363,7 +364,7 @@
     }
     if (['detail', 'combo'].includes(page) && target.matches('.dialogPanelOuter___IhQE0')) return close(ctx, root);
     if (!control?.action) return;
-    animate(target.closest('button:not(:disabled), [role="button"]'), motion.settings.feedback, motion.settings.speed);
+    animate(target.closest('button:not(:disabled), [role="button"]'), motion.settings.feedback, motion.settings.durationMs.feedback);
     if (page === 'menu' && control.action === 'review')
       menuScroll = scrollers(root).map(node => node.scrollTop);
     if (motion.surface && control.action === 'back') close(ctx, root, control);
