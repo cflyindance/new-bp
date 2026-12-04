@@ -4,6 +4,7 @@ import {configuredAccess,roleAccess,type Access,type Role,type Resource} from '.
 import {readonlyChildDefault,withinResource} from './center-child-defaults';
 import {applySubmenuMode,pageMode} from './center-page-mode';
 import {pagePolicy} from './center-page-policy';
+import {applySubmenuVisibility} from './center-submenu-visibility';
 import {applyResourceGrant} from './center-employee-pages';
 import {settingCategoryGate} from './center-setting-levels';
 
@@ -129,19 +130,41 @@ function activateChildDefaults(c:Catalog,role:Role,parent:string):void {
     if(r.type==='setting'&&r.parentChoiceKey&&role.grants[r.parentChoiceKey]==='read')delete role.grants[r.key];
   }
 }
+/** Open the resource path without initializing sibling grants or upgrading existing parents. */
+function openTreeAncestors(c:Catalog,role:Role,resource:Resource):void {
+  const ancestors:Resource[]=[];
+  const seen=new Set([resource.key]);
+  let parent=resource.parent;
+  while(parent&&!seen.has(parent)){
+    seen.add(parent);
+    const ancestor=c.resources.get(parent);
+    if(!ancestor)break;
+    ancestors.unshift(ancestor);
+    parent=ancestor.parent;
+  }
+  for(const ancestor of ancestors){
+    if(roleAccess(role,ancestor.key,c.resources)!=='hidden')continue;
+    if(ancestor.type==='page'&&ancestor.parent){
+      applySubmenuVisibility(c,role,ancestor.parent,ancestor.key,'read');
+    }else if(ancestor.type==='module'||ancestor.type==='navigation'||ancestor.type==='content'||ancestor.type==='setting'){
+      applyResourceGrant(role.grants,ancestor,'read');
+    }
+  }
+}
 export function applyTreeChoice(c:Catalog,role:Role,n:RoleTreeNode,choice:Access):boolean {
   if(!n.key||!c.resources.has(n.key)||!['hidden','read','edit'].includes(choice))throw Error('请选择有效的权限项');
   if(n.kind==='group'||(n.kind==='directory'||n.kind==='content')&&choice==='edit')throw Error('该项目仅支持不可见／可见');
   if(n.kind==='action'&&choice==='read')throw Error('操作仅支持禁止／允许');
-  if(choice!=='hidden'&&treeRestriction(c,role,n).includes('不可见'))throw Error('请先开启上级目录或所需内容');
-  if(choice!=='hidden'&&treeRestriction(c,role,n).includes('不可见'))throw Error('请先将上级目录及所需内容设为可见');
   const before=JSON.stringify(role),candidate=structuredClone(role),r=c.resources.get(n.key)!;
+  if(choice!=='hidden'){
+    openTreeAncestors(c,candidate,r);
+    const restriction=treeRestriction(c,candidate,n);
+    if(restriction==='所需内容不可见'||restriction==='受历史门禁限制')throw Error(restriction);
+  }
   if(n.authorization){applyAuthorization(candidate.grants,n.authorization,n.kind==='action'&&choice==='edit'?'read':choice);}
   else if(n.kind==='page'){
     const parent=r.parent;
     if(!parent)throw Error('页面缺少上级目录');
-    // Parent gate protects current effect; hidden parents do not destroy saved child decisions.
-    if(choice!=='hidden'&&roleAccess(role,parent,c.resources)==='hidden')throw Error('请先将上级目录设为可见');
     if(r.settingPageGate){
       candidate.grants[r.key]=choice==='hidden'?'hidden':'read';
       // A page ceiling is not a bulk edit of its categories or existing fields.
