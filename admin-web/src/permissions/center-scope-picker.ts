@@ -59,7 +59,7 @@ export function bindScopePicker(dialog:HTMLDialogElement,initial:Scope,stores:St
     area.querySelector<HTMLElement>('[data-store-empty]')!.hidden=visible.length>0;
     const count=mode==='brand-stores'?brands.selected.size:area.querySelectorAll('[data-store-row] input:checked').length;
     area.querySelector<HTMLElement>('[data-store-count]')!.textContent=`已选 ${count} 家`;
-    if(selectedCount)selectedCount.textContent=`已选 ${count} 家`;
+    if(selectedCount)selectedCount.innerHTML=`已选 <mark>${count}</mark> 家`;
   };
   dialog.classList.add('pc-brand-scope-dialog');
   dialog.classList.add('pc-assignment-dialog');

@@ -10,9 +10,9 @@
 
 #### 角色列表和分页
 
-![角色列表和分页，功能分支实拍](images/merchant-role-picker-visual-20261204/roles.png)
+![角色列表和分页，功能分支实拍](images/merchant-staff-action-menu-20261204/roles.png)
 
-搜索角色名称和描述。每页条数以及前后页作用于当前搜索结果。
+搜索角色名称和描述。角色列表和分页随窗口右侧滚动条滚动。每页条数以及前后页作用于当前搜索结果。
 
 #### 角色更多操作
 
@@ -118,13 +118,13 @@
 
 #### 授权门店选择
 
-![授权门店选择，功能分支实拍](images/merchant-menu-effect-preview-20261204/store-picker.png)
+![授权门店选择，功能分支实拍](images/merchant-staff-action-menu-20261204/store-picker.png)
 
 按门店名称、编号、地址或邮编搜索。列表同时显示品牌。
 
 #### 品牌筛选
 
-![品牌筛选，功能分支实拍](images/merchant-role-picker-visual-20261204/store-brand.png)
+![品牌筛选，功能分支实拍](images/merchant-staff-action-menu-20261204/store-picker-brand.png)
 
 选择品牌只筛选门店。重置清除筛选并保留已选门店。
 
@@ -150,7 +150,7 @@
 
 #### 员工更多操作
 
-![员工更多操作，功能分支实拍](images/merchant-role-picker-visual-20261204/staff-actions.png)
+![员工更多操作，功能分支实拍](images/merchant-staff-action-menu-20261204/staff-actions.png)
 
 管理授权和变更记录始终可用，账号操作按状态展示。
 

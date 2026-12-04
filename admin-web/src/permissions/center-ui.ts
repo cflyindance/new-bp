@@ -197,15 +197,19 @@ export function bindCenterPage(): void {
     footer?.remove();
     close.focus({preventScroll:true});
   }
-  const roleActionPaths={
+  const cardActionPaths={
     edit:'<path d="m10.8 2.8 2.4 2.4M3 13l.6-3.4L11 2.2a1.7 1.7 0 0 1 2.4 2.4L6 12l-3 .9ZM3 14h10"/>',
     permissions:'<circle cx="5.2" cy="5.2" r="3"/><path d="m7.4 7.4 6.4 6.4m-3.8-3.8 1.8-1.8m.4 4 1.8-1.8"/>',
     stores:'<path d="M3 7.6v5.6h10V7.6M2.2 5.7 3.6 3h8.8l1.4 2.7v.8a1.5 1.5 0 0 1-2.9.4 1.5 1.5 0 0 1-2.9 0 1.5 1.5 0 0 1-2.9 0 1.5 1.5 0 0 1-2.9-.4v-.8ZM6.5 13.2V9.7h3v3.5"/>',
     members:'<circle cx="6" cy="5.3" r="2.2"/><path d="M1.7 13v-1.1a4.3 4.3 0 0 1 8.6 0V13m1.1-9.8a2.2 2.2 0 0 1 0 4.3m.6 1.3a3.2 3.2 0 0 1 2.4 3.1V13"/>',
     copy:'<rect x="5.2" y="5.2" width="8" height="8" rx="1.4"/><path d="M10.8 3.2A1.4 1.4 0 0 0 9.4 1.8H3.2a1.4 1.4 0 0 0-1.4 1.4v6.2a1.4 1.4 0 0 0 1.4 1.4"/>',
+    records:'<rect x="3" y="2.4" width="10" height="11.2" rx="1.5"/><path d="M5.3 5.2h5.4M5.3 8h5.4m-5.4 2.8h3.2"/>',
+    disable:'<circle cx="8" cy="8" r="5.6"/><path d="m4 4 8 8"/>',
+    enable:'<circle cx="8" cy="8" r="5.6"/><path d="m5.3 8 1.8 1.8 3.5-3.6"/>',
+    open:'<path d="M8 3v10M3 8h10"/>',
     remove:'<path d="M2.4 4h11.2M6 4V2.5h4V4M4 4l.6 9.4h6.8L12 4M6.5 6.5v4.6m3-4.6v4.6"/>',
   };
-  const roleActionLabel=(icon:keyof typeof roleActionPaths,label:string)=>`<svg aria-hidden="true" class="pc-role-action-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${roleActionPaths[icon]}</svg><span>${label}</span>`;
+  const cardActionLabel=(icon:keyof typeof cardActionPaths,label:string)=>`<svg aria-hidden="true" class="pc-card-action-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${cardActionPaths[icon]}</svg><span>${label}</span>`;
   function cardActions(id:string, name:string, actions:string):string {
     const menuId=esc(id);
     return `<div class="pc-card-actions"><button type="button" class="pc-card-more" popovertarget="${menuId}" aria-label="${esc(name)}的更多操作" title="更多操作">⋯</button><div id="${menuId}" class="pc-card-menu" data-center-card-menu popover="auto">${actions}</div></div>`;
@@ -218,11 +222,11 @@ export function bindCenterPage(): void {
     const matching=state.roles.filter(r=>`${r.name} ${roleDescription(r.description)}`.toLowerCase().includes(needle));
     const cards=listPage(matching).map(r=>{
       const id=encodeURIComponent(r.id), details='/permissions/roles/configure/'+id, name=esc(r.name), key=esc(r.id);
-      const menu=cardActions('center-role-menu-'+id,r.name,link(roleActionLabel('edit','编辑角色'),details)+link(roleActionLabel('permissions','编辑权限'),'/permissions/roles/edit/'+id)+link(roleActionLabel('stores','授权门店'),details+'/stores')+
-        `<button type="button" data-members="${key}">${roleActionLabel('members','查看成员')}</button>${link(roleActionLabel('copy','复制角色'),'/permissions/roles/copy/'+id)}<div class="pc-role-action-divider" aria-hidden="true"></div><button type="button" class="danger" data-delete="${key}">${roleActionLabel('remove','删除角色')}</button>`);
+      const menu=cardActions('center-role-menu-'+id,r.name,link(cardActionLabel('edit','编辑角色'),details)+link(cardActionLabel('permissions','编辑权限'),'/permissions/roles/edit/'+id)+link(cardActionLabel('stores','授权门店'),details+'/stores')+
+        `<button type="button" data-members="${key}">${cardActionLabel('members','查看成员')}</button>${link(cardActionLabel('copy','复制角色'),'/permissions/roles/copy/'+id)}<div class="pc-card-action-divider" aria-hidden="true"></div><button type="button" class="danger" data-delete="${key}">${cardActionLabel('remove','删除角色')}</button>`);
       return `<li class="pc-role-card" data-role-row="${key}"><div class="pc-role-card-main"><span class="pc-role-symbol" aria-hidden="true">♙</span><div class="pc-role-card-heading"><h2><a class="pc-role-card-title" href="#${details}">${name}</a></h2><div class="pc-role-card-summary"><a href="#${details}/section/permissions">权限：${permissionCount(r)}</a><button type="button" data-members="${key}">成员：${memberCount(r.id)}</button><a href="#${details}/section/stores">授权门店：${r.defaultStoreIds?.length??0}</a></div></div></div>${menu}</li>`;
     });
-    return `<div class="pc-toolbar pc-prototype-toolbar">${queryControl('搜索角色','搜索角色名称或描述')}${link('新建角色','/permissions/roles/new','primary')}</div><div class="pc-role-list-scroll" data-scroll="center-list"><ul class="pc-role-cards">${cards.join('')||'<li class="pc-empty">暂无匹配角色</li>'}</ul></div>${pagination(matching.length)}`;
+    return `<div class="pc-toolbar pc-prototype-toolbar">${queryControl('搜索角色','搜索角色名称或描述')}${link('新建角色','/permissions/roles/new','primary')}</div><div class="pc-role-list-scroll"><ul class="pc-role-cards">${cards.join('')||'<li class="pc-empty">暂无匹配角色</li>'}</ul></div>${pagination(matching.length)}`;
   }
   function staffCards():string {
     const logins=new Map(listStaffLoginAccounts().map(account=>[account.employeeId,account]));
@@ -232,7 +236,7 @@ export function bindCenterPage(): void {
       const login=logins.get(e.id), status=accountStatus(e,login), name=esc(e.name), email=esc(e.email)||'—', stores=staffStoreLists(e);
       const method=login?.openedVia??(login?.invitation?'email':login?.isSystem?'password':undefined);
       const methodLabel=method==='email'?'邮箱邀请':method==='password'?'设置密码':'—';
-      const actions=link('管理授权',staffPath(e.id)+'/authorization')+link('变更记录',staffPath(e.id)+'/records')+staffAccountActions(e,login);
+      const actions=link(cardActionLabel('permissions','管理授权'),staffPath(e.id)+'/authorization')+link(cardActionLabel('records','变更记录'),staffPath(e.id)+'/records')+staffAccountActions(e,login);
       const roleNames=[...new Set(e.bindings.map(b=>b.roleId))].map(id=>esc(state.roles.find(r=>r.id===id)?.name??'失效角色'));
       const counter=(source:'role'|'extra',title:string,count:number)=>`<div><dt>${title}</dt><dd><button type="button" data-view-staff-stores="${esc(e.id)}" data-store-source="${source}" aria-label="查看 ${name} 的${title}，${count} 家">${count} 家</button></dd></div>`;
       return `<li class="pc-staff-card" data-staff-row="${esc(e.id)}"><div class="pc-staff-card-header"><div class="pc-staff-card-identity"><span class="pc-staff-card-avatar" aria-hidden="true">${esc(Array.from(e.name)[0]??'—')}</span><div class="pc-staff-card-heading"><span class="pc-staff-card-name" title="${name}">${name}</span><div class="pc-staff-card-meta"><span class="pc-staff-card-email" title="${email}">${email}</span><span class="pc-staff-card-method">${methodLabel}</span></div></div></div>${cardActions('center-staff-menu-'+encodeURIComponent(e.id),e.name,actions)}</div><dl class="pc-staff-card-info"><div><dt>账号状态</dt><dd><span class="pc-staff-status" data-tone="${status===statusLabels.enabled?'success':status===statusLabels.pending?'pending':'neutral'}">${esc(status)}</span></dd></div>${counter('role','角色授权门店',stores.role.length)}${counter('extra','账号单独授权门店',stores.extra.length)}</dl><ul class="pc-staff-card-roles" aria-label="门店角色" ${roleNames.length?'':'data-unassigned'}>${(roleNames.length?roleNames:['未分配角色']).map(roleName=>`<li>${roleName}</li>`).join('')}</ul></li>`;
@@ -368,7 +372,7 @@ export function bindCenterPage(): void {
     const current=role();
     if(!current)return;
     const initial=current.defaultStoreIds??[];
-    const dialog=modal('配置授权门店',`<p>角色：<strong>${esc(current.name)}</strong></p><select name="mode" hidden aria-hidden="true"><option value="stores">指定门店</option></select><div data-scope-options></div>`,()=>{
+    const dialog=modal('配置授权门店',`<select name="mode" hidden aria-hidden="true"><option value="stores">指定门店</option></select><div data-scope-options></div>`,()=>{
       const {ids}=readScope();
       if(current.defaultStoreIds!==undefined&&ids.length===initial.length&&ids.every(id=>initial.includes(id)))return true;
       current.defaultStoreIds=ids;
@@ -620,13 +624,16 @@ export function bindCenterPage(): void {
     });
   }
   function staffAccountActions(e:Employee,login:ReturnType<typeof listStaffLoginAccounts>[number]|undefined,security=false):string {
-    return `<div class="pc-actions" data-staff-account="${esc(e.id)}">
-      ${e.status==='unopened'?btn('开通账号','open-account'):''}
-      ${security&&(e.status==='pending'||e.status==='revoked')?btn('重发邀请','resend'):''}
-      ${e.status==='pending'?btn('撤销邀请','revoke','danger')+(security?btn('接受邀请','accept-invite'):''):''}
-      ${e.status==='enabled'||e.status==='disabled'?btn(e.status==='enabled'?'停用账号':'启用账号','toggle-account'):''}
-      ${e.status==='disabled'&&login&&!login.enabled?btn('删除账号','delete-account','danger'):''}
-    </div>`;
+    const action=(icon:keyof typeof cardActionPaths,label:string,id:string,style='')=>btn(security?label:cardActionLabel(icon,label),id,style);
+    const actions=[
+      e.status==='unopened'?action('open','开通账号','open-account'):'',
+      security&&(e.status==='pending'||e.status==='revoked')?btn('重发邀请','resend'):'',
+      e.status==='pending'?action('disable','撤销邀请','revoke','danger')+(security?btn('接受邀请','accept-invite'):''):'',
+      e.status==='enabled'?action('disable','停用账号','toggle-account'):'',
+      e.status==='disabled'?action('enable','启用账号','toggle-account'):'',
+      e.status==='disabled'&&login&&!login.enabled?action('remove','删除账号','delete-account','danger'):'',
+    ].join('');
+    return actions?`<div class="${security?'pc-actions':'pc-staff-card-account-actions'}" data-staff-account="${esc(e.id)}">${security?'':'<div class="pc-card-action-divider" aria-hidden="true"></div>'}${actions}</div>`:'';
   }
   function staffSecurityContent(e:Employee):string {
     const login=listStaffLoginAccounts().find(account=>account.employeeId===e.id);
@@ -777,7 +784,7 @@ export function bindCenterPage(): void {
       if(b.dataset.authorization){ev.preventDefault();const row=authorizationRows(catalog,page).find(r=>r.contentKey===b.dataset.authorization);if(!row)return;const v=b.dataset.value as Access|'inherit';assertPageFeatureChoice(page,row,v,value);if(page!=='page:/operations/queue-call/buffet-rules'&&(v==='edit'||row.mode==='visibility'&&v==='read'))for(const key of [row.contentKey,...row.editKeys])assertSettingChoice(catalog,catalog.resources.get(key)!,'edit',value);if(employeeId)return;if(role()&&v!=='inherit')applyPageAuthorization(catalog,page,role()!.grants,row,v);else return;mark();render();return;}
       if(b.dataset.categoryGrant){ev.preventDefault();if(employeeId)return;const v=b.dataset.value as Access|'inherit';if(role()&&v!=='inherit')applyCategoryGrant(catalog,page,b.dataset.categoryGrant,role()!.grants,v);else return;mark();render();return;}
       if(b.dataset.grant){ev.preventDefault();const key=b.dataset.grant,v=b.dataset.value as Access|'inherit';if(catalog.resources.get(key)?.type==='action'&&value(page)==='hidden'&&v!=='hidden')throw Error('页面不可见，不能开启功能授权');assertSettingChoice(catalog,catalog.resources.get(key)!,v,value);if(employeeId)return;if(role()&&v!=='inherit')applyPageResourceGrant(catalog,page,role()!.grants,catalog.resources.get(key)!,v);else return;mark();render();return;}
-      if(b.hasAttribute('data-center-page')){listIndex=Number(b.dataset.centerPage);render();root!.querySelector('[data-scroll="center-list"]')?.scrollTo(0,0);return;}
+      if(b.hasAttribute('data-center-page')){listIndex=Number(b.dataset.centerPage);render();(path==='/permissions/roles'?root.closest('main'):root.querySelector('[data-scroll="center-list"]'))?.scrollTo(0,0);return;}
       if(b.hasAttribute('data-role-tree-reset-filters')){
         roleTree.search='';roleTree.statusFilter=undefined;roleTree.checkedFilter=undefined;render();
         root!.querySelector<HTMLInputElement>('.pc-rt-prototype-toolbar [data-role-tree-search]')?.focus();
