@@ -21,7 +21,7 @@ function storeTable(stores:Store[],selected:Set<string>,query:string,selectedOnl
   const brandLabel=(id:string)=>prototype?.names.find(item=>item.id===id)?.name??id;
   return `<div class="pc-store-picker-toolbar">
     <input type="search" data-store-query aria-label="搜索门店" placeholder="搜索名称、编号、地址或邮编" value="${esc(query)}">
-    ${prototype?`<select data-store-brand-filter aria-label="品牌"><option value="">全部品牌</option>${[...new Set(stores.map(store=>store.brand).filter(Boolean))].map(id=>`<option value="${esc(id)}" ${prototype.brand===id?'selected':''}>${esc(brandLabel(id))}</option>`).join('')}</select><button type="button" data-store-prototype-reset>重置</button>`:`<label><input type="checkbox" data-store-selected-only ${selectedOnly?'checked':''}>仅看已选</label>`}
+    ${prototype?`<button type="button" class="pc-picker-filter" popovertarget="pc-store-picker-brands">${prototype.brand?esc(brandLabel(prototype.brand)):'品牌'}</button><div class="pc-rt-choice-options pc-picker-options pc-picker-radio" id="pc-store-picker-brands" popover="auto" aria-label="品牌筛选">${[...new Set(stores.map(store=>store.brand).filter(Boolean))].map(id=>`<button type="button" data-store-brand-choice="${esc(id)}" aria-pressed="${prototype.brand===id}">${esc(brandLabel(id))}</button>`).join('')}</div><button type="button" data-store-prototype-reset>重置</button>`:`<label><input type="checkbox" data-store-selected-only ${selectedOnly?'checked':''}>仅看已选</label>`}
     <span class="pc-muted" data-store-count aria-live="polite"></span>
   </div>
   <div class="pc-store-picker-scroll"><table class="pc-store-picker-table">
@@ -35,6 +35,8 @@ function storeTable(stores:Store[],selected:Set<string>,query:string,selectedOnl
 
 /** Controller owns transient scope choices; read() is the only submission boundary. */
 export function bindScopePicker(dialog:HTMLDialogElement,initial:Scope,stores:Store[],names:ScopeBrand[],options:{allowEmptyStores?:boolean;prototype?:boolean}={}):()=>Scope {
+  const selectedCount=options.prototype?document.createElement('small'):undefined;
+  if(selectedCount){selectedCount.className='pc-muted pc-prototype-count';dialog.querySelector('.pc-prototype-modal-heading h2')?.append(selectedCount);}
   const select=dialog.querySelector<HTMLSelectElement>('[name="mode"]')!;
   const area=dialog.querySelector<HTMLElement>('[data-scope-options]')!;
   const choices=new Map<ScopePickerMode,Set<string>>([[initial.mode,new Set(initial.ids)]]);
@@ -57,6 +59,7 @@ export function bindScopePicker(dialog:HTMLDialogElement,initial:Scope,stores:St
     area.querySelector<HTMLElement>('[data-store-empty]')!.hidden=visible.length>0;
     const count=mode==='brand-stores'?brands.selected.size:area.querySelectorAll('[data-store-row] input:checked').length;
     area.querySelector<HTMLElement>('[data-store-count]')!.textContent=`已选 ${count} 家`;
+    if(selectedCount)selectedCount.textContent=`已选 ${count} 家`;
   };
   dialog.classList.add('pc-brand-scope-dialog');
   dialog.classList.add('pc-assignment-dialog');
@@ -87,6 +90,8 @@ export function bindScopePicker(dialog:HTMLDialogElement,initial:Scope,stores:St
   select.addEventListener('change',()=>{remember();mode=select.value as ScopePickerMode;storeSearch='';selectedOnly=false;render();});
   area.addEventListener('click',ev=>{const button=(ev.target as Element).closest<HTMLButtonElement>('[data-open-brand]');if(!button)return;brands.activate(button.dataset.openBrand!);storeSearch='';render();[...area.querySelectorAll<HTMLButtonElement>('[data-open-brand]')].find(b=>b.dataset.openBrand===brands.active)?.focus({preventScroll:true});});
   area.addEventListener('click',ev=>{
+    const option=(ev.target as Element).closest<HTMLButtonElement>('[data-store-brand-choice]');
+    if(option){remember();brandFilter=brandFilter===option.dataset.storeBrandChoice?'':option.dataset.storeBrandChoice??'';render();area.querySelector<HTMLButtonElement>('[popovertarget="pc-store-picker-brands"]')?.focus();return;}
     if(!(ev.target as Element).closest('[data-store-prototype-reset]'))return;
     remember();storeSearch='';brandFilter='';render();
     area.querySelector<HTMLInputElement>('[data-store-query]')?.focus();

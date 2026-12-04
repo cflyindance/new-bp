@@ -11,7 +11,7 @@ const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 const object=(v:unknown):Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const items=(v:unknown,translate=false):Item[]=>v===undefined||v===null||v===''?[]:[{key:JSON.stringify(v),text:typeof v==='boolean'?(v?'是':'否'):typeof v==='string'?(translate?(statuses[v]??v):v):JSON.stringify(v)}];
 const missing=(id:string)=>`名称不可用（${id}）`;
-export function renderAuditDiff(log:Audit,ctx:Context,employeeId?:string):string {
+export function renderAuditDiff(log:Audit,ctx:Context,employeeId?:string,prototype=false):string {
   let before:unknown,after:unknown;
   try {before=log.before?JSON.parse(log.before):null;after=log.after?JSON.parse(log.after):null;} catch {
     return `<p class="pc-notice">此历史记录无法解析，暂不能生成变更对照。</p><details><summary>查看原始记录</summary><h3>变更前</h3><pre class="pc-log-json">${escape(auditDisplayText(log.before))}</pre><h3>变更后</h3><pre class="pc-log-json">${escape(auditDisplayText(log.after))}</pre></details>`;
@@ -103,5 +103,21 @@ export function renderAuditDiff(log:Audit,ctx:Context,employeeId?:string):string
   }
   const name=String(b.name??a.name??ctx.state.employees.find(e=>e.id===log.objectId)?.name??ctx.state.roles.find(r=>r.id===log.objectId)?.name??missing(log.objectId));
   const cell=(values:Item[],other:Item[],kind:'added'|'removed')=>values.length?`<ul class="pc-audit-values">${values.map(v=>{const changed=!other.some(x=>x.key===v.key);return `<li${changed?` class="pc-audit-${kind}"`:''}>${escape(auditDisplayText(v.text))}${changed?` <span class="pc-audit-badge">${kind==='added'?'新增':'移除'}</span>`:''}</li>`;}).join('')}</ul>`:'<span class="pc-muted">无</span>';
-  return `<p class="pc-audit-object">${isRole?'角色':'员工'}：<strong>${escape(auditDisplayText(name))}</strong></p>${rows.length?'':'<p class="pc-empty">未发现字段变化</p>'}${[...new Set(rows.map(r=>r.group))].map(group=>`<section class="pc-audit-group"><h3>${group}</h3><table><thead><tr><th>变更项目</th><th>变更前</th><th>变更后</th></tr></thead><tbody>${rows.filter(r=>r.group===group).map(r=>`<tr><th scope="row">${escape(auditDisplayText(r.label))}</th><td>${cell(r.before,r.after,'removed')}</td><td>${cell(r.after,r.before,'added')}</td></tr>`).join('')}</tbody></table></section>`).join('')}`;
+  const groups=[...new Set(rows.map(row=>row.group))];
+  const tables=groups.map(group=>{
+    const entries=rows.filter(row=>row.group===group);
+    const additionsOnly=prototype&&entries.every(row=>row.before.length===0);
+    const removalsOnly=prototype&&entries.every(row=>row.after.length===0);
+    const singleColumn=additionsOnly||removalsOnly;
+    const heading=prototype?`<th scope="col">${group}</th>`:'<th scope="col">变更项目</th>';
+    return `<section class="pc-audit-group">${prototype?'':`<h3>${group}</h3>`}<table><thead><tr>${heading}${singleColumn?`<th scope="col">${additionsOnly?'新增值':'移除值'}</th>`:'<th scope="col">变更前</th><th scope="col">变更后</th>'}</tr></thead><tbody>${entries.map(row=>{
+      const label=escape(auditDisplayText(row.label));
+      if(singleColumn){
+        const values=additionsOnly?row.after:row.before;
+        return `<tr><th scope="row">${label}</th><td><ul class="pc-audit-values">${values.map(value=>`<li>${escape(auditDisplayText(value.text))}</li>`).join('')}</ul></td></tr>`;
+      }
+      return `<tr><th scope="row">${label}</th><td>${cell(row.before,row.after,'removed')}</td><td>${cell(row.after,row.before,'added')}</td></tr>`;
+    }).join('')}</tbody></table></section>`;
+  }).join('');
+  return `${prototype?'':`<p class="pc-audit-object">${isRole?'角色':'员工'}：<strong>${escape(auditDisplayText(name))}</strong></p>`}${rows.length?tables:'<p class="pc-empty">未发现字段变化</p>'}`;
 }
