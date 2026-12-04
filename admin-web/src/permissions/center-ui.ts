@@ -196,6 +196,15 @@ export function bindCenterPage(): void {
     footer?.remove();
     close.focus({preventScroll:true});
   }
+  const roleActionPaths={
+    edit:'<path d="m10.8 2.8 2.4 2.4M3 13l.6-3.4L11 2.2a1.7 1.7 0 0 1 2.4 2.4L6 12l-3 .9ZM3 14h10"/>',
+    permissions:'<circle cx="5.2" cy="5.2" r="3"/><path d="m7.4 7.4 6.4 6.4m-3.8-3.8 1.8-1.8m.4 4 1.8-1.8"/>',
+    stores:'<path d="M3 7.6v5.6h10V7.6M2.2 5.7 3.6 3h8.8l1.4 2.7v.8a1.5 1.5 0 0 1-2.9.4 1.5 1.5 0 0 1-2.9 0 1.5 1.5 0 0 1-2.9 0 1.5 1.5 0 0 1-2.9-.4v-.8ZM6.5 13.2V9.7h3v3.5"/>',
+    members:'<circle cx="6" cy="5.3" r="2.2"/><path d="M1.7 13v-1.1a4.3 4.3 0 0 1 8.6 0V13m1.1-9.8a2.2 2.2 0 0 1 0 4.3m.6 1.3a3.2 3.2 0 0 1 2.4 3.1V13"/>',
+    copy:'<rect x="5.2" y="5.2" width="8" height="8" rx="1.4"/><path d="M10.8 3.2A1.4 1.4 0 0 0 9.4 1.8H3.2a1.4 1.4 0 0 0-1.4 1.4v6.2a1.4 1.4 0 0 0 1.4 1.4"/>',
+    remove:'<path d="M2.4 4h11.2M6 4V2.5h4V4M4 4l.6 9.4h6.8L12 4M6.5 6.5v4.6m3-4.6v4.6"/>',
+  };
+  const roleActionLabel=(icon:keyof typeof roleActionPaths,label:string)=>`<svg aria-hidden="true" class="pc-role-action-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${roleActionPaths[icon]}</svg><span>${label}</span>`;
   function cardActions(id:string, name:string, actions:string):string {
     const menuId=esc(id);
     return `<div class="pc-card-actions"><button type="button" class="pc-card-more" popovertarget="${menuId}" aria-label="${esc(name)}的更多操作" title="更多操作">⋯</button><div id="${menuId}" class="pc-card-menu" data-center-card-menu popover="auto">${actions}</div></div>`;
@@ -208,8 +217,8 @@ export function bindCenterPage(): void {
     const matching=state.roles.filter(r=>`${r.name} ${roleDescription(r.description)}`.toLowerCase().includes(needle));
     const cards=listPage(matching).map(r=>{
       const id=encodeURIComponent(r.id), details='/permissions/roles/configure/'+id, name=esc(r.name), key=esc(r.id);
-      const menu=cardActions('center-role-menu-'+id,r.name,link('编辑角色',details)+link('编辑权限','/permissions/roles/edit/'+id)+link('授权门店',details+'/stores')+
-        `<button type="button" data-members="${key}">查看成员</button>${link('复制角色','/permissions/roles/copy/'+id)}<button type="button" class="danger" data-delete="${key}">删除角色</button>`);
+      const menu=cardActions('center-role-menu-'+id,r.name,link(roleActionLabel('edit','编辑角色'),details)+link(roleActionLabel('permissions','编辑权限'),'/permissions/roles/edit/'+id)+link(roleActionLabel('stores','授权门店'),details+'/stores')+
+        `<button type="button" data-members="${key}">${roleActionLabel('members','查看成员')}</button>${link(roleActionLabel('copy','复制角色'),'/permissions/roles/copy/'+id)}<div class="pc-role-action-divider" aria-hidden="true"></div><button type="button" class="danger" data-delete="${key}">${roleActionLabel('remove','删除角色')}</button>`);
       return `<li class="pc-role-card" data-role-row="${key}"><div class="pc-role-card-main"><span class="pc-role-symbol" aria-hidden="true">♙</span><div class="pc-role-card-heading"><h2><a class="pc-role-card-title" href="#${details}">${name}</a></h2><div class="pc-role-card-summary"><a href="#${details}/section/permissions">权限：${permissionCount(r)}</a><button type="button" data-members="${key}">成员：${memberCount(r.id)}</button><a href="#${details}/section/stores">授权门店：${r.defaultStoreIds?.length??0}</a></div>${roleDescription(r.description)?`<p class="pc-role-card-description">${esc(roleDescription(r.description))}</p>`:''}</div></div>${menu}</li>`;
     });
     return `<div class="pc-toolbar pc-prototype-toolbar">${queryControl('搜索角色','搜索角色名称或描述')}${link('新建角色','/permissions/roles/new','primary')}</div><div class="pc-role-list-scroll" data-scroll="center-list"><ul class="pc-role-cards">${cards.join('')||'<li class="pc-empty">暂无匹配角色</li>'}</ul></div>${pagination(matching.length)}`;

@@ -291,9 +291,34 @@
 #permission-center[data-mb-list=page]:has(.pc-role-cards) { display:flex; flex-direction:column; min-height:0; }
 #permission-center .pc-role-list-scroll { flex:1; min-height:0; overflow:auto; }
 #permission-center .pc-role-card:has(.pc-card-menu:popover-open) { border-color:#999; background:#f6f6f6; }
-#permission-center .pc-role-card .pc-card-menu { min-width:160px; padding:8px; }
-#permission-center .pc-role-card .pc-card-menu :is(a,button) { min-height:48px; display:flex; align-items:center; border-radius:10px; }
-#permission-center .pc-role-card .pc-card-menu .danger { border-top:1px solid #eee; color:#ff4d4f; }
+#permission-center .pc-role-card .pc-card-menu {
+  width: 160px;
+  padding: 8px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  color: #262626;
+  box-shadow: 0 8px 24px #0002, 0 3px 8px #0002;
+}
+#permission-center .pc-role-card .pc-card-menu:popover-open { gap: 4px; }
+#permission-center .pc-role-card .pc-card-menu :is(a,button) {
+  min-height: 48px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 400;
+  color: inherit;
+}
+#permission-center .pc-role-card .pc-card-menu :is(a,button):hover { background: #f4f4f4; }
+#permission-center .pc-role-card .pc-role-action-icon { width: 16px; height: 16px; flex: none; }
+#permission-center .pc-role-card .pc-role-action-divider { border-top: 1px solid #eee; margin-block: 2px; }
+#permission-center .pc-role-card .pc-card-menu .danger { color: #ff4d4f; }
+#permission-center .pc-role-card .pc-card-menu .danger:hover { background: #fff2f0; }
 @media(max-width:660px){
  #permission-center .pc-role-permission-workspace .pc-rt-prototype{grid-template-columns:minmax(90px,32%) minmax(0,1fr);}
  #permission-center .pc-rt-prototype :is(.pc-rt-nav,.pc-rt-scroll){padding-inline:6px;}

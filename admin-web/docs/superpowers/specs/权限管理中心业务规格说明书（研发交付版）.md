@@ -16,7 +16,7 @@
 
 #### 角色更多操作
 
-![角色更多操作，功能分支实拍](images/merchant-role-picker-visual-20261204/role-actions.png)
+![角色更多操作，功能分支实拍](images/merchant-role-action-menu-20261204/role-actions.png)
 
 从同一卡片进入编辑角色、编辑权限、授权门店、成员、复制和删除。
 
@@ -100,7 +100,7 @@
 
 #### 批量设置菜单
 
-![批量设置菜单，功能分支实拍](images/merchant-role-picker-visual-20261204/batch-menu.png)
+![批量设置菜单，功能分支实拍](images/merchant-role-action-menu-20261204/batch-menu.png)
 
 按已选菜单批量设置权限。
 
