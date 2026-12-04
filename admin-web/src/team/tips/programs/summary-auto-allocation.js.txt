@@ -133,7 +133,6 @@ function renderDashboardProgress(){
  document.getElementById('dashboardPercent').textContent=(c.total?Math.round(c.processed/c.total*100):running?0:100)+'%';var bar=document.getElementById('dashboardProgress');bar.max=c.total||1;bar.value=c.total?c.processed:running?0:1;document.getElementById('dashboardFailedTrack').style.width=(c.total?c.failed/c.total*100:0)+'%';document.getElementById('dashboardFailedTrack').style.left=(c.total?(c.success+c.skipped)/c.total*100:0)+'%';
  document.getElementById('dashboardSuccessTitle').textContent=c.total?'所选小费已完成分配':'当前范围无需自动分配';
  document.getElementById('dashboardSuccessText').textContent=c.total?'所选范围的小费已完成分配，分配结果已保存。':'所选范围没有符合条件的未分配日期。已分配和无需分配的日期保持原状。';
- document.getElementById('dashboardStats').innerHTML='<span>'+dashboardStores.length+' 家门店</span><span>'+c.total+' 个任务</span><span>'+c.success+' 个成功</span><span>'+c.failed+' 个失败</span><span>'+c.skipped+' 个跳过</span>';
  var retry=document.getElementById('dashboardRetry');retry.hidden=running||!c.failed;retry.disabled=running||!c.failed;
  var labels={pending:'等待分配',running:'正在分配',success:'分配成功',failed:'分配失败',skipped:'已跳过'};
  document.getElementById('dashboardTaskRows').innerHTML=items.map(function(i){return '<tr><td>'+escapeSummaryHtml(i.storeLabel||i.store)+'</td><td>'+escapeSummaryHtml(i.date)+'</td><td>'+labels[i.status]+'</td><td>'+escapeSummaryHtml(i.message||'—')+'</td></tr>';}).join('');document.getElementById('dashboardTaskDetails').hidden=!items.length;
