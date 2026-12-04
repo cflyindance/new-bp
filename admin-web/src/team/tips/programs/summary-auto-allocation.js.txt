@@ -129,7 +129,7 @@ function renderDashboardCurrent(items, counts, running, rotate) {
  var active=running?items.filter(function(item){return item.status==='running';}):[];
  var index=active.findIndex(function(item){return item.store===caption.dataset.store;});
  var current=active[index<0?0:rotate?(index+1)%active.length:index];
- var store=current?.store||(running?caption.dataset.store:'');
+ var store=current?.store;
  if(!store){
   delete caption.dataset.store;
   caption.textContent=running?'正在准备分配':'已处理 '+counts.processed+' / '+counts.total+' 个门店日任务';
@@ -161,7 +161,7 @@ function renderDashboardProgress(){
  if(running&&!dashboardInspecting&&dashboardRotationTimer===null){
   dashboardRotationTimer=window.setInterval(function(){
    if(summaryAutoPageIsActive()&&isAllocationDashboard())renderDashboardCurrent(dashboardLastItems,TipOutDashboardModel.counts(dashboardLastItems),true,true);
-  },1200);
+  },2000);
  }else if(!running||dashboardInspecting)stopDashboardRotation();
  document.getElementById('dashboardPercent').textContent=(c.total?Math.round(c.processed/c.total*100):running?0:100)+'%';var bar=document.getElementById('dashboardProgress');bar.max=c.total||1;bar.value=c.total?c.processed:running?0:1;document.getElementById('dashboardFailedTrack').style.width=(c.total?c.failed/c.total*100:0)+'%';document.getElementById('dashboardFailedTrack').style.left=(c.total?(c.success+c.skipped)/c.total*100:0)+'%';
  document.getElementById('dashboardSuccessTitle').textContent=c.total?'所选小费已完成分配':'当前范围无需自动分配';

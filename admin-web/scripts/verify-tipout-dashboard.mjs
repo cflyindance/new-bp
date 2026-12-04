@@ -43,10 +43,11 @@ const progress=running=>context.renderDashboardCurrent(progressItems, model.coun
 progress(true);
 const firstStore=caption.firstElementChild;
 assert.equal(firstStore.textContent,'正在分配 · 上海店（1 / 2 天）');
-progressItems[1].status='skipped';
+progressItems[0].status='skipped';
 progress(true);
 assert.equal(caption.firstElementChild,firstStore,'Same store does not restart the scroll animation');
-assert.equal(firstStore.textContent,'正在分配 · 上海店（2 / 2 天）');
+assert.equal(firstStore.textContent,'正在分配 · 上海店（1 / 2 天）');
+progressItems[1].status='success';
 progressItems[2].status='running';
 progress(true);
 assert.notEqual(caption.firstElementChild,firstStore,'New current store receives a new animated row');
