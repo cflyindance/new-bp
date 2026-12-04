@@ -25,14 +25,14 @@ const ALL_LINE_IDS: PointsDishAuthOrderProductLineId[] = [
   ...MENU_ORDER_LIMIT_OTHER_PRODUCT_LINE_IDS,
 ];
 
-export type PointsDishAuthorizationValidity = "operation" | "order";
+export type PointsDishAuthorizationValidity = "round" | "order";
 export const POINTS_DISH_AUTH_VALIDITY_FIELD_ID = "594-points-dish-auth-validity-by-line";
 export function readPointsDishAuthorizationValidity(): Record<PointsDishAuthOrderProductLineId, PointsDishAuthorizationValidity> {
   const raw = readModuleSettingJson<Partial<Record<PointsDishAuthOrderProductLineId, unknown>>>(POINTS_DISH_AUTH_VALIDITY_FIELD_ID, {});
-  return Object.fromEntries(ALL_LINE_IDS.map(line => [line, raw?.[line] === "order" ? "order" : "operation"])) as Record<PointsDishAuthOrderProductLineId, PointsDishAuthorizationValidity>;
+  return Object.fromEntries(ALL_LINE_IDS.map(line => [line, raw?.[line] === "order" ? "order" : "round"])) as Record<PointsDishAuthOrderProductLineId, PointsDishAuthorizationValidity>;
 }
 export function writePointsDishAuthorizationValidity(config: Record<PointsDishAuthOrderProductLineId, PointsDishAuthorizationValidity>): void {
-  writeModuleSettingJson(POINTS_DISH_AUTH_VALIDITY_FIELD_ID, Object.fromEntries(ALL_LINE_IDS.map(line => [line, config[line] === "order" ? "order" : "operation"])));
+  writeModuleSettingJson(POINTS_DISH_AUTH_VALIDITY_FIELD_ID, Object.fromEntries(ALL_LINE_IDS.map(line => [line, config[line] === "order" ? "order" : "round"])));
 }
 
 const MODULE_SETTING_CONTROL_CLASS =

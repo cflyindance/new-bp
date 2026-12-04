@@ -55,7 +55,7 @@ const titles = [
   "订单下单时间间隔",
   "间隔时间内加购策略",
   "间隔时间内加购策略",
-  "多规则命中授权设置",
+  "同时触发多条限制时的授权",
   "允许可看不可点菜直接加入购物车",
   "可看不可点菜需服务员授权",
   "积分商品兑换需服务员授权",
@@ -118,8 +118,8 @@ function renderFeature(i: number): string {
   if (i === 3) {
     title = titles[3];
     rows = [
-      {key:"scope",label:"授权处理方式",description:"不支持授权：命中限制后不提供授权入口。\n逐条规则授权：本次命中的不同规则分别授权。\n合并授权：一次放行本次命中且允许授权的全部待授权规则。\n授权边界：规则本身禁止授权时仍不可放行。",rule:3,seq:646,cell:line => renderRuleHitPasswordAuthFields(line.id,readAuth()[line.id],false,{includeUnsupported:true,layout:"controls",field:"authorizationScope"})},
-      {key:"validity",label:"服务员授权方式",description:RULE_AUTHORIZATION_VALIDITY_HELP,rule:3,seq:646,cell:line => renderRuleHitPasswordAuthFields(line.id,readAuth()[line.id],false,{includeUnsupported:true,layout:"controls",field:"validity"})},
+      {key:"scope",label:"授权处理方式",description:"适用场景：点选商品或提交订单时，同一次操作触发多条需要授权的限制。\n合并授权（默认）：一次授权处理本次命中且允许授权的全部待授权规则。\n逐条规则授权：分别授权每条允许授权的待授权规则。\n授权边界：各规则决定是否允许授权，禁止授权的限制仍会阻止操作。",rule:3,seq:646,cell:line => renderRuleHitPasswordAuthFields(line.id,readAuth()[line.id],false,{layout:"controls",field:"authorizationScope"})},
+      {key:"validity",label:"服务员授权方式",description:RULE_AUTHORIZATION_VALIDITY_HELP,rule:3,seq:646,cell:line => renderRuleHitPasswordAuthFields(line.id,readAuth()[line.id],false,{layout:"controls",field:"validity"})},
     ];
   }
   if (i === 4) {
@@ -178,7 +178,6 @@ export function bindOrderSettingsCards(root: ParentNode): void {
   const refreshDependencies = () => {
     const intervals = readInterval();
     const directLines = readView(595);
-    const authorization = readAuth();
     const onlyOrderLines = readOnly(527);
     host.querySelectorAll<HTMLElement>("[data-order-line]").forEach(card => {
       const line = card.dataset.orderLine as Line;
@@ -203,7 +202,6 @@ export function bindOrderSettingsCards(root: ParentNode): void {
       setAvailable(card.querySelector<HTMLElement>("[data-order-points-auth-controls]"), onlyOrderLines.includes(line));
       setAvailable(card.querySelector<HTMLElement>("[data-order-interval-controls]"), intervals[line]?.enabled ?? false);
       setAvailable(addOn, intervals[line]?.enabled ?? false);
-      setAvailable(card.querySelector<HTMLElement>("[data-rule-hit-password-auth-validity]"), authorization[line]?.enabled ?? false);
       const flow = card.matches("[data-order-viewonly-card]") ? card : null;
       if (flow) {
         const direct = directLines.includes(line);
@@ -283,7 +281,7 @@ export function bindOrderSettingsCards(root: ParentNode): void {
     if (input.matches("[data-order-points-validity]")) {
       const line = input.dataset.line as Line;
       if (!pointsLines.some(item => item.id === line) || !readOnly(527).includes(line)) return;
-      if (input.value !== "operation" && input.value !== "order") return;
+      if (input.value !== "round" && input.value !== "order") return;
       const validity = readPointsValidity();
       validity[line] = input.value;
       writePointsValidity(validity);
@@ -321,12 +319,11 @@ export function bindOrderSettingsCards(root: ParentNode): void {
       if (!lines.some(item => item.id === line)) return;
       const config = readAuth();
       if (input.dataset.ruleHitPasswordAuthField === "authorizationScope") {
-        if (input.value === "unsupported") config[line].enabled = false;
-        else if (input.value === "per-rule" || input.value === "combined") {
+        if (input.value === "per-rule" || input.value === "combined") {
           config[line].enabled = true; config[line].authorizationScope = input.value;
         } else return;
       } else if (input.dataset.ruleHitPasswordAuthField === "validity") {
-        if (!config[line].enabled || (input.value !== "operation" && input.value !== "order")) return;
+        if (input.value !== "round" && input.value !== "order") return;
         config[line].validity = input.value;
       } else return;
       writeAuth(config);

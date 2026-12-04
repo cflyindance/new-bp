@@ -32,9 +32,9 @@ const INTERVAL_SETTINGS: SettingMeta[] = [
 const AUTH_SETTINGS: SettingMeta[] = [
   {
     seq: 646,
-    title: "多规则命中授权设置",
+    title: "同时触发多条限制时的授权",
     sceneDesc:
-      "各产线选择不支持授权（默认）、逐条规则授权或合并授权；支持授权时再设置有效范围。",
+      "各规则决定能否授权。各产线默认合并授权，可改为逐条规则授权，并设置授权时效。",
   },
 ];
 

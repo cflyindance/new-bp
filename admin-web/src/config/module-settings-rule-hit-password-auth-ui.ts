@@ -1,4 +1,4 @@
-import { AUTHORIZATION_VALIDITY_OPTIONS, renderAuthorizationValidityLabel, renderUnavailableSetting, RULE_AUTHORIZATION_VALIDITY_HELP } from "./authorization-validity-ui";
+import { AUTHORIZATION_VALIDITY_OPTIONS, renderAuthorizationValidityLabel, RULE_AUTHORIZATION_VALIDITY_HELP } from "./authorization-validity-ui";
 /**
  * 前厅 · 下单规则：seq 646，按产线设置授权范围和有效范围。
  * 本模块维护后台配置，不执行点餐端的规则授权。
@@ -34,7 +34,7 @@ export type RuleHitPasswordAuthProductLineId = MenuOrderLimitOtherProductLineId;
 export type RuleHitPasswordAuthMode = "auth-every" | "auth-once";
 
 export type RuleHitAuthorizationScope = "per-rule" | "combined";
-export type RuleHitAuthorizationValidity = "operation" | "order";
+export type RuleHitAuthorizationValidity = "round" | "order";
 
 export type RuleHitPasswordAuthLineConfig = {
   /** Whether rule hits may expose an authorization override; false never bypasses a rule. */
@@ -60,7 +60,7 @@ const MODE_OPTIONS: ReadonlyArray<{
 }> = [
   {
     value: "auth-every",
-    label: "仅本次操作",
+    label: "仅本轮有效",
   },
   {
     value: "auth-once",
@@ -69,9 +69,6 @@ const MODE_OPTIONS: ReadonlyArray<{
 ];
 
 const MODE_DEFAULT: RuleHitPasswordAuthMode = "auth-every";
-
-const MODULE_SETTING_CONTROL_CLASS =
-  "size-4 shrink-0 accent-primary text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50";
 
 const MODULE_SETTING_CHOICE_CONTROL_CLASS =
   "size-4 shrink-0 accent-primary text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50";
@@ -119,7 +116,7 @@ export function ensureRuleHitPasswordAuthToggleMigrated(): void {
 }
 
 function defaultLineConfig(enabled = false): RuleHitPasswordAuthLineConfig {
-  return { enabled, mode: MODE_DEFAULT, authorizationScope: "per-rule", validity: "operation" };
+  return { enabled, mode: MODE_DEFAULT, authorizationScope: "combined", validity: "round" };
 }
 
 function defaultByLineConfig(enabled = false): RuleHitPasswordAuthByLine {
@@ -131,14 +128,14 @@ function defaultByLineConfig(enabled = false): RuleHitPasswordAuthByLine {
 export function normalizeRuleHitPasswordAuthByLine(
   raw: Partial<Record<string, Partial<RuleHitPasswordAuthLineConfig>>>,
 ): RuleHitPasswordAuthByLine {
-  const base = defaultByLineConfig(false);
+  const base = defaultByLineConfig(true);
   for (const line of RULE_HIT_PASSWORD_AUTH_PRODUCT_LINES) {
     const item = raw[line.id];
     if (!item || typeof item !== "object") continue;
-    const validity = item.validity === undefined ? (item.mode === "auth-once" ? "order" : "operation") : item.validity === "order" ? "order" : "operation";
+    const validity = item.validity === undefined ? (item.mode === "auth-once" ? "order" : "round") : item.validity === "order" ? "order" : "round";
     base[line.id] = {
-      enabled: item.enabled === true,
-      authorizationScope: item.authorizationScope === "combined" ? "combined" : "per-rule",
+      enabled: true,
+      authorizationScope: item.enabled !== false && item.authorizationScope === "per-rule" ? "per-rule" : "combined",
       validity,
       mode: validity === "order" ? "auth-once" : "auth-every",
     };
@@ -201,7 +198,7 @@ export function ensureRuleHitPasswordAuthByLineMigrated(): void {
   for (const line of RULE_HIT_PASSWORD_AUTH_PRODUCT_LINES) {
     config[line.id] = {
       ...defaultLineConfig(enabledSet.has(line.id)),
-      validity: mode === "auth-once" ? "order" : "operation",
+      validity: mode === "auth-once" ? "order" : "round",
       mode,
     };
   }
@@ -217,7 +214,7 @@ export function readRuleHitPasswordAuthByLine(): RuleHitPasswordAuthByLine {
   if (raw && typeof raw === "object" && Object.keys(raw).length > 0) {
     return normalizeRuleHitPasswordAuthByLine(raw);
   }
-  return defaultByLineConfig(false);
+  return defaultByLineConfig(true);
 }
 
 export function writeRuleHitPasswordAuthByLine(config: RuleHitPasswordAuthByLine): void {
@@ -258,7 +255,7 @@ export function writeRuleHitPasswordAuthMode(mode: RuleHitPasswordAuthMode): voi
   for (const line of RULE_HIT_PASSWORD_AUTH_PRODUCT_LINES) {
     if (config[line.id].enabled) {
       config[line.id].mode = next;
-      config[line.id].validity = next === "auth-once" ? "order" : "operation";
+      config[line.id].validity = next === "auth-once" ? "order" : "round";
     }
   }
   writeRuleHitPasswordAuthByLine(config);
@@ -269,37 +266,18 @@ export function isRuleHitPasswordAuthSeq(seq: number): boolean {
 }
 
 function syncRowControls(editor: HTMLElement, panelEnabled: boolean): void {
-  editor.querySelectorAll<HTMLInputElement>("[data-rule-hit-password-auth-line-enabled]").forEach((cb) => {
-    const lineId = cb.getAttribute("data-rule-hit-password-auth-line-enabled");
-    if (!lineId) return;
-    const lineEnabled = panelEnabled && cb.checked;
-    const methods = editor.querySelector<HTMLElement>(`[data-rule-hit-password-auth-methods][data-line="${CSS.escape(lineId)}"]`);
-    if (methods) methods.hidden = !lineEnabled;
-    const modeRadios = editor.querySelectorAll<HTMLInputElement>(
-      `[data-rule-hit-password-auth-field][data-line="${CSS.escape(lineId)}"]`,
-    );
-    modeRadios.forEach((radio) => {
-      radio.disabled = !lineEnabled;
-      const label = radio.closest("label");
-      if (!label) return;
-      label.classList.toggle("cursor-not-allowed", !lineEnabled);
-      label.classList.toggle("opacity-50", !lineEnabled);
-      label.classList.toggle("cursor-pointer", lineEnabled);
-    });
+  editor.querySelectorAll<HTMLInputElement>("[data-rule-hit-password-auth-field]").forEach(radio => {
+    radio.disabled = !panelEnabled;
   });
 }
 
 function collectByLineFromEditor(editor: HTMLElement): RuleHitPasswordAuthByLine {
   const config = readRuleHitPasswordAuthByLine();
-  editor.querySelectorAll<HTMLInputElement>("[data-rule-hit-password-auth-line-enabled]").forEach(cb => {
-    const line = cb.dataset.ruleHitPasswordAuthLineEnabled as RuleHitPasswordAuthProductLineId;
-    if (ALL_LINE_IDS.includes(line)) config[line].enabled = cb.checked;
-  });
   editor.querySelectorAll<HTMLInputElement>("[data-rule-hit-password-auth-field]:checked").forEach(radio => {
     const line = radio.dataset.line as RuleHitPasswordAuthProductLineId;
     if (!ALL_LINE_IDS.includes(line)) return;
     if (radio.dataset.ruleHitPasswordAuthField === "authorizationScope" && (radio.value === "per-rule" || radio.value === "combined")) config[line].authorizationScope = radio.value;
-    if (radio.dataset.ruleHitPasswordAuthField === "validity" && (radio.value === "operation" || radio.value === "order")) config[line].validity = radio.value;
+    if (radio.dataset.ruleHitPasswordAuthField === "validity" && (radio.value === "round" || radio.value === "order")) config[line].validity = radio.value;
   });
   writeRuleHitPasswordAuthByLine(config);
   syncRowControls(editor, true);
@@ -317,35 +295,33 @@ export function ruleHitPasswordAuthExplanation(config: RuleHitPasswordAuthLineCo
   const scope = config.authorizationScope === "combined" ? "一次授权覆盖本次命中的全部待授权规则。" : "同一次操作命中的不同规则分别授权。";
   return scope + (config.validity === "order"
     ? "仅已授权的具体规则在本单内免重复授权；新命中或配置变化的规则仍需授权。"
-    : "授权仅对本次操作有效；后续操作再次命中时需重新授权。");
+    : "当前轮次内已授权规则免重复授权；成功提交订单后重新授权。");
 }
 
 export function renderRuleHitPasswordAuthFields(
   line: RuleHitPasswordAuthProductLineId,
   config: RuleHitPasswordAuthLineConfig,
   disabled = false,
-  options: { includeUnsupported?: boolean; layout?: "fields" | "cells" | "controls"; field?: "authorizationScope" | "validity" } = {},
+  options: { layout?: "fields" | "cells" | "controls"; field?: "authorizationScope" | "validity" } = {},
 ): string {
   const lineLabel = RULE_HIT_PASSWORD_AUTH_PRODUCT_LINES.find(item => item.id === line)?.label ?? line;
   const scopeOptions = [
-    ...(options.includeUnsupported ? [["unsupported", "不支持授权"]] : []),
-    ["per-rule", "逐条规则授权"], ["combined", "合并授权"],
+    ["combined", "合并授权"], ["per-rule", "逐条规则授权"],
   ];
   const fields = [
-    { key: "authorizationScope", label: "授权处理方式", value: options.includeUnsupported && !config.enabled ? "unsupported" : config.authorizationScope, options: scopeOptions },
+    { key: "authorizationScope", label: "授权处理方式", value: config.authorizationScope, options: scopeOptions },
     { key: "validity", label: "服务员授权方式", value: config.validity, options: AUTHORIZATION_VALIDITY_OPTIONS },
   ];
-  const scopeHelp = (options.includeUnsupported ? "不支持授权：命中限制后不提供授权入口，规则仍然生效。" : "") + "逐条规则授权：本次命中的不同规则分别授权。合并授权：一次授权放行本次命中的全部允许授权的待授权规则。";
+  const scopeHelp = "点选商品或提交订单时，同一次操作触发多条需要授权的限制。逐条规则授权：本次命中的不同规则分别授权。合并授权：一次授权放行本次命中的全部允许授权的待授权规则。";
   return fields.filter(field => !options.field || field.key === options.field).map(field => {
-    const hidden = field.key === "validity" && options.includeUnsupported && !config.enabled;
     const marker = field.key === "validity" ? "data-rule-hit-password-auth-validity" : "";
     const choices = `<div class="order-card-choices" role="radiogroup" aria-label="${escapeHtml(lineLabel)} ${field.label}">${field.options.map(([value, label]) => `<label class="inline-flex items-center gap-2 text-sm"><input type="radio" name="rule-auth-${field.key}-${line}" data-rule-hit-password-auth-field="${field.key}" data-line="${line}" value="${value}" class="${MODULE_SETTING_CHOICE_CONTROL_CLASS}" ${field.value === value ? "checked" : ""} ${disabled ? "disabled" : ""}><span>${label}</span></label>`).join("")}</div>`;
     if (options.layout === "cells" || options.layout === "controls") {
-      const content = `<div ${marker} ${hidden ? "hidden" : ""}>${choices}</div>${field.key === "validity" ? renderUnavailableSetting(`rule-validity-unavailable-${line}`, "请先选择逐条规则授权或合并授权", !hidden) : ""}`;
+      const content = `<div ${marker}>${choices}</div>`;
       return options.layout === "cells" ? `<td>${content}</td>` : content;
     }
     const label = field.key === "validity" ? renderAuthorizationValidityLabel(`rule-validity-help-${line}`, RULE_AUTHORIZATION_VALIDITY_HELP, "服务员授权方式") : `<span>${field.label}<button type="button" class="order-rule-help" aria-label="授权处理方式说明" title="${scopeHelp}">?</button></span>`;
-    return `<div class="order-card-field" ${marker} ${hidden ? "hidden" : ""}>${label}${choices}</div>`;
+    return `<div class="order-card-field" ${marker}>${label}${choices}</div>`;
   }).join("");
 }
 
@@ -353,24 +329,11 @@ function renderByLineEditorHtml(enabled: boolean): string {
   const config = readRuleHitPasswordAuthByLine();
   const rows = RULE_HIT_PASSWORD_AUTH_PRODUCT_LINES.map((line) => {
     const item = config[line.id];
-    const lineControlsOn = enabled && item.enabled;
+      const lineControlsOn = enabled;
     return `
     <tr class="border-t border-border" ${FOH_LINE_CONFIG_ROW_ATTR}="${escapeHtml(line.id)}">
       <td class="px-3 py-2.5 text-sm font-medium text-foreground align-top whitespace-nowrap">${escapeHtml(line.label)}</td>
       <td class="px-3 py-2.5 align-top">
-        <label class="inline-flex ${enabled ? "cursor-pointer" : "cursor-not-allowed opacity-50"} items-center gap-2">
-          <input
-            type="checkbox"
-            class="${MODULE_SETTING_CONTROL_CLASS} rounded-sm"
-            ${item.enabled ? "checked" : ""}
-            ${enabled ? "" : "disabled"}
-            data-rule-hit-password-auth-line-enabled="${escapeHtml(line.id)}"
-            aria-label="${escapeHtml(line.label)} 多规则命中授权设置"
-          />
-        </label>
-      </td>
-      <td class="px-3 py-2.5 align-top">
-        <div class="mb-3 inline-flex items-center gap-2 text-sm">允许授权放行<button type="button" class="order-rule-help" aria-label="允许授权放行说明" title="${escapeHtml(ruleHitPasswordAuthGateDescription(true) + ruleHitPasswordAuthGateDescription(false))}">?</button></div>
         <div data-rule-hit-password-auth-methods data-line="${line.id}" ${lineControlsOn ? "" : "hidden"}><h4 class="mb-3 text-sm font-medium">授权方式</h4>${renderRuleHitPasswordAuthFields(line.id, item, !lineControlsOn)}</div>
       </td>
     </tr>`;
@@ -386,7 +349,6 @@ function renderByLineEditorHtml(enabled: boolean): string {
           <thead class="bg-muted/40 text-xs text-muted-foreground">
             <tr>
               <th class="px-3 py-2 font-medium w-[5.5rem]">产线</th>
-              <th class="px-3 py-2 font-medium w-[4.5rem]">允许授权</th>
               <th class="px-3 py-2 font-medium">授权方式</th>
             </tr>
           </thead>
@@ -417,14 +379,6 @@ export function setRuleHitPasswordAuthPanelVisible(visible: boolean): void {
       if (visible) panel.removeAttribute("aria-hidden");
       else panel.setAttribute("aria-hidden", "true");
 
-      panel.querySelectorAll<HTMLInputElement>("[data-rule-hit-password-auth-line-enabled]").forEach((input) => {
-        input.disabled = !visible;
-        const label = input.closest("label");
-        if (!label) return;
-        label.classList.toggle("cursor-not-allowed", !visible);
-        label.classList.toggle("opacity-50", !visible);
-        label.classList.toggle("cursor-pointer", visible);
-      });
 
       const editor = panel.querySelector<HTMLElement>("[data-rule-hit-password-auth-by-line-editor]");
       if (editor) syncRowControls(editor, visible);
@@ -445,7 +399,7 @@ export function bindRuleHitPasswordAuthUi(root: ParentNode = document): void {
       const target = e.target as HTMLElement;
       if (
         !target.matches(
-          "[data-rule-hit-password-auth-line-enabled], [data-rule-hit-password-auth-field]",
+          "[data-rule-hit-password-auth-field]",
         )
       ) {
         return;
