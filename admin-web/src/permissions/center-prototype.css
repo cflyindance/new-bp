@@ -673,3 +673,9 @@
   #permission-center .pc-staff-authorization-body .pc-role-bindings { grid-template-columns: minmax(0,1fr); }
   .pc-prototype-effective .pc-editor { grid-template-columns: minmax(100px,34%) minmax(0,1fr); }
 }
+
+#permission-center .pc-extra-store-role-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; border: 0; min-width: 0; }
+#permission-center .pc-extra-store-role-options legend { margin-bottom: 8px; font-weight: 600; }
+#permission-center .pc-extra-store-role-options label { padding: 8px 12px; border: 1px solid #d6d6d6; border-radius: 10px; }
+#permission-center .pc-extra-store-role-options label:has(:checked) { border-color: #1677ff; background: #e4f2ff; }
+#permission-center .pc-extra-store-dialog .pc-store-picker-scroll { max-height: min(500px, calc(88dvh - 290px)); }

@@ -28,6 +28,14 @@ export function validateCenterState(state:CenterState,resources:Map<string,Resou
     if(!['unopened','pending','revoked','enabled','disabled'].includes(employee.status))throw Error('账号状态无效');
     const extras=employee.extraStoreIds;
     if(extras!==undefined&&(!Array.isArray(extras)||extras.some(id=>typeof id!=='string'||!id.trim())||!unique(extras)))throw Error('额外授权门店无效');
+    if(employee.extraStoreRoleIds!==undefined){
+      const mappings=employee.extraStoreRoleIds;
+      if(!mappings||typeof mappings!=='object'||Array.isArray(mappings))throw Error('额外门店角色无效');
+      const assigned=new Set(employee.bindings.map(binding=>binding.roleId));
+      for(const [id,roles] of Object.entries(mappings)){
+        if(!extras?.includes(id)||!Array.isArray(roles)||!roles.length||!unique(roles)||roles.some(role=>!assigned.has(role)))throw Error('额外门店必须使用该员工已分配的角色');
+      }
+    }
     if(!employee.name.trim()||employee.name.length>30)throw Error('员工姓名无效');
     for(const binding of employee.bindings){
       if(!state.roles.some(r=>r.id===binding.roleId))throw Error('绑定的角色不存在');

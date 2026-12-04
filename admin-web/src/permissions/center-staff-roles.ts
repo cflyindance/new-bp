@@ -1,13 +1,11 @@
-import {accountExtraStoreIds,roleBindingScope,scopeMatches,type Employee,type Role,type Scope,type Store} from './center-domain';
+import {accountExtraStoreIds,employeeStoreRoles,roleBindingScope,scopeMatches,type Employee,type Role,type Scope,type Store} from './center-domain';
 import {esc} from './center-editor';
 
 const isUnconfiguredScope=(scope:Scope):boolean=>scope.mode==='stores'&&scope.ids.length===0;
 export const scopeLabel=(scope:Scope):string=>scope.mode==='stores'?(isUnconfiguredScope(scope)?'未配置门店':'指定门店'):scope.mode==='brands'?'动态品牌':'动态区域';
 export const bindingStores=(scope:Scope,stores:Store[]):Store[]=>stores.filter(s=>scopeMatches(scope,s));
 export function applicableRoles(employee:Employee,roles:Role[],store:Store|undefined):Role[]{
-  if(!store)return [];
-  const ids=new Set(employee.bindings.filter(b=>scopeMatches(roleBindingScope(b,roles.find(role=>role.id===b.roleId)),store)).map(b=>b.roleId));
-  return roles.filter(r=>ids.has(r.id));
+  return store?employeeStoreRoles(employee,roles,store):[];
 }
 /** Preserve unmatched stored IDs; reading or viewing never repairs authorization. */
 export const scopeStoreItems=(scope:Scope,stores:Store[]):{id:string;title:string}[]=>scope.mode==='stores'?scope.ids.map(id=>({id,title:stores.find(s=>s.id===id)?.title??'已失效门店'})):bindingStores(scope,stores).map(s=>({id:s.id,title:s.title}));
@@ -43,11 +41,13 @@ export function renderStaffRoles(employee:Employee,roles:Role[],stores:Store[],p
   const extras=accountExtraStoreIds(employee).map(id=>{
     const store=stores.find(row=>row.id===id);
     const name=store?.title??'已失效门店';
+    const selectedRoles=(employee.extraStoreRoleIds?.[id]??[]).map(id=>roles.find(role=>role.id===id)?.name).filter(Boolean);
     return `<tr><td><input type="checkbox" data-extra-store-selection value="${esc(id)}" aria-label="选择 ${esc(name)}"></td>
       <td>${esc(name)} <small>${esc(id)}</small></td>
       <td>${esc(store?.address?.trim()||'—')}</td>
       <td>${esc(store?.postalCode?.trim()||'—')}</td>
-      <td><button type="button" class="danger" data-remove-extra-store="${esc(id)}">移除</button></td>
+      <td>${selectedRoles.length?selectedRoles.map(esc).join('、'):'未配置'}</td>
+      <td><button type="button" data-edit-extra-store-roles="${esc(id)}" ${store?'':'disabled'}>配置角色</button> <button type="button" class="danger" data-remove-extra-store="${esc(id)}">移除</button></td>
     </tr>`;
   }).join('');
   return `<section class="pc-card" data-staff-roles>
@@ -60,7 +60,7 @@ export function renderStaffRoles(employee:Employee,roles:Role[],stores:Store[],p
     <ul class="pc-role-cards pc-role-bindings">${rows||'<li class="pc-empty">该员工尚未分配角色</li>'}</ul>
   </section><section class="pc-card" data-account-store-scope>
     <div class="pc-toolbar"><h2>账号单独授权门店</h2><div class="pc-actions"><button type="button" data-do="remove-extra-stores" disabled>批量移除</button><button type="button" data-do="add-store-supplement">添加门店</button></div></div>
-    ${extras?`<table><thead><tr><th><input type="checkbox" data-extra-store-all aria-label="全选额外授权门店"></th><th>门店</th><th>地址</th><th>邮编</th><th>操作</th></tr></thead><tbody>${extras}</tbody></table>`:renderStaffAuthorizationEmpty('未配置')}
+    ${extras?`<table><thead><tr><th><input type="checkbox" data-extra-store-all aria-label="全选额外授权门店"></th><th>门店</th><th>地址</th><th>邮编</th><th>授权角色</th><th>操作</th></tr></thead><tbody>${extras}</tbody></table>`:renderStaffAuthorizationEmpty('未配置')}
   </section>`;
 }
 /** Atomically replace only this binding's scope. Equivalent sets are a no-op. */

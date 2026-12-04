@@ -453,22 +453,49 @@ export function bindCenterPage(): void {
     refresh();
     dialog.querySelector<HTMLInputElement>('[data-assignment-search]')?.focus();
   }
+  function extraStoreRoleOptions(current:Employee,selected:string[]):string {
+    const assigned=new Set(current.bindings.map(binding=>binding.roleId));
+    const roles=draft.roles.filter(role=>assigned.has(role.id));
+    return `<fieldset class="pc-extra-store-role-options"><legend>授权角色</legend>${roles.map(role=>`<label><input type="checkbox" name="extraStoreRole" value="${esc(role.id)}" ${(selected.length?selected.includes(role.id):roles.length===1)?'checked':''}>${esc(role.name)}</label>`).join('')||'<p class="pc-muted">请先为员工分配角色</p>'}</fieldset>`;
+  }
+  function selectedExtraStoreRoles(dialog:HTMLDialogElement):string[] {
+    const ids=[...dialog.querySelectorAll<HTMLInputElement>('[name="extraStoreRole"]:checked')].map(input=>input.value);
+    if(!ids.length)throw Error('请至少选择一个授权角色');
+    return ids;
+  }
   function addStoreSupplement():void {
     const current=employee();
     if(!staffEditable||!current)return;
-    const existing=accountExtraStoreIds(current);
-    const candidates=stores.filter(store=>!existing.includes(store.id));
-    const dialog=modal('添加门店','<select name="mode" hidden aria-hidden="true"><option value="stores">指定门店</option></select><div data-scope-options></div>',()=>{
+    if(!current.bindings.length){error('请先为员工分配角色');return;}
+    const existing=accountExtraStoreIds(current),candidates=stores.filter(store=>!existing.includes(store.id));
+    const dialog=modal('添加门店',extraStoreRoleOptions(current,[])+'<select name="mode" hidden aria-hidden="true"><option value="stores">指定门店</option></select><div data-scope-options></div>',d=>{
       const {ids}=readScope();
+      const roles=selectedExtraStoreRoles(d);
       current.extraStoreIds=[...existing,...ids];
+      current.extraStoreRoleIds={...current.extraStoreRoleIds,...Object.fromEntries(ids.map(id=>[id,roles]))};
       delete current.supplementalStoreGrants;
       mark();
       render();
       return true;
     },'确认添加');
-    dialog.classList.add('pc-role-store-workspace-dialog');
+    dialog.classList.add('pc-role-store-workspace-dialog','pc-extra-store-dialog');
     styleWorkspaceModal(dialog,true);
     const readScope=bindScopePicker(dialog,{mode:'stores',ids:[]},candidates,brandNames,{prototype:true});
+  }
+  function editExtraStoreRoles(id:string):void {
+    const current=employee(),store=stores.find(item=>item.id===id);
+    if(!staffEditable||!current||!store||!accountExtraStoreIds(current).includes(id))return;
+    if(!current.bindings.length){error('请先为员工分配角色');return;}
+    const dialog=modal('配置门店授权角色',`<p>${esc(store.title)}</p>${extraStoreRoleOptions(current,current.extraStoreRoleIds?.[id]??[])}`,d=>{
+      const roles=selectedExtraStoreRoles(d);
+      if(JSON.stringify(roles)===JSON.stringify(current.extraStoreRoleIds?.[id]))return true;
+      current.extraStoreIds=accountExtraStoreIds(current);
+      current.extraStoreRoleIds={...current.extraStoreRoleIds,[id]:roles};
+      mark();
+      render();
+      return true;
+    },'确定');
+    styleWorkspaceModal(dialog,true);
   }
   function showBindingStores(id:string):void {
     const binding=employee()?.bindings.find(b=>b.id===id);
@@ -553,6 +580,7 @@ export function bindCenterPage(): void {
     const removing=new Set(ids);
     modal('移除额外授权门店',`<p>确认移除该账号的 ${removing.size} 家额外授权门店？</p>`,()=>{
       current.extraStoreIds=accountExtraStoreIds(current).filter(id=>!removing.has(id));
+      for(const id of removing)delete current.extraStoreRoleIds?.[id];
       delete current.supplementalStoreGrants;
       mark();
       render();
@@ -826,6 +854,7 @@ export function bindCenterPage(): void {
         dialog.querySelector<HTMLButtonElement>('footer [data-close]')?.focus();
         return;
       }
+      if(b.dataset.editExtraStoreRoles){editExtraStoreRoles(b.dataset.editExtraStoreRoles);return;}
       if(b.dataset.removeExtraStore){removeExtraStores([b.dataset.removeExtraStore]);return;}
       if(b.dataset.viewStaffStores){
         const staff=state.employees.find(item=>item.id===b.dataset.viewStaffStores);
@@ -842,7 +871,7 @@ export function bindCenterPage(): void {
         if(current)showConfiguredRoleStores(current);
         return;
       }
-      if(b.dataset.removeBinding){const binding=employee()?.bindings.find(x=>x.id===b.dataset.removeBinding);if(!binding)return;modal('解除角色授权',`<p>员工：${esc(employee()!.name)}</p><p>解除角色：${esc(draft.roles.find(r=>r.id===binding.roleId)?.name??'已失效角色')}</p>${renderScope(roleBindingScope(binding,draft.roles.find(r=>r.id===binding.roleId)),stores,true)}`,()=>{const current=employee()!;current.bindings=current.bindings.filter(x=>x.id!==binding.id);mark();render();return true;},'解除角色');return;}
+      if(b.dataset.removeBinding){const binding=employee()?.bindings.find(x=>x.id===b.dataset.removeBinding);if(!binding)return;modal('解除角色授权',`<p>员工：${esc(employee()!.name)}</p><p>解除角色：${esc(draft.roles.find(r=>r.id===binding.roleId)?.name??'已失效角色')}</p>${renderScope(roleBindingScope(binding,draft.roles.find(r=>r.id===binding.roleId)),stores,true)}`,()=>{const current=employee()!;current.bindings=current.bindings.filter(x=>x.id!==binding.id);if(!current.bindings.some(x=>x.roleId===binding.roleId)){for(const [storeId,ids] of Object.entries(current.extraStoreRoleIds??{})){const remaining=ids.filter(id=>id!==binding.roleId);if(remaining.length)current.extraStoreRoleIds![storeId]=remaining;else delete current.extraStoreRoleIds?.[storeId];}}mark();render();return true;},'解除角色');return;}
       switch(b.dataset.do){
         case 'reset-staff-filters':
           query=filter='';listIndex=0;render();root.querySelector<HTMLInputElement>('[data-query]')?.focus();break;

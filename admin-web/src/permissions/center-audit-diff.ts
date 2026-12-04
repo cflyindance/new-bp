@@ -60,6 +60,13 @@ export function renderAuditDiff(log:Audit,ctx:Context,employeeId?:string,prototy
       }
     }else if(key==='extraStoreIds'||key==='supplementalStoreGrants'){
       continue;
+    }else if(key==='extraStoreRoleIds'){
+      const left=object(a[key]),right=object(b[key]);
+      const roleItems=(value:unknown):Item[]=>Array.isArray(value)?value.map(id=>({key:String(id),text:roleName(String(id))})):[];
+      for(const id of new Set([...Object.keys(left),...Object.keys(right)])){
+        const store=scopeItems({mode:'stores',ids:[id]})[0]?.text??missing(id);
+        add('账号单独授权门店',store+' → 授权角色',roleItems(left[id]),roleItems(right[id]));
+      }
     }else if(key==='defaultStoreIds'&&isRole){
       add('角色资料','授权门店',scopeItems({mode:'stores',ids:a[key]}),scopeItems({mode:'stores',ids:b[key]}));
     }else if(key==='readonlyChildren'){
