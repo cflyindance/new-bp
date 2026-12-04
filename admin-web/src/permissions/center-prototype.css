@@ -39,7 +39,6 @@
 #permission-center .pc-role-card-summary a { text-decoration: none; }
 #permission-center .pc-role-card-summary button,
 #permission-center .pc-staff-card-info button { padding: 2px 0; border: 0; background: transparent; color: var(--pc-prototype-blue); }
-#permission-center .pc-role-card-description { color: var(--pc-prototype-muted); font-size: 13px; overflow-wrap: anywhere; }
 
 #permission-center .pc-card-more { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; color: var(--pc-prototype-blue); border: 0; border-radius: 12px; background: transparent; font-size: 24px; }
 #permission-center .pc-card-more:hover { background: var(--pc-prototype-soft); }
@@ -122,7 +121,6 @@
 #permission-center .pc-role-card-summary { color: var(--pc-prototype-muted); font-size: 12px; }
 #permission-center .pc-role-card-summary :is(a,button) { color: inherit; }
 #permission-center .pc-role-card-summary :is(a,button):hover { color: var(--pc-prototype-blue); }
-#permission-center .pc-role-card-description { position: absolute; inset-inline-start: max(48%, 375px); inset-inline-end: 12px; top: 50%; transform: translateY(-50%); text-align: end; }
 #permission-center .pc-prototype-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-block: 14px 8px; color: var(--pc-prototype-muted); }
 #permission-center .pc-prototype-pagination > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 #permission-center .pc-prototype-pagination button { min-width: 32px; height: 32px; padding: 0 8px; border: 0; background: transparent; border-radius: 8px; }
@@ -171,7 +169,6 @@
 .pc-prototype-store-name { min-width:0; overflow-wrap:anywhere; }
 .pc-prototype-store-name small { color:var(--color-text-secondary,#7a7a7a); }
 @media(max-width:800px){
-  #permission-center .pc-role-card-description { position:static; transform:none; text-align:start; }
   .pc-prototype-assignment { grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) minmax(0,1.25fr); }
   #permission-center .pc-staff-authorization-workspace > .pc { padding:12px; }
 }
