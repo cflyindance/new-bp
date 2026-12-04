@@ -543,8 +543,9 @@
 
 #permission-center .pc-staff-card-account-actions { display: contents; }
 
-#permission-center:is([data-path="/permissions/roles"],[data-path="/permissions/change-log"])[data-mb-list=page] { height: auto; }
-#permission-center[data-path="/permissions/roles"] .pc-role-list-scroll { flex: none; overflow: visible; }
+#permission-center:is([data-path="/permissions/roles"],[data-path="/permissions/staff"],[data-path="/permissions/change-log"])[data-mb-list=page] { height: auto; }
+#permission-center[data-path="/permissions/roles"] .pc-role-list-scroll,
+#permission-center[data-path="/permissions/staff"] .pc-staff-cards-scroll { flex: none; overflow: visible; }
 #permission-center[data-path="/permissions/change-log"] .pc-audit-scroll { flex: none; overflow-x: auto; }
 
 #permission-center .pc-role-store-workspace-dialog > form.pc > .pc-heading { min-height: 48px; background: transparent; }
