@@ -110,7 +110,7 @@ export function bindCenterPage(): void {
       selectedPage=view.page;
       if(!preview){page=selectedPage;group=selectedGroup;}
     }
-    return renderPermissionEditor({catalog,page:selectedPage,group:selectedGroup,preview,readonly:!!employeeId||roleView||roleConfig,staff:false,effectiveOnly:!!employeeId||roleView||roleConfig,grantedOnly:roleView||roleConfig,emptyMessage:roleView||roleConfig?'该角色暂无可访问菜单':undefined,value,own:key=>employeeId?'inherit':(role()?.grants[key]??catalog.resources.get(key)?.defaultAccess??'hidden'),parentInherited:key=>{const r=catalog.resources.get(key);const g=role()?.grants;return !employeeId&&!!r?.inheritFrom&&(g?.[r.parentChoiceKey!]==='read'||!employeeId&&g?.[key]===undefined);},search});
+    return renderPermissionEditor({catalog,page:selectedPage,group:selectedGroup,preview,hideGenericEdit:preview,readonly:!!employeeId||roleView||roleConfig,staff:false,effectiveOnly:!!employeeId||roleView||roleConfig,grantedOnly:roleView||roleConfig,emptyMessage:roleView||roleConfig?'该角色暂无可访问菜单':undefined,value,own:key=>employeeId?'inherit':(role()?.grants[key]??catalog.resources.get(key)?.defaultAccess??'hidden'),parentInherited:key=>{const r=catalog.resources.get(key);const g=role()?.grants;return !employeeId&&!!r?.inheritFrom&&(g?.[r.parentChoiceKey!]==='read'||!employeeId&&g?.[key]===undefined);},search});
   }
   let auditFrom='',auditTo='',auditType='';
   let rangeStart='',rangeEnd='',calendarMonth=new Date();
