@@ -1180,6 +1180,32 @@ var ALLOC_KEY = 'tipout_allocated';
       });
     }
 
+    function syncEmployeeSelectionOverflow(tags) {
+      var names = tags.querySelector('.tipout-employee-selection-names');
+      var count = tags.querySelector('.tipout-employee-selection-count');
+      if (names && count) count.hidden = names.scrollWidth <= tags.clientWidth;
+    }
+
+    function renderEmployeeSelectionSummary(tags, candidates, selected) {
+      if (employeeSummaryFilters.employeeScope.mode === 'all') {
+        tags.innerHTML = '<span class="multi-select-placeholder">全部员工</span>';
+        return;
+      }
+      var selectedIds = new Set(selected);
+      var labels = candidates.filter(function(item) { return selectedIds.has(String(item.employeeId)); })
+        .map(function(item) { return item.name; });
+      var names = document.createElement('span');
+      names.className = 'tipout-employee-selection-names';
+      names.textContent = labels.join('、');
+      names.title = names.textContent;
+      var count = document.createElement('span');
+      count.className = 'tipout-employee-selection-count';
+      count.textContent = '已选 ' + labels.length + ' 人';
+      count.hidden = true;
+      tags.replaceChildren(names, count);
+      syncEmployeeSelectionOverflow(tags);
+    }
+
     function renderEmployeeSummaryEmployeeOptions(aggregates) {
       var container = document.getElementById('employeeSummaryEmployeeFilter');
       var dropdown = document.getElementById('employeeSummaryEmployeeOptions');
@@ -1197,9 +1223,7 @@ var ALLOC_KEY = 'tipout_allocated';
           return '<label class="multi-select-option"><input type="checkbox" value="' + escapeSummaryHtml(item.employeeId) + '" data-label="' + escapeSummaryHtml(item.name) + '"' + (selected.indexOf(String(item.employeeId)) >= 0 ? ' checked' : '') + '> ' + escapeSummaryHtml(item.name) + '</label>';
         }).join('');
       }
-      refreshIndexMultiTags('employeeSummaryEmployeeFilter');
-      var tags = container.querySelector('.multi-select-tags');
-      if (tags && employeeSummaryFilters.employeeScope.mode === 'all') tags.innerHTML = '<span class="multi-select-placeholder">全部员工</span>';
+      renderEmployeeSelectionSummary(container.querySelector('.multi-select-tags'), candidates, selected);
       syncSelectAllState('employeeSummaryEmployeeFilter');
     }
 
@@ -1881,6 +1905,12 @@ var ALLOC_KEY = 'tipout_allocated';
     });
 
     async function initializeSummaryPage() {
+      var employeeTags = document.querySelector('#employeeSummaryEmployeeFilter .multi-select-tags');
+      if (employeeTags && window.ResizeObserver) {
+        var observer = new window.ResizeObserver(function() { syncEmployeeSelectionOverflow(employeeTags); });
+        observer.observe(employeeTags);
+        window.registerTipOutCleanup(function() { observer.disconnect(); });
+      }
       if(window.TipOutDemoRules){try{window.TipOutDemoRules.ensure();}catch(_){}}
       initStoreSelect();applyDefaultSummaryDateRange();syncSummaryDateSortUi();
       var routeParams = new URLSearchParams(window.location.search);

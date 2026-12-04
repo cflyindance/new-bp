@@ -361,3 +361,25 @@
     width: auto;
   }
 }
+
+/* Keep the employee selection summary within the filter capsule. */
+.is-store-summary #employeeSummaryEmployeeFilter .multi-select-tags {
+  flex-wrap: nowrap;
+  min-width: 0;
+  gap: 8px;
+}
+
+.tipout-employee-selection-names {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tipout-employee-selection-count {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
