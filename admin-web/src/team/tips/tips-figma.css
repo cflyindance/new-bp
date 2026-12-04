@@ -299,6 +299,15 @@
 .tipout-page-rule-editor #manualConditionMenu .add-option-menu-item[data-type="hours"]{border:1px solid var(--danger,#ff4d4f);border-radius:6px}
 
 /* Keep employee filters beside the date range in the store summary. */
+.is-store-summary .tipout-view-filter-group:has(#employeeSummaryFilters:not([hidden])) {
+  justify-content: flex-start;
+}
+
+.is-store-summary .tipout-view-filter-group:has(#employeeSummaryFilters:not([hidden])) #indexFilterCollapsible {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
 .is-store-summary #employeeSummaryFilters:not([hidden]) {
   flex: 0 1 auto;
   flex-flow: row wrap;
@@ -341,11 +350,6 @@
   .is-store-summary .tipout-view-filter-group:has(#employeeSummaryFilters:not([hidden])) {
     flex-flow: row wrap;
     align-items: center;
-  }
-
-  .is-store-summary .tipout-view-filter-group:has(#employeeSummaryFilters:not([hidden])) #indexFilterCollapsible {
-    flex: 1 0 100%;
-    width: 100%;
   }
 
   .is-store-summary .tipout-view-filter-group:has(#employeeSummaryFilters:not([hidden])) .filter-bar {
