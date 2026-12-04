@@ -20,7 +20,13 @@ export function renderScope(scope:Scope,stores:Store[],expanded=false,bindingId=
   const shown=expanded||!list.length||!bindingId?list.join(''):list.slice(0,2).join('')+`<button type="button" class="pc-scope-more" data-view-binding-stores="${esc(bindingId)}">共 ${list.length} 家，查看全部</button>`;
   return `<div class="pc-scope-list">${shown||'<span class="pc-muted">当前无匹配门店</span>'}</div>${dynamic}`;
 }
-export function renderStaffRoles(employee:Employee,roles:Role[],stores:Store[],accountStatus:string,permissionCount:(role:Role)=>number):string {
+export const staffRoleIcon='<svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"><rect x="1.5" y="3" width="13" height="10" rx="1.4"/><circle cx="5.4" cy="6.5" r="1.2"/><path d="M3.4 10.4a2.1 2.1 0 0 1 4 0M9.4 6.4h2.7m-2.7 2.7h2.7"/></svg>';
+
+export function renderStaffAuthorizationEmpty(message:string):string {
+  return `<div class="pc-staff-auth-empty"><svg aria-hidden="true" viewBox="0 0 88 72" width="88" height="72"><ellipse cx="44" cy="63" rx="42" ry="6" fill="#ededed"/><path d="M9 32 23 14h42l14 18v26a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3Z" fill="#f5f5f5" stroke="#ccc"/><path d="M9 32h17l7 6h21l8-6h17v26a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3Z" fill="#eef0f1" stroke="#ccc"/><path d="m26 5 8 3m28-3-8 3" stroke="#ddd" stroke-linecap="round"/></svg><p>${esc(message)}</p></div>`;
+}
+
+export function renderStaffRoles(employee:Employee,roles:Role[],stores:Store[],permissionCount:(role:Role)=>number):string {
   const rows=employee.bindings.map(binding=>{
     const role=roles.find(item=>item.id===binding.roleId);
     const scope=roleBindingScope(binding,role);
@@ -28,7 +34,7 @@ export function renderStaffRoles(employee:Employee,roles:Role[],stores:Store[],a
     const id=esc(binding.id);
     const count=scopeStoreItems(scope,stores).length;
     return `<li class="pc-role-card pc-staff-binding-card">
-      <div class="pc-role-card-main"><div class="pc-role-card-heading"><h3>${roleName}</h3><div class="pc-role-card-summary">
+      <div class="pc-role-card-main"><span class="pc-staff-role-icon">${staffRoleIcon}</span><div class="pc-role-card-heading"><h3>${roleName}</h3><div class="pc-role-card-summary">
         <button type="button" data-view-role="${esc(binding.roleId)}" ${role?'':'disabled'} aria-label="查看角色权限">权限：${role?permissionCount(role):0}</button>
         <button type="button" data-view-binding-stores="${id}" ${count?'':'disabled'}>授权门店：${count}</button>
       </div></div></div><button type="button" class="danger pc-binding-remove" data-remove-binding="${id}" aria-label="解除角色：${roleName}" title="解除角色">×</button>
@@ -46,18 +52,15 @@ export function renderStaffRoles(employee:Employee,roles:Role[],stores:Store[],a
   }).join('');
   return `<section class="pc-card" data-staff-roles>
     <div class="pc-toolbar">
-      <div class="pc-staff-authorization-identity">
-        <h2>已分配角色</h2>
-        <span class="pc-tag">${esc(accountStatus)}</span>
-      </div><div class="pc-actions">
-      <button type="button" data-do="assign">分配员工角色</button>
+      <h2>已分配角色</h2><div class="pc-actions">
       <button type="button" data-do="staff-effective">查看员工生效权限</button>
+      <button type="button" data-do="assign">分配员工角色</button>
     </div></div>
     ${employee.migrationReview?'<p class="pc-notice">旧授权范围需复核：请明确门店范围后重新分配，旧数据未删除。</p>':''}
     <ul class="pc-role-cards pc-role-bindings">${rows||'<li class="pc-empty">该员工尚未分配角色</li>'}</ul>
   </section><section class="pc-card" data-account-store-scope>
     <div class="pc-toolbar"><h2>账号单独授权门店</h2><div class="pc-actions"><button type="button" data-do="remove-extra-stores" disabled>批量移除</button><button type="button" data-do="add-store-supplement">添加门店</button></div></div>
-    ${extras?`<table><thead><tr><th><input type="checkbox" data-extra-store-all aria-label="全选额外授权门店"></th><th>门店</th><th>地址</th><th>邮编</th><th>操作</th></tr></thead><tbody>${extras}</tbody></table>`:'<p class="pc-muted">暂无额外授权门店，当前按角色授权访问。</p>'}
+    ${extras?`<table><thead><tr><th><input type="checkbox" data-extra-store-all aria-label="全选额外授权门店"></th><th>门店</th><th>地址</th><th>邮编</th><th>操作</th></tr></thead><tbody>${extras}</tbody></table>`:renderStaffAuthorizationEmpty('未配置')}
   </section>`;
 }
 /** Atomically replace only this binding's scope. Equivalent sets are a no-op. */

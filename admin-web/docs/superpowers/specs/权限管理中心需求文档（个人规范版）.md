@@ -212,7 +212,7 @@
 
 #### 全屏管理授权
 
-![全屏管理授权，功能分支实拍](images/merchant-permission-actions-20261204/staff-authorization.png)
+![全屏管理授权，功能分支实拍](images/merchant-staff-effective-ui-20261204/staff-authorization.png)
 
 展示已分配角色和账号单独授权门店。页头保存本次调整。
 
@@ -242,7 +242,9 @@
 
 #### 员工生效权限
 
-![员工生效权限，功能分支实拍](images/merchant-permission-actions-20261204/staff-effective.png)
+![员工生效权限，功能分支实拍](images/merchant-staff-effective-ui-20261204/staff-effective.png)
+
+![当前门店没有可访问菜单，功能分支实拍](images/merchant-staff-effective-ui-20261204/staff-effective-empty.png)
 
 按可访问门店查看已获权限。
 

@@ -1,4 +1,3 @@
-import { renderPageStoreFilter } from "../ui/page-store-filter";
 import {accountExtraStoreIds,accessibleEmployeeStores,roleBindingScope,type Scope} from './center-domain';
 import {renderRoleGrantedTree,renderRoleSummary,renderRoleTree,visibleRoleTree} from './center-role-tree';
 import {createRoleTreeState,buildRoleTree,flattenRoleTree,roleSelectionTargets,roleSelectionState,toggleRoleSelection,applyTreeChoice,applyTreeBatch,selectSavedRolePermissions,countEffectiveRolePermissions} from './center-role-tree-model';
@@ -20,7 +19,7 @@ import {rolePageRoute} from './center-role-route';
 import {normalizePermissionCenterPath} from './center-routes';
 import {applySubmenuMode} from './center-page-mode';
 import {bindDialogBackdropClose} from './center-dialog-backdrop';
-import {renderStaffRoles,renderScope,scopeStoreItems,scopeLabel,applicableRoles} from './center-staff-roles';
+import {renderStaffRoles,renderScope,scopeStoreItems,scopeLabel,applicableRoles,staffRoleIcon,renderStaffAuthorizationEmpty} from './center-staff-roles';
 import { readCenterState, saveCenterState, centerStores,centerBrands } from './center-store';
 import {bindScopePicker} from './center-scope-picker';
 import { resolveAccess, roleAccess, validateInvite, validateRole, type Access, type CenterState, type Audit, type Employee, type Role } from './center-domain';
@@ -265,7 +264,7 @@ export function bindCenterPage(): void {
   }
   function staffDetail():string {
     const e=employee();if(!e)return '<div class="pc-empty">员工不存在</div>';
-    if(staffEditable)return renderStaffRoles(e,draft.roles,stores,accountStatus(e),permissionCount);
+    if(staffEditable)return renderStaffRoles(e,draft.roles,stores,permissionCount);
     if(staffView==='security')return staffSecurityContent(e);
     if(staffView==='records')return `${auditFilters()}${logs(e.id)}`;
     const assigned=e.bindings.map(binding=>{
@@ -578,16 +577,21 @@ export function bindCenterPage(): void {
     const content=()=>{
       selected=effectiveMenuView(catalog,value,selected).page;
       const current=accessible.find(s=>s.id===storeId),roles=applicableRoles(e,draft.roles,current);
-      const empty=!current?'暂无可选门店，暂时无法查看门店生效权限':roles.length?`当前门店匹配到 ${roles.length} 个角色，但合并后暂无可访问菜单，请检查角色权限配置。`:'当前门店暂无角色功能授权。';
-      return `<div class="page-store-filter-toolbar">${renderPageStoreFilter(accessible.length?accessible.map(s=>`<option value="${esc(s.id)}" ${s.id===storeId?'selected':''}>${esc(s.title)}</option>`).join(''):'<option>暂无可选门店</option>',{label:"查看门店",attributes:`data-effective-store ${accessible.length?'':'disabled'}`})}</div><p>当前生效角色：${roles.map(r=>`<span class="pc-tag">${esc(r.name)}</span>`).join('')||'<span class="pc-muted">暂无适用角色</span>'}</p>${renderPermissionEditor({catalog,page:selected,group:category,search,preview:false,readonly:true,staff:false,effectiveOnly:true,emptyMessage:empty,value,own:()=> 'inherit'})}`;
+      const options=accessible.map(s=>`<option value="${esc(s.id)}" ${s.id===storeId?'selected':''}>${esc(s.title)}</option>`).join('');
+      const roleTags=roles.map(role=>`<span class="pc-effective-role-tag">${staffRoleIcon}${esc(role.name)}</span>`).join('');
+      const editor=selected?renderPermissionEditor({catalog,page:selected,group:category,search,preview:false,readonly:true,staff:false,effectiveOnly:true,value,own:()=> 'inherit'}):renderStaffAuthorizationEmpty(current?'当前门店暂无可访问菜单':'暂无可选门店');
+      return `<div class="pc-effective-store-toolbar"><select aria-label="查看门店" data-effective-store ${accessible.length?'':'disabled'}>${options||'<option>暂无可选门店</option>'}</select><div class="pc-effective-role-tags"><span>当前生效角色</span>${roleTags||'<span>暂无适用角色</span>'}</div></div>${editor}`;
     };
-    const dialog=modal(`${e.name} · 员工生效权限`,`<div data-effective-content>${content()}</div>`,()=>true,'关闭');dialog.classList.add('pc-prototype-effective');styleWorkspaceModal(dialog);
+    const dialog=modal(`${e.name} · 员工生效权限`,`<div data-effective-content>${content()}</div>`,()=>true,'关闭');
+    dialog.classList.add('pc-prototype-effective');
+    dialog.setAttribute('aria-label','员工生效权限');
+    styleWorkspaceModal(dialog);
     bindDialogBackdropClose(dialog);
     const area=dialog.querySelector<HTMLElement>('[data-effective-content]')!;
     const redraw=()=>{const scroll=new Map([...area.querySelectorAll<HTMLElement>('[data-scroll]')].map(el=>[el.dataset.scroll!,el.scrollTop]));area.innerHTML=content();for(const el of area.querySelectorAll<HTMLElement>('[data-scroll]'))el.scrollTop=scroll.get(el.dataset.scroll!)??0;};
     area.addEventListener('change',ev=>{const input=ev.target as HTMLSelectElement;if(!input.hasAttribute('data-effective-store'))return;storeId=input.value;category='';search='';redraw();area.querySelector<HTMLSelectElement>('[data-effective-store]')?.focus();});
     area.addEventListener('click',ev=>{const b=(ev.target as Element).closest<HTMLElement>('[data-page],[data-group]');if(!b||b.hasAttribute('disabled'))return;ev.preventDefault();if(b.dataset.page){selected=b.dataset.page;category='';}if(b.dataset.group)category=b.dataset.group;redraw();const selector=b.dataset.group?'[data-group]':'[data-page]';[...area.querySelectorAll<HTMLButtonElement>(selector)].find(x=>b.dataset.group?x.dataset.group===category:x.dataset.page===selected)?.focus({preventScroll:true});});
-    area.addEventListener('input',ev=>{const input=ev.target as HTMLInputElement;if(!input.hasAttribute('data-menu-search'))return;search=input.value;const pos=input.selectionStart;redraw();const next=area.querySelector<HTMLInputElement>('[data-menu-search]');next?.focus();next?.setSelectionRange(pos,pos);});
+    area.addEventListener('input',ev=>{const input=ev.target as HTMLInputElement;if(!input.hasAttribute('data-menu-search'))return;ev.stopPropagation();search=input.value;const pos=input.selectionStart;redraw();const next=area.querySelector<HTMLInputElement>('[data-menu-search]');next?.focus();next?.setSelectionRange(pos,pos);});
   }
   function preview():void {
     let previewPage=page,previewGroup=group,previewSearch='';

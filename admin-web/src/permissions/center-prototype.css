@@ -623,3 +623,51 @@
   transform: rotate(-45deg);
 }
 #permission-center .pc-assignment-permission-tree details[open] > summary::before { content: ""; transform: rotate(45deg); }
+
+#permission-center .pc-staff-authorization-workspace > .pc { width: 100%; max-width: none; padding: 0; }
+#permission-center .pc-staff-authorization-workspace > .pc > .pc-heading { padding: 24px; background: #eef0f1; }
+#permission-center .pc-staff-authorization-workspace > .pc > .pc-heading .pc-actions { gap: 16px; align-items: center; }
+#permission-center .pc-staff-authorization-workspace .pc-heading h2 { color: #1f1f1f; font-size: 20px; font-weight: 500; }
+#permission-center .pc-staff-authorization-workspace .pc-heading [data-do=back] { border: 0; font-size: 20px; font-weight: 400; }
+#permission-center .pc-staff-authorization-workspace .pc-heading [data-do=save] { min-width: 96px; border: 0; background: #1677ff; font-size: 16px; }
+#permission-center .pc-staff-authorization-body { width: min(1120px, calc(100% - 32px)); padding: 0 0 24px; }
+#permission-center .pc-staff-authorization-body > .pc-card { margin: 0 0 24px; background: #fff; }
+#permission-center .pc-staff-authorization-body .pc-toolbar { gap: 12px; margin: 0; }
+#permission-center .pc-staff-authorization-body [data-staff-roles] .pc-toolbar { margin-bottom: 24px; }
+#permission-center .pc-staff-authorization-body .pc-toolbar h2 { margin: 0; font-size: 16px; font-weight: 600; color: #1f1f1f; }
+#permission-center .pc-staff-authorization-body .pc-toolbar button { min-height: 48px; padding-inline: 16px; border: 0; border-radius: 12px; background: #eee; color: #1f1f1f; font-size: 16px; }
+#permission-center .pc-staff-authorization-body .pc-toolbar button:is([data-do=assign],[data-do=add-store-supplement]) { color: #1677ff; }
+#permission-center .pc-staff-authorization-body .pc-toolbar button:disabled { background: #f4f4f4; color: #777; opacity: .7; }
+#permission-center .pc-staff-authorization-body .pc-role-bindings { grid-template-columns: repeat(3,minmax(0,1fr)); background: #f6f6f6; }
+#permission-center .pc-staff-authorization-body .pc-staff-binding-card { position: relative; background: #fff; }
+#permission-center .pc-staff-authorization-body .pc-staff-binding-card h3 { margin: 0; color: #1f1f1f; font-size: 14px; font-weight: 400; }
+#permission-center .pc-staff-authorization-body .pc-staff-binding-card .pc-role-card-summary { margin-top: 4px; }
+.pc-staff-role-icon { display: grid; place-items: center; flex: 0 0 44px; height: 44px; color: #262626; background: #eee; border-radius: 12px; }
+#permission-center .pc-staff-authorization-body .pc-binding-remove { opacity: 0; }
+#permission-center .pc-staff-authorization-body .pc-staff-binding-card:is(:hover,:focus-within) .pc-binding-remove { opacity: 1; }
+@media (hover: none) {
+  #permission-center .pc-staff-authorization-body .pc-binding-remove { opacity: 1; }
+}
+.pc-staff-auth-empty { min-height: 116px; display: grid; align-content: center; justify-items: center; gap: 10px; color: #767676; text-align: center; }
+.pc-staff-auth-empty p { margin: 0; }
+.pc-dialog.pc-prototype-effective { width: min(1000px,calc(100vw - 32px)); }
+.pc-prototype-effective::backdrop { background: rgb(0 0 0 / 30%); }
+#permission-center .pc-prototype-effective > form.pc > .pc-heading { background: transparent; }
+#permission-center .pc-prototype-effective .pc-heading h2 { margin: 0; color: #1f1f1f; font-size: 20px; font-weight: 500; }
+#permission-center .pc-prototype-effective .pc-heading [data-close] { font-size: 20px; font-weight: 400; }
+#permission-center .pc-prototype-effective > form.pc > .pc-form { margin: 0; padding: 16px; border: 0; background: #fff; }
+.pc-effective-store-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.pc-effective-store-toolbar select { width: min(240px,100%); height: 48px; border: 1px solid #d6d6d6; border-radius: 12px; color: #1f1f1f; }
+.pc-effective-role-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #767676; }
+.pc-effective-role-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 8px; background: #edf2ff; color: #2d58e3; font-size: 12px; }
+.pc-effective-role-tag svg { width: 12px; height: 12px; }
+.pc-prototype-effective .pc-staff-auth-empty { min-height: 164px; padding-top: 24px; }
+.pc-prototype-effective .pc-editor { margin-top: 16px; min-height: 260px; height: min(52dvh, 570px); }
+@media (max-width: 930px) {
+  #permission-center .pc-staff-authorization-body .pc-role-bindings { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 620px) {
+  #permission-center .pc-staff-authorization-workspace > .pc > .pc-heading { padding: 12px 16px; }
+  #permission-center .pc-staff-authorization-body .pc-role-bindings { grid-template-columns: minmax(0,1fr); }
+  .pc-prototype-effective .pc-editor { grid-template-columns: minmax(100px,34%) minmax(0,1fr); }
+}
