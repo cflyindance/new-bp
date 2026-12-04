@@ -483,6 +483,41 @@ try{
     assert.ok(D.changes(undefined, plan).some(item => item.label === '场景动效 · 进入页面' && item.after === '横向滑动'));
   }
   console.log('PASS: selected motion preset, five scene types, legacy settings, page overrides, critical pages, suite independence and immutable releases.');
+  const defaults = M.resolveMotionDurations(M.resolvePageMotion({ preset: 'standard' }, 'home'));
+  assert.equal(defaults.enter, 185);
+  assert.equal(defaults.dialogClose, 139);
+  assert.equal(defaults.feedback, 115);
+  const durationMs = { enter: 420, dialogClose: 260, feedback: 150 };
+  const timed = { preset: 'standard', durationMs, pages: { menu: { speed: 'slow' } } };
+  for (const channel of ['kiosk', 'emenu']) {
+    assert.ok(M.validateMotion(channel, timed));
+    const menuTiming = M.resolveMotionDurations(M.resolvePageMotion(timed, 'menu'));
+    assert.equal(menuTiming.enter, 420);
+    assert.equal(menuTiming.dialogClose, 260);
+    assert.equal(menuTiming.feedback, 150);
+    assert.equal(menuTiming.content, 245);
+    assert.equal(M.resolvePageMotion(timed, 'finish').enter, 'none');
+    for (const value of [49, 1001, 100.5, '300', null]) {
+      assert.equal(M.validateMotion(channel, { durationMs: { enter: value } }), false);
+    }
+    assert.equal(M.validateMotion(channel, { durationMs: { unknown: 420 } }), false);
+    assert.ok(M.validateMotion(channel, { durationMs: { enter: 50, back: 1000 } }));
+    const plan = D.newScheme(channel, '按动作配置时长', '甲品牌');
+    const previous = D.copy(plan);
+    plan.motion = D.copy(timed);
+    D.applyPageSuite(plan, D.pageSuites(channel)[0], false);
+    assert.deepEqual(plan.motion.durationMs, durationMs);
+    assert.ok(D.changes(previous, plan).some(change => change.label === '场景动效 · 进入页面时长' && change.after === '420 ms'));
+    const scope = 'motion-duration-' + channel;
+    const data = { schema: 1, revision: 0, schemes: [plan], releases: [] };
+    D.publish(data, plan.id, '测试', '测试门店');
+    delete plan.motion.durationMs.enter;
+    S.writeData(scope, data, 0, storage);
+    const saved = S.readData(scope, '甲品牌', storage);
+    assert.equal(M.resolveMotionDurations(M.resolvePageMotion(saved.schemes[0].motion, 'menu')).enter, 245);
+    assert.equal(saved.releases[0].snapshot.motion.durationMs.enter, 420);
+  }
+  console.log('PASS: per-action duration defaults, overrides, reset, validation and release snapshots.');
 
   const O = await import(pathToFileURL(join(dir, 'order-trial.mjs')));
   const tap = (order, action, options = {}, channel = 'kiosk') => {

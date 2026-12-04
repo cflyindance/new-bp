@@ -9,6 +9,8 @@ export const MOTION_EFFECTS = { none: '无动画', fade: '淡入淡出', rise: '
 export const MOTION_FEEDBACK = { none: '无动画', press: '按压反馈' } as const;
 export const MOTION_SPEEDS = { fast: '快', normal: '标准', slow: '慢' } as const;
 export const MOTION_ORDER = { together: '同时入场', stagger: '依次入场' } as const;
+export const MOTION_DURATION_LIMITS = { min: 50, max: 1000 } as const;
+const MOTION_SPEED_MS = { fast: 130, normal: 185, slow: 245 } as const;
 
 const pageEffects = { none: '无动画', fade: '淡入淡出', slide: '横向滑动' } as const;
 const contentEffects = { none: '无动画', fade: '淡入', rise: '轻移显现' } as const;
@@ -34,6 +36,7 @@ export const MOTION_SCENES = [
 export type MotionScene = typeof MOTION_SCENES[number]['id'];
 export type MotionAction = keyof typeof MOTION_ACTIONS;
 export type MotionEvent = MotionAction | 'element';
+type MotionDurations = Partial<Record<MotionAction, number>>;
 type Effect = keyof typeof MOTION_EFFECTS;
 type Feedback = keyof typeof MOTION_FEEDBACK;
 type Preset = keyof typeof MOTION_PRESETS;
@@ -60,11 +63,13 @@ export interface PageMotion {
 export interface SchemeMotion {
     preset?: Preset;
     scenes?: SceneMotion;
+    durationMs?: MotionDurations;
     pages?: Record<string, PageMotion>;
 }
 
 type ResolvedMotion = Record<MotionAction, Effect | Feedback | 'edge'> & {
     speed: Speed;
+    durationMs?: MotionDurations;
     order: Order;
     elements: Record<string, Effect | undefined>;
 };
@@ -85,7 +90,25 @@ const profiles: Record<Preset, ResolvedMotion> = {
 };
 
 export function resolveSchemeMotion(motion?: SchemeMotion) {
-    return { ...profiles[motion?.preset ?? 'system'], ...motion?.scenes };
+    return { ...profiles[motion?.preset ?? 'system'], ...motion?.scenes, durationMs: motion?.durationMs };
+}
+
+export function motionDurationMs(settings: Pick<ResolvedMotion, 'speed' | 'durationMs'>, action: MotionAction) {
+    const custom = settings.durationMs?.[action];
+    if (custom !== undefined) return custom;
+    if (action === 'feedback') return 115;
+    const speed = MOTION_SPEED_MS[settings.speed];
+    return action === 'dialogClose' || action === 'drawerClose' ? Math.round(speed * .75) : speed;
+}
+
+export function resolveMotionDurations(settings: ResolvedMotion): Record<MotionAction, number> {
+    const actions = Object.keys(MOTION_ACTIONS) as MotionAction[];
+    return Object.fromEntries(actions.map(action => [action, motionDurationMs(settings, action)])) as Record<MotionAction, number>;
+}
+
+export function validMotionDuration(value: unknown): value is number {
+    return typeof value === 'number' && Number.isInteger(value) &&
+        value >= MOTION_DURATION_LIMITS.min && value <= MOTION_DURATION_LIMITS.max;
 }
 
 function usesMotionScenes(motion: SchemeMotion | undefined) {
@@ -111,6 +134,7 @@ export function resolvePageMotion(motion: SchemeMotion | undefined, page: string
         dialogClose: current?.close ?? base.dialogClose,
         feedback: current?.feedback ?? base.feedback,
         speed: current?.speed ?? base.speed,
+        durationMs: motion?.durationMs,
         order: current?.order ?? base.order,
         ...current?.scenes,
         elements: {
@@ -177,6 +201,8 @@ function validScenes(scenes: unknown) {
 
 export function validateMotion(channel: Channel, motion: unknown) {
     if (!object(motion) || !optionalChoice(MOTION_PRESETS, motion.preset) || !validScenes(motion.scenes)) return false;
+    if (motion.durationMs !== undefined && (!object(motion.durationMs) ||
+        !Object.entries(motion.durationMs).every(([action, value]) => isMotionAction(action) && validMotionDuration(value)))) return false;
     if (motion.pages === undefined) return true;
     if (!object(motion.pages)) return false;
     return Object.entries(motion.pages).every(([page, settings]) => {

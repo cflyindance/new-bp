@@ -156,7 +156,7 @@ header.standalone-page-header.bd-flow-header[data-standalone-page-header]{
 .bd-content-panel .bd-page-content input { min-width: 0; max-width: 100%; }
 .bd-content-panel .bd-page-content small { display: block; }
 @media (min-width: 1280px) {
-  .bd-workbench { grid-template-columns: minmax(232px, 280px) minmax(0, 1fr) minmax(270px, 320px); gap: 20px; }
+  .bd-workbench { grid-template-columns: minmax(232px, 280px) minmax(0, 1fr) minmax(270px, var(--bd-inspector-width, 320px)); gap: 20px; }
   .bd-workbench > .bd-content-panel > summary { display: none; }
 }
 @media (max-width: 1279px) {
@@ -532,6 +532,11 @@ header.standalone-page-header.bd-flow-header[data-standalone-page-header]{
 .bd .bd-motion-group:last-child {padding-block-end:0;border-bottom:0}
 .bd .bd-motion-group h3 {margin:0;font-size:14px;font-weight:600}
 .bd .bd-motion-action {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+.bd .bd-motion-action-timed {grid-template-columns:minmax(0,1fr) 76px auto}
+.bd-workbench:has(.bd-scheme-motion-fields) {--bd-inspector-width:376px}
+.bd .bd-motion-action-timed label {min-width:0}
+.bd .bd-motion-action-timed select {padding-inline:10px 22px}
+.bd .bd-motion-duration input {width:100%;padding-inline:8px}
 .bd .bd-motion-action .bd-link {min-height:48px;padding-inline:4px}
 .bd .bd-motion-preset .bd-link,.bd .bd-motion-panel-heading .bd-link {min-height:36px;padding-inline:0}
 .bd-motion-panel-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}

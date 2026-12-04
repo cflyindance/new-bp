@@ -16,7 +16,7 @@ import { createDecorationDemo } from './demo-data';
 import { LAYOUT_PRESETS, layoutName, presetTheme, pageTemplatePresets, recommendedTemplatePalette, pageTemplatePalette, type LayoutPreset, type TemplateColors, SHARED_HEADER_STYLES, sharedHeaderLayout, type SharedHeaderStyle, copy, newScheme, pages, changes, publish, validateScheme, type Channel, type Scheme, type Style, type DecorationData, type CatalogPageSuite, applyPageSuite, pageSuites, suitePageStyle, hasSuitePurchase, purchasePageSuite, requirePageSuitePurchase, paidSuiteForPreset, requireSchemeSuitePurchase } from './domain';
 import { MOTION_PRESETS, MOTION_ACTIONS, MOTION_SCENES, MOTION_EFFECTS, MOTION_SPEEDS, MOTION_ORDER,
     isMotionAction, motionEffectLabel, motionTargets, pageMotionScenes, pageMotionSurface, resolvePageMotion, resolveSchemeMotion,
-    type MotionAction, type MotionEvent, type PageMotion } from './motion';
+    MOTION_DURATION_LIMITS, motionDurationMs, resolveMotionDurations, validMotionDuration, type MotionAction, type MotionEvent, type PageMotion } from './motion';
 import { advanceOrderTrial, startOrderTrial, type OrderTrial } from './order-trial';
 const ROOT = '/brand-decoration';
 const PAGE_STAGES = [
@@ -1100,21 +1100,29 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         `<button type="button" class="bd-link" data-bd-action="replay-motion" data-value="${event}"
             data-motion-scope="${scope}" aria-label="试播${title}">试播</button>`;
 
-    function motionActionControl(action: MotionAction, current: string | undefined, inherited: string, scope: 'scheme' | 'page') {
+    function motionActionControl(action: MotionAction, current: string | undefined, inherited: string, scope: 'scheme' | 'page',
+        timing?: { value?: number; fallback: number }) {
         const { label, effects } = MOTION_ACTIONS[action];
         const choices = current && !Object.hasOwn(effects, current)
             ? { ...effects, [current]: motionEffectLabel(action, current) } : effects;
         const reset = scope === 'scheme' ? '跟随预设' : '跟随方案';
-        return `<div class="bd-motion-action"><label>${label}<select data-bd-field="motion-setting" data-motion-key="${action}" data-motion-scope="${scope}" ${writable()}>
+        const noEffect = (current ?? inherited) === 'none';
+        const time = timing ? `<label class="bd-motion-duration" title="${noEffect ? '选择动画效果后可设置时长' : '留空时使用默认时长'}">时长（ms）
+            <input type="number" data-bd-field="motion-duration" data-motion-key="${action}" aria-label="${label}时长（毫秒）"
+                min="${MOTION_DURATION_LIMITS.min}" max="${MOTION_DURATION_LIMITS.max}" step="1" inputmode="numeric"
+                value="${timing.value ?? ''}" placeholder="${timing.fallback}" ${noEffect ? 'disabled' : writable()}></label>` : '';
+        return `<div class="bd-motion-action${timing ? ' bd-motion-action-timed' : ''}"><label>${label}<select data-bd-field="motion-setting" data-motion-key="${action}" data-motion-scope="${scope}" ${writable()}>
             ${motionOptions(choices, current, reset + ' · ' + motionEffectLabel(action, inherited))}</select></label>
-            ${motionReplayButton(action, label, scope)}</div>`;
+            ${time}${motionReplayButton(action, label, scope)}</div>`;
     }
 
     function schemeMotionProperties(s: Scheme) {
         const preset = resolveSchemeMotion({ preset: s.motion?.preset });
         const groups = MOTION_SCENES.map(scene => `<section class="bd-motion-group" aria-label="${scene.label}">
             <h3>${scene.label}</h3>${scene.actions.map(action =>
-                motionActionControl(action, s.motion?.scenes?.[action], preset[action], 'scheme')).join('')}</section>`).join('');
+                motionActionControl(action, s.motion?.scenes?.[action], preset[action], 'scheme', {
+                    value: s.motion?.durationMs?.[action], fallback: motionDurationMs(preset, action),
+                })).join('')}</section>`).join('');
         return contentPanel('方案动效', `<div class="bd-page-content bd-scheme-motion-fields">${groups}</div>`,
             `<div class="bd-motion-panel-heading"><h2>方案动效</h2><button type="button" class="bd-link"
                 data-bd-action="exit-scheme-motion">返回页面设置</button></div>`);
@@ -1152,7 +1160,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
                     const value = settings?.scenes?.[action] ?? (legacy ? settings?.[legacy] : undefined);
                     return motionActionControl(action, value, inherited[action], 'page');
                 }).join('')}${scene.id === 'content' ? elementControls : ''}</section>`).join('')}
-            <label>本页动效速度<select data-bd-field="motion-setting" data-motion-key="speed" ${writable()}>
+            <label title="已指定时长的动作使用方案时长">本页动效速度<select data-bd-field="motion-setting" data-motion-key="speed" ${writable()}>
                 ${motionOptions(MOTION_SPEEDS, settings?.speed, '跟随方案 · ' + MOTION_SPEEDS[inherited.speed])}</select></label></div>`;
     }
 
@@ -1178,10 +1186,34 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             const item = next.schemes.find(candidate => candidate.id === s.id)!;
             const motion = item.motion ?? (item.motion = {});
             update(motion);
-            if (!motion.preset && !motion.scenes && !Object.keys(motion.pages ?? {}).length) delete item.motion;
+            if (!motion.preset && !motion.scenes && !motion.durationMs && !Object.keys(motion.pages ?? {}).length) delete item.motion;
             item.updatedAt = new Date().toISOString();
             validateScheme(item);
         });
+    }
+
+    function changeMotionDuration(s: Scheme, input: HTMLInputElement) {
+        const action = input.dataset.motionKey;
+        if (!schemeMotionOpen || !isMotionAction(action) || input.disabled) return;
+        input.setCustomValidity('');
+        const empty = !input.value && !input.validity.badInput;
+        const duration = input.valueAsNumber;
+        if (!empty && !validMotionDuration(duration)) {
+            input.setCustomValidity(`请输入 ${MOTION_DURATION_LIMITS.min}–${MOTION_DURATION_LIMITS.max} 毫秒的整数`);
+            input.reportValidity();
+            return;
+        }
+        saveMotion(s, motion => {
+            if (empty) {
+                if (motion.durationMs) delete motion.durationMs[action];
+                if (!Object.keys(motion.durationMs ?? {}).length) delete motion.durationMs;
+            } else {
+                (motion.durationMs ??= {})[action] = duration;
+            }
+        });
+        const current = scheme()!;
+        input.value = String(current.motion?.durationMs?.[action] ?? '');
+        updateEditorPreview(current);
     }
 
     function changeMotionSetting(s: Scheme, input: HTMLSelectElement) {
@@ -1346,11 +1378,13 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         const custom = previewStyle.mode === 'custom';
         const surface = pageMotionSurface(s.channel, pageId, custom);
         const targets = comparison ? [] : motionTargets(s.channel, pageId, custom);
+        const settings = resolvePageMotion(replay?.scheme ? {
+            preset: s.motion?.preset, scenes: s.motion?.scenes ?? {}, durationMs: s.motion?.durationMs,
+        } : s.motion, pageId, surface);
         frame?.contentWindow?.postMessage({
             selection: selecting ? { region: highlightContent ? region : undefined, field: selectingMotion ? motionTarget : selectedField, request, motion: selectingMotion } : undefined,
             motion: !comparison && (trial || selectingMotion || replay) ? {
-                settings: resolvePageMotion(replay?.scheme ? { preset: s.motion?.preset, scenes: s.motion?.scenes ?? {} } : s.motion,
-                    pageId, surface),
+                settings: { ...settings, durationMs: resolveMotionDurations(settings) },
                 targets, surface, trial, step: trialStep, replay: !!replay,
                 event: replay?.event ?? (trial ? motionEvent : undefined),
                 target: replay?.event === 'element' ? motionTarget : undefined,
@@ -2316,6 +2350,10 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         input.value = scheme()?.motion?.preset ?? 'system';
         refreshInspector(scheme()!);
         updateEditorPreview(scheme()!);
+        return;
+    }
+    if (field === 'motion-duration' && input instanceof HTMLInputElement) {
+        changeMotionDuration(s, input);
         return;
     }
     if (field === 'motion-target') {

@@ -362,10 +362,15 @@ export function changes(before: Scheme | undefined, after: Scheme): Array<{
     for (const action of Object.keys(MOTION_ACTIONS) as MotionAction[]) {
         const previous = before?.motion?.scenes?.[action];
         const current = after.motion?.scenes?.[action];
-        if (previous === current) continue;
-        output.push({ label: '场景动效 · ' + MOTION_ACTIONS[action].label,
+        const label = '场景动效 · ' + MOTION_ACTIONS[action].label;
+        if (previous !== current) output.push({ label,
             before: previous ? motionEffectLabel(action, previous) : '跟随预设',
             after: current ? motionEffectLabel(action, current) : '跟随预设' });
+        const beforeMs = before?.motion?.durationMs?.[action];
+        const afterMs = after.motion?.durationMs?.[action];
+        if (beforeMs !== afterMs) output.push({ label: label + '时长',
+            before: beforeMs === undefined ? '默认时长' : beforeMs + ' ms',
+            after: afterMs === undefined ? '默认时长' : afterMs + ' ms' });
     }
     const text = (s: Style | undefined) => s ? (s.mode === 'default' ? '项目默认' : (s.referenceTemplate?.name ?? (s.referenceLayout ? '参考图布局' : layoutName(s)))) : '未发布';
     for (const [id, label] of pages(after.channel)) {
