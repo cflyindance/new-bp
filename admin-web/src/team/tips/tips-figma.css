@@ -297,3 +297,67 @@
 .tipout-page-rule-editor .contributor-method-choice[data-method="hours"],.tipout-page-rule-editor .contributor-method-choice[data-method="orders"]{border-color:var(--danger,#ff4d4f)!important}
 
 .tipout-page-rule-editor #manualConditionMenu .add-option-menu-item[data-type="hours"]{border:1px solid var(--danger,#ff4d4f);border-radius:6px}
+
+/* Keep employee filters beside the date range in the store summary. */
+.is-store-summary #employeeSummaryFilters:not([hidden]) {
+  flex: 0 1 auto;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: flex-start;
+  width: auto;
+}
+
+.is-store-summary #employeeSummaryFilters .filter-field {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 100%;
+}
+
+.is-store-summary #employeeSummaryFilters .tipout-employee-multi-filter-field {
+  width: 210px;
+  min-width: 0;
+}
+
+.is-store-summary #employeeSummaryEmployeeFilter .multi-select-input {
+  box-sizing: border-box;
+  min-height: 48px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: #f0f0f0;
+}
+
+.is-store-summary #employeeSummaryEmployeeFilter .multi-select-input:focus-visible,
+.is-store-summary #employeeSummaryEmployeeFilter.open .multi-select-input {
+  border-color: var(--primary);
+}
+
+.is-store-summary #employeeSummaryEmployeeFilter .multi-select-placeholder {
+  padding: 0;
+  color: var(--text-primary);
+  font-size: inherit;
+}
+
+@media (max-width: 768px) {
+  .is-store-summary .tipout-view-filter-group:has(#employeeSummaryFilters:not([hidden])) {
+    flex-flow: row wrap;
+    align-items: center;
+  }
+
+  .is-store-summary .tipout-view-filter-group:has(#employeeSummaryFilters:not([hidden])) #indexFilterCollapsible {
+    flex: 1 0 100%;
+    width: 100%;
+  }
+
+  .is-store-summary .tipout-view-filter-group:has(#employeeSummaryFilters:not([hidden])) .filter-bar {
+    width: 100%;
+  }
+
+  .is-store-summary #employeeSummaryFilters:not([hidden]) {
+    margin-inline-end: auto;
+  }
+
+  .is-store-summary .tipout-view-filter-group:has(#employeeSummaryFilters:not([hidden])) .tipout-heading-tabs {
+    order: 2;
+    width: auto;
+  }
+}
