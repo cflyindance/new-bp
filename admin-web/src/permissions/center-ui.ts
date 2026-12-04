@@ -720,7 +720,7 @@ export function bindCenterPage(): void {
       if(pickerRole&&b.dataset.pickerOption){
         const key=b.dataset.pickerOption,value=b.dataset.value;
         if(key==='batch'&&(value==='read'||value==='edit'||value==='hidden')){openRoleBatch(value);return;}
-        if(key==='status'&&(value==='visible'||value==='hidden'))roleTree.statusFilter=roleTree.statusFilter===value?undefined:value;
+        if(key==='status'&&(value==='hidden'||value==='read'||value==='edit'))roleTree.statusFilter=roleTree.statusFilter===value?undefined:value;
         if(key==='checked'&&(value==='selected'||value==='unselected'))roleTree.checkedFilter=roleTree.checkedFilter===value?undefined:value;
         render();root.querySelector<HTMLButtonElement>(`[popovertarget="pc-picker-${key}"]`)?.focus({preventScroll:true});return;
       }
@@ -995,7 +995,7 @@ export function bindCenterPage(): void {
     if(roleId&&!roleView&&role())try{
       if(target.hasAttribute('data-role-prototype-filter')){
         const kind=target.dataset.rolePrototypeFilter;
-        if(kind==='status')roleTree.statusFilter=target.value==='visible'||target.value==='hidden'?target.value:undefined;
+        if(kind==='status')roleTree.statusFilter=target.value==='hidden'||target.value==='read'||target.value==='edit'?target.value:undefined;
         else roleTree.checkedFilter=target.value==='selected'||target.value==='unselected'?target.value:undefined;
         render();root!.querySelector<HTMLElement>(`[data-role-prototype-filter="${kind}"]`)?.focus();return;
       }
