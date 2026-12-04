@@ -36,6 +36,7 @@ export function openCenterAccount(state:CenterState, employeeId:string, input:{n
     if(!account)throw Error('账号不存在');
     const next=structuredClone(state); let employee=next.employees.find(e=>e.id===employeeId);
     if(!employee){employee={id:employeeId,name:input.name,email:input.email,status:'unopened',bindings:[],overrides:{}};next.employees.push(employee);}
+    if(operation==='create'){employee.name=input.name;employee.email=input.email;}
     employee.status=account.invitation?account.invitation.revoked?'revoked':'pending':account.enabled?'enabled':'disabled';
     return saveCenterState(next,state.version,employeeId,operation==='create'?(input.method==='invite'?'创建演示邀请':'设置密码开通账号'):operation==='accept'?'演示接受邀请':operation==='resend'?'重发演示邀请':operation==='toggle'?(account.enabled?'启用账号':'停用账号'):'撤销邀请',actor,{before:auditAccount(previous),after:auditAccount(account)});
   } catch(error) {

@@ -1,7 +1,7 @@
 import { renderPageStoreFilter } from "../ui/page-store-filter";
 import {accountExtraStoreIds,accessibleEmployeeStores,roleBindingScope,type Scope} from './center-domain';
-import {renderRoleTree,visibleRoleTree,treeChoices} from './center-role-tree';
-import {createRoleTreeState,buildRoleTree,flattenRoleTree,roleSelectionTargets,roleSelectionState,toggleRoleSelection,roleTreePath,applyTreeChoice,applyTreeBatch,treeSelection,treeChanged,selectSavedRolePermissions,countEffectiveRolePermissions} from './center-role-tree-model';
+import {renderRoleTree,visibleRoleTree} from './center-role-tree';
+import {createRoleTreeState,buildRoleTree,flattenRoleTree,roleSelectionTargets,roleSelectionState,toggleRoleSelection,applyTreeChoice,applyTreeBatch,selectSavedRolePermissions,countEffectiveRolePermissions} from './center-role-tree-model';
 import {listStaffLoginAccounts} from './staff-account-store';
 import {openCenterAccount,deleteCenterAccount} from './center-account-opening';
 import {accountOpeningFields,accountPasswordFields,bindAccountOpening,invitationStatus} from './account-opening-ui';
@@ -43,7 +43,8 @@ export function renderCenterPage(path:string):string {
   return `<div class="pc" id="permission-center" data-path="${esc(path)}"><div class="pc-empty">正在加载权限中心…</div></div>`;
 }
 export function bindCenterPage(): void {
-  const root=document.getElementById('permission-center');if(!root)return;
+  const root=document.getElementById('permission-center');if(!root||root.dataset.centerBound==='true')return;
+  root.dataset.centerBound='true';
   let state:CenterState;
   try{state=readCenterState();}catch(e){root.innerHTML=`<div class="pc-error">${esc((e as Error).message)}</div>`;return;}
   const catalog:Catalog=buildCenterCatalog(),stores=centerStores(),brandNames=centerBrands();
@@ -130,7 +131,7 @@ export function bindCenterPage(): void {
       (!auditType||row.category===auditType)&&
       (!needle||[row.actor,row.log.actor,row.log.action,row.log.objectId,row.name,row.action].join(' ').toLowerCase().includes(needle))
     );
-    return `<table data-mb-list-table class="pc-prototype-audit-table"><thead><tr><th>时间</th><th>操作人</th>${objectId?'':'<th>对象名称</th>'}<th>变更类型</th><th>操作</th><th>变更摘要</th><th data-mb-list-actions>详情</th></tr></thead><tbody>${rows.map(({log,name,actor,category,action,summary})=>`<tr><td>${esc(new Date(log.at).toLocaleString())}</td><td>${esc(actor)}</td>${objectId?'':`<td>${esc(name)}</td>`}<td><span class="pc-audit-type">${esc(category)}</span></td><td>${esc(action)}</td><td>${esc(summary)}</td><td data-mb-list-actions><button type="button" data-mb-list-link data-log-id="${esc(log.id)}">查看前后值</button></td></tr>`).join('')||`<tr><td colspan="${objectId?6:7}" class="pc-empty">暂无变更记录</td></tr>`}</tbody></table>`;
+    return `<table data-mb-list-table class="pc-prototype-audit-table"><thead><tr><th>时间</th><th>操作人</th>${objectId?'':'<th>对象名称</th>'}<th>变更类型</th><th>操作</th><th>变更摘要</th><th data-mb-list-actions>详情</th></tr></thead><tbody>${listPage(rows).map(({log,name,actor,category,action,summary})=>`<tr><td>${esc(new Date(log.at).toLocaleString())}</td><td>${esc(actor)}</td>${objectId?'':`<td>${esc(name)}</td>`}<td><span class="pc-audit-type">${esc(category)}</span></td><td>${esc(action)}</td><td>${esc(summary)}</td><td data-mb-list-actions><button type="button" data-mb-list-link data-log-id="${esc(log.id)}">查看前后值</button></td></tr>`).join('')||`<tr><td colspan="${objectId?6:7}" class="pc-empty">暂无变更记录</td></tr>`}</tbody></table>${pagination(rows.length)}`;
   }
   function logDetail(id:string):void {
     const log=state.logs.find(row=>row.id===id);
@@ -141,10 +142,36 @@ export function bindCenterPage(): void {
     const entry=presentAudit(log,state,employeeId||undefined);
     const dialog=modal('变更详情',`<dl class="pc-log-meta">${pending?'':`<div><dt>时间</dt><dd>${esc(new Date(log.at).toLocaleString())}</dd></div>`}<div><dt>操作人</dt><dd>${esc(entry.actor)}</dd></div><div><dt>操作</dt><dd>${esc(entry.action)}</dd></div></dl>${renderAuditDiff(log,{state,stores,brands:centerBrands(),resources:catalog.resources},employeeId||undefined)}`,()=>true,'关闭');
     dialog.classList.add('pc-log-dialog');
+    styleWorkspaceModal(dialog);
     dialog.setAttribute('aria-label','变更详情');
     dialog.querySelector('footer [data-close]')?.remove();
   }
-  let accountNotice='';
+  let accountNotice='',listIndex=0,listSize=20;
+  function listPage<T>(rows:T[]):T[]{
+    listIndex=Math.min(listIndex,Math.max(0,Math.ceil(rows.length/listSize)-1));
+    return rows.slice(listIndex*listSize,(listIndex+1)*listSize);
+  }
+  function pagination(total:number):string {
+    const pages=Math.max(1,Math.ceil(total/listSize));
+    const first=Math.max(0,Math.min(listIndex-2,pages-5));
+    const buttons=Array.from({length:Math.min(pages,5)},(_,offset)=>{
+      const index=first+offset;
+      return `<button type="button" data-center-page="${index}" ${index===listIndex?'aria-current="page"':''}>${index+1}</button>`;
+    });
+    return `<nav class="pc-prototype-pagination" aria-label="分页"><span>共 ${total} 条</span><div><button type="button" aria-label="上一页" data-center-page="${listIndex-1}" ${listIndex===0?'disabled':''}>‹</button>${buttons.join('')}<button type="button" aria-label="下一页" data-center-page="${listIndex+1}" ${listIndex+1===pages?'disabled':''}>›</button><select aria-label="每页条数" data-center-page-size>${[20,50,100].map(size=>`<option value="${size}" ${size===listSize?'selected':''}>${size} 条/页</option>`).join('')}</select></div></nav>`;
+  }
+  function styleWorkspaceModal(dialog:HTMLDialogElement,action=false):void{
+    dialog.classList.add('pc-prototype-workspace-modal');
+    const header=dialog.querySelector('.pc-heading')!,title=header.querySelector('h2')!,close=header.querySelector<HTMLButtonElement>('[data-close]')!;
+    const identity=document.createElement('div');
+    identity.className='pc-prototype-modal-heading';
+    identity.append(close,title);
+    header.prepend(identity);
+    const footer=dialog.querySelector('footer');
+    if(action&&footer)header.append(footer.querySelector('[type="submit"]')!);
+    footer?.remove();
+    close.focus({preventScroll:true});
+  }
   function cardActions(id:string, name:string, actions:string):string {
     const menuId=esc(id);
     return `<div class="pc-card-actions"><button type="button" class="pc-card-more" popovertarget="${menuId}" aria-label="${esc(name)}的更多操作" title="更多操作">⋯</button><div id="${menuId}" class="pc-card-menu" data-center-card-menu popover="auto">${actions}</div></div>`;
@@ -154,18 +181,20 @@ export function bindCenterPage(): void {
   }
   function roleCards():string {
     const needle=query.trim().toLowerCase();
-    const cards=state.roles.filter(r=>`${r.name} ${roleDescription(r.description)}`.toLowerCase().includes(needle)).map(r=>{
+    const matching=state.roles.filter(r=>`${r.name} ${roleDescription(r.description)}`.toLowerCase().includes(needle));
+    const cards=listPage(matching).map(r=>{
       const id=encodeURIComponent(r.id), details='/permissions/roles/configure/'+id, name=esc(r.name), key=esc(r.id);
       const menu=cardActions('center-role-menu-'+id,r.name,link('编辑角色',details)+link('编辑权限','/permissions/roles/edit/'+id)+link('授权门店',details+'/stores')+
         `<button type="button" data-members="${key}">查看成员</button>${link('复制角色','/permissions/roles/copy/'+id)}<button type="button" class="danger" data-delete="${key}">删除角色</button>`);
       return `<li class="pc-role-card" data-role-row="${key}"><div class="pc-role-card-main"><span class="pc-role-symbol" aria-hidden="true">♙</span><div class="pc-role-card-heading"><h2><a class="pc-role-card-title" href="#${details}">${name}</a></h2><div class="pc-role-card-summary"><a href="#${details}/section/permissions">权限：${permissionCount(r)}</a><button type="button" data-members="${key}">成员：${memberCount(r.id)}</button><a href="#${details}/section/stores">授权门店：${r.defaultStoreIds?.length??0}</a></div>${roleDescription(r.description)?`<p class="pc-role-card-description">${esc(roleDescription(r.description))}</p>`:''}</div></div>${menu}</li>`;
     });
-    return `<div class="pc-toolbar pc-prototype-toolbar">${queryControl('搜索角色','搜索角色名称或描述')}${link('新建角色','/permissions/roles/new','primary')}</div><div class="pc-role-list-scroll"><ul class="pc-role-cards">${cards.join('')||'<li class="pc-empty">暂无匹配角色</li>'}</ul></div>`;
+    return `<div class="pc-toolbar pc-prototype-toolbar">${queryControl('搜索角色','搜索角色名称或描述')}${link('新建角色','/permissions/roles/new','primary')}</div><div class="pc-role-list-scroll" data-scroll="center-list"><ul class="pc-role-cards">${cards.join('')||'<li class="pc-empty">暂无匹配角色</li>'}</ul></div>${pagination(matching.length)}`;
   }
   function staffCards():string {
     const logins=new Map(listStaffLoginAccounts().map(account=>[account.employeeId,account]));
     const statuses=[...Object.values(statusLabels),'邀请已过期'];
-    const cards=state.employees.filter(e=>(!filter||accountStatus(e,logins.get(e.id))===filter)&&`${e.name} ${e.email}`.toLowerCase().includes(query.trim().toLowerCase())).map(e=>{
+    const matching=state.employees.filter(e=>(!filter||accountStatus(e,logins.get(e.id))===filter)&&`${e.name} ${e.email}`.toLowerCase().includes(query.trim().toLowerCase()));
+    const cards=listPage(matching).map(e=>{
       const login=logins.get(e.id), status=accountStatus(e,login), name=esc(e.name), email=esc(e.email)||'—', stores=staffStoreLists(e);
       const method=login?.openedVia??(login?.invitation?'email':login?.isSystem?'password':undefined);
       const methodLabel=method==='email'?'邮箱邀请':method==='password'?'设置密码':'—';
@@ -174,17 +203,25 @@ export function bindCenterPage(): void {
       const counter=(source:'role'|'extra',title:string,count:number)=>`<div><dt>${title}</dt><dd><button type="button" data-view-staff-stores="${esc(e.id)}" data-store-source="${source}" aria-label="查看 ${name} 的${title}，${count} 家">${count} 家</button></dd></div>`;
       return `<li class="pc-staff-card" data-staff-row="${esc(e.id)}"><div class="pc-staff-card-header"><div class="pc-staff-card-identity"><span class="pc-staff-card-avatar" aria-hidden="true">${esc(Array.from(e.name)[0]??'—')}</span><div class="pc-staff-card-heading"><span class="pc-staff-card-name" title="${name}">${name}</span><div class="pc-staff-card-meta"><span class="pc-staff-card-email" title="${email}">${email}</span><span class="pc-staff-card-method">${methodLabel}</span></div></div></div>${cardActions('center-staff-menu-'+encodeURIComponent(e.id),e.name,actions)}</div><dl class="pc-staff-card-info"><div><dt>账号状态</dt><dd><span class="pc-staff-status" data-tone="${status===statusLabels.enabled?'success':status===statusLabels.disabled?'danger':'neutral'}">${esc(status)}</span></dd></div>${counter('role','角色授权门店',stores.role.length)}${counter('extra','账号单独授权门店',stores.extra.length)}</dl><ul class="pc-staff-card-roles" aria-label="门店角色" ${roleNames.length?'':'data-unassigned'}>${(roleNames.length?roleNames:['未授权']).map(roleName=>`<li>${roleName}</li>`).join('')}</ul></li>`;
     });
-    return `<div class="pc-toolbar pc-prototype-toolbar"><div class="pc-actions">${queryControl('搜索员工','员工姓名或邮箱')}<select class="pc-filter-pill" data-status aria-label="账号状态"><option value="">账号状态</option>${statuses.map(status=>`<option value="${status}" ${filter===status?'selected':''}>${status}</option>`).join('')}</select>${btn('重置','reset-staff-filters')}</div>${btn('新增员工账号','invite','primary')}</div>${accountNotice?`<p class="pc-notice" role="status">${esc(accountNotice)}</p>`:''}<div class="pc-staff-cards-scroll"><ul class="pc-staff-cards">${cards.join('')||'<li class="pc-empty">暂无匹配员工</li>'}</ul></div>`;
+    return `<div class="pc-toolbar pc-prototype-toolbar"><div class="pc-actions">${queryControl('搜索员工','员工姓名或邮箱')}<select class="pc-filter-pill" data-status aria-label="账号状态"><option value="">账号状态</option>${statuses.map(status=>`<option value="${status}" ${filter===status?'selected':''}>${status}</option>`).join('')}</select>${btn('重置','reset-staff-filters')}</div>${btn('新增员工账号','invite','primary')}</div>${accountNotice?`<p class="pc-notice" role="status">${esc(accountNotice)}</p>`:''}<div class="pc-staff-cards-scroll" data-scroll="center-list"><ul class="pc-staff-cards">${cards.join('')||'<li class="pc-empty">暂无匹配员工</li>'}</ul></div>${pagination(matching.length)}`;
+  }
+  function roleStoreTable(ids:string[]):string {
+    const items=scopeStoreItems({mode:'stores',ids},stores);
+    if(!items.length)return '<p class="pc-empty">未配置</p>';
+    return `<div class="pc-prototype-inline-stores"><table><thead><tr><th>门店名称 / MID</th><th>地址</th><th>品牌</th><th>邮编</th></tr></thead><tbody>${items.map(item=>{
+      const store=stores.find(entry=>entry.id===item.id);
+      return `<tr><td>${esc(item.title)}<br><small>${esc(item.id)}</small></td><td>${esc(store?.address||'—')}</td><td>${esc(brandNames.find(brand=>brand.id===store?.brand)?.name||'—')}</td><td>${esc(store?.postalCode||'—')}</td></tr>`;
+    }).join('')}</tbody></table></div>`;
   }
   function roleWorkspace(r:Role):string {
     const id=encodeURIComponent(r.id), section=path.split('/').at(-1);
     const heading=renderStandalonePageHeader({className:'pc-heading',titleHtml:esc(creationPath?'新建角色':copySource?'复制角色':r.name),backHtml:btn('关闭','back'),
-      actionsHtml:roleView?'':btn('保存','save','primary')});
+      actionsHtml:roleView?'':`<span class="pc-muted" data-role-workspace-status role="status">${hasPendingChanges()?'有未保存修改':''}</span>${btn('保存','save','primary')}`});
     const info=`<section id="pc-role-info" class="pc-role-config-surface"><h2>基本信息</h2><div class="pc-role-fields"><label>角色名称 <input data-role-name value="${esc(r.name)}" maxlength="30" ${roleView?'readonly':'required'}></label><label>角色描述 <textarea data-role-description maxlength="160" ${roleView?'readonly':''}>${esc(roleDescription(r.description))}</textarea></label></div></section>`;
     const configure=roleView?link('配置','/permissions/roles/edit/'+id):btn('配置','open-role-permission-picker');
     const permission=`<section id="pc-role-permissions" class="pc-role-config-surface"><div class="pc-role-section-heading"><h2>角色权限</h2><div class="pc-actions">${btn('查看菜单效果','preview')}${configure}</div></div>${!permissionCount(r)?'<div class="pc-role-count">暂无可访问菜单</div>':editor()}</section>`;
-    const scope=`<section id="pc-role-stores" class="pc-role-config-surface"><div class="pc-role-section-heading"><h2>授权门店</h2>${roleView?'':`<button type="button" class="primary" data-role-default-stores="${esc(r.id)}">添加</button>`}</div>${r.defaultStoreIds?.length?renderScope({mode:'stores',ids:r.defaultStoreIds},stores,true):'<p class="pc-muted">暂无授权门店</p>'}</section>`;
-    return `<section class="pc-full pc-role-config">${heading}<div class="pc-role-config-scroll" data-scroll="role-config" data-role-config-start="${section==='stores'?'stores':section==='permissions'?'permissions':''}">${info+permission+scope}</div>${pickerRole?`<dialog class="pc-dialog pc-role-permission-workspace" aria-label="配置角色权限"><section class="pc"><header class="pc-heading"><div class="pc-actions">${btn('关闭','close-role-permission-picker')}<h2>配置角色权限</h2></div>${btn('确定','confirm-role-permission-picker','primary')}</header>${renderRoleTree(catalog,pickerRole,r,roleTree)}</section></dialog>`:''}<footer class="pc-footer" role="status">${hasPendingChanges()?'有未保存修改':roleSaveNotice||'所有修改已保存'}</footer></section>`;
+    const scope=`<section id="pc-role-stores" class="pc-role-config-surface"><div class="pc-role-section-heading"><div><h2>授权门店</h2>${r.defaultStoreIds?.length?`<p class="pc-muted">共 ${r.defaultStoreIds.length} 家</p>`:''}</div>${roleView?'':`<button type="button" data-role-default-stores="${esc(r.id)}">${r.defaultStoreIds?.length?'配置':'添加'}</button>`}</div>${roleStoreTable(r.defaultStoreIds??[])}</section>`;
+    return `<section class="pc-full pc-role-config">${heading}<div class="pc-role-config-scroll" data-scroll="role-config" data-role-config-start="${section==='stores'?'stores':section==='permissions'?'permissions':''}">${info+permission+scope}</div>${pickerRole?`<dialog class="pc-dialog pc-role-permission-workspace" aria-label="配置角色权限"><section class="pc"><header class="pc-heading"><div class="pc-actions">${btn('关闭','close-role-permission-picker')}<div><h2>配置角色权限</h2><small class="pc-muted">已选 ${roleSelectionTargets(treeNodes).filter(node=>node.kind==='page'&&roleTree.selected.has(node.id)).length} 个页面</small></div></div>${btn('确定','confirm-role-permission-picker','primary')}</header>${renderRoleTree(catalog,pickerRole,r,roleTree)}</section></dialog>`:''}</section>`;
   }
   function staffDetail():string {
     const e=employee();if(!e)return '<div class="pc-empty">员工不存在</div>';
@@ -231,7 +268,6 @@ export function bindCenterPage(): void {
       permissionWorkspace.showModal();
     }
     const sectionStart=root!.querySelector<HTMLElement>('[data-role-config-start]')?.dataset.roleConfigStart;
-    if(sectionStart&&!scroll.has('role-config'))root!.querySelector('#pc-role-'+sectionStart)?.scrollIntoView({block:'start'});
     if(roleId&&!roleView&&role()){
       const shown=visibleRoleTree(catalog,treeRole(),pickerRole?role()!:originalRole(),roleTree).nodes;
       for(const input of root!.querySelectorAll<HTMLInputElement>('[data-role-tree-select-all],[data-role-tree-select],[data-role-tree-category-select]')){
@@ -241,6 +277,7 @@ export function bindCenterPage(): void {
       }
     }
     for(const el of root!.querySelectorAll<HTMLElement>('[data-scroll]'))el.scrollTop=scroll.get(el.dataset.scroll!)??0;
+    if(sectionStart&&!scroll.has('role-config'))root!.querySelector('#pc-role-'+sectionStart)?.scrollIntoView({block:'start'});
     for(const el of root!.querySelectorAll<HTMLDetailsElement>('[data-menu-node]'))if(expanded.has(el.dataset.menuNode!))el.open=expanded.get(el.dataset.menuNode!)!;
   }
   function error(message:string):void{modal('操作未完成',`<p class="pc-error">${esc(message)}</p>`,()=>true,'知道了');}
@@ -248,11 +285,11 @@ export function bindCenterPage(): void {
     const trigger=document.activeElement as HTMLElement|null;
     const dialog=document.createElement('dialog');dialog.className='pc-dialog merchant-prototype-dialog';
     dialog.innerHTML=`<form class="pc"><header class="pc-heading"><h2>${esc(title)}</h2><button type="button" data-close aria-label="关闭">×</button></header><div class="pc-form">${body}</div><div class="pc-error" role="alert" data-error></div><footer><button type="button" data-close>取消</button><button type="submit" class="primary">${primary}</button></footer></form>`;
-    document.body.append(dialog);dialog.showModal();
+    root!.append(dialog);dialog.showModal();
     // Keep native Escape-to-close, without triggering the shell's navigation redraw.
-    dialog.addEventListener('keydown',ev=>{if(ev.key==='Escape')ev.stopPropagation();});
+    dialog.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();dialog.close();}});
     dialog.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>dialog.close()));
-    dialog.addEventListener('click',ev=>{if((ev.target as Element).closest('a[href]'))dialog.close();});
+    dialog.addEventListener('click',ev=>{ev.stopPropagation();if((ev.target as Element).closest('a[href]'))dialog.close();});
     dialog.addEventListener('close',()=>{dialog.remove();trigger?.focus();});
     dialog.querySelector('form')!.addEventListener('submit',ev=>{ev.preventDefault();try{if(submit(dialog))dialog.close();}catch(e){dialog.querySelector('[data-error]')!.textContent=(e as Error).message;}});
     return dialog;
@@ -298,55 +335,87 @@ export function bindCenterPage(): void {
       return true;
     },'确定');
     dialog.classList.add('pc-role-store-workspace-dialog');
-    const readScope=bindScopePicker(dialog,{mode:'stores',ids:initial},stores,brandNames,{allowEmptyStores:true});
+    styleWorkspaceModal(dialog,true);
+    const readScope=bindScopePicker(dialog,{mode:'stores',ids:initial},stores,brandNames,{allowEmptyStores:true,prototype:true});
   }
-  function invite():void {
-    const dialog=modal('新增员工账号',accountOpeningFields()+`<label>员工姓名<input name="name" required maxlength="30" autocomplete="name"></label><label>登录邮箱<input name="email" required type="email" maxlength="254" autocomplete="email" placeholder="name@menusifu.cn"></label>`+accountPasswordFields(),d=>{
-      const name=field(d,'name').trim(),email=field(d,'email').trim().toLowerCase();validateInvite(state,name,email);
-      state=openCenterAccount(state,crypto.randomUUID(),{name,email,password:field(d,'password'),confirmPassword:field(d,'confirmPassword'),method:d.querySelector<HTMLInputElement>('[name=openingMethod]:checked')?.value==='invite'?'invite':'password'},actor());
+  function invite(existing?:Employee):void {
+    const dialog=modal(existing?'开通账号':'新增员工账号',accountOpeningFields()+`<label>员工姓名<input name="name" required maxlength="30" autocomplete="name" value="${esc(existing?.name??'')}" ${existing?'readonly':''}></label><label>登录邮箱<input name="email" required type="email" maxlength="254" autocomplete="email" placeholder="name@menusifu.cn" value="${esc(existing?.email??'')}"></label>`+accountPasswordFields(),d=>{
+      const name=field(d,'name').trim(),email=field(d,'email').trim().toLowerCase();validateInvite(existing?{...state,employees:state.employees.filter(item=>item.id!==existing.id)}:state,name,email);
+      state=openCenterAccount(state,existing?.id??crypto.randomUUID(),{name,email,password:field(d,'password'),confirmPassword:field(d,'confirmPassword'),method:d.querySelector<HTMLInputElement>('[name=openingMethod]:checked')?.value==='invite'?'invite':'password'},actor());
       draft=structuredClone(state);render();return true;
     },'创建邀请');
+    dialog.classList.add('pc-prototype-account');
     bindAccountOpening(dialog);
+    styleWorkspaceModal(dialog,true);
   }
   function assign():void {
-    if(!employee())return;
-    const rows=draft.roles.map(role=>{
-      const scope:Scope={mode:'stores',ids:role.defaultStoreIds??[]};
-      const items=scopeStoreItems(scope,stores);
-      return `<tr>
-        <td><input type="checkbox" name="role" value="${esc(role.id)}" aria-label="选择 ${esc(role.name)}"></td>
-        <td>${esc(role.name)}</td>
-        <td>${items.length?items.slice(0,2).map(item=>esc(item.title)).join('、'):'<span class="pc-muted">未配置门店</span>'}
-        ${items.length>2?`<button type="button" class="pc-scope-more" data-preview-assignment-stores="${esc(role.id)}">共 ${items.length} 家，查看全部</button>`:''}</td>
-        <td><button type="button" data-preview-assignment-role="${esc(role.id)}" aria-label="查看 ${esc(role.name)} 的角色权限">查看角色权限</button></td>
-      </tr>`;
-    }).join('');
-    const selectedRoleIds=(d:HTMLDialogElement)=>new Set([...d.querySelectorAll<HTMLInputElement>('[name="role"]:checked')].map(input=>input.value));
-    const dialog=modal('分配员工角色',`<div class="pc-role-assignment-list"><table aria-label="角色列表">
-      <thead><tr><th scope="col">选择</th><th scope="col">角色</th><th scope="col">授权门店</th><th scope="col">操作</th></tr></thead>
-      <tbody>${rows||'<tr><td colspan="4" class="pc-empty">暂无可分配角色</td></tr>'}</tbody>
-    </table></div>`,d=>{
-      const selected=selectedRoleIds(d);
-      const roles=draft.roles.filter(role=>selected.has(role.id));
-      if(!roles.length)throw Error('请至少选择一个角色');
-      employee()!.bindings.push(...roles.map(role=>({
-        id:crypto.randomUUID(),roleId:role.id,scope:{mode:'stores' as const,ids:[]},
-      })));
+    const current=employee();
+    if(!current)return;
+    const assigned=new Set(current.bindings.map(binding=>binding.roleId));
+    const selected=new Set<string>();
+    let active:Role|undefined=draft.roles.find(role=>assigned.has(role.id))??draft.roles[0];
+    let previewPage='',previewGroup='',previewSearch='';
+    const items=draft.roles.map(role=>`<li data-assignment-role data-role-name="${esc(role.name.toLowerCase())}"><input type="checkbox" name="role" value="${esc(role.id)}" aria-label="${esc(assigned.has(role.id)?role.name+'，已分配':'选择 '+role.name)}" ${assigned.has(role.id)?'checked disabled':''}><button type="button" data-preview-assignment-role="${esc(role.id)}">${esc(role.name)}</button></li>`).join('');
+    const dialog=modal('分配员工角色',`<div class="pc-prototype-assignment"><div class="pc-prototype-assignment-left"><input type="search" data-assignment-search aria-label="搜索角色" placeholder="搜索角色名称"><ul aria-label="角色列表">${items}</ul><p class="pc-empty" data-assignment-empty hidden>暂无匹配角色</p></div><div class="pc-prototype-assignment-right" data-assignment-preview></div></div>`,()=>{
+      if(!selected.size)throw Error('请至少选择一个角色');
+      current.bindings.push(...[...selected].map(roleId=>({id:crypto.randomUUID(),roleId,scope:{mode:'stores' as const,ids:[]}})));
       mark();
       render();
       return true;
     },'确认分配');
-    dialog.classList.add('pc-assignment-dialog','pc-role-assignment-dialog');
-    const next=dialog.querySelector<HTMLButtonElement>('[type="submit"]')!;
-    next.disabled=true;
-    dialog.addEventListener('change',()=>{next.disabled=selectedRoleIds(dialog).size===0;});
+    dialog.classList.add('pc-role-assignment-dialog','pc-prototype-assignment-dialog');
+    styleWorkspaceModal(dialog,true);
+    const header=dialog.querySelector('.pc-prototype-modal-heading h2')!;
+    const count=document.createElement('small');
+    count.className='pc-muted pc-prototype-count';
+    header.append(count);
+    const submit=dialog.querySelector<HTMLButtonElement>('[type="submit"]')!;
+    const preview=dialog.querySelector<HTMLElement>('[data-assignment-preview]')!;
+    const refresh=()=>{
+      submit.disabled=!selected.size;
+      count.textContent=`已选 ${assigned.size+selected.size} 个角色`;
+      for(const btn of dialog.querySelectorAll<HTMLButtonElement>('[data-preview-assignment-role]'))
+        btn.setAttribute('aria-pressed',String(btn.dataset.previewAssignmentRole===active?.id));
+      if(!active){preview.innerHTML='<p class="pc-empty">请选择角色</p>';return;}
+      const chosen=active;
+      const value=(key:string)=>roleAccess(chosen,key,catalog.resources);
+      previewPage=effectiveMenuView(catalog,value,previewPage).page;
+      const permission=permissionCount(chosen);
+      const entries=scopeStoreItems({mode:'stores',ids:chosen.defaultStoreIds??[]},stores);
+      preview.innerHTML=`<h3>${esc(chosen.name)}</h3><section><h4>角色权限</h4><p>共 ${permission} 项</p>${permission?renderPermissionEditor({catalog,page:previewPage,group:previewGroup,search:previewSearch,value,own:key=>chosen.grants[key]??'hidden',preview:false,readonly:true,staff:false,effectiveOnly:true,grantedOnly:true}):'<p class="pc-empty">未配置</p>'}</section><section><h4>授权门店</h4><p>共 ${entries.length} 家</p>${entries.length?`<table><thead><tr><th>门店名称 / MID</th><th>地址</th><th>品牌</th><th>邮编</th></tr></thead><tbody>${entries.map(entry=>{
+        const store=stores.find(item=>item.id===entry.id);
+        return `<tr><td>${esc(entry.title)}<br><small>${esc(entry.id)}</small></td><td>${esc(store?.address||'—')}</td><td>${esc(brandNames.find(brand=>brand.id===store?.brand)?.name||'—')}</td><td>${esc(store?.postalCode||'—')}</td></tr>`;
+      }).join('')}</tbody></table>`:'<p class="pc-empty">未配置</p>'}</section>`;
+    };
     dialog.addEventListener('click',event=>{
       const trigger=(event.target as Element).closest<HTMLButtonElement>('[data-preview-assignment-role]');
-      if(trigger){showRolePermissions(trigger.dataset.previewAssignmentRole!);return;}
-      const storesTrigger=(event.target as Element).closest<HTMLButtonElement>('[data-preview-assignment-stores]');
-      const role=draft.roles.find(item=>item.id===storesTrigger?.dataset.previewAssignmentStores);
-      if(role)showRoleStores(role.name,{mode:'stores',ids:role.defaultStoreIds??[]});
+      if(trigger){active=draft.roles.find(role=>role.id===trigger.dataset.previewAssignmentRole);previewPage=previewGroup=previewSearch='';refresh();return;}
+      const button=(event.target as Element).closest<HTMLButtonElement>('[data-assignment-preview] [data-page],[data-assignment-preview] [data-group]');
+      if(button?.dataset.page){previewPage=button.dataset.page;previewGroup='';refresh();}
+      else if(button?.dataset.group){previewGroup=button.dataset.group;refresh();}
     });
+    dialog.addEventListener('change',event=>{
+      const input=event.target as HTMLInputElement;
+      if(input.name!=='role'||input.disabled)return;
+      if(input.checked)selected.add(input.value);else selected.delete(input.value);
+      active=draft.roles.find(role=>role.id===input.value);
+      refresh();
+    });
+    preview.addEventListener('input',event=>{
+      const input=event.target as HTMLInputElement;
+      if(!input.matches('[data-menu-search]'))return;
+      previewSearch=input.value;refresh();
+      const replacement=preview.querySelector<HTMLInputElement>('[data-menu-search]');
+      replacement?.focus();replacement?.setSelectionRange(input.selectionStart,input.selectionStart);
+    });
+    dialog.querySelector<HTMLInputElement>('[data-assignment-search]')!.addEventListener('input',event=>{
+      const query=(event.target as HTMLInputElement).value.trim().toLowerCase();
+      const rows=[...dialog.querySelectorAll<HTMLElement>('[data-assignment-role]')];
+      rows.forEach(row=>{row.hidden=!row.dataset.roleName?.includes(query);});
+      dialog.querySelector<HTMLElement>('[data-assignment-empty]')!.hidden=rows.some(row=>!row.hidden);
+    });
+    refresh();
+    dialog.querySelector<HTMLInputElement>('[data-assignment-search]')?.focus();
   }
   function addStoreSupplement():void {
     const current=employee();
@@ -361,7 +430,9 @@ export function bindCenterPage(): void {
       render();
       return true;
     },'确认添加');
-    const readScope=bindScopePicker(dialog,{mode:'stores',ids:[]},candidates,brandNames);
+    dialog.classList.add('pc-role-store-workspace-dialog');
+    styleWorkspaceModal(dialog,true);
+    const readScope=bindScopePicker(dialog,{mode:'stores',ids:[]},candidates,brandNames,{prototype:true});
   }
   function showBindingStores(id:string):void {
     const binding=employee()?.bindings.find(b=>b.id===id);
@@ -383,29 +454,23 @@ export function bindCenterPage(): void {
     return {role:roleOwned,extra};
   }
   function showStoreList(title:string,summary:string,items:{id:string;title:string;sources?:string[]}[],empty:string):void {
-    const showSources=items.some(item=>item.sources);
     const rows=items.map(item=>{
       const store=stores.find(row=>row.id===item.id);
-      const searchText=[item.title,item.id,store?.address,store?.postalCode].join(' ');
-      return `<tr data-store-list-row data-search="${esc(searchText)}"><td>${esc(item.title)} <small>${esc(item.id)}</small></td><td>${esc(store?.address?.trim()||'—')}</td><td>${esc(store?.postalCode?.trim()||'—')}</td>${showSources?`<td>${item.sources?.map(source=>`<div>${esc(source)}</div>`).join('')??''}</td>`:''}</tr>`;
+      const searchText=[item.title,item.id,store?.address,store?.postalCode,...(item.sources??[])].join(' ');
+      return `<article data-store-list-row data-search="${esc(searchText)}"><div class="pc-prototype-store-name"><strong>${esc(item.title)}</strong> <small>${esc(item.id)}</small><div class="pc-muted">${esc(store?.address?.trim()||'—')}${store?.postalCode?' · '+esc(store.postalCode):''}</div></div>${item.sources?.length?`<ul class="pc-staff-card-roles" aria-label="授权来源">${item.sources.map(source=>`<li>${esc(source)}</li>`).join('')}</ul>` : ''}</article>`;
     }).join('');
-    const detail=rows?`<div class="pc-store-picker-toolbar"><input type="search" data-store-list-search aria-label="搜索门店" placeholder="搜索名称、编号、地址或邮编"></div><div class="pc-store-picker-scroll"><table class="pc-store-picker-table">
-      <thead><tr><th scope="col">门店</th><th scope="col">地址</th><th scope="col">邮编</th>${showSources?`<th scope="col">授权来源</th>`:''}</tr></thead><tbody>${rows}<tr data-store-list-empty hidden><td colspan="${showSources?4:3}" class="pc-empty">没有匹配门店</td></tr></tbody>
-    </table></div>`:empty;
-    const dialog=modal(title,summary+detail,()=>true,'关闭');
-    dialog.classList.add('pc-scope-dialog','pc-role-store-detail');
+    const detail=rows?`<input type="search" data-store-list-search aria-label="搜索门店" placeholder="搜索名称、编号、地址或邮编"><div class="pc-prototype-store-results">${rows}<p class="pc-empty" data-store-list-empty hidden>没有匹配门店</p></div>`:empty;
+    const dialog=modal(title,summary+detail,()=>true);
+    dialog.classList.add('pc-staff-store-detail');
+    styleWorkspaceModal(dialog);
+    dialog.setAttribute('aria-label',title);
     const search=dialog.querySelector<HTMLInputElement>('[data-store-list-search]');
     search?.addEventListener('input',()=>{
       const query=search.value.trim().toLowerCase();
-      let matched=0;
-      for(const row of dialog.querySelectorAll<HTMLTableRowElement>('[data-store-list-row]')){
-        row.hidden=!(row.dataset.search??'').toLowerCase().includes(query);
-        if(!row.hidden)matched++;
-      }
-      dialog.querySelector<HTMLElement>('[data-store-list-empty]')!.hidden=matched>0;
+      const cards=[...dialog.querySelectorAll<HTMLElement>('[data-store-list-row]')];
+      cards.forEach(card=>{card.hidden=!(card.dataset.search??'').toLowerCase().includes(query);});
+      dialog.querySelector<HTMLElement>('[data-store-list-empty]')!.hidden=cards.some(card=>!card.hidden);
     });
-    dialog.setAttribute('aria-label',title);
-    dialog.querySelector('footer [data-close]')?.remove();
   }
   function showConfiguredRoleStores(role:Role):void {
     const configured=role.defaultStoreIds??[];
@@ -479,7 +544,7 @@ export function bindCenterPage(): void {
       const empty=!current?'暂无可选门店，暂时无法查看门店生效权限':roles.length?`当前门店匹配到 ${roles.length} 个角色，但合并后暂无可访问菜单，请检查角色权限配置。`:'当前门店暂无角色功能授权。';
       return `<div class="page-store-filter-toolbar">${renderPageStoreFilter(accessible.length?accessible.map(s=>`<option value="${esc(s.id)}" ${s.id===storeId?'selected':''}>${esc(s.title)}</option>`).join(''):'<option>暂无可选门店</option>',{label:"查看门店",attributes:`data-effective-store ${accessible.length?'':'disabled'}`})}</div><p>当前生效角色：${roles.map(r=>`<span class="pc-tag">${esc(r.name)}</span>`).join('')||'<span class="pc-muted">暂无适用角色</span>'}</p>${renderPermissionEditor({catalog,page:selected,group:category,search,preview:false,readonly:true,staff:false,effectiveOnly:true,emptyMessage:empty,value,own:()=> 'inherit'})}`;
     };
-    const dialog=modal(`${e.name} · 员工生效权限`,`<div data-effective-content>${content()}</div>`,()=>true,'关闭');dialog.classList.add('pc-effective-drawer');
+    const dialog=modal(`${e.name} · 员工生效权限`,`<div data-effective-content>${content()}</div>`,()=>true,'关闭');dialog.classList.add('pc-prototype-effective');styleWorkspaceModal(dialog);
     bindDialogBackdropClose(dialog);
     const area=dialog.querySelector<HTMLElement>('[data-effective-content]')!;
     const redraw=()=>{const scroll=new Map([...area.querySelectorAll<HTMLElement>('[data-scroll]')].map(el=>[el.dataset.scroll!,el.scrollTop]));area.innerHTML=content();for(const el of area.querySelectorAll<HTMLElement>('[data-scroll]'))el.scrollTop=scroll.get(el.dataset.scroll!)??0;};
@@ -499,27 +564,31 @@ export function bindCenterPage(): void {
     });
     area.addEventListener('input',ev=>{if((ev.target as HTMLElement).hasAttribute('data-menu-search')){previewSearch=(ev.target as HTMLInputElement).value;const pos=(ev.target as HTMLInputElement).selectionStart;area.innerHTML=previewEditor();const input=area.querySelector<HTMLInputElement>('[data-menu-search]')!;input.focus();input.setSelectionRange(pos,pos);}});
   }
-  function staffAccountActions(e:Employee,login:ReturnType<typeof listStaffLoginAccounts>[number]|undefined):string {
+  function staffAccountActions(e:Employee,login:ReturnType<typeof listStaffLoginAccounts>[number]|undefined,security=false):string {
     return `<div class="pc-actions" data-staff-account="${esc(e.id)}">
-      ${e.status==='pending'||e.status==='revoked'?btn('重发演示邀请','resend'):''}
-      ${e.status==='pending'?btn('撤销邀请','revoke','danger')+btn('演示接受邀请','accept-invite'):''}
+      ${e.status==='unopened'?btn('开通账号','open-account'):''}
+      ${security&&(e.status==='pending'||e.status==='revoked')?btn('重发邀请','resend'):''}
+      ${e.status==='pending'?btn('撤销邀请','revoke','danger')+(security?btn('接受邀请','accept-invite'):''):''}
       ${e.status==='enabled'||e.status==='disabled'?btn(e.status==='enabled'?'停用账号':'启用账号','toggle-account'):''}
       ${e.status==='disabled'&&login&&!login.enabled?btn('删除账号','delete-account','danger'):''}
     </div>`;
   }
   function staffSecurityContent(e:Employee):string {
     const login=listStaffLoginAccounts().find(account=>account.employeeId===e.id);
-    return `<section class="pc-card pc-staff-security-panel"><h2>登录账号</h2>${accountNotice?`<p role="status">${esc(accountNotice)}</p>`:''}<dl><dt>登录邮箱</dt><dd>${esc(e.email)||'—'}</dd><dt>账号状态</dt><dd>${accountStatus(e,login)}</dd></dl>${staffAccountActions(e,login)}</section>`;
+    return `<section class="pc-card pc-staff-security-panel"><h2>登录账号</h2>${accountNotice?`<p role="status">${esc(accountNotice)}</p>`:''}<dl><dt>登录邮箱</dt><dd>${esc(e.email)||'—'}</dd><dt>账号状态</dt><dd>${accountStatus(e,login)}</dd></dl>${staffAccountActions(e,login,true)}</section>`;
   }
   function handleStaffSecurity(action:string,e:Employee):void {
     const id=e.id;
     try{switch(action){
+      case 'open-account':
+        if(e.status==='unopened')invite(e);
+        break;
       case 'accept-invite':case 'resend':case 'revoke':{
         if(dirty)throw Error('请先保存或取消当前员工的授权草稿');
         const accepting=action==='accept-invite';
         modal(accepting?'演示接受邀请':action==='resend'?'重发演示邀请':'撤销邀请',accepting?`<label>登录密码<input name="password" type="password" required minlength="6" autocomplete="new-password"></label><label>确认密码<input name="confirmPassword" type="password" required minlength="6" autocomplete="new-password"></label>`:'<p>仅更新本地演示邀请，不发送真实邮件。</p>',d=>{
           state=openCenterAccount(state,e.id,{name:e.name,email:e.email,password:accepting?field(d,'password'):'',confirmPassword:accepting?field(d,'confirmPassword'):'',method:'invite'},actor(),accepting?'accept':action==='resend'?'resend':'revoke');draft=structuredClone(state);render();return true;
-        },accepting?'设置密码并启用':'确认');break;
+        },accepting?'设置密码并启用':action==='revoke'?'确认撤销':'确认重发');break;
       }
       case 'delete-account':{
         if(dirty)throw Error('请先保存或取消当前员工的授权草稿');
@@ -537,7 +606,7 @@ export function bindCenterPage(): void {
         const actionLabel=e.status==='enabled'?'停用':'启用';
         modal(actionLabel+'账号',`<p>确认${actionLabel} <strong>${esc(e.name)}</strong> 的登录账号？</p><p>角色及门店范围保留，确认后立即更新本地账号状态。</p>`,()=>{
           state=openCenterAccount(state,e.id,{name:e.name,email:e.email,password:'',confirmPassword:'',method:'password'},actor(),'toggle');draft=structuredClone(state);accountNotice=`${e.name}的登录账号已${actionLabel}。`;render();return true;
-        });break;
+        },'确认'+actionLabel);break;
       }
     }}catch(errorValue){error((errorValue as Error).message);}
   }
@@ -555,6 +624,13 @@ export function bindCenterPage(): void {
     }
     const b=(ev.target as Element).closest<HTMLElement>('button');if(!b||b.hasAttribute('disabled'))return;
     try{
+      if(pickerRole&&b.dataset.rolePrototypeChoice){
+        const id=b.dataset.rolePrototypeChoice,node=treeNode(id);
+        if(node)applyTreeChoice(catalog,pickerRole,node,b.dataset.value as Access);
+        render();
+        root.querySelector<HTMLButtonElement>(`[popovertarget="permission-choice-${CSS.escape(encodeURIComponent(id))}"]`)?.focus({preventScroll:true});
+        return;
+      }
       if(b.dataset.logId){logDetail(b.dataset.logId);return;}
       if(roleId&&!roleView&&role()){
         if(b.dataset.roleTreeCategory){roleTree.category=b.dataset.roleTreeCategory;roleTree.search='';render();root.querySelector<HTMLElement>('[data-role-tree-category="'+CSS.escape(b.dataset.roleTreeCategory)+'"]')?.focus({preventScroll:true});return;}
@@ -581,10 +657,29 @@ export function bindCenterPage(): void {
       if(b.dataset.authorization){ev.preventDefault();const row=authorizationRows(catalog,page).find(r=>r.contentKey===b.dataset.authorization);if(!row)return;const v=b.dataset.value as Access|'inherit';assertPageFeatureChoice(page,row,v,value);if(page!=='page:/operations/queue-call/buffet-rules'&&(v==='edit'||row.mode==='visibility'&&v==='read'))for(const key of [row.contentKey,...row.editKeys])assertSettingChoice(catalog,catalog.resources.get(key)!,'edit',value);if(employeeId)return;if(role()&&v!=='inherit')applyPageAuthorization(catalog,page,role()!.grants,row,v);else return;mark();render();return;}
       if(b.dataset.categoryGrant){ev.preventDefault();if(employeeId)return;const v=b.dataset.value as Access|'inherit';if(role()&&v!=='inherit')applyCategoryGrant(catalog,page,b.dataset.categoryGrant,role()!.grants,v);else return;mark();render();return;}
       if(b.dataset.grant){ev.preventDefault();const key=b.dataset.grant,v=b.dataset.value as Access|'inherit';if(catalog.resources.get(key)?.type==='action'&&value(page)==='hidden'&&v!=='hidden')throw Error('页面不可见，不能开启功能授权');assertSettingChoice(catalog,catalog.resources.get(key)!,v,value);if(employeeId)return;if(role()&&v!=='inherit')applyPageResourceGrant(catalog,page,role()!.grants,catalog.resources.get(key)!,v);else return;mark();render();return;}
+      if(b.hasAttribute('data-center-page')){listIndex=Number(b.dataset.centerPage);render();root!.querySelector('[data-scroll="center-list"]')?.scrollTo(0,0);return;}
+      if(b.hasAttribute('data-role-tree-reset-filters')){
+        roleTree.search='';roleTree.statusFilter=undefined;roleTree.checkedFilter=undefined;render();
+        root!.querySelector<HTMLInputElement>('.pc-rt-prototype-toolbar [data-role-tree-search]')?.focus();
+        return;
+      }
+      if(b.hasAttribute('data-role-tree-select-global')){
+        toggleRoleSelection(treeNodes,treeNodes,roleTree.selected,!roleSelectionState(treeNodes,roleTree.selected).checked);
+        render();root!.querySelector<HTMLElement>('[data-role-tree-select-global]')?.focus();return;
+      }
       if(b.dataset.roleDefaultStores){editRoleDefaultStores(b.dataset.roleDefaultStores);return;}
       if(b.dataset.viewBindingStores){showBindingStores(b.dataset.viewBindingStores);return;}
       if(b.dataset.viewRole){showRolePermissions(b.dataset.viewRole);return;}
-      if(b.dataset.members){modal('角色成员',state.employees.filter(e=>e.bindings.some(x=>x.roleId===b.dataset.members)).map(e=>`<p>${link(esc(e.name),`/permissions/staff/${encodeURIComponent(e.id)}`)}</p>`).join('')||'<p>暂无成员</p>',()=>true,'关闭');return;}
+      if(b.dataset.members){
+        const current=state.roles.find(role=>role.id===b.dataset.members);
+        if(!current)return;
+        const members=roleBoundEmployees(state,current.id);
+        const rows=members.map(staff=>`<tr><td><div class="pc-prototype-member"><span aria-hidden="true" class="pc-staff-card-avatar">${esc(Array.from(staff.name)[0]??'—')}</span><div>${link(esc(staff.name),staffPath(staff.id)+'/authorization')}<small>${esc(staff.email||'—')}</small></div></div></td><td>${esc(accountStatus(staff))}</td></tr>`).join('');
+        const dialog=modal(`${current.name} · 角色成员`,`<p class="pc-muted">共 ${members.length} 人</p>${rows?`<table><thead><tr><th>员工</th><th>账号状态</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="pc-empty">暂无成员</p>'}`,()=>true);
+        dialog.classList.add('pc-prototype-member-dialog');
+        styleWorkspaceModal(dialog);
+        return;
+      }
       if(b.dataset.delete){const id=b.dataset.delete, members=roleBoundEmployees(state,id);if(members.length){modal('暂不能删除角色',`<p>当前角色已被以下 ${members.length} 位员工绑定，请先解除角色分配，再删除角色。</p><ul>${members.map(e=>`<li>${esc(e.name)}${e.email?`（${esc(e.email)}）`:''}</li>`).join('')}</ul>`,()=>true,'知道了');return;}modal('删除角色','<p>删除后无法恢复，确定删除此角色？</p>',()=>{const next=deleteUnassignedRole(state,id);commit(next,id,'删除角色');return true;},'删除');return;}
       if(b.dataset.removeExtraStore){removeExtraStores([b.dataset.removeExtraStore]);return;}
       if(b.dataset.viewStaffStores){
@@ -594,7 +689,7 @@ export function bindCenterPage(): void {
         const lists=staffStoreLists(staff);
         const items=extra?lists.extra:lists.role;
         const title=extra?'账号单独授权门店':'角色授权门店';
-        showStoreList(title,`<p>员工：<strong>${esc(staff.name)}</strong></p><p>共 ${items.length} 家门店</p>`,items,`<p class="pc-empty">该账号暂无${title}</p>`);
+        showStoreList(title,`<div class="pc-prototype-store-summary"><span class="pc-staff-card-avatar" aria-hidden="true">${esc(Array.from(staff.name)[0]??'—')}</span><div><strong>${esc(staff.name)}</strong><div class="pc-muted">共 ${items.length} 家门店</div></div></div>`,items,`<p class="pc-empty">该账号暂无${title}</p>`);
         return;
       }
       if(b.dataset.viewRoleStores){
@@ -605,9 +700,9 @@ export function bindCenterPage(): void {
       if(b.dataset.removeBinding){const binding=employee()?.bindings.find(x=>x.id===b.dataset.removeBinding);if(!binding)return;modal('解除角色授权',`<p>员工：${esc(employee()!.name)}</p><p>解除角色：${esc(draft.roles.find(r=>r.id===binding.roleId)?.name??'已失效角色')}</p>${renderScope(roleBindingScope(binding,draft.roles.find(r=>r.id===binding.roleId)),stores,true)}`,()=>{const current=employee()!;current.bindings=current.bindings.filter(x=>x.id!==binding.id);mark();render();return true;},'解除角色');return;}
       switch(b.dataset.do){
         case 'reset-staff-filters':
-          query=filter='';render();root.querySelector<HTMLInputElement>('[data-query]')?.focus();break;
+          query=filter='';listIndex=0;render();root.querySelector<HTMLInputElement>('[data-query]')?.focus();break;
         case 'reset-audit-filters':
-          query=auditType=auditFrom=auditTo='';
+          query=auditType=auditFrom=auditTo='';listIndex=0;
           root.querySelector<HTMLDetailsElement>('.pc-audit-date-range')?.removeAttribute('open');
           render();
           root.querySelector<HTMLInputElement>('[data-query]')?.focus();
@@ -667,54 +762,47 @@ export function bindCenterPage(): void {
     if(filter==='data-audit-type')auditType=input.value;
     else if(filter==='data-audit-from')auditFrom=input.value;
     else auditTo=input.value;
-    render();
+    listIndex=0;render();
     root.querySelector<HTMLElement>(`[${filter}]`)?.focus({preventScroll:true});
   });
   root.addEventListener('input',ev=>{
     const target=ev.target as HTMLInputElement;
-    if(target.hasAttribute('data-role-tree-search')){roleTree.search=target.value;const pos=target.selectionStart;render();const next=root.querySelector<HTMLInputElement>('[data-role-tree-search]');next?.focus();next?.setSelectionRange(pos,pos);return;}
+    if(target.hasAttribute('data-role-tree-search')){roleTree.search=target.value;const pos=target.selectionStart;render();const next=root.querySelector<HTMLInputElement>('.pc-rt-prototype-toolbar [data-role-tree-search],.pc-rt-toolbar:not([hidden]) [data-role-tree-search]');next?.focus();next?.setSelectionRange(pos,pos);return;}
     if (roleId && target.matches('[data-role-name],[data-role-description]')) {
       const current=role();
       if (!current||roleView) return;
       if (target.hasAttribute('data-role-name')) current.name=target.value;
       else current.description=target.value;
       mark();
-      const status=root.querySelector('.pc-role-config footer');
-      if (status) status.textContent=hasPendingChanges()?'有未保存修改':'所有修改已保存';
+      const status=root.querySelector('[data-role-workspace-status]');
+      if (status) status.textContent=hasPendingChanges()?'有未保存修改':'';
       return;
     }
     if(!target.matches('[data-query],[data-menu-search]'))return;
-    const isMenu=target.hasAttribute('data-menu-search');if(isMenu)menuSearch=target.value;else query=target.value;
+    const isMenu=target.hasAttribute('data-menu-search');if(isMenu)menuSearch=target.value;else{query=target.value;listIndex=0;}
     const position=target.selectionStart;render();const input=root.querySelector<HTMLInputElement>(isMenu?'[data-menu-search]':'[data-query]');input?.focus();input?.setSelectionRange(position,position);
   });
   function openRoleBatch(mode:Access):void {
     if(!pickerRole)return;
     try {
-      const nodes=roleSelectionTargets(treeNodes).filter(n=>roleTree.selected.has(n.id));
-      const original=treeRole();
-      const candidate=structuredClone(original);
-      if(!applyTreeBatch(catalog,candidate,nodes,mode))throw Error('所选项目已是目标权限');
-      const changes=roleSelectionTargets(treeNodes).filter(node=>treeChanged(catalog,candidate,original,node));
-      const label=(node:typeof changes[number],subject:Role)=>treeChoices(node).find(([value])=>value===treeSelection(catalog,subject,node))?.[1]??'—';
-      const summary=[...new Set(changes.map(node=>label(node,candidate)))].map(status=>status+' '+changes.filter(node=>label(node,candidate)===status).length+' 项').join(' · ');
-      const changedIds=new Set(changes.map(node=>node.id));
-      const rows=treeNodes.map(category=>{
-        const items=roleSelectionTargets([category]).filter(node=>changedIds.has(node.id));
-        if(!items.length)return '';
-        return `<tbody><tr class="pc-batch-group"><th colspan="3" scope="rowgroup">${esc(category.title)} · ${items.length} 项</th></tr>`+items.map(node=>`<tr><th scope="row">${esc(roleTreePath(treeNodes,node.id))}</th><td>${esc(label(node,original))}</td><td>${esc(label(node,candidate))}</td></tr>`).join('')+'</tbody>';
-      }).join('');
-      const confirmation=modal('批量设置权限',`<p>实际变更 ${changes.length} 项。确认后更新权限选择。</p><p>${esc(summary)}</p><div class="pc-batch-preview"><table><thead><tr><th>权限项目</th><th>变更前</th><th>变更后</th></tr></thead>${rows}</table></div>`,()=>{
-        pickerRole=candidate;
-        render();
-        return true;
-      },'确认');
-      confirmation.classList.add('pc-batch-dialog');return;
-    } catch(error){
-      modal('批量设置暂不可应用',`<p>${esc((error as Error).message)}</p>`,()=>true,'返回调整');
+      const nodes=roleSelectionTargets(treeNodes).filter(node=>roleTree.selected.has(node.id));
+      const next=structuredClone(pickerRole);
+      if(!applyTreeBatch(catalog,next,nodes,mode))throw Error('所选项目已是目标权限');
+      pickerRole=next;
+      render();
+      root!.querySelector<HTMLSelectElement>('[data-role-tree-batch-mode]')?.focus({preventScroll:true});
+    } catch(problem){
+      error((problem as Error).message);
     }
   }
   root.addEventListener('change',ev=>{const target=ev.target as HTMLSelectElement;
     if(roleId&&!roleView&&role())try{
+      if(target.hasAttribute('data-role-prototype-filter')){
+        const kind=target.dataset.rolePrototypeFilter;
+        if(kind==='status')roleTree.statusFilter=target.value==='visible'||target.value==='hidden'?target.value:undefined;
+        else roleTree.checkedFilter=target.value==='selected'||target.value==='unselected'?target.value:undefined;
+        render();root!.querySelector<HTMLElement>(`[data-role-prototype-filter="${kind}"]`)?.focus();return;
+      }
       if(target.hasAttribute('data-role-tree-batch-mode')){
         const mode=target.value;
         target.value='';
@@ -727,7 +815,7 @@ export function bindCenterPage(): void {
       if(target.hasAttribute('data-role-tree-select')){const id=target.dataset.roleTreeSelect!;const n=treeNode(id);if(n)toggleRoleSelection(treeNodes,[n],roleTree.selected,(target as unknown as HTMLInputElement).checked);render();root.querySelector<HTMLElement>('[data-role-tree-select="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});return;}
       if(target.hasAttribute('data-role-tree-select-all')){const checked=(target as unknown as HTMLInputElement).checked;toggleRoleSelection(treeNodes,visibleRoleTree(catalog,treeRole(),pickerRole?role()!:originalRole(),roleTree).nodes,roleTree.selected,checked);render();root.querySelector<HTMLElement>('[data-role-tree-select-all]')?.focus({preventScroll:true});return;}
     }catch(e){render();error((e as Error).message);return;}
-    if(target.hasAttribute('data-store')){storeId=target.value;render();}if(target.hasAttribute('data-status')){filter=target.value;render();}});
+    if(target.hasAttribute('data-store')){storeId=target.value;render();}if(target.hasAttribute('data-status')){filter=target.value;listIndex=0;render();}if(target.hasAttribute('data-center-page-size')){listSize=Number(target.value);listIndex=0;render();}});
   render();
   if(roleId&&!roleView&&path.startsWith('/permissions/roles/edit/'))openRolePicker();
   if(roleId&&!roleView&&path.endsWith('/stores')&&!path.endsWith('/section/stores'))editRoleDefaultStores(roleId);

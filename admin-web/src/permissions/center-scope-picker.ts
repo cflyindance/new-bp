@@ -17,28 +17,29 @@ export function renderGroupedScope(scope:Scope,stores:Store[],names:ScopeBrand[]
   return groups.map(g=>`<section class="pc-scope-summary"><strong>${esc(g.name)}</strong>${renderScope({mode:'stores',ids:g.stores.filter(s=>scope.ids.includes(s.id)).map(s=>s.id)},stores,true)}</section>`).join('')+(missing.length?renderScope({mode:'stores',ids:missing},stores,true):'');
 }
 
-function storeTable(stores:Store[],selected:Set<string>,query:string,selectedOnly:boolean):string {
+function storeTable(stores:Store[],selected:Set<string>,query:string,selectedOnly:boolean,prototype?:{names:ScopeBrand[];brand:string}):string {
+  const brandLabel=(id:string)=>prototype?.names.find(item=>item.id===id)?.name??id;
   return `<div class="pc-store-picker-toolbar">
     <input type="search" data-store-query aria-label="搜索门店" placeholder="搜索名称、编号、地址或邮编" value="${esc(query)}">
-    <label><input type="checkbox" data-store-selected-only ${selectedOnly?'checked':''}>仅看已选</label>
+    ${prototype?`<select data-store-brand-filter aria-label="品牌"><option value="">全部品牌</option>${[...new Set(stores.map(store=>store.brand).filter(Boolean))].map(id=>`<option value="${esc(id)}" ${prototype.brand===id?'selected':''}>${esc(brandLabel(id))}</option>`).join('')}</select><button type="button" data-store-prototype-reset>重置</button>`:`<label><input type="checkbox" data-store-selected-only ${selectedOnly?'checked':''}>仅看已选</label>`}
     <span class="pc-muted" data-store-count aria-live="polite"></span>
   </div>
   <div class="pc-store-picker-scroll"><table class="pc-store-picker-table">
-    <thead><tr><th scope="col"><input type="checkbox" data-store-all aria-label="全选当前筛选门店"></th><th scope="col">门店名称</th><th scope="col">门店编号</th><th scope="col">地址</th><th scope="col">邮编</th></tr></thead>
-    <tbody>${stores.map(store=>`<tr data-store-row data-search="${esc([store.title,store.id,store.address,store.postalCode].join(' '))}">
+    <thead><tr><th scope="col"><input type="checkbox" data-store-all aria-label="全选当前筛选门店"></th>${prototype?'<th scope="col">门店名称 / MID</th><th scope="col">地址</th><th scope="col">品牌</th><th scope="col">邮编</th>':'<th scope="col">门店名称</th><th scope="col">门店编号</th><th scope="col">地址</th><th scope="col">邮编</th>'}</tr></thead>
+    <tbody>${stores.map(store=>`<tr data-store-row data-brand="${esc(store.brand)}" data-search="${esc([store.title,store.id,store.address,store.postalCode].join(' '))}">
       <td><input type="checkbox" name="scope" value="${esc(store.id)}" aria-label="选择 ${esc(store.title)}（${esc(store.id)}）" ${selected.has(store.id)?'checked':''}></td>
-      <td>${esc(store.title)}</td><td>${esc(store.id)}</td><td>${esc(store.address?.trim()||'—')}</td><td>${esc(store.postalCode?.trim()||'—')}</td>
+      ${prototype?`<td>${esc(store.title)}<br><small>${esc(store.id)}</small></td><td>${esc(store.address?.trim()||'—')}</td><td>${esc(brandLabel(store.brand)||'—')}</td><td>${esc(store.postalCode?.trim()||'—')}</td>`:`<td>${esc(store.title)}</td><td>${esc(store.id)}</td><td>${esc(store.address?.trim()||'—')}</td><td>${esc(store.postalCode?.trim()||'—')}</td>`}
     </tr>`).join('')}<tr data-store-empty hidden><td colspan="5" class="pc-empty">没有匹配门店</td></tr></tbody>
   </table></div>`;
 }
 
 /** Controller owns transient scope choices; read() is the only submission boundary. */
-export function bindScopePicker(dialog:HTMLDialogElement,initial:Scope,stores:Store[],names:ScopeBrand[],options:{allowEmptyStores?:boolean}={}):()=>Scope {
+export function bindScopePicker(dialog:HTMLDialogElement,initial:Scope,stores:Store[],names:ScopeBrand[],options:{allowEmptyStores?:boolean;prototype?:boolean}={}):()=>Scope {
   const select=dialog.querySelector<HTMLSelectElement>('[name="mode"]')!;
   const area=dialog.querySelector<HTMLElement>('[data-scope-options]')!;
   const choices=new Map<ScopePickerMode,Set<string>>([[initial.mode,new Set(initial.ids)]]);
   const brands=new BrandStoreSelection(stores,names);
-  let mode=select.value as ScopePickerMode,brandSearch='',storeSearch='',selectedOnly=false;
+  let mode=select.value as ScopePickerMode,brandSearch='',storeSearch='',selectedOnly=false,brandFilter='';
   const matches=(text:string,query:string)=>text.toLowerCase().includes(query.trim().toLowerCase());
   const remember=()=>{if(mode!=='brand-stores'&&mode!=='regions')choices.set(mode,new Set([...area.querySelectorAll<HTMLInputElement>('[name="scope"]:checked')].map(x=>x.value)));};
   const visibleStoreBoxes=()=>[...area.querySelectorAll<HTMLInputElement>('[data-store-row]:not([hidden]) input')];
@@ -46,7 +47,7 @@ export function bindScopePicker(dialog:HTMLDialogElement,initial:Scope,stores:St
     const all=area.querySelector<HTMLInputElement>('[data-store-all]');
     if(!all)return;
     for(const row of area.querySelectorAll<HTMLTableRowElement>('[data-store-row]')){
-      row.hidden=!matches(row.dataset.search??'',storeSearch)||(selectedOnly&&!row.querySelector<HTMLInputElement>('input')!.checked);
+      row.hidden=!!brandFilter&&row.dataset.brand!==brandFilter||!matches(row.dataset.search??'',storeSearch)||(selectedOnly&&!row.querySelector<HTMLInputElement>('input')!.checked);
     }
     const visible=visibleStoreBoxes();
     const checked=visible.filter(box=>box.checked).length;
@@ -67,7 +68,7 @@ export function bindScopePicker(dialog:HTMLDialogElement,initial:Scope,stores:St
     if(mode==='stores'){
       const chosen=choices.get(mode)??new Set<string>();
       const missing=[...chosen].filter(id=>!stores.some(store=>store.id===id)).map(id=>({id,title:'已失效门店',brand:'',region:''}));
-      area.innerHTML=storeTable([...stores,...missing],chosen,storeSearch,selectedOnly);
+      area.innerHTML=storeTable([...stores,...missing],chosen,storeSearch,selectedOnly,options.prototype?{names,brand:brandFilter}:undefined);
       syncTable();
       return;
     }
@@ -85,7 +86,14 @@ export function bindScopePicker(dialog:HTMLDialogElement,initial:Scope,stores:St
   };
   select.addEventListener('change',()=>{remember();mode=select.value as ScopePickerMode;storeSearch='';selectedOnly=false;render();});
   area.addEventListener('click',ev=>{const button=(ev.target as Element).closest<HTMLButtonElement>('[data-open-brand]');if(!button)return;brands.activate(button.dataset.openBrand!);storeSearch='';render();[...area.querySelectorAll<HTMLButtonElement>('[data-open-brand]')].find(b=>b.dataset.openBrand===brands.active)?.focus({preventScroll:true});});
+  area.addEventListener('click',ev=>{
+    if(!(ev.target as Element).closest('[data-store-prototype-reset]'))return;
+    remember();storeSearch='';brandFilter='';render();
+    area.querySelector<HTMLInputElement>('[data-store-query]')?.focus();
+  });
   area.addEventListener('change',ev=>{
+    const brand=ev.target as HTMLSelectElement;
+    if(brand.hasAttribute('data-store-brand-filter')){brandFilter=brand.value;syncTable();return;}
     const box=ev.target as HTMLInputElement;
     if(box.hasAttribute('data-scope-brand')){
       brands.setBrand(box.dataset.scopeBrand!,box.checked);

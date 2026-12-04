@@ -8,7 +8,7 @@ import {applyResourceGrant} from './center-employee-pages';
 import {settingCategoryGate} from './center-setting-levels';
 
 export interface RoleTreeNode {id:string;title:string;kind:'directory'|'page'|'content'|'setting'|'action'|'object'|'group';key?:string;selectionKey?:string;page?:string;authorization?:AuthorizationRow;children:RoleTreeNode[]}
-export interface RoleTreeState {category:string;search:string;onlyGranted:boolean;onlyChanged:boolean;collapsed:Set<string>;selected:Set<string>}
+export interface RoleTreeState {category:string;search:string;onlyGranted:boolean;onlyChanged:boolean;statusFilter?:'visible'|'hidden';checkedFilter?:'selected'|'unselected';collapsed:Set<string>;selected:Set<string>}
 export const createRoleTreeState=():RoleTreeState=>({category:'',search:'',onlyGranted:false,onlyChanged:false,collapsed:new Set(),selected:new Set()});
 export function buildRoleTree(c:Catalog):RoleTreeNode[] {
   const feature=(r:Resource,page:string):RoleTreeNode=>({id:r.key,key:r.key,title:r.title,kind:r.type==='action'?'action':r.type==='setting'?'setting':'content',page,children:[]});

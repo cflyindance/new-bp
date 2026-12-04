@@ -31,7 +31,7 @@ export function renderStaffRoles(employee:Employee,roles:Role[],stores:Store[],a
       <div class="pc-role-card-main"><div class="pc-role-card-heading"><h3>${roleName}</h3><div class="pc-role-card-summary">
         <button type="button" data-view-role="${esc(binding.roleId)}" ${role?'':'disabled'} aria-label="查看角色权限">权限：${role?permissionCount(role):0}</button>
         <button type="button" data-view-binding-stores="${id}" ${count?'':'disabled'}>授权门店：${count}</button>
-      </div></div></div><button type="button" class="danger" data-remove-binding="${id}">解除角色</button>
+      </div></div></div><button type="button" class="danger pc-binding-remove" data-remove-binding="${id}" aria-label="解除角色：${roleName}" title="解除角色">×</button>
     </li>`;
   }).join('');
   const extras=accountExtraStoreIds(employee).map(id=>{
