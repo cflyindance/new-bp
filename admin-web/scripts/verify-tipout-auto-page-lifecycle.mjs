@@ -25,7 +25,7 @@ function fixture() {
     dashboardScopeKey: () => 'scope', dashboardSetBusy: busy => { context.dashboardBusy = busy; },
     renderDashboardProgress() {}, dashboardInspectStores: async () => { checks++; },
     TipOutDashboardModel: { plan: () => [] },
-    summaryAutoExisting: () => null, getRulesForCurrentStore: () => [{ clockin: 'clock' }],
+    summaryAutoExisting: () => null, ruleData: {getRulesForStore: () => [{ clockin: 'clock' }]},
     readAllocationScopeRows: () => [{ businessStatusResult: { allocatable: true } }],
     TipOutDateState: { notify() {} },
     TipOutAllocationResults: { async commit(_snapshot, options) { options.assertActive(); writes++; } },

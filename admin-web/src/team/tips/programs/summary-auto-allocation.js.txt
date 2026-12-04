@@ -1,4 +1,5 @@
 var TipOutDashboardModel=window.TipOutDashboardModel;
+var dashboardRotationTimer=null;
 var summaryAutoQueue=null,summaryAutoDisposed=false,summaryAutoTimer=null,summaryAutoScope=null;
 var dashboardStores=[],dashboardBusy=false,dashboardInspecting=false,dashboardIssues=[],dashboardLastItems=[],dashboardCompleted=false;
 var dashboardAssetBase=window.tipoutDashboardAssetBase||'/tipout/dashboard/';
@@ -88,12 +89,11 @@ function reallocationSkip(item,date){
 }
 async function executeSummaryAutoDate(date,item){
  await new Promise(function(resolve){window.setTimeout(resolve,60);});assertSummaryAutoActive();var store=item.store;
- document.getElementById('storeSelect').value=store;
  var reallocate=item.reallocate===true;
  var checkExisting=function(){return reallocate?reallocationSkip(item,date):summaryAutoExisting(store,date);};
  var existing=checkExisting();if(existing)return existing;
  var rows=readAllocationScopeRows({store:store,startDate:date,endDate:date});if(!rows[0]||!rows[0].businessStatusResult)throw new Error('无法读取当天营业数据');if(!rows[0].businessStatusResult.allocatable)return {status:'skipped',message:'未营业，无需分配'};
- var rules=getRulesForCurrentStore();if(!rules.length)throw new Error('当前门店没有可用的小费分配规则');if(rules.some(function(r){return r.clockin==='noclock';}))throw new Error('需在当天明细补全手动工时后分配');
+ var rules=ruleData.getRulesForStore(store);if(!rules.length)throw new Error('当前门店没有可用的小费分配规则');if(rules.some(function(r){return r.clockin==='noclock';}))throw new Error('需在当天明细补全手动工时后分配');
  if(window.TipOutTestPresets)window.TipOutTestPresets.beforeAllocation(store,date);
  var snapshot=window.prepareTipoutQuickSnapshot(store,date,reallocate);
  var options={onlyIfUnallocated:!reallocate||!item.wasAllocated,assertActive:assertSummaryAutoActive};
@@ -123,10 +123,12 @@ function dashboardRefreshSavedDays(){
 }
 function dashboardSaveReport(){try{sessionStorage.setItem(dashboardReportKey,JSON.stringify({key:summaryAutoScope.key,items:dashboardLastItems,issues:dashboardIssues}));}catch(_){} }
 function dashboardReadReport(key){try{var r=JSON.parse(sessionStorage.getItem(dashboardReportKey)||'null');return r&&r.key===key&&Array.isArray(r.items)?r:null;}catch(_){return null;}}
-function renderDashboardCurrent(items, counts, running) {
+function renderDashboardCurrent(items, counts, running, rotate) {
  if(dashboardInspecting)return;
  var caption=document.getElementById('dashboardCurrent');
- var current=running&&items.find(function(item){return item.status==='running';});
+ var active=running?items.filter(function(item){return item.status==='running';}):[];
+ var index=active.findIndex(function(item){return item.store===caption.dataset.store;});
+ var current=active[index<0?0:rotate?(index+1)%active.length:index];
  var store=current?.store||(running?caption.dataset.store:'');
  if(!store){
   delete caption.dataset.store;
@@ -146,6 +148,9 @@ function renderDashboardCurrent(items, counts, running) {
  var text='正在分配 · '+label+'（'+progress.processed+' / '+progress.total+' 天）';
  if(row.textContent!==text)row.textContent=text;
 }
+function stopDashboardRotation(){
+ if(dashboardRotationTimer!==null){window.clearInterval(dashboardRotationTimer);dashboardRotationTimer=null;}
+}
 function renderDashboardProgress(){
  if(!summaryAutoPageIsActive()||!isAllocationDashboard())return;
  var items=summaryAutoQueue?summaryAutoQueue.items:dashboardLastItems;dashboardLastItems=items;var c=TipOutDashboardModel.counts(items),running=dashboardBusy;
@@ -153,6 +158,11 @@ function renderDashboardProgress(){
  document.getElementById('dashboardTaskTitle').textContent=dashboardInspecting?'正在检查分配任务':running?'正在自动分配小费':(c.failed||dashboardIssues.length)?'小费分配已结束':c.total?'小费分配已完成':'当前范围无需自动分配';
  document.getElementById('dashboardTaskState').textContent=running?'正在处理，请稍候':c.failed?'部分任务失败':dashboardIssues.length?'存在待处理事项':'结果已保存';
  renderDashboardCurrent(items,c,running);
+ if(running&&!dashboardInspecting&&dashboardRotationTimer===null){
+  dashboardRotationTimer=window.setInterval(function(){
+   if(summaryAutoPageIsActive()&&isAllocationDashboard())renderDashboardCurrent(dashboardLastItems,TipOutDashboardModel.counts(dashboardLastItems),true,true);
+  },1200);
+ }else if(!running||dashboardInspecting)stopDashboardRotation();
  document.getElementById('dashboardPercent').textContent=(c.total?Math.round(c.processed/c.total*100):running?0:100)+'%';var bar=document.getElementById('dashboardProgress');bar.max=c.total||1;bar.value=c.total?c.processed:running?0:1;document.getElementById('dashboardFailedTrack').style.width=(c.total?c.failed/c.total*100:0)+'%';document.getElementById('dashboardFailedTrack').style.left=(c.total?(c.success+c.skipped)/c.total*100:0)+'%';
  document.getElementById('dashboardSuccessTitle').textContent=c.total?'所选小费已完成分配':'当前范围无需自动分配';
  document.getElementById('dashboardSuccessText').textContent=c.total?'所选范围的小费已完成分配，分配结果已保存。':'所选范围没有符合条件的未分配日期。已分配和无需分配的日期保持原状。';
@@ -175,7 +185,7 @@ async function startSummaryAutoAllocation(){
   var failedKeys=report?report.items.filter(function(i){return i.status==='failed';}).map(function(i){return TipOutDashboardModel.key(i.store,i.date);}):[];
   if(report&&plan.every(function(i){return failedKeys.indexOf(TipOutDashboardModel.key(i.store,i.date))>=0;})){dashboardLastItems=report.items.map(function(i){if(i.status==='failed'&&summaryAutoExisting(i.store,i.date))return Object.assign({},i,{status:'skipped',message:'已另行分配，保留原结果'});return i;});dashboardCompleted=true;dashboardSetBusy(false);renderDashboardProgress();return;}
   if(!plan.length){dashboardCompleted=true;dashboardSetBusy(false);renderDashboardProgress();dashboardSaveReport();return;}
-  summaryAutoQueue=window.TipOutAutoAllocation.create(plan,executeSummaryAutoDate,renderSummaryAutoProgress);await summaryAutoQueue.run();
+  summaryAutoQueue=window.TipOutAutoAllocation.create(plan,executeSummaryAutoDate,renderSummaryAutoProgress,function(item){return item.store;});await summaryAutoQueue.run();
  }catch(error){if(summaryAutoPageIsActive()){dashboardInspecting=false;dashboardIssues.push({message:error.message||'自动分配无法启动'});dashboardSetBusy(false);renderDashboardProgress();}}
 }
 function scheduleSummaryAutoAllocation(reallocate){
@@ -186,7 +196,7 @@ function scheduleSummaryAutoAllocation(reallocate){
  var revision=storeMode?++storeSummaryAutoRevision:0;
  summaryAutoTimer=window.setTimeout(function(){summaryAutoTimer=null;if(storeMode)startStoreSummaryAutoAllocation(revision,reallocate === true);else startSummaryAutoAllocation();},200);
 }
-function retrySummaryAutoAllocation(){if(dashboardBusy||!summaryAutoPageIsActive())return;if(!summaryAutoQueue&&dashboardLastItems.length)summaryAutoQueue=window.TipOutAutoAllocation.create(dashboardLastItems.map(function(i){return Object.assign({},i);}),executeSummaryAutoDate,renderSummaryAutoProgress);if(summaryAutoQueue){dashboardSetBusy(true);summaryAutoQueue.run(true);}}
+function retrySummaryAutoAllocation(){if(dashboardBusy||!summaryAutoPageIsActive())return;if(!summaryAutoQueue&&dashboardLastItems.length)summaryAutoQueue=window.TipOutAutoAllocation.create(dashboardLastItems.map(function(i){return Object.assign({},i);}),executeSummaryAutoDate,renderSummaryAutoProgress,function(item){return item.store;});if(summaryAutoQueue){dashboardSetBusy(true);summaryAutoQueue.run(true);}}
 function closeSummaryAutoAllocation(){} // No modal: completion stays on the dashboard.
 function dashboardStoreUrl(store,date){var r=dashboardRange();return 'index.html?screen=store&store='+encodeURIComponent(store)+'&startDate='+encodeURIComponent(date||r.startDate)+'&endDate='+encodeURIComponent(date||r.endDate)+'&datePreset='+encodeURIComponent(date?'custom':activeSummaryDatePreset||'custom');}
 function openDashboardStore(index,date){if(dashboardBusy)return;var s=dashboardStores[Number(index)];if(!s||!dashboardAllowedStores().some(function(a){return a.id===s.id;}))return;window.location.href=dashboardStoreUrl(s.store,date);}
@@ -223,4 +233,4 @@ function initializeDashboardPage(){
  if(storeMode){syncSummaryDatePresetUi();syncStoreSummaryHeader();}else dashboardSyncDates();return true;
 }
 ['click','change','input','keydown'].forEach(function(type){document.addEventListener(type,function(e){if(dashboardBusy&&e.target.closest&&e.target.closest('#allocationDashboard')&&e.target.closest('button,a,input,select,summary')){e.preventDefault();e.stopImmediatePropagation();}},true);});
-window.registerTipOutCleanup(function(){summaryAutoDisposed=true;if(summaryAutoTimer!==null){window.clearTimeout(summaryAutoTimer);summaryAutoTimer=null;}if(summaryAutoQueue)summaryAutoQueue.stop();});
+window.registerTipOutCleanup(function(){summaryAutoDisposed=true;stopDashboardRotation();if(summaryAutoTimer!==null){window.clearTimeout(summaryAutoTimer);summaryAutoTimer=null;}if(summaryAutoQueue)summaryAutoQueue.stop();});

@@ -1,6 +1,6 @@
 (function(root){
   'use strict';
-  function create(dates, execute, changed) {
+  function create(dates, execute, changed, groupBy) {
     var stopped=false, pending=null;
     var queue={items:dates.map(function(date){return typeof date==='object'?Object.assign({},date):{date:date,status:'pending',message:''};}),running:false,
       stop:function(){stopped=true;},
@@ -12,16 +12,25 @@
         queue.running=true;
         pending=Promise.resolve().then(async function(){
           changed(queue);
-          for(var i=0;i<targets.length&&!stopped;i++){
-            var item=targets[i]; item.status='running'; changed(queue);
+          var groups=new Map();
+          targets.forEach(function(item){
+            var key=groupBy?groupBy(item):null;
+            if(!groups.has(key))groups.set(key,[]);
+            groups.get(key).push(item);
+          });
+          await Promise.all(Array.from(groups.values(),runGroup));
+        }).finally(function(){queue.running=false;pending=null;if(!stopped)changed(queue);});
+        return pending;
+        async function runGroup(tasks){
+          for(var i=0;i<tasks.length&&!stopped;i++){
+            var item=tasks[i]; item.status='running'; changed(queue);
             try {
               var result=await execute(item.date,item);
               item.status=result.status==='skipped'?'skipped':'success'; item.message=result.message||'';
             } catch(error){item.status='failed';item.message=error.message||'分配失败，请重试';}
             if(!stopped)changed(queue);
           }
-        }).finally(function(){queue.running=false;pending=null;if(!stopped)changed(queue);});
-        return pending;
+        }
       }};
     return queue;
   }
