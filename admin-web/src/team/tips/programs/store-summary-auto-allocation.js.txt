@@ -51,13 +51,14 @@ function renderStoreSummaryAutoProgress(queue){
  document.getElementById('storeSummaryAutoProcessed').textContent='已处理 '+counts.processed+' / '+counts.total+' 天';
  document.getElementById('storeSummaryAutoPercent').textContent=(counts.total?Math.round(counts.processed/counts.total*100):100)+'%';
  document.getElementById('storeSummaryAutoCurrent').textContent=current?(queue.preparing?'正在校验 ':'正在分配 ')+current.date:running?'正在准备任务':counts.pending?'还有 '+counts.pending+' 天未处理':'所有日期已处理';
- document.getElementById('storeSummaryAutoStats').innerHTML='<span>成功 '+counts.success+' 天</span><span>失败 '+counts.failed+' 天</span><span>跳过 '+counts.skipped+' 天</span>';
+ document.getElementById('storeSummaryAutoStats').innerHTML='<span>成功 '+counts.success+' 天</span><span>失败 '+counts.failed+' 天</span>';
  var close=document.getElementById('storeSummaryAutoClose');close.disabled=running;close.setAttribute('aria-label',running?'正在分配，暂不可关闭':'关闭自动分配结果');close.title=running?'正在分配，暂不可关闭':'关闭';
  var retry=document.getElementById('storeSummaryAutoRetry');retry.hidden=manual||running||!failed;retry.disabled=retry.hidden;
  document.getElementById('storeSummaryAutoResults').hidden=running||!failed;
- var labels={success:'分配成功',failed:'分配失败',skipped:'已跳过',running:'正在分配',pending:'等待分配'};
+ var labels={success:'分配成功',failed:'分配失败',running:'正在分配',pending:'等待分配'};
+ var reasons={closed:'未营业',allocated:'已分配',paid:'已发放'};
  var resultItems=queue.items.slice().sort(function(a,b){return Number(b.status==='failed')-Number(a.status==='failed');});
- document.getElementById('storeSummaryAutoRows').innerHTML=resultItems.map(function(i){return '<tr><td>'+escapeSummaryHtml(i.date)+'</td><td>'+labels[i.status]+'</td><td>'+escapeSummaryHtml(i.message||'—')+'</td></tr>';}).join('');
+ document.getElementById('storeSummaryAutoRows').innerHTML=resultItems.map(function(i){return '<tr><td>'+escapeSummaryHtml(i.date)+'</td><td>'+(i.status==='skipped'?(reasons[i.reason]||'保留原结果'):labels[i.status])+'</td><td>'+escapeSummaryHtml(i.message||'—')+'</td></tr>';}).join('');
  if(running)return;
  if(!failed){closeStoreSummaryAutoAllocation();return;}
  invalidateDayPipelineCache();renderSummaryViews();syncStoreSummaryHeader();(manual?close:retry).focus();

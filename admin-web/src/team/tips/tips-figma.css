@@ -113,7 +113,7 @@
 .store-auto-caption{display:flex;justify-content:space-between;gap:16px;margin-top:24px;font-size:18px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
 .store-auto-caption strong{font-weight:500;color:var(--text-primary)}
 .store-auto-current{margin-top:8px;font-size:12px;color:var(--text-tertiary)}
-.store-auto-stats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:16px;margin-top:36px;color:var(--text-secondary);font-size:14px}
+.store-auto-stats{display:grid;grid-template-columns:repeat(2,1fr);text-align:center;gap:16px;margin-top:36px;color:var(--text-secondary);font-size:14px}
 .store-auto-stats span+span{border-left:1px solid var(--border-color)}
 .store-auto-results{margin-top:24px}.store-auto-results h3{font-size:16px;margin:0 0 12px}.store-auto-table{max-height:230px;overflow:auto}.store-auto-table td{white-space:normal;overflow-wrap:anywhere}
 .store-auto-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}.store-auto-actions:has(>#storeSummaryAutoRetry[hidden]){display:none}

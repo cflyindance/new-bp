@@ -28,7 +28,7 @@ function dashboardDateChange(){if(dashboardBusy)return;activeSummaryDatePreset='
 function dashboardDatePreset(key){if(dashboardBusy)return;var r=TipOutSummaryDateSort.quickDateRange(key);if(!r)return;activeSummaryDatePreset=key;document.getElementById('dateStart').value=r.startDate;document.getElementById('dateEnd').value=r.endDate;document.getElementById('dashboardDateError').textContent='';dashboardSyncDates();scheduleSummaryAutoAllocation();}
 function summaryAutoPageIsActive(){return !summaryAutoDisposed&&(typeof window.tipoutIsPageActive!=='function'||window.tipoutIsPageActive());}
 function assertSummaryAutoActive(){if(!summaryAutoPageIsActive())throw new Error('页面已离开，停止自动分配');if(summaryAutoScope&&(summaryAutoScope.key!==dashboardScopeKey()||(summaryAutoScope.store&&summaryAutoScope.store!==document.getElementById('storeSelect').value)))throw new Error('可访问门店或日期范围已变化，请重新进入页面');}
-function summaryAutoExisting(store,date){var state=TipOutDateState.inspect(store,date);if(state.error)throw new Error(state.error);if(state.payoutStatus==='paid')return {status:'skipped',message:'已发放，保留原结果'};if(state.snapshot||TipOutAllocationResults.isAllocated(store,date))return {status:'skipped',message:'已分配，保留原结果'};return null;}
+function summaryAutoExisting(store,date){var state=TipOutDateState.inspect(store,date);if(state.error)throw new Error(state.error);if(state.payoutStatus==='paid')return {status:'skipped',reason:'paid',message:'已发放，保留原结果'};if(state.snapshot||TipOutAllocationResults.isAllocated(store,date))return {status:'skipped',reason:'allocated',message:'已分配，保留原结果'};return null;}
 function dashboardSavedDay(store,date){
  var keys=store.historyStores||[store.store];
  var saved={allocated:false,paid:false};
@@ -74,16 +74,16 @@ async function dashboardInspectStores(){
 function reallocationSkip(item,date){
  var state=TipOutDateState.inspect(item.store,date);
  if(state.error)throw new Error(state.error);
- if(state.payoutStatus==='paid')return {status:'skipped',message:'已发放，保留原结果'};
+ if(state.payoutStatus==='paid')return {status:'skipped',reason:'paid',message:'已发放，保留原结果'};
  if(state.locked)throw new Error('当前日期已锁定');
  if((item.historyAliases||[]).some(function(alias){
   var prior=TipOutDateState.inspect(alias,date);
   if(prior.error)throw new Error(prior.error);
   return prior.locked||prior.snapshot||TipOutAllocationResults.isAllocated(alias,date);
- }))return {status:'skipped',message:'门店旧名称下有分配记录，保留原结果'};
+ }))return {status:'skipped',reason:'allocated',message:'门店旧名称下有分配记录，保留原结果'};
  var current=JSON.stringify(TipOutAllocationResults.read(item.store,date));
  if(current!==item.expectedSnapshotFingerprint||TipOutAllocationResults.isAllocated(item.store,date)!==item.wasAllocated){
-  return {status:'skipped',message:'分配结果已变化，保留最新结果'};
+  return {status:'skipped',reason:'allocated',message:'分配结果已变化，保留最新结果'};
  }
  return null;
 }
@@ -92,7 +92,7 @@ async function executeSummaryAutoDate(date,item){
  var reallocate=item.reallocate===true;
  var checkExisting=function(){return reallocate?reallocationSkip(item,date):summaryAutoExisting(store,date);};
  var existing=checkExisting();if(existing)return existing;
- var rows=readAllocationScopeRows({store:store,startDate:date,endDate:date});if(!rows[0]||!rows[0].businessStatusResult)throw new Error('无法读取当天营业数据');if(!rows[0].businessStatusResult.allocatable)return {status:'skipped',message:'未营业，无需分配'};
+ var rows=readAllocationScopeRows({store:store,startDate:date,endDate:date});if(!rows[0]||!rows[0].businessStatusResult)throw new Error('无法读取当天营业数据');if(!rows[0].businessStatusResult.allocatable)return {status:'skipped',reason:'closed',message:'未营业，无需分配'};
  var rules=ruleData.getRulesForStore(store);if(!rules.length)throw new Error('当前门店没有可用的小费分配规则');if(rules.some(function(r){return r.clockin==='noclock';}))throw new Error('需在当天明细补全手动工时后分配');
  if(window.TipOutTestPresets)window.TipOutTestPresets.beforeAllocation(store,date);
  var snapshot=window.prepareTipoutQuickSnapshot(store,date,reallocate);

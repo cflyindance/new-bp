@@ -8,7 +8,7 @@
         if(pending)return pending;
         if(stopped)return Promise.resolve();
         var targets=queue.items.filter(function(item){return item.status===(retry?'failed':'pending');});
-        targets.forEach(function(item){item.status='pending';item.message='';});
+        targets.forEach(function(item){item.status='pending';item.message='';delete item.reason;});
         queue.running=true;
         pending=Promise.resolve().then(async function(){
           changed(queue);
@@ -27,6 +27,7 @@
             try {
               var result=await execute(item.date,item);
               item.status=result.status==='skipped'?'skipped':'success'; item.message=result.message||'';
+              if(result.reason)item.reason=result.reason;
             } catch(error){item.status='failed';item.message=error.message||'分配失败，请重试';}
             // Publish the next running date together with the preceding result.
             if(!stopped&&i===tasks.length-1)changed(queue);

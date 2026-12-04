@@ -92,7 +92,7 @@ test('concurrent allocations are retained and reported as skipped', async () => 
   const f = fixture([row('2026-11-01')]); let release; f.hold(new Promise(resolve => { release = resolve; }));
   const run = f.ctx.startStoreSummaryAutoAllocation(0); await f.flush(); const manual = { snapshot: { allocationSource: 'manual' } };
   f.saved.set('A/2026-11-01', manual); release(); await run;
-  assert.equal(f.saved.get('A/2026-11-01'), manual); assert.match(f.node('storeSummaryAutoStats').innerHTML, /跳过 1 天/);
+  assert.equal(f.saved.get('A/2026-11-01'), manual); assert.doesNotMatch(f.node('storeSummaryAutoStats').innerHTML, /跳过/); assert.match(f.node('storeSummaryAutoRows').innerHTML, /<td>已分配<\/td>/);
   assert.equal(f.node('storeSummaryAutoModal').hidden, true);
 });
 
@@ -142,7 +142,7 @@ test('rule-change reallocation retains a snapshot updated after the plan was bui
   f.saved.set('A/2026-11-01',newer);
   release(); await run;
   assert.equal(f.saved.get('A/2026-11-01'),newer);
-  assert.match(f.node('storeSummaryAutoStats').innerHTML,/跳过 1 天/);
+  assert.match(f.node('storeSummaryAutoRows').innerHTML, /<td>已分配<\/td>/);
 });
 
 test('manual reallocation uses the selected range in the progress dialog and closes after success', () => {
