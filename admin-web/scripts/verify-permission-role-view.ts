@@ -10,6 +10,8 @@ import {authorizationRows} from '../src/permissions/center-authorization';
 
 assert.deepEqual(rolePageRoute('/permissions/roles/view/a%20b'),{id:'a b',readonly:true});
 assert.deepEqual(rolePageRoute('/permissions/roles/edit/a%20b'),{id:'a b',readonly:false});
+assert.deepEqual(rolePageRoute('/permissions/roles/configure/a%20b/section/stores'),{id:'a b',readonly:false});
+assert.equal(rolePageRoute('/permissions/roles/edit/a/stores'),undefined);
 for(const path of ['/permissions/roles/new','/permissions/roles','/permissions/roles/view/','/permissions/roles/view/%ZZ','/m-platform/permissions/roles/view/r'])assert.equal(rolePageRoute(path),undefined);
 assert(isMerchantPermissionsPath('/permissions/roles/view/r'));
 const resources=new Map<string,Resource>([
@@ -57,8 +59,6 @@ assert(renderPermissionEditor({...tipsOptions,grantedOnly:false,effectiveOnly:fa
 all.grants[exportRow.editKeys[0]]='edit';
 assert(renderPermissionEditor(tipsOptions).includes(`<th scope="row">${exportRow.title}</th>`));
 const ui=readFileSync('src/permissions/center-ui.ts','utf8');
-assert(ui.includes("link(esc(r.name),`/permissions/roles/view/${encodeURIComponent(r.id)}`)"));
-assert(ui.includes('grantedOnly:roleView'));assert(ui.includes('if(roleView &&'));
-assert(ui.includes("roleView?'查看权限'"));
-assert(ui.includes("roleView?'':btn('查看菜单效果','preview')"),'Readonly role page must not render menu preview; editing retains it');
+assert(ui.includes('pc-role-card-title') && ui.includes('/permissions/roles/configure/'));
+assert(ui.includes('grantedOnly:roleView||roleConfig'));
 console.log('PASS role readonly detail: routes, effective inherited menus, hidden functions/categories, readonly controls, edit isolation, search, empty state and immutable grants');

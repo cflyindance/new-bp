@@ -1,0 +1,106 @@
+/* Merchant permission center presentation, based on the supplied prototype. */
+#permission-center {
+  --pc-prototype-ink: var(--color-text-primary, #1f1f1f);
+  --pc-prototype-muted: var(--color-text-secondary, #7a7a7a);
+  --pc-prototype-border: var(--color-border-default, #f0f0f0);
+  --pc-prototype-blue: var(--color-brand-primary, #1677ff);
+  --pc-prototype-surface: var(--color-surface-container, #fff);
+  --pc-prototype-soft: var(--color-surface-subtle, #f7f7f7);
+  color: var(--pc-prototype-ink);
+}
+
+#permission-center .pc-prototype-toolbar {
+  gap: 12px;
+  margin-block: 0 16px;
+}
+#permission-center .pc-prototype-toolbar > .pc-actions { flex-wrap: wrap; }
+#permission-center .pc-prototype-search { width: min(360px, 100%); }
+#permission-center .pc-prototype-search input { width: 100%; min-height: 48px; border-radius: 10px; }
+#permission-center .pc-filter-pill { min-height: 42px; border-radius: 999px; padding-inline: 14px; }
+
+#permission-center .pc-role-cards,
+#permission-center .pc-staff-cards { display: grid; gap: 16px; list-style: none; padding: 0; margin: 0; }
+#permission-center .pc-role-cards { grid-template-columns: minmax(0, 1fr); }
+#permission-center .pc-staff-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); align-items: start; }
+#permission-center .pc-role-card,
+#permission-center .pc-staff-card { min-width: 0; border: 1px solid var(--pc-prototype-border); border-radius: 16px; background: var(--pc-prototype-surface); }
+#permission-center .pc-role-card { display: flex; align-items: center; padding-inline-end: 16px; }
+#permission-center .pc-role-card:hover { background: var(--pc-prototype-soft); }
+#permission-center .pc-role-card-main { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 15px; }
+#permission-center .pc-role-symbol,
+#permission-center .pc-staff-card-avatar { display: grid; place-items: center; flex: 0 0 40px; height: 40px; }
+#permission-center .pc-role-symbol { background: #edf5ff; color: var(--pc-prototype-blue); border-radius: 12px; font-size: 20px; }
+#permission-center .pc-role-card-heading { min-width: 0; }
+#permission-center .pc-role-card-heading h2,
+#permission-center .pc-role-card-heading p { margin: 0; }
+#permission-center .pc-role-card-title { color: inherit; font-size: 16px; text-decoration: none; }
+#permission-center .pc-role-card-title:hover { color: var(--pc-prototype-blue); }
+#permission-center .pc-role-card-summary { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--pc-prototype-blue); }
+#permission-center .pc-role-card-summary a { text-decoration: none; }
+#permission-center .pc-role-card-summary button,
+#permission-center .pc-staff-card-info button { padding: 2px 0; border: 0; background: transparent; color: var(--pc-prototype-blue); }
+#permission-center .pc-role-card-description { color: var(--pc-prototype-muted); font-size: 13px; overflow-wrap: anywhere; }
+
+#permission-center .pc-card-more { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; color: var(--pc-prototype-blue); border: 0; border-radius: 12px; background: transparent; font-size: 24px; }
+#permission-center .pc-card-more:hover { background: var(--pc-prototype-soft); }
+#permission-center .pc-card-menu { border: 1px solid var(--pc-prototype-border); margin: 0; padding: 6px; border-radius: 12px; background: var(--pc-prototype-surface); color: var(--pc-prototype-ink); box-shadow: 0 8px 28px #0002; min-width: 144px; }
+#permission-center .pc-card-menu:popover-open { display: grid; gap: 2px; }
+#permission-center .pc-card-menu :is(a,button) { background: transparent; border: 0; text-align: left; white-space: nowrap; }
+#permission-center .pc-card-menu :is(a,button):hover { background: var(--pc-prototype-soft); }
+
+#permission-center .pc-staff-card { display: grid; gap: 16px; padding: 23px; background: radial-gradient(ellipse at 100% 0%, #f5f0ff, transparent 48%), var(--pc-prototype-surface); }
+#permission-center .pc-staff-card-header,
+#permission-center .pc-staff-card-identity { display: flex; align-items: center; min-width: 0; }
+#permission-center .pc-staff-card-identity { flex: 1; gap: 12px; }
+#permission-center .pc-staff-card-avatar { border-radius: 50%; background: var(--color-surface-strong, #252525); color: var(--color-text-on-color, #fff); font-weight: 600; }
+#permission-center .pc-staff-card-heading { min-width: 0; }
+#permission-center .pc-staff-card-name { font-weight: 600; }
+#permission-center .pc-staff-card-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; color: var(--pc-prototype-muted); overflow-wrap: anywhere; }
+#permission-center .pc-staff-card-method::before { content: "·"; margin-inline-end: 6px; }
+#permission-center .pc-staff-card-info { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; padding: 10px 16px; margin: 0; border-radius: 12px; background: var(--pc-prototype-soft); }
+#permission-center .pc-staff-card-info > div + div { border-inline-start: 1px solid var(--pc-prototype-border); padding-inline-start: 16px; }
+#permission-center .pc-staff-card-info dt { font-size: 12px; color: var(--pc-prototype-muted); }
+#permission-center .pc-staff-card-info dd { margin: 0; min-height: 24px; }
+#permission-center .pc-staff-status[data-tone=success] { color: var(--color-success, #38835d); }
+#permission-center .pc-staff-status[data-tone=danger] { color: var(--color-error, #b42318); }
+#permission-center .pc-staff-card-roles { display: flex; flex-wrap: wrap; gap: 4px; padding: 0; margin: 0; list-style: none; }
+#permission-center .pc-staff-card-roles li { padding: 2px 8px; border-radius: 8px; background: var(--color-accent-geekblue-container, #f0f5ff); color: var(--color-accent-geekblue, #2f54eb); font-size: 12px; }
+#permission-center .pc-staff-card-roles[data-unassigned] li { background: var(--pc-prototype-soft); color: var(--pc-prototype-muted); }
+
+#permission-center .pc-role-config-scroll { min-height: 0; overflow: auto; flex: 1; padding: 16px 2px; }
+#permission-center .pc-role-config-surface { padding: 24px; margin-block-end: 16px; border: 1px solid var(--pc-prototype-border); border-radius: 16px; background: var(--pc-prototype-surface); }
+#permission-center .pc-role-config-surface h2 { margin: 0 0 16px; }
+#permission-center .pc-role-fields { display: grid; gap: 16px; }
+#permission-center .pc-role-fields textarea { resize: vertical; min-height: 80px; }
+#permission-center .pc-role-section-heading { display: flex; align-items: flex-start; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+#permission-center .pc-role-count { padding: 16px; color: var(--pc-prototype-muted); background: var(--pc-prototype-soft); border-radius: 12px; }
+
+#permission-center .pc-staff-authorization-workspace { width: min(1080px, calc(100vw - 32px)); }
+#permission-center .pc-staff-authorization-body { padding-block: 16px; }
+#permission-center .pc-prototype-audit-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; padding-block-end: 16px; }
+#permission-center .pc-prototype-audit-table thead { background: var(--pc-prototype-soft); }
+#permission-center .pc-prototype-audit-table .pc-audit-type { white-space: nowrap; border-radius: 6px; background: var(--pc-prototype-soft); padding: 4px 8px; }
+@media (max-width: 620px) {
+  #permission-center .pc-staff-card { padding: 14px; }
+  #permission-center .pc-staff-card-info { grid-template-columns: minmax(0,1fr); gap: 4px; }
+  #permission-center .pc-staff-card-info > div { display: flex; justify-content: space-between; gap: 6px; }
+  #permission-center .pc-staff-card-info > div + div { border-inline-start: 0; border-block-start: 1px solid var(--pc-prototype-border); padding: 4px 0 0; }
+  #permission-center .pc-role-config-surface { padding: 14px; }
+}
+
+#permission-center .pc-role-card[data-role-row] { cursor: pointer; }
+#permission-center .pc-card-menu { position-area: block-end span-inline-start; position-try-fallbacks: flip-block, flip-inline; }
+#permission-center .pc-audit-date-range { position: relative; }
+#permission-center .pc-audit-date-range summary { display: flex; align-items: center; list-style: none; border: 1px solid var(--pc-prototype-border); cursor: pointer; }
+#permission-center .pc-audit-date-range summary::marker { content: ""; }
+#permission-center .pc-audit-date-options { position: absolute; z-index: 2; top: calc(100% + 6px); right: 0; min-width: 200px; padding: 12px; background: var(--pc-prototype-surface); border-radius: 12px; border: 1px solid var(--pc-prototype-border); box-shadow: 0 8px 28px #0002; }
+#permission-center .pc-staff-authorization-workspace,
+.merchant-prototype-dialog { border-radius: 16px; }
+#permission-center .pc-staff-authorization-workspace footer,
+.merchant-prototype-dialog footer { background: var(--color-surface-container, #fff); }
+@media (max-width: 620px) {
+  #permission-center .pc-audit-date-options { position: static; margin-top: 6px; }
+}
+
+#permission-center .pc-staff-binding-card { padding-inline-end: 12px; }
+#permission-center .pc-staff-authorization-workspace .pc-heading h2 { margin: 0; }
