@@ -283,7 +283,7 @@ export function openBrandStoreMenuEditor(id:string,storeIds:string[],source:Sour
       try{saving=true;save.disabled=true;saveBrandStoreMenus(id,storeIds,selected,mode,version,authorizeBrandManagement(id,source),source==='merchant'?'品牌 Admin':'M 平台运营');current.close();d.close();d.remove();showAppToast('门店菜单已保存',{variant:'success'});onSaved();}
       catch(err){error.hidden=false;error.textContent=(err as Error).message;}finally{saving=false;save.disabled=false;}
     };
-    document.body.append(current);renderTree();current.showModal();
+    document.body.append(current);current.showModal();
   },{action:'确定',topActions:true});
   d.classList.add('brand-menu-edit-modal');
   d.addEventListener('close',()=>{preview?.close();},{once:true});
@@ -301,11 +301,52 @@ function openBrandMenus(id:string,onSaved:()=>void):void {
     if(brandConfigurationVersion(id)!==version)throw Error('品牌或门店配置已更新，请保留选择，刷新后重新编辑。');
     const next=[...read()],added=next.filter(k=>!before.includes(k)),removed=before.filter(k=>!next.includes(k));
     const impacted=getMerchantStores(id).filter(s=>(getStoreCapability(s.storeId)?.enabledKeys??[]).some(k=>removed.includes(k)));
-    const current=document.createElement('dialog');preview=current;current.className='ba ba-modal ba-brand-menu-preview';current.setAttribute('aria-label','品牌菜单配置预览');
-    current.innerHTML=`<div class="ba-dialog-inner"><header class="ba-dialog-header"><h2>品牌菜单配置预览</h2><button type="button" class="ba-btn" data-brand-preview-close aria-label="关闭预览">×</button></header><section class="ba-dialog-body"><h3>${esc(getMerchantById(id)?.name??'品牌菜单')}</h3><div class="ba-preview-metrics"><span>新增 <strong>${added.length}</strong> 项</span><span>关闭 <strong>${removed.length}</strong> 项</span></div><details><summary>受本次关闭影响的门店（${impacted.length} 家）</summary>${impacted.length?`<ul>${impacted.map(s=>`<li>${esc(s.name)} · ${esc(s.storeId)}<br>${brandStoreLocation(s)}</li>`).join('')}</ul>`:'<p class="ba-muted">无</p>'}</details><div class="ba-actions ba-preview-filters"><button type="button" class="ba-btn" data-brand-preview-filter="added">本次新增</button><button type="button" class="ba-btn" data-brand-preview-filter="removed">本次关闭</button></div><div data-brand-preview-tree></div><p class="ba-error" role="alert" data-brand-preview-error hidden></p></section><footer class="ba-footer"><span class="ba-muted">保存后更新品牌菜单，继承模式门店自动同步</span><div class="ba-actions"><button type="button" class="ba-btn" data-brand-preview-close>返回修改</button><button type="button" class="ba-btn ba-primary" data-brand-preview-save>确认保存</button></div></footer></div>`;
-    let filter:'added'|'removed'='added',saving=false;
-    const renderTree=()=>{current.querySelectorAll<HTMLButtonElement>('[data-brand-preview-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.brandPreviewFilter===filter)));bindOpenedBrandMenuTree(current.querySelector<HTMLElement>('[data-brand-preview-tree]')!,choices,new Set(filter==='added'?added:removed),{emptyText:filter==='added'?'本次没有新增菜单。':'本次没有关闭菜单。'});};
-    current.querySelectorAll<HTMLButtonElement>('[data-brand-preview-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.brandPreviewFilter as typeof filter;renderTree();});
+    const current = document.createElement('dialog');
+    preview = current;
+    current.className = 'ba ba-modal brand-design-modal ba-brand-menu-preview';
+    current.setAttribute('aria-label', '品牌菜单配置预览');
+    const byKey = new Map(choices.map(choice => [choice.key, choice]));
+    const menuName = (key: string) => {
+      const names: string[] = [];
+      const seen = new Set<string>();
+      for (let choice = byKey.get(key); choice && !seen.has(choice.key); choice = choice.parent ? byKey.get(choice.parent) : undefined) {
+        seen.add(choice.key);
+        names.unshift(choice.title);
+      }
+      return names.join(' / ') || key;
+    };
+    const rows = [
+      ...added.map(key => ({ key, before: '未开通', after: '已开通' })),
+      ...removed.map(key => ({ key, before: '已开通', after: '未开通' })),
+    ];
+    const summary = [
+      added.length ? `新增 ${added.length} 项` : '',
+      removed.length ? `关闭 ${removed.length} 项` : '',
+    ].filter(Boolean).join(' · ');
+    current.innerHTML = `<div class="ba-dialog-inner">
+      <header class="ba-dialog-header">
+        <button type="button" class="ba-btn" data-close data-brand-preview-close aria-label="返回修改" autofocus>×</button>
+        <div class="ba-brand-preview-heading">
+          <h2>品牌菜单配置预览</h2>
+          <p class="ba-muted">${esc(getMerchantById(id)?.name ?? id)} · 保存后，继承品牌菜单的门店将自动同步。</p>
+        </div>
+        <button type="button" class="ba-btn ba-primary" data-brand-preview-save>确认保存</button>
+      </header>
+      <section class="ba-dialog-body">
+        <div class="brand-modal-card">
+          ${rows.length ? `<h3>${summary}</h3>
+            <div class="ba-brand-preview-table"><table>
+              <thead><tr><th scope="col">变更菜单</th><th scope="col">修改前</th><th scope="col">修改后</th></tr></thead>
+              <tbody>${rows.map(row => `<tr><td>${esc(menuName(row.key))}</td><td>${row.before}</td><td>${row.after}</td></tr>`).join('')}</tbody>
+            </table></div>` : '<p class="ba-empty">本次未调整品牌菜单。</p>'}
+          ${impacted.length ? `<details class="ba-brand-preview-impact"><summary>受关闭影响的门店（${impacted.length} 家）</summary>
+            <ul>${impacted.map(store => `<li><strong>${esc(store.name)}</strong> · ${esc(store.storeId)}<br>${brandStoreLocation(store)}</li>`).join('')}</ul>
+          </details>` : ''}
+          <p class="ba-error" role="alert" data-brand-preview-error hidden></p>
+        </div>
+      </section>
+    </div>`;
+    let saving = false;
     current.querySelectorAll('[data-brand-preview-close]').forEach(b=>b.addEventListener('click',()=>current.close()));
     current.addEventListener('close',()=>{current.remove();if(preview===current)preview=null;if(d.isConnected)d.querySelector<HTMLButtonElement>('[type=submit]')?.focus();},{once:true});
     current.querySelector<HTMLButtonElement>('[data-brand-preview-save]')!.onclick=()=>{
@@ -313,7 +354,7 @@ function openBrandMenus(id:string,onSaved:()=>void):void {
       try{saving=true;save.disabled=true;saveExplicitBrandMenus(id,next,version,authorizeBrandManagement(id,'m-platform'),'M 平台运营');current.close();d.close();d.remove();showAppToast('品牌菜单已保存',{variant:'success'});onSaved();}
       catch(err){error.textContent=(err as Error).message;error.hidden=false;}finally{saving=false;save.disabled=false;}
     };
-    document.body.append(current);renderTree();current.showModal();
+    document.body.append(current);current.showModal();
   },{action:'确定',topActions:true});
   d.classList.add('brand-menu-edit-modal');
   d.addEventListener('close',()=>preview?.close(),{once:true});read=bindMenuPicker(d.querySelector('[data-menu-picker]')!,choices,before,{brandId:id,templates:false});
