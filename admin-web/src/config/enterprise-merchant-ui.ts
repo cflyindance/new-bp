@@ -1,3 +1,4 @@
+import { bindBrandPatchRecords, renderBrandPatchRecords } from './brand-patch-records';
 import { bindBrandUnavailableAction, renderBrandUnavailableAction } from './brand-more-actions';
 import { bindBrandRegions, renderBrandRegions } from './brand-regions-ui';
 import './brand-detail.css';
@@ -609,6 +610,7 @@ function renderDetailTabs(merchantId: string, active: MerchantDetailTab): string
     ["accounts", "品牌管理员"],
     ...(mCanVisit(activityContextPath({kind: "brand", id: merchantId})) ? [["usage", "使用情况"] as const] : []),
     ...(mCanVisit(ENTERPRISE_HARDWARE_DEVICES_PATH) ? [["hardware", "硬件资产"] as const] : []),
+    ["patches", "补丁记录"],
     ["changelog", "变更记录"],
   ];
   return `<nav class="brand-detail-tabs" aria-label="品牌详情">${tabs.map(([tab, label]) =>
@@ -945,6 +947,7 @@ function renderMerchantDetailPage(merchantId: string, tab: MerchantDetailTab): s
   else if (tab === "regions") body = renderBrandRegions(merchantId);
   else if (tab === "services") body = renderBrandServiceEntitlements(merchantId,{cards:true});
   else if (tab === "usage") body = `<section data-merchant-usage>${mCanVisit(activityContextPath({kind: "brand", id: merchantId})) ? renderActivityPage(activityContextPath({kind: "brand", id: merchantId}), true) : "<p>暂无系统使用分析权限，请联系服务商管理员。</p>"}</section>`;
+  else if (tab === "patches") body = renderBrandPatchRecords(merchantId);
   else if (tab === "hardware") body = mCanVisit(ENTERPRISE_HARDWARE_DEVICES_PATH) ? renderBrandHardwareAssets(merchantId) : "<p>暂无硬件资产查看权限。</p>";
   else body = renderMerchantDetailOverview(merchant);
 
@@ -1211,6 +1214,7 @@ export function bindEnterpriseMerchant(onMount: () => void): void {
   }
   document.querySelectorAll<HTMLElement>('[data-store-change-log]').forEach(host=>{const store=getStoreById(host.dataset.storeChangeLog!);if(store)bindBrandChangeLog(host,getStoreChangelog(store.storeId),brandMenuChoices(getMerchantCapability(store.merchantId)?.productLineIds),[{storeId:store.storeId,name:store.name}],{storeView:true});});
   document.querySelectorAll<HTMLElement>('[data-store-menu-read]').forEach(host=>{const store=getStoreById(host.dataset.storeMenuRead!);if(store)bindOpenedBrandMenuTree(host,brandMenuChoices(getMerchantCapability(store.merchantId)?.productLineIds),new Set(getStoreCapability(store.storeId)?.enabledKeys??[]),{emptyText:'本店暂无生效菜单'});});
+  document.querySelectorAll<HTMLElement>('[data-brand-patches]').forEach(bindBrandPatchRecords);
   bindBrandWorkspaces({canView: canViewBrandStoreDetails, open: openBrandStoreDetails});
   const usagePath = location.hash.slice(1), brandUsage = parseMerchantDetailPath(usagePath), storeUsage = parseStoreDetailPath(usagePath);
   const usageContext = storeUsage?.tab === 'usage' ? {kind: 'store' as const, id: storeUsage.storeId} : brandUsage?.tab === 'usage' ? {kind: 'brand' as const, id: brandUsage.merchantId} : null;
