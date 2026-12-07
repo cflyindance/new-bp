@@ -19,8 +19,6 @@
 .mpi .ba-btn-primary:disabled { opacity:.5 }
 .mpi-danger { color:var(--color-destructive) }
 .mpi .mpi-danger-confirm { background:var(--color-destructive); border-color:var(--color-destructive) }
-.mpi-history { border-top:1px solid var(--color-border); padding-top:16px }
-.mpi-history > p { padding-top:8px }
 .mpi details { border:1px solid var(--color-border); border-radius:8px; padding:10px; margin-top:8px }
 .mpi details summary { cursor:pointer }
 .mpi details[open]:not(.mpi-export-menu) > summary { margin-bottom:8px }
@@ -51,7 +49,7 @@
 .mpi-scope-tools { padding:2px 0 10px; margin-bottom:8px; border-bottom:1px solid var(--color-border) }
 
 .mpi-toolbar { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:12px }
-.mpi-toolbar .mpi-filters { flex:1 1 580px; min-width:0 }
+.mpi-toolbar .mpi-filters { flex:1 1 690px; min-width:0 }
 .mpi-toolbar-actions { margin-inline-start:auto }
 .mpi-reset { color:var(--color-muted-foreground); padding:8px }
 .mpi-reset:hover { color:var(--brand-blue,var(--color-primary)) }
@@ -164,3 +162,4 @@
 .mpi-line-step .mpi-channel-group:nth-of-type(2) .mpi-lines { grid-template-columns:repeat(2,minmax(0,1fr)) }
 .mpi-fit-original img { width:100%; height:auto; max-height:280px; object-fit:contain }
 @media (max-width:620px) { .mpi-line-step .mpi-channel-group .mpi-lines { grid-template-columns:minmax(0,1fr) } }
+.mpi-notice[hidden] { display:none }

@@ -1,4 +1,4 @@
-import { imageChannels, type ImageChannel, type ImageFit, type ImageState } from './product-images-domain';
+import { type ImageOutputSpec, type ImageFit, type ImageState } from './product-images-domain';
 
 const emptyState = (): ImageState => ({ assignments: {}, assets: {}, tasks: [] });
 
@@ -47,23 +47,37 @@ export async function updateImageState(brandId: string, update: (state: ImageSta
   } finally { db.close(); }
 }
 
-export async function renderImageVariant(file: Blob, channelId: ImageChannel, fit: ImageFit): Promise<Blob> {
-  const channel = imageChannels.find(item => item.id === channelId)!;
-  if (!('width' in channel)) return file;
+export async function renderImageVariant(file: Blob, output: ImageOutputSpec, fit: ImageFit): Promise<Blob> {
+  const { width, height, maxBytes } = output;
+  if (!width && (!maxBytes || file.size <= maxBytes)) return file;
   const source = await createImageBitmap(file);
   try {
     const canvas = document.createElement('canvas');
-    canvas.width = 1000;
-    canvas.height = 1000 * channel.height / channel.width;
     const context = canvas.getContext('2d');
     if (!context) throw Error('当前浏览器无法生成渠道图片');
-    const scale = Math[fit.mode === 'cover' ? 'max' : 'min'](canvas.width / source.width, canvas.height / source.height);
-    const width = source.width * scale;
-    const height = source.height * scale;
-    context.drawImage(source, (canvas.width - width) * (fit.mode === 'cover' ? fit.x / 100 : .5),
-      (canvas.height - height) * (fit.mode === 'cover' ? fit.y / 100 : .5), width, height);
-    return await new Promise((resolve, reject) => {
-      canvas.toBlob(blob => blob ? resolve(blob) : reject(Error('无法生成渠道图片')), 'image/webp', .9);
+    const ratioWidth = width || source.width;
+    const ratioHeight = height || source.height;
+    const cover = fit.mode === 'cover';
+    let units = width ? Math.max(1, Math.floor(Math.min(1000 / width, 1600 / height))) : 1;
+    let originalScale = width ? 1 : Math.min(1, 1600 / Math.max(source.width, source.height));
+    const encode = (quality: number) => new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(Error('无法生成渠道图片')), 'image/webp', quality);
     });
+    while (true) {
+      canvas.width = Math.max(1, Math.round(ratioWidth * units * originalScale));
+      canvas.height = Math.max(1, Math.round(ratioHeight * units * originalScale));
+      const scale = Math[cover ? 'max' : 'min'](canvas.width / source.width, canvas.height / source.height);
+      const drawnWidth = source.width * scale;
+      const drawnHeight = source.height * scale;
+      context.drawImage(source, (canvas.width - drawnWidth) * (cover ? fit.x / 100 : .5),
+        (canvas.height - drawnHeight) * (cover ? fit.y / 100 : .5), drawnWidth, drawnHeight);
+      for (const quality of [.9, .75, .55, .35, .2]) {
+        const blob = await encode(quality);
+        if (!maxBytes || blob.size <= maxBytes) return blob;
+      }
+      if (width && units > 1) units = Math.max(1, Math.floor(units * .75));
+      else if (!width && Math.max(canvas.width, canvas.height) > 1) originalScale *= .75;
+      else throw Error('图片无法压缩至渠道要求的大小');
+    }
   } finally { source.close(); }
 }

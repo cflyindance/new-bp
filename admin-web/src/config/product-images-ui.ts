@@ -1,3 +1,5 @@
+import { showAppToast } from '../ui/app-toast';
+import { seedProductImageSamples } from './product-images-demo';
 import { providerTargetAllowed } from '../auth/provider-access-runtime';
 import { listDemoStoreProducts } from '../demo-scenario/adapters/product-demo-adapter';
 import { ensureDemoScenario, isMerchantDemoAccount } from '../demo-scenario/demo-scenario-browser';
@@ -8,8 +10,8 @@ import { getMerchantStores, getEnterpriseMerchantSnapshot } from './enterprise-m
 import { resolveFlowStorePage } from '../marketing-display/flow-views';
 import { buildDemoScenarioCatalog } from '../demo-scenario/demo-scenario-catalog';
 import type { MenuDishType } from '../demo-scenario/demo-scenario-types';
-import { defaultFit, imageChannels, imageChannelGroups, imageCsv, planImages, productImageName, type ImageAsset, type ImageChannel,
-  type ImageFit, type ImageResult, type ImageScope, type ImageSource, type ImageState, type ImageTarget, type ImageTask } from './product-images-domain';
+import { defaultFit, defaultImageOutput, kioskImageMaxBytes, imageChannels, imageChannelGroups, imageCsv, planImages, productImageName, type ImageAsset, type ImageChannel,
+  type ImageFit, type ImageOutputSpec, type ImageResult, type ImageScope, type ImageSource, type ImageState, type ImageTarget, type ImageTask } from './product-images-domain';
 import { readImageState, renderImageVariant, updateImageState } from './product-images-storage';
 import './product-images.css';
 
@@ -18,7 +20,8 @@ const channelName = (id?: ImageChannel) => imageChannels.find(channel => channel
 const scopeKey = (scope: ImageScope) => JSON.stringify([scope.storeId, scope.channel]);
 const statusLabel = { ready: '待更新', saved: '已保存', deleted: '已删除', skipped: '已跳过', failed: '未完成' };
 const dishTypeLabel: Record<MenuDishType, string> = { regular: '普通菜', 'combo-main': '套餐主菜', 'combo-child': '套餐子菜' };
-const accept = 'image/jpeg,image/png,image/webp';
+const imageTypes = new Map([['image/jpeg', 'JPG'], ['image/png', 'PNG'], ['image/webp', 'WebP']]);
+const accept = [...imageTypes.keys()].join(',');
 const message = (error: unknown) => error instanceof Error ? error.message : '操作失败，请重试';
 type Choice = readonly [string, string];
 
@@ -54,15 +57,26 @@ export function bindProductImages(root: HTMLElement): void {
   const stores = getMerchantStores(brandId).filter(store =>
     store.status !== 'archived' && store.status !== 'terminated' && allowed(store.storeId));
   // The project catalog has store-level products but no ordering-channel assignment feed.
-  // Within the demo account, reuse that catalog in the three preview channels.
+  // The experience account uses the store catalog across supported preview channels.
   const scopes = stores.flatMap(store => imageChannels.map(channel =>
     ({ storeId: store.storeId, store: store.name, channel: channel.id })));
   const products = listDemoStoreProducts(ensureDemoScenario(), { brandIds: [brandId], storeIds: stores.map(store => store.storeId) });
   const catalog = buildDemoScenarioCatalog(getEnterpriseMerchantSnapshot()).products;
-  const targets: ImageTarget[] = scopes.flatMap(scope => products
+  const supplementalDishes = [
+    { key: 'combo-main', name: '招牌双人套餐', dishType: 'combo-main' },
+    { key: 'combo-child', name: '双人套餐 · 时蔬拼盘', dishType: 'combo-child' },
+  ] as const;
+  const targets: ImageTarget[] = scopes.flatMap(scope => [
+    ...products
     .filter(product => product.enabled && product.brandId === brandId && product.storeId === scope.storeId)
     .map(product => ({ ...scope, id: JSON.stringify([scope.storeId, scope.channel, product.productId]),
-      productId: product.productId, name: product.name, dishType: catalog[product.productId]?.dishType ?? 'regular', category: product.categoryId.split(':').at(-1) ?? '' })));
+      productId: product.productId, name: product.name, dishType: catalog[product.productId]?.dishType ?? 'regular', category: product.categoryId.split(':').at(-1) ?? '' })),
+    ...supplementalDishes.map(dish => {
+      const productId = `${brandId}:image-sample:${dish.key}`;
+      return { ...scope, id: JSON.stringify([scope.storeId, scope.channel, productId]), productId, name: dish.name,
+        dishType: dish.dishType, category: '套餐' };
+    }),
+  ]);
 
   let state: ImageState;
   const selected = new Set<string>();
@@ -84,16 +98,20 @@ export function bindProductImages(root: HTMLElement): void {
   };
   window.addEventListener('hashchange', release);
 
-  root.innerHTML = `<p role="status" class="mpi-notice" data-mpi-status hidden></p>
+  root.innerHTML = `<div class="mpi-tools mpi-notice" data-mpi-status hidden>
+      <span role="status" data-mpi-caption></span><button type="button" class="mpi-link" data-mpi-latest>查看本次结果</button>
+    </div>
     <div class="mpi-toolbar">
       <form class="mpi-filters" role="search">
         <input type="search" placeholder="搜索商品名称" aria-label="搜索商品名称" data-mpi-search>
       ${renderFilterCapsule('store', '门店', [['', '全部门店'], ...stores.map((store): Choice => [store.storeId, store.name])])}
       ${renderFilterCapsule('channel', '渠道', [['', '全部渠道'], ...imageChannels.map((channel): Choice => [channel.id, channel.name])])}
       ${renderFilterCapsule('image', '图片状态', [['', '全部状态'], ['yes', '有图'], ['no', '无图']])}
+        ${renderFilterCapsule('dish-type', '菜品类型', [['', '全部菜品类型'], ...Object.entries(dishTypeLabel)])}
         <button type="button" class="mpi-reset" data-mpi-reset hidden>重置</button>
       </form>
       <div class="mpi-tools mpi-toolbar-actions">
+        ${edit() ? '<button type="button" class="ba-btn mpi-danger" data-mpi-delete>批量删除图片</button>' : ''}
         <details class="mpi-export-menu" data-mpi-export-menu>
           <summary class="ba-btn">导出 <span class="admin-filter-chevron" aria-hidden="true"></span></summary>
           <div class="mpi-export-options">
@@ -104,26 +122,33 @@ export function bindProductImages(root: HTMLElement): void {
         ${edit() ? '<button type="button" class="ba-btn ba-btn-primary" data-mpi-batch>批量上传</button>' : ''}
       </div>
     </div>
-    <div data-mpi-list aria-live="polite">正在加载…</div>
-    <section class="mpi-history" data-mpi-history></section>`;
+    <p role="status" class="mpi-notice" data-mpi-delete-hint hidden></p>
+    <div data-mpi-list aria-live="polite">正在加载…</div>`;
   const filter = root.querySelector('form')!;
   const syncFilters = bindFilterCapsules(filter);
   const list = root.querySelector<HTMLElement>('[data-mpi-list]')!;
   const search = root.querySelector<HTMLInputElement>('[data-mpi-search]')!;
   const notice = root.querySelector<HTMLElement>('[data-mpi-status]')!;
-  const history = root.querySelector<HTMLElement>('[data-mpi-history]')!;
+  const captionNode = notice.querySelector<HTMLElement>('[data-mpi-caption]')!;
+  const latestButton = notice.querySelector<HTMLButtonElement>('[data-mpi-latest]')!;
+  const deleteHint = root.querySelector<HTMLElement>('[data-mpi-delete-hint]')!;
   let page = 0;
   const pageSize = 20;
 
+  const originalImageType = (id: string) => {
+    const assignment = state.assignments[id];
+    return assignment ? state.assets[assignment.assetId]?.original.type ?? '' : '';
+  };
   const currentTargets = () => {
     const data = new FormData(filter);
     return targets.filter(row => allowed(row.storeId)
       && (!data.get('store') || row.storeId === data.get('store'))
       && (!data.get('channel') || row.channel === data.get('channel'))
       && (!data.get('image') || Boolean(state.assignments[row.id]) === (data.get('image') === 'yes'))
+      && (!data.get('dish-type') || row.dishType === data.get('dish-type'))
       && row.name.toLowerCase().includes(search.value.trim().toLowerCase()));
   };
-  const status = (text: string) => { notice.textContent = text; notice.hidden = !text; };
+
   function thumbnail(id: string) {
     const entry = state.assignments[id];
     const blob = entry && state.assets[entry.assetId]?.variants[entry.variant];
@@ -131,23 +156,26 @@ export function bindProductImages(root: HTMLElement): void {
   }
   function renderList() {
     const filtered = currentTargets();
+    const deletable = filtered.filter(row => state.assignments[row.id]);
     const valid = new Set(filtered.map(row => row.id));
     for (const id of selected) if (!valid.has(id)) selected.delete(id);
+    const selectedImages = deletable.filter(row => selected.has(row.id)).length;
+    if (selectedImages) deleteHint.hidden = true;
     page = Math.max(0, Math.min(page, Math.ceil(filtered.length / pageSize) - 1));
     const shown = filtered.slice(page * pageSize, (page + 1) * pageSize);
-    list.innerHTML = `${edit() && selected.size ? `<div class="mpi-selected">已选 ${selected.size} 项
-      <button type="button" class="ba-btn mpi-danger" data-mpi-delete>批量删除图片</button>
+    list.innerHTML = `${edit() && selected.size ? `<div class="mpi-selected">已选 ${selected.size} 项${selected.size !== selectedImages ? ` · ${selectedImages} 项有图` : ""}
+      ${deletable.length > selectedImages ? `<button type="button" class="mpi-link" data-mpi-select-filtered>选择筛选结果中的全部有图商品（${deletable.length}）</button>` : ''}
       <button type="button" class="mpi-link" data-mpi-clear-selection>取消选择</button></div>` : ''}
-      <div class="mpi-table"><table><thead><tr>${edit() ? '<th><input type="checkbox" data-mpi-all aria-label="选择本页有图商品"></th>' : ''}
-        <th>图片</th><th>商品名称</th><th>菜品类型</th><th>门店</th><th>渠道</th>${edit() ? '<th>操作</th>' : ''}</tr></thead>
+      <div class="mpi-table"><table><thead><tr>${edit() ? '<th><input type="checkbox" data-mpi-all aria-label="选择本页商品"></th>' : ''}
+        <th>图片</th><th>图片类型</th><th>商品名称</th><th>菜品类型</th><th>门店</th><th>渠道</th>${edit() ? '<th>操作</th>' : ''}</tr></thead>
       <tbody>${shown.map((row, index) => `<tr>${edit() ? `<td><input type="checkbox" data-mpi-row="${index}" aria-label="选择 ${esc(row.name)}"
-        ${state.assignments[row.id] ? '' : 'disabled'} ${selected.has(row.id) ? 'checked' : ''}></td>` : ''}
-        <td>${thumbnail(row.id)}</td><td>${esc(row.name)}</td><td>${dishTypeLabel[row.dishType]}</td><td>${esc(row.store)}</td><td>${channelName(row.channel)}</td>
+        ${selected.has(row.id) ? 'checked' : ''}></td>` : ''}
+        <td>${thumbnail(row.id)}</td><td>${imageTypes.get(originalImageType(row.id)) ?? "—"}</td><td>${esc(row.name)}</td><td>${dishTypeLabel[row.dishType]}</td><td>${esc(row.store)}</td><td>${channelName(row.channel)}</td>
         ${edit() ? `<td><button type="button" class="mpi-link" data-mpi-change="${index}">${state.assignments[row.id] ? '换图' : '上传'}</button></td>` : ''}</tr>`).join('')
-        || `<tr><td colspan="${edit() ? 7 : 5}" class="mpi-empty">${stores.length ? '没有符合条件的商品' : '当前品牌没有可访问门店'}</td></tr>`}</tbody></table></div>
+        || `<tr><td colspan="${edit() ? 8 : 6}" class="mpi-empty">${stores.length ? '没有符合条件的商品' : '当前品牌没有可访问门店'}</td></tr>`}</tbody></table></div>
       <div class="mpi-pages"><span>共 ${filtered.length} 项</span><button type="button" class="ba-btn" data-mpi-prev ${page ? '' : 'disabled'}>上一页</button>
       <button type="button" class="ba-btn" data-mpi-next ${(page + 1) * pageSize < filtered.length ? '' : 'disabled'}>下一页</button></div>`;
-    const checkable = shown.filter(row => state.assignments[row.id]);
+    const checkable = shown;
     const all = list.querySelector<HTMLInputElement>('[data-mpi-all]');
     if (all) {
       const count = checkable.filter(row => selected.has(row.id)).length;
@@ -166,7 +194,12 @@ export function bindProductImages(root: HTMLElement): void {
     });
     list.querySelectorAll<HTMLButtonElement>('[data-mpi-change]').forEach(button =>
       button.onclick = () => openUpload(shown[Number(button.dataset.mpiChange)]));
-    list.querySelector<HTMLButtonElement>('[data-mpi-delete]')?.addEventListener('click', openDelete);
+
+    list.querySelector('[data-mpi-select-filtered]')?.addEventListener('click', () => {
+      for (const row of deletable) selected.add(row.id);
+      renderList();
+      root.querySelector<HTMLButtonElement>('[data-mpi-delete]')?.focus();
+    });
     list.querySelector('[data-mpi-clear-selection]')?.addEventListener('click', () => {
       selected.clear();
       renderList();
@@ -176,24 +209,21 @@ export function bindProductImages(root: HTMLElement): void {
     list.querySelector<HTMLButtonElement>('[data-mpi-next]')!.onclick = () => { page++; renderList(); };
   }
 
-  function renderHistory() {
-    history.innerHTML = '<h3>图片任务记录</h3>';
-    const visible = state.tasks.map(task => ({ ...task, results: task.results.filter(row => !row.storeId || allowed(row.storeId)) }))
-      .filter(task => task.results.length);
-    if (!visible.length) history.insertAdjacentHTML('beforeend', '<p class="text-muted-foreground">暂无任务记录</p>');
-    for (const task of visible) {
-      const details = document.createElement('details');
-      const result = task.results.filter(row => row.status === 'failed');
-      details.innerHTML = `<summary>${task.operation === 'delete' ? '批量删除' : '更新图片'} ·
-        ${esc(new Date(task.time).toLocaleString('zh-CN'))} · ${task.results.length} 项</summary>
-        <div class="mpi-tools">${result.length ? '<button type="button" class="ba-btn" data-mpi-errors>导出失败明细</button>'
-        + (task.operation === 'update' && edit() ? '<button type="button" class="ba-btn" data-mpi-retry>重试失败项</button>' : '') : ''}</div>
-        ${resultTable(task.results)}`;
-      details.querySelector('[data-mpi-errors]')?.addEventListener('click', () => download('商品图片失败明细', csvResults(result)));
-      details.querySelector('[data-mpi-retry]')?.addEventListener('click', () => openUpload(undefined, result));
-      history.append(details);
-    }
+  function showLatestResult(task: ImageTask) {
+    const rows = task.results.filter(row => !row.storeId || allowed(row.storeId));
+    const failures = rows.filter(row => row.status === 'failed');
+    const dialog = openDialog(task.operation === 'delete' ? '本次删除结果' : '本次更新结果', `
+      ${failures.length ? '<div class="mpi-tools"><button type="button" class="ba-btn" data-mpi-errors>导出失败明细</button>'
+      + (task.operation === 'update' && edit() ? '<button type="button" class="ba-btn" data-mpi-retry>重试失败项</button>' : '') + '</div>' : ''}
+      ${resultTable(rows)}`, '完成');
+    dialog.querySelector<HTMLButtonElement>('[data-confirm]')!.onclick = () => dialog.close();
+    dialog.querySelector('[data-mpi-errors]')?.addEventListener('click', () => download('商品图片失败明细', csvResults(failures)));
+    dialog.querySelector('[data-mpi-retry]')?.addEventListener('click', () => {
+      dialog.close();
+      openUpload(undefined, failures);
+    });
   }
+
   function resultTable(results: ImageResult[]) {
     return `<div class="mpi-table"><table><thead><tr><th>文件</th><th>商品</th><th>门店</th><th>渠道</th><th>状态</th><th>说明</th></tr></thead>
       <tbody>${results.map(row => `<tr><td>${esc(row.filename || '—')}</td><td>${esc(row.name)}</td><td>${esc(row.store || '—')}</td>
@@ -227,8 +257,9 @@ export function bindProductImages(root: HTMLElement): void {
     selected.clear();
     clearUrls();
     renderList();
-    renderHistory();
-    status(caption + '。图片仅保存在当前浏览器。');
+    captionNode.textContent = caption;
+    latestButton.onclick = () => showLatestResult(next.tasks[0]);
+    notice.hidden = false;
   }
   function guard(dialog: HTMLDialogElement, run: () => Promise<void>) {
     const confirm = dialog.querySelector<HTMLButtonElement>('[data-confirm]')!;
@@ -247,8 +278,20 @@ export function bindProductImages(root: HTMLElement): void {
 
   function openDelete() {
     const rows = currentTargets().filter(row => selected.has(row.id) && state.assignments[row.id]);
-    if (!edit() || !rows.length) return;
-    const dialog = openDialog('批量删除图片', `<p>将清除以下 ${rows.length} 项门店渠道图片。清除后这些商品在本工作台显示无图。</p>
+    if (!edit()) return;
+    if (!rows.length) {
+      const hasImages = currentTargets().some(row => state.assignments[row.id]);
+      if (!hasImages) {
+        deleteHint.hidden = true;
+        showAppToast('当前筛选结果没有可删除的商品图片。');
+        return;
+      }
+      deleteHint.textContent = '请勾选要删除图片的商品。';
+      deleteHint.hidden = false;
+      list.querySelector<HTMLInputElement>('[data-mpi-row]')?.focus();
+      return;
+    }
+    const dialog = openDialog('批量删除图片', `<p>将清除 ${new Set(rows.map(row => row.productId)).size} 个商品的 ${rows.length} 项门店渠道图片。清除后对应记录显示无图。</p>
       ${resultTable(rows.map(row => ({ ...row, filename: '', status: 'ready', reason: '清除商品图片' })))}`, '确认删除');
     dialog.querySelector('[data-confirm]')?.classList.add('mpi-danger-confirm');
     guard(dialog, async () => {
@@ -375,6 +418,8 @@ export function bindProductImages(root: HTMLElement): void {
     const error = dialog.querySelector<HTMLElement>('[data-dialog-error]')!;
     let sources: ImageSource[] = [];
     const fits = new Map<string, ImageFit>();
+    const outputChanges = new Map<ImageChannel, ImageOutputSpec>();
+    const outputFor = (channel: ImageChannel) => outputChanges.get(channel) ?? state.outputSpecs?.[channel] ?? defaultImageOutput(channel);
     const resolutions: Record<string, string> = {};
     const excluded = new Set<string>();
     let reading = false;
@@ -452,23 +497,44 @@ export function bindProductImages(root: HTMLElement): void {
       const show = () => {
         const source = usable.find(row => row.id === dropdown.value)!;
         grid.innerHTML = imageChannels.filter(channel => chosen.has(channel.id)).map(channel => {
-          if (!('width' in channel)) return `<article data-fit="${channel.id}"><strong>${channel.name} · 原图</strong>
-            <div class="mpi-fit-image mpi-fit-original"><img src="${draftUrl(source.original!)}" alt="${channel.name} 预览"></div></article>`;
+          const output = outputFor(channel.id);
+          const sizes = [100_000, 250_000, 500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000];
+          const availableSizes = channel.id === 'kiosk' ? sizes.filter(bytes => bytes <= kioskImageMaxBytes) : [0, ...sizes];
+          const ratios = ['0:0', '5:3', '5:4', '1:1', '4:3', '3:2', '16:9', '3:4', '9:16'];
+          const ratioOptions = ratios.map(ratio => `<option value="${ratio}" ${ratio === `${output.width}:${output.height}` ? 'selected' : ''}>${ratio === '0:0' ? '原图比例' : ratio.replace(':', '∶')}</option>`).join('');
+          const sizeOptions = availableSizes.map(bytes => `<option value="${bytes}" ${bytes === output.maxBytes ? 'selected' : ''}>${bytes ? `${bytes / 1_000_000} MB` : '不限'}</option>`).join('');
+          const settings = `<label>输出比例 <select data-output-ratio aria-label="${channel.name} 输出比例">${ratioOptions}</select></label>
+            <label>大小上限 <select data-output-max aria-label="${channel.name} 大小上限">${sizeOptions}</select></label>`;
+          if (!output.width) return `<article data-fit="${channel.id}"><strong>${channel.name} · 原图比例</strong>
+            <div class="mpi-fit-image mpi-fit-original"><img src="${draftUrl(source.original!)}" alt="${channel.name} 预览"></div>${settings}</article>`;
           const fit = getFit(source, channel.id);
           const key = JSON.stringify([source.id, channel.id]);
           const card = (name: string, own: ImageFit | undefined) => `<label>${name} <select data-mode>
             <option value="" ${!own ? 'selected' : ''}>继承</option>
             <option value="cover" ${own?.mode === 'cover' ? 'selected' : ''}>自动裁切</option>
             <option value="contain" ${own?.mode === 'contain' ? 'selected' : ''}>完整显示</option></select></label>`;
-          return `<article data-fit="${channel.id}"><strong>${channel.name} ${channel.width}∶${channel.height}</strong>
-            <div class="mpi-fit-image" style="aspect-ratio:${channel.width}/${channel.height}"><img src="${draftUrl(source.original!)}" alt="${channel.name} 预览"
+          return `<article data-fit="${channel.id}"><strong>${channel.name} ${output.width}∶${output.height}</strong>
+            <div class="mpi-fit-image" style="aspect-ratio:${output.width}/${output.height}"><img src="${draftUrl(source.original!)}" alt="${channel.name} 预览"
               style="object-fit:${fit.mode};object-position:${fit.x}% ${fit.y}%"></div>
+            ${settings}
             ${card('渠道规则', fits.get(channel.id))}${card('本图例外', fits.get(key))}
             <label ${fit.mode === 'cover' ? '' : 'hidden'}>水平位置 <input type="range" min="0" max="100" value="${fit.x}" data-axis="x"></label>
             <label ${fit.mode === 'cover' ? '' : 'hidden'}>垂直位置 <input type="range" min="0" max="100" value="${fit.y}" data-axis="y"></label></article>`;
         }).join('');
         grid.querySelectorAll<HTMLElement>('[data-fit]').forEach(card => {
           const channel = card.dataset.fit as ImageChannel;
+          const ratio = card.querySelector<HTMLSelectElement>('[data-output-ratio]')!;
+          const max = card.querySelector<HTMLSelectElement>('[data-output-max]')!;
+          const updateOutput = () => {
+            const [width, height] = ratio.value.split(':').map(Number);
+            outputChanges.set(channel, { width, height, maxBytes: Number(max.value) });
+          };
+          ratio.onchange = () => {
+            updateOutput();
+            show();
+            grid.querySelector<HTMLSelectElement>(`[data-fit="${channel}"] [data-output-ratio]`)?.focus();
+          };
+          max.onchange = updateOutput;
           const key = JSON.stringify([source.id, channel]);
           card.querySelectorAll<HTMLSelectElement>('[data-mode]').forEach((select, index) => select.onchange = () => {
             const id = index === 0 ? channel : key;
@@ -682,11 +748,12 @@ export function bindProductImages(root: HTMLElement): void {
           if (result.status !== 'ready' || !target || !source.original) continue;
           if (excluded.has(rowKey(source, result))) { result.status = 'skipped'; result.reason = '已排除'; continue; }
           const fit = getFit(source, target.channel);
-          const variant = JSON.stringify([target.channel, fit.mode, fit.x, fit.y]);
+          const output = outputFor(target.channel);
+          const variant = JSON.stringify([target.channel, output, fit]);
           const asset = assets.get(source.id) ?? { original: source.original, variants: {} };
           assets.set(source.id, asset);
           try {
-            asset.variants[variant] ??= await renderImageVariant(source.original, target.channel, fit);
+            asset.variants[variant] ??= await renderImageVariant(source.original, output, fit);
             updates.push({ target, assetId: source.id, variant, result });
           } catch (failure) { result.status = 'failed'; result.reason = message(failure); }
         }
@@ -701,7 +768,11 @@ export function bindProductImages(root: HTMLElement): void {
             }
             draft.assets[assetId] = assets.get(assetId)!;
             draft.assignments[target.id] = { assetId, variant, version: crypto.randomUUID() };
-            result.status = 'saved'; result.reason = '图片已保存';
+            result.status = 'saved';
+            const changedOutput = outputChanges.get(target.channel);
+            if (changedOutput) (draft.outputSpecs ??= {})[target.channel] = changedOutput;
+            const variantSize = draft.assets[assetId].variants[variant].size;
+            result.reason = `图片已保存 · ${(variantSize / 1000).toFixed(1)} KB`;
           }
           addTask(draft, 'update', rows.map(row => row.result));
         });
@@ -713,11 +784,16 @@ export function bindProductImages(root: HTMLElement): void {
     renderPreview();
   }
 
-  void readImageState(brandId).then(value => {
+  void readImageState(brandId).then(async value => {
+    try { return await seedProductImageSamples(brandId, targets, value); }
+    catch { return value; }
+  }).then(value => {
     if (!root.isConnected) return;
     state = value;
     const reset = filter.querySelector<HTMLButtonElement>('[data-mpi-reset]')!;
+    root.querySelector('[data-mpi-delete]')?.addEventListener('click', openDelete);
     const refresh = () => {
+      deleteHint.hidden = true;
       reset.hidden = !search.value && !Array.from(new FormData(filter).values()).some(Boolean);
       page = 0;
       renderList();
@@ -753,6 +829,6 @@ export function bindProductImages(root: HTMLElement): void {
       ...exportRows().map(row => [row.name, dishTypeLabel[row.dishType], row.store, channelName(row.channel), row.productId]),
     ]));
     renderList();
-    renderHistory();
+
   }).catch(error => { list.textContent = message(error); });
 }

@@ -17,6 +17,16 @@ export const imageChannelGroups = [
 ] as const;
 export const imageChannels = [...firstPartyChannels, ...thirdPartyChannels] as const;
 export type ImageChannel = typeof imageChannels[number]['id'];
+export interface ImageOutputSpec { width: number; height: number; maxBytes: number }
+export const kioskImageMaxBytes = 1_000_000;
+export function defaultImageOutput(channelId: ImageChannel): ImageOutputSpec {
+  const channel = imageChannels.find(item => item.id === channelId)!;
+  return {
+    width: 'width' in channel ? channel.width : 0,
+    height: 'height' in channel ? channel.height : 0,
+    maxBytes: channelId === 'kiosk' ? kioskImageMaxBytes : 0,
+  };
+}
 export interface ImageFit { mode: 'cover' | 'contain'; x: number; y: number }
 export const defaultFit: ImageFit = { mode: 'cover', x: 50, y: 50 };
 export interface ImageScope { storeId: string; store: string; channel: ImageChannel }
@@ -33,6 +43,8 @@ export interface ImageTask {
   results: ImageResult[];
 }
 export interface ImageState {
+  sampleImagesSeeded?: boolean;
+  outputSpecs?: Partial<Record<ImageChannel, ImageOutputSpec>>;
   assignments: Record<string, ImageAssignment>;
   assets: Record<string, ImageAsset>;
   tasks: ImageTask[];
