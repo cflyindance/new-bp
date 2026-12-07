@@ -98,6 +98,8 @@ export interface MerchantOrgStore {
   regionId: string;
   name: string;
   code: string;
+  /** Operations label only; it does not control service availability. */
+  servicePauseMarked?: boolean;
   status: MerchantOrgStoreStatus;
   address?: string;
   /** 可选邮编；未接入或未填写时展示 — */

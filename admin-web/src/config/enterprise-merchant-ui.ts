@@ -1,3 +1,4 @@
+import { bindBrandUnavailableAction, renderBrandUnavailableAction } from './brand-more-actions';
 import { bindBrandRegions, renderBrandRegions } from './brand-regions-ui';
 import './brand-detail.css';
 import {renderBrandListFilters,renderBrandManagementTable,bindBrandManagementList,readBrandListFilter} from './brand-management-list';
@@ -625,8 +626,10 @@ function renderBrandServiceActions(merchant: NonNullable<ReturnType<typeof getMe
   const action = (key: BrandServiceAction, label: string) =>
     `<button type="button" class="ba-btn brand-detail-action" data-brand-service="${key}" data-merchant-id="${escapeHtml(merchant.merchantId)}">${label}</button>`;
   if (status === "onboarding") return action("activate", "启用品牌");
-  if (status === "active") return action("suspend", "暂停服务") + action("close", "关闭品牌");
-  if (status === "suspended") return action("resume", "恢复服务") + action("close", "关闭品牌");
+  if (status === "active" || status === "suspended") {
+    const other = status === "active" ? action("suspend", "暂停服务") : action("resume", "恢复服务");
+    return other + renderBrandUnavailableAction("关闭品牌", "brand-close-unavailable", "brand-detail-action");
+  }
   return "";
 }
 
@@ -1256,6 +1259,8 @@ export function bindEnterpriseMerchant(onMount: () => void): void {
       }
     };
   });
+  const closeBrand = document.querySelector<HTMLButtonElement>('.brand-detail-banner [data-brand-unavailable]');
+  if (closeBrand) bindBrandUnavailableAction(closeBrand);
   document.querySelectorAll<HTMLButtonElement>('[data-brand-service]').forEach(button=>button.onclick=()=>{try{openBrandServiceTransition(button.dataset.merchantId!,button.dataset.brandService as BrandServiceAction,onMount);}catch(error){window.alert((error as Error).message);}});
   document.querySelectorAll<HTMLButtonElement>('[data-merchant-lifecycle="impersonate"]').forEach(button=>button.onclick=()=>{const id=button.dataset.merchantId!;openDelegatedBackendTab({kind:'brand',id,returnPath:merchantDetailHref(id)});});
 

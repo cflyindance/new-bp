@@ -1,3 +1,4 @@
+import { esc } from '../permissions/center-editor';
 import './brand-more-actions.css';
 
 const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
@@ -9,39 +10,52 @@ export function renderBrandMoreActions(label: string, actions: string): string {
   return `<div class="brand-more" data-brand-more><button type="button" data-brand-more-trigger aria-haspopup="menu" aria-expanded="false" aria-label="${label}">${dots}</button><div class="brand-more-popover" popover="auto" role="menu" aria-label="${label}">${actions}</div></div>`;
 }
 
+export function renderBrandUnavailableAction(label: string, tooltipId: string, extraClass = ''): string {
+  return `<button type="button" class="ba-btn ${extraClass}" aria-disabled="true" aria-describedby="${esc(tooltipId)}" data-brand-unavailable>${esc(label)}</button>
+    <span class="brand-more-tooltip" role="tooltip" popover="manual" id="${esc(tooltipId)}">暂不支持</span>`;
+}
+
+export function bindBrandUnavailableAction(button: HTMLButtonElement, menu?: HTMLElement): () => void {
+  const tooltip = button.nextElementSibling;
+  if (!(tooltip instanceof HTMLElement) || !tooltip.matches('.brand-more-tooltip')) return () => {};
+  const isOpen = () => tooltip.matches(':popover-open');
+  const hide = () => { if (isOpen()) tooltip.hidePopover(); };
+  const show = () => {
+    if (menu && !menu.matches(':popover-open')) return;
+    if (!isOpen()) tooltip.showPopover();
+    const item = button.getBoundingClientRect();
+    const boundary = menu?.getBoundingClientRect();
+    const { width, height } = tooltip.getBoundingClientRect();
+    const side = boundary ? (boundary.left - width - 8 >= 8 ? boundary.left - width - 8 : boundary.right + 8) : -1;
+    const fitsSide = side >= 8 && side + width <= innerWidth - 8;
+    const left = fitsSide ? side : Math.max(8, Math.min(item.left + (item.width - width) / 2, innerWidth - width - 8));
+    const top = fitsSide ? item.top + (item.height - height) / 2
+      : item.bottom + height + 8 <= innerHeight - 8 ? item.bottom + 8 : item.top - height - 8;
+    tooltip.style.left = left + 'px';
+    tooltip.style.top = Math.max(8, Math.min(top, innerHeight - height - 8)) + 'px';
+  };
+  button.addEventListener('pointerenter', show);
+  button.addEventListener('pointerleave', () => { if (!button.matches(':focus-visible')) hide(); });
+  button.addEventListener('focus', show);
+  button.addEventListener('blur', () => { if (!button.matches(':hover')) hide(); });
+  button.addEventListener('click', event => { event.preventDefault(); show(); });
+  button.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !isOpen()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    hide();
+  });
+  return hide;
+}
+
 export function bindBrandMoreActions(root: HTMLElement): void {
   root.querySelectorAll<HTMLElement>('[data-brand-more]').forEach(wrapper => {
     const trigger = wrapper.querySelector<HTMLButtonElement>('[data-brand-more-trigger]')!;
     const popup = wrapper.querySelector<HTMLElement>('[popover]')!;
     const items = [...popup.querySelectorAll<HTMLElement>('a,button')];
     const isOpen = () => popup.matches(':popover-open');
-    const unavailable = popup.querySelector<HTMLButtonElement>('[data-brand-more-unavailable]');
-    const tooltip = popup.querySelector<HTMLElement>('.brand-more-tooltip');
-    const hideTooltip = () => {
-      if (tooltip?.matches(':popover-open')) tooltip.hidePopover();
-    };
-    const showTooltip = () => {
-      if (!isOpen() || !tooltip || !unavailable) return;
-      if (!tooltip.matches(':popover-open')) tooltip.showPopover();
-      const item = unavailable.getBoundingClientRect();
-      const menu = popup.getBoundingClientRect();
-      const { width, height } = tooltip.getBoundingClientRect();
-      const side = menu.left - width - 8 >= 8 ? menu.left - width - 8 : menu.right + 8;
-      const fitsSide = side >= 8 && side + width <= innerWidth - 8;
-      const left = fitsSide ? side : Math.max(8, Math.min(item.left, innerWidth - width - 8));
-      const top = fitsSide ? item.top + (item.height - height) / 2
-        : item.top - height - 8 >= 8 ? item.top - height - 8 : item.bottom + 8;
-      tooltip.style.left = left + 'px';
-      tooltip.style.top = Math.max(8, Math.min(top, innerHeight - height - 8)) + 'px';
-    };
-    unavailable?.addEventListener('pointerenter', showTooltip);
-    unavailable?.addEventListener('pointerleave', () => {
-      if (!unavailable.matches(':focus-visible')) hideTooltip();
-    });
-    unavailable?.addEventListener('focus', showTooltip);
-    unavailable?.addEventListener('blur', () => {
-      if (!unavailable.matches(':hover')) hideTooltip();
-    });
+    const unavailable = popup.querySelector<HTMLButtonElement>('[data-brand-unavailable]');
+    const hideTooltip = unavailable ? bindBrandUnavailableAction(unavailable, popup) : () => {};
     const close = (restore = false) => {
       hideTooltip();
       if (isOpen()) popup.hidePopover();
@@ -78,11 +92,6 @@ export function bindBrandMoreActions(root: HTMLElement): void {
       if (!isOpen()) hideTooltip();
     });
     popup.onkeydown = event => {
-      if (event.key === 'Escape' && tooltip?.matches(':popover-open')) {
-        event.preventDefault();
-        hideTooltip();
-        return;
-      }
       if (event.key === 'Escape' || event.key === 'Tab') {
         if (event.key === 'Escape') event.preventDefault();
         close(true);
@@ -99,12 +108,7 @@ export function bindBrandMoreActions(root: HTMLElement): void {
       item.setAttribute('role', 'menuitem');
       item.tabIndex = -1;
       item.insertAdjacentHTML('afterbegin', /详情|查看/.test(item.textContent ?? '') ? documentIcon : editIcon);
-      item.addEventListener('click', event => {
-        if (item === unavailable) {
-          event.preventDefault();
-          showTooltip();
-        } else close(true);
-      }, {capture:true});
+      if (item !== unavailable) item.addEventListener('click', () => close(true), {capture:true});
     });
   });
 }

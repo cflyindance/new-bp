@@ -46,8 +46,12 @@
   outline-offset: 2px;
 }
 .brand-detail-action[data-brand-service=suspend] { color: var(--color-destructive); }
-.brand-detail-action[data-brand-service=close] { background: #d92d33; color: white; border-color: transparent; }
-.brand-detail-action[data-brand-service=close]:hover { background: #bb2228; }
+.brand-detail-action[data-brand-unavailable] {
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+  border-color: transparent;
+  cursor: not-allowed;
+}
 .brand-detail-tabs { display: flex; gap: 24px; overflow-x: auto; padding-inline: 24px; }
 .brand-detail-tabs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-muted-foreground); border-bottom: 2px solid transparent; white-space: nowrap; }
 .brand-detail-tabs a:hover, .brand-detail-tabs a[aria-current] { color: var(--brand-detail-blue); }
@@ -671,3 +675,19 @@
 .brand-region-picker { margin: 20px 0 0; padding: 0; border: 0; min-width: 0; }
 .brand-region-picker .ba-table-wrap { margin-top: 10px; }
 .brand-region-picker td label { display: flex; align-items: center; gap: 8px; }
+
+.brand-detail-body [data-tab=org] .ba-store-toolbar button[data-brand-unavailable] {
+  background: var(--brand-detail-tint);
+  color: var(--color-muted-foreground);
+  cursor: not-allowed;
+}
+
+.brand-store-service-mark {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, #d98a16 14%, var(--color-card));
+  color: var(--color-foreground);
+  font-size: 12px;
+}

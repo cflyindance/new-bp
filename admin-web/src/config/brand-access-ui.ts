@@ -2,8 +2,8 @@ import { renderPageStoreFilter } from "../ui/page-store-filter";
 import { canCorrectBrandAdminInvitation, wasOpenedByEmail } from './brand-access-domain';
 import { storeBusinessStatusFilter } from './store-business-status-filter';
 import {brandChangeDemo} from './brand-change-demo';
-import {renderBrandMoreActions,bindBrandMoreActions} from './brand-more-actions';
-import {canEditBrandBasicInfo,getStoreOperatingStatus,saveBrandBasicInfo} from './enterprise-merchant-store';
+import {renderBrandMoreActions,bindBrandMoreActions,renderBrandUnavailableAction,bindBrandUnavailableAction} from './brand-more-actions';
+import {canEditBrandBasicInfo,getStoreOperatingStatus,saveBrandBasicInfo,setStoreServicePauseMark} from './enterprise-merchant-store';
 import {validateBrandCreationFields} from './brand-create-validation';
 import {renderStandalonePageHeader} from '../ui/standalone-page-header';
 import {bindFlatBusinessPresets} from './flat-business-presets';
@@ -369,7 +369,7 @@ function renderStoreIdentityAndStatus(store:Parameters<typeof getStoreOperatingS
   const statusLabel=detail&&operating.status==='open'?'营业中':detail&&operating.status==='terminated'?'关店':operating.label;
   const tone=operating.status==='open'?'success':operating.status==='closed'?'warning':operating.status==='terminated'?'danger':'neutral';
   return `
-    <td><div class="brand-store-identity">${detail?storeListIcon:''}<div><strong>${esc(store.name)}</strong><small${merchantList?' data-mb-list-muted':''}>${esc(store.storeId)}</small></div></div></td>
+    <td><div class="brand-store-identity">${detail?storeListIcon:''}<div><strong>${esc(store.name)}</strong><small${merchantList?' data-mb-list-muted':''}>${esc(store.storeId)}</small>${detail&&store.servicePauseMarked?'<span class="brand-store-service-mark">服务已暂停</span>':''}</div></div></td>
     <td><span class="ba-tag ba-create-store-status" data-status="${esc(operating.status)}"${merchantList?` data-mb-list-status="${tone}"`:''} title="${esc(operating.label)}">${esc(statusLabel)}</span></td>
   `;
 }
@@ -446,6 +446,23 @@ function openAssociation(id:string,onSaved:()=>void):void {
   };
   checks.forEach(input=>{input.onchange=updateSelectAll;});
   updateSelectAll();
+}
+
+function openStoreServicePauseMark(merchantId: string, storeId: string, onSaved: () => void): void {
+  const store = getMerchantStores(merchantId).find(item => item.storeId === storeId);
+  if (!store) throw Error('该门店不在当前品牌的管理范围内。');
+  const paused = !store.servicePauseMarked;
+  const title = paused ? '暂停服务' : '取消暂停标记';
+  dialog(title, '', `
+    <div class="brand-modal-warning">${paused ? '确认后仅标记此门店为「服务已暂停」。门店营业、菜单配置及商家后台访问照常。'
+      : '确认后将清除此门店的服务暂停标记。'}</div>
+    <div class="brand-store-identity">${storeListIcon}<div><strong>${esc(store.name)}</strong><small>${esc(store.storeId)}</small></div></div>
+  `, () => {
+    setStoreServicePauseMark(merchantId, storeId, paused);
+    onSaved();
+    showAppToast(paused ? '已添加服务暂停标记' : '已取消服务暂停标记', { variant: 'success' });
+    return true;
+  }, { action: paused ? '确认标记' : '确认取消标记', topActions: true });
 }
 
 function openStoreRemoval(merchantId:string,storeId:string,onSaved:()=>void):void {
@@ -751,15 +768,18 @@ export function bindBrandWorkspaces(storeDetails?: {canView:(brandId:string,stor
       }else{
         const detail = !!root.closest('[data-brand-detail-tab]');
         const merchantList = source === 'merchant';
-        const storeActions = `${admin?button('批量配置菜单','batch',true):''}${source==='m-platform'?button('添加新门店','associate'):''}`;
+        const batchAction = detail && source === 'm-platform'
+          ? renderBrandUnavailableAction('批量配置菜单', 'brand-batch-menu-unavailable')
+          : button('批量配置菜单','batch',true);
+        const storeActions = `${admin?batchAction:''}${source==='m-platform'?button('添加新门店','associate'):''}`;
         const rows = stores.map(store=>{
           const canViewDetails=source==='m-platform'&&!!storeDetails?.canView(id,store.storeId);
           const configAction = source === 'm-platform' && detail
-            ? `<button type="button" class="ba-btn" aria-disabled="true" aria-describedby="store-menu-tip-${esc(store.storeId)}" data-brand-more-unavailable>配置菜单</button>
-               <span class="brand-more-tooltip" role="tooltip" popover="manual" id="store-menu-tip-${esc(store.storeId)}">暂不支持</span>`
+            ? renderBrandUnavailableAction('配置菜单', `store-menu-tip-${store.storeId}`)
             : button('配置菜单',`store:${store.storeId}`);
           const actions=(canViewDetails?`<button type="button" class="ba-btn" data-brand-store-details data-ba="details:${esc(store.storeId)}">门店详情</button>`:'')
             +(admin?button('查看生效菜单',`effective:${store.storeId}`) + configAction:'')
+            +(source==='m-platform'&&detail&&canEditBrandBasicInfo(merchant)?button(store.servicePauseMarked?'取消暂停标记':'暂停服务',`store-service-mark:${esc(store.storeId)}`):'')
             +(source==='m-platform'&&canRemoveBrandStore(merchant,store)?`<button type="button" class="ba-btn" data-ba="remove-store:${esc(store.storeId)}">移除门店</button>`:'');
           return `<tr data-store-row="${esc(store.name+' '+store.storeId)}">
             <td><input type="checkbox" data-store-id="${esc(store.storeId)}" aria-label="选择${esc(store.name)}"></td>
@@ -804,6 +824,9 @@ export function bindBrandWorkspaces(storeDetails?: {canView:(brandId:string,stor
         sync();
       }
       bindBrandMoreActions(root);
+      root.querySelectorAll<HTMLButtonElement>('.ba-store-toolbar [data-brand-unavailable]').forEach(button => {
+        bindBrandUnavailableAction(button);
+      });
       root.querySelectorAll<HTMLButtonElement>('[data-ba]').forEach(b=>b.onclick=()=>{try{
         const action=b.dataset.ba!;
         if(source==='m-platform'&&(action==='new-role'||action==='new-account'||action.startsWith('role:')||action.startsWith('account:')))throw Error('员工账号与角色请在商家后台管理。');
@@ -817,6 +840,7 @@ export function bindBrandWorkspaces(storeDetails?: {canView:(brandId:string,stor
         if(source==='m-platform'&&action.startsWith('admin-status:'))openBrandAdmin(id,action.slice(13),render,'status');
         if(action==='edit-menu')openBrandMenus(id,render);
         if(action==='associate')openAssociation(id,render);
+        if(source==='m-platform'&&action.startsWith('store-service-mark:'))openStoreServicePauseMark(id,action.slice('store-service-mark:'.length),render);
         if(source==='m-platform'&&action.startsWith('remove-store:'))openStoreRemoval(id,action.slice('remove-store:'.length),render);
         if(action==='new-account')openAccount(id,undefined,source,render);
         if(action==='new-role')openRole(id,undefined,source,render);

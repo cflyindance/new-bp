@@ -1930,6 +1930,28 @@ export function createMerchantRegion(merchantId: string, name: string, storeIds:
   return region;
 }
 
+export function setStoreServicePauseMark(merchantId: string, storeId: string, paused: boolean): void {
+  const actor = getAuthenticatedEmail();
+  const snapshot = structuredClone(readSnapshot());
+  const merchant = snapshot.merchants.find(item => item.merchantId === merchantId);
+  const store = snapshot.stores.find(item => item.merchantId === merchantId && item.storeId === storeId);
+  if (!actor || !merchant || !store || !canEditBrandBasicInfo(merchant) || !providerTargetAllowed(merchantId, storeId)) {
+    throw Error('当前门店不可修改服务标记。');
+  }
+  if (Boolean(store.servicePauseMarked) === paused) return;
+  store.servicePauseMarked = paused || undefined;
+  const title = paused ? '暂停服务' : '取消暂停标记';
+  appendChangelog(snapshot, {
+    merchantId, storeId, action: 'store.service-pause-mark', operatorEmail: actor,
+    detail: paused ? '已添加服务暂停标记' : '已取消服务暂停标记',
+    facts: {
+      category: '品牌门店', title, source: 'M 平台运营', target: store.name + ' · ' + storeId,
+      fields: [{ name: '服务标记', before: paused ? '—' : '服务已暂停', after: paused ? '服务已暂停' : '—' }],
+    },
+  });
+  persistBrandConfiguration(snapshot);
+}
+
 export function getMerchantStores(merchantId: string): MerchantOrgStore[] {
   const snap = readSnapshot();
   const stores = snap.stores.filter((s) => s.merchantId === merchantId&&(!providerScopeActive()||providerTargetAllowed(merchantId,s.storeId)));
