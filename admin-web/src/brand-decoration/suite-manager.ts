@@ -1,3 +1,4 @@
+import { pageCard, revealPageCard } from './preview-page-cards';
 
 import { applyPageSuite, newScheme, pages, pageSuites, LAYOUT_PRESETS, type Channel, type CatalogPageSuite } from './domain';
 import { SUITE_INDUSTRIES } from './industry-suites';
@@ -15,6 +16,7 @@ const canManage = () => { const scope = decorationScope(); return scope.demo && 
 export function bindSuiteManager(root: HTMLElement) {
     if (!canManage()) { root.innerHTML = '<p role="alert">暂无套件管理权限</p>'; return; }
     let channel: Channel = 'kiosk';
+    let activePreview: AbortController | undefined;
     let query = '', industry = '*', filter = '', message = '';
     const industryName = (id: string) => SUITE_INDUSTRIES.find(item => item.id === id)?.label ?? '通用';
     const suite = (row: SuiteRow) => (row.active ?? row.draft)!;
@@ -36,15 +38,54 @@ export function bindSuiteManager(root: HTMLElement) {
         return node;
     }
     function preview(value?: CatalogPageSuite, line = channel) {
-        const node = dialog(value?.name ?? '系统布局', '<div class="bd-toolbar"><label>页面<select data-page>' + pages(line).map(([id,name]) => opt(id,name,'home')).join('') +
-            '</select></label><label>方向<select data-orientation><option value="portrait">竖版</option><option value="landscape">横版</option></select></label></div><iframe title="套件效果预览" sandbox="allow-scripts allow-same-origin"></iframe>');
+        const catalog = pages(line);
+        let page = 'home', orientation = 'portrait';
+        const node = dialog(value?.name ?? '系统布局', '<section class="bd-preview bd-suite-preview">' +
+            '<div class="bd-suite-pages"><strong>预览页面</strong><div class="bd-page-cards" role="group" aria-label="预览页面">' +
+            catalog.map(([id, name]) => pageCard(id, name, page, 'data-managed-preview-page')).join('') + '</div></div>' +
+            '<div class="bd-suite-effect"><div class="bd-preview-toolbar"><fieldset class="bd-preview-direction" aria-label="预览方向"><div>' +
+            '<label><input type="radio" name="suite-direction" value="portrait" checked><span>竖版</span></label>' +
+            '<label><input type="radio" name="suite-direction" value="landscape"><span>横版</span></label>' +
+            '</div></fieldset></div><div class="bd-suite-frame" data-orientation="portrait">' +
+            '<iframe title="套件效果预览" sandbox="allow-scripts allow-same-origin"></iframe></div></div></section>');
+        node.classList.add('bd-suite-management-preview');
         const frame = node.querySelector('iframe')!;
+        const grid = node.querySelector<HTMLElement>('.bd-page-cards')!;
+        const cards = Array.from(grid.querySelectorAll<HTMLButtonElement>('[data-managed-preview-page]'));
         const scheme = newScheme(line, value?.name ?? '系统布局', decorationScope().brandName);
         if (value) applyPageSuite(scheme, value, true);
-        const show = () => frame.contentWindow?.postMessage({ type:'bd-render', scheme,
-            page:node.querySelector<HTMLSelectElement>('[data-page]')!.value, orientation:node.querySelector<HTMLSelectElement>('[data-orientation]')!.value }, location.origin);
+        const show = () => {
+            frame.parentElement!.dataset.orientation = orientation;
+            frame.contentWindow?.postMessage({ type:'bd-render', scheme, page, orientation, wheelPageNavigation: true }, location.origin);
+        };
+        const selectPage = (card: HTMLButtonElement) => {
+            if (card.dataset.value === page) return;
+            page = card.dataset.value!;
+            cards.forEach(item => item.setAttribute('aria-pressed', String(item === card)));
+            revealPageCard(card, grid);
+            show();
+        };
+        cards.forEach(card => card.onclick = () => selectPage(card));
+        activePreview?.abort();
+        const lifetime = activePreview = new AbortController();
+        let lastWheel = -Infinity;
+        window.addEventListener('message', event => {
+            if (event.origin !== location.origin || event.source !== frame.contentWindow || !node.open ||
+                event.data?.type !== 'bd-preview-wheel' || event.data.page !== page) return;
+            const direction = event.data.direction;
+            if ((direction !== 1 && direction !== -1) || performance.now() - lastWheel < 220) return;
+            const index = cards.findIndex(item => item.dataset.value === page);
+            lastWheel = performance.now();
+            selectPage(cards[(index + direction + cards.length) % cards.length]);
+        }, { signal: lifetime.signal });
+        node.addEventListener('close', () => lifetime.abort(), { once: true });
         frame.onload = show;
-        node.onchange = show;
+        node.onchange = event => {
+            const control = event.target as HTMLInputElement;
+            if (control.name !== 'suite-direction') return;
+            orientation = control.value;
+            show();
+        };
         frame.src = import.meta.env.BASE_URL + 'brand-decoration-preview/index.html';
     }
     function editor(row: SuiteRow) {
@@ -163,4 +204,5 @@ export function bindSuiteManager(root: HTMLElement) {
         });
     }
     draw();
+    return () => activePreview?.abort();
 }

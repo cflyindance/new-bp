@@ -1,3 +1,4 @@
+import { pageCard, revealPageCard } from './preview-page-cards';
 import { bindSuiteManager } from './suite-manager';
 import { INDUSTRY_DESIGNS, SUITE_INDUSTRIES, type SuiteIndustry } from './industry-suites';
 import { renderPageStoreFilter } from "../ui/page-store-filter";
@@ -26,22 +27,8 @@ const PAGE_STAGES = [
     { id: 'checkout', label: '订单与支付', pages: ['review', 'payment', 'tippingPanel', 'cardPayment', 'afterCreditCardPay', 'signature', 'connectionError'] },
     { id: 'service', label: '完成与服务', pages: ['finish', 'tableService', 'togoOption', 'chooseTable', 'paymentMember'] },
 ] as const;
-function pageThumbnail(id: string) {
-    if (['screensaver', 'home', 'detail'].includes(id)) return 'hero';
-    if (['menu', 'combo', 'chooseTable', 'partySizeSelection'].includes(id)) return 'grid';
-    if (['phoneInput', 'enterName', 'login', 'waitList', 'signature'].includes(id)) return 'form';
-    if (['finish', 'cardPayment', 'afterCreditCardPay', 'connectionError'].includes(id)) return 'result';
-    return 'cards';
-}
-
 const PREVIEW_WHEEL_INTERVAL = 220;
 
-function revealPageCard(card: HTMLElement, grid: HTMLElement) {
-    const item = card.getBoundingClientRect();
-    const visible = grid.getBoundingClientRect();
-    if (item.top < visible.top) grid.scrollTop += item.top - visible.top;
-    else if (item.bottom > visible.bottom) grid.scrollTop += item.bottom - visible.bottom;
-}
 
 const PREVIEW_URL = `${import.meta.env.BASE_URL}brand-decoration-preview/index.html`;
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -61,7 +48,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     if (!container)
         return;
     const root: HTMLElement = container;
-    if (route() === ROOT + '/suites') { bindSuiteManager(root); return; }
+    if (route() === ROOT + '/suites') { dispose = bindSuiteManager(root); return; }
     const scope = decorationScope();
     if (!scope.key) {
         root.innerHTML = '<div class="bd-empty">请先选择有权访问的品牌或门店，再管理装修方案。</div>';
@@ -1881,12 +1868,6 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     function restorePagePicker() {
         updatePageCards();
         root.querySelector<HTMLElement>('[data-bd-page-cards]')!.scrollTop = pageCardsScroll;
-    }
-    function pageCard(id: string, name: string, selectedPage: string, action: string) {
-        return `<button type="button" class="bd-page-card" ${action} data-value="${id}" aria-pressed="${id === selectedPage}">
-            <span class="bd-page-thumbnail" data-thumbnail="${pageThumbnail(id)}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-            <span>${esc(name)}</span>
-        </button>`;
     }
 
     function pagePicker(s: Scheme, preview = false) {
