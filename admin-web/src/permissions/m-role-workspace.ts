@@ -1,3 +1,4 @@
+import {renderStaffAuthorizationEmpty} from './center-staff-roles';
 import {invitationStatus} from './account-opening-ui';
 import {esc,renderPermissionEditor} from './center-editor';
 import {renderStandalonePageHeader} from '../ui/standalone-page-header';
@@ -170,11 +171,23 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
     area.addEventListener('click',event=>{const control=(event.target as Element).closest<HTMLElement>('[data-page],[data-group]');if(control?.dataset.page){page=control.dataset.page;group='';}if(control?.dataset.group)group=control.dataset.group;draw();});
     area.addEventListener('input',event=>{const input=event.target as HTMLInputElement;if(input.hasAttribute('data-menu-search')){search=input.value;const caret=input.selectionStart;draw();const next=area.querySelector<HTMLInputElement>('[data-menu-search]');next?.focus();next?.setSelectionRange(caret,caret);}});draw();
   }
-  function configureScope():void {
+  function configureScope(trigger:HTMLElement,brandMode=false):void {
     if(!draft||readonly||!provider)return;
-    const existing=scopes(draft),allBrands=existing.length>0&&existing.every(scope=>scope.mode==='brands');
-    const initial=draft.defaultScope??{mode:allBrands?'brands':'stores',ids:[...new Set(existing.flatMap(scope=>scope.mode==='stores'||allBrands?scope.ids:scopeDirectory.stores.filter(store=>scope.ids.includes(store.brand)).map(store=>store.id)))]} as ProviderScope;
-    openMerchantScopePicker({title:'配置授权门店',workspace:true,initial,directory:scopeDirectory,allowEmpty:true,submitLabel:'确定',trigger:host.querySelector<HTMLElement>('[data-workspace-scope]')??undefined,onSave:scope=>{draft!.defaultScope=scope;guard();render();}});
+    const existing=scopes(draft);
+    const initial:ProviderScope=brandMode
+      ?{mode:'brands',ids:[...new Set(existing.filter(scope=>scope.mode==='brands').flatMap(scope=>scope.ids))]}
+      :{mode:'stores',ids:[...new Set(existing.flatMap(scope=>scope.mode==='stores'?scope.ids:scopeDirectory.stores.filter(store=>scope.ids.includes(store.brand)).map(store=>store.id)))]};
+    const scroll=host.querySelector<HTMLElement>('.pc-role-config-scroll')?.scrollTop??0;
+    openMerchantScopePicker({
+      title:brandMode?'配置授权品牌':'配置授权门店',workspace:!brandMode,initial,directory:scopeDirectory,
+      allowEmpty:true,submitLabel:'确定',trigger,onSave:scope=>{
+        draft!.defaultScope=scope;
+        guard();render();
+        const body=host.querySelector<HTMLElement>('.pc-role-config-scroll');
+        if(body)body.scrollTop=scroll;
+        requestAnimationFrame(()=>host.querySelector<HTMLElement>(brandMode?'[data-workspace-brand-scope]':'[data-workspace-scope]')?.focus({preventScroll:true}));
+      },
+    });
   }
   function save():void {
     if(!draft||readonly)throw Error('暂无操作权限');
@@ -201,7 +214,7 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
     }
     if(!draft){host.innerHTML=renderStandalonePageHeader({titleHtml:'角色不存在',backHtml:link('返回角色列表',prefix)});return;}
     const countValue=count(draft),ranges=provider?scopes(draft):[];
-    host.innerHTML=`<section class="pc-full pc-role-config">${renderStandalonePageHeader({className:'pc-heading',titleHtml:esc(creation?mode==='copy'?'复制角色':'新建角色':name(draft)),backHtml:link('返回角色列表',prefix),actionsHtml:readonly?'':`<span class="pc-muted" role="status" data-role-dirty>${dirty()?'有未保存修改':''}</span>${action('保存','data-workspace-save',creation||dirty(),true)}`})}<p class="pc-error" role="alert" data-workspace-error></p><div class="pc-role-config-scroll"><section class="pc-role-config-surface"><h2>基本信息</h2><div class="pc-role-fields"><label><span>角色名称 <b class="pc-role-required">*</b></span><input data-role-name placeholder="输入角色名称" maxlength="30" value="${esc(draft.name)}" ${readonly?'readonly':'required'}></label><label>描述<textarea data-role-description placeholder="输入角色描述" maxlength="160" ${readonly?'readonly':''}>${esc(draft.description)}</textarea></label></div></section><section class="pc-role-config-surface" id="m-role-permissions"><div class="pc-role-section-heading"><div><h2>角色权限</h2>${countValue?`<p class="pc-role-summary-count">共 <mark>${countValue}</mark> 项</p>`:''}</div><div class="pc-actions">${countValue?action('查看菜单效果','data-workspace-preview'):''}${readonly?'':action(countValue?'配置':'添加','data-workspace-picker')}</div></div>${countValue?summary(draft):'<div class="pc-picker-empty">未配置</div>'}</section>${provider?`<section class="pc-role-config-surface" id="m-role-stores"><div class="pc-role-section-heading"><div><h2>授权门店</h2>${ranges.length?`<p class="pc-muted">${merchantScopeCount(ranges)}</p>`:''}</div>${readonly?'':action(ranges.length?'配置':'添加','data-workspace-scope')}</div>${!draft.defaultScope&&ranges.length?'<p class="pc-muted">按员工原授权</p>':''}${ranges.length?merchantScopeTable(merchantScopeRows(ranges,scopeDirectory)):'<div class="pc-picker-empty">未配置</div>'}</section>`:''}</div></section>`;
+    host.innerHTML=`<section class="pc-full pc-role-config">${renderStandalonePageHeader({className:'pc-heading',titleHtml:esc(creation?mode==='copy'?'复制角色':'新建角色':name(draft)),backHtml:link('返回角色列表',prefix),actionsHtml:readonly?'':`<span class="pc-muted" role="status" data-role-dirty>${dirty()?'有未保存修改':''}</span>${action('保存','data-workspace-save',creation||dirty(),true)}`})}<p class="pc-error" role="alert" data-workspace-error></p><div class="pc-role-config-scroll"><section class="pc-role-config-surface"><h2>基本信息</h2><div class="pc-role-fields"><label><span>角色名称 <b class="pc-role-required">*</b></span><input data-role-name placeholder="输入角色名称" maxlength="30" value="${esc(draft.name)}" ${readonly?'readonly':'required'}></label><label>描述<textarea data-role-description placeholder="输入角色描述" maxlength="160" ${readonly?'readonly':''}>${esc(draft.description)}</textarea></label></div></section><section class="pc-role-config-surface" id="m-role-permissions"><div class="pc-role-section-heading"><div><h2>角色权限</h2>${countValue?`<p class="pc-role-summary-count">共 <mark>${countValue}</mark> 项</p>`:''}</div><div class="pc-actions">${countValue?action('查看菜单效果','data-workspace-preview'):''}${readonly?'':action(countValue?'配置':'添加','data-workspace-picker')}</div></div>${countValue?summary(draft):'<div class="pc-picker-empty">未配置</div>'}</section>${provider?`<section class="pc-role-config-surface" id="m-role-stores"><div class="pc-role-section-heading"><div><h2>授权门店</h2>${ranges.length?`<p class="pc-muted">${merchantScopeCount(ranges)}</p>`:''}</div>${readonly?'':`<div class="pc-actions">${action('按品牌授权','data-workspace-brand-scope')}${action(ranges.some(scope=>scope.mode==='stores'&&scope.ids.length)?'配置':'添加','data-workspace-scope')}</div>`}</div>${!draft.defaultScope&&ranges.length?'<p class="pc-muted">按员工原授权</p>':''}${ranges.length?merchantScopeTable(merchantScopeRows(ranges,scopeDirectory)):renderStaffAuthorizationEmpty('未配置')}</section>`:''}</div></section>`;
   }
   host.addEventListener('input',event=>{
     const input=event.target as HTMLInputElement;
@@ -218,7 +231,7 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
       if(target.dataset.workspaceRecords){const r=roles().find(r=>r.id===target.dataset.workspaceRecords);if(r)openRoleAuditPanel(type,r.id,name(r),target);}
       if(target.hasAttribute('data-workspace-picker'))picker();
       if(target.hasAttribute('data-workspace-preview'))preview();
-      if(target.hasAttribute('data-workspace-scope'))configureScope();
+      if(target.hasAttribute('data-workspace-scope')||target.hasAttribute('data-workspace-brand-scope'))configureScope(target,target.hasAttribute('data-workspace-brand-scope'));
       if(target.hasAttribute('data-workspace-save'))save();
       if(target.dataset.roleSummaryCategory){category=target.dataset.roleSummaryCategory;render();}
       if(target.dataset.roleSummaryExpand)host.querySelectorAll<HTMLDetailsElement>('.pc-role-summary-detail details').forEach(detail=>detail.open=target.dataset.roleSummaryExpand==='open');

@@ -143,3 +143,16 @@
 #m-permission-center .pc-staff-records [data-audit-detail] { border:0; background:transparent; }
 #m-permission-center .pc-staff-records .pc-prototype-pagination { padding-block-start:12px; }
 #m-permission-center .pc-staff-records [aria-current=page] { background:var(--pc-prototype-soft); color:var(--pc-prototype-accent,#1677ff); }
+
+#m-permission-center .provider-scope-dialog.pc-role-store-workspace-dialog {
+  padding:16px;
+  background:var(--color-surface-subtle,#eef0f1);
+}
+#m-permission-center .provider-scope-dialog.pc-role-store-workspace-dialog > form.pc {
+  margin:0;
+  padding:0;
+}
+#m-permission-center .pc-role-store-workspace-dialog > form.pc > .pc-form {
+  overflow:visible;
+  max-height:none;
+}

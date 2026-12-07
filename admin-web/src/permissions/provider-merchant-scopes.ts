@@ -28,24 +28,24 @@ export function mergeMerchantScopes(scopes:ProviderScope[],added:ProviderScope):
 export function removeMerchantScopes(scopes:ProviderScope[],keys:Set<string>):ProviderScope[] {
   return scopes.map(scope=>({...scope,ids:scope.ids.filter(id=>!keys.has(scope.mode+':'+id))})).filter(scope=>scope.ids.length);
 }
-function scopeDialog(title:string,trigger?:HTMLElement):HTMLDialogElement {
+function scopeDialog(title:string,trigger?:HTMLElement,workspace=false):HTMLDialogElement {
   const dialog=document.createElement('dialog');
   dialog.className='pc-dialog provider-dialog provider-scope-dialog pc-prototype-workspace-modal';
   dialog.setAttribute('aria-label',title);
   dialog.addEventListener('keydown',event=>{if(event.key==='Escape')event.stopPropagation();});
-  dialog.innerHTML=`<form class="pc" novalidate><header class="pc-heading"><div class="pc-prototype-modal-heading"><button type="button" data-provider-scope-close aria-label="关闭">×</button><h2>${esc(title)}</h2></div><div data-scope-actions></div></header><div class="pc-form" data-scope-body></div><p class="pc-error" data-scope-error role="alert"></p></form>`;
+  dialog.innerHTML=`<form class="pc" novalidate><header class="pc-heading"><div class="pc-prototype-modal-heading"><button type="button" data-provider-scope-close ${workspace?'data-close':''} aria-label="关闭">×</button><h2>${esc(title)}</h2></div><div data-scope-actions></div></header><div class="pc-form" data-scope-body></div><p class="pc-error" data-scope-error role="alert"></p></form>`;
   dialog.querySelector('[data-provider-scope-close]')!.addEventListener('click',()=>dialog.close());
   dialog.addEventListener('close',()=>{dialog.remove();if(trigger?.isConnected)trigger.focus();},{once:true});
-  document.body.append(dialog);
+  (workspace?trigger?.closest('#m-permission-center')??document.body:document.body).append(dialog);
   return dialog;
 }
 export function openMerchantScopePicker(options:{title:string;initial:ProviderScope;directory:MerchantScopeDirectory;allowEmpty?:boolean;subject?:string;submitLabel?:string;workspace?:boolean;onSave:(scope:ProviderScope)=>void;trigger?:HTMLElement}):void {
-  const dialog=scopeDialog(options.title,options.trigger);
+  const dialog=scopeDialog(options.title,options.trigger,options.workspace);
   const initial=structuredClone(options.initial);
   if(options.workspace)dialog.classList.add('pc-role-store-workspace-dialog');
   dialog.querySelector('[data-scope-actions]')!.innerHTML=`<button type="submit" class="primary">${esc(options.submitLabel??'保存')}</button>`;
   const choices=scopePickerOptions(initial).replace('动态品牌（原授权）','指定品牌（含新增门店）')+(initial.mode==='brands'?'':'<option value="brands">指定品牌（含新增门店）</option>');
-  dialog.querySelector('[data-scope-body]')!.innerHTML=`${options.subject?`<p>${esc(options.subject)}</p>`:''}<label>范围类型<select name="mode">${choices}</select></label><div data-scope-options></div>`;
+  dialog.querySelector('[data-scope-body]')!.innerHTML=`${options.subject?`<p>${esc(options.subject)}</p>`:''}${options.workspace?'<select name="mode" hidden aria-hidden="true"><option value="stores">指定门店</option></select>':`<label>范围类型<select name="mode">${choices}</select></label>`}<div data-scope-options></div>`;
   const read=bindScopePicker(dialog,initial,options.directory.stores,options.directory.brands,{allowEmptyStores:options.allowEmpty,prototype:true});
   dialog.querySelector('form')!.onsubmit=event=>{event.preventDefault();try{
     const scope=read();if(scope.mode==='regions')throw Error('请选择品牌或门店');
