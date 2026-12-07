@@ -189,6 +189,29 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
       },
     });
   }
+  function removeAuthorizedScope(keys:Set<string>):void {
+    if(!provider||readonly||!draft?.defaultScope||!keys.size)return;
+    dialog('移除授权范围',`<p>确认移除所选的 ${keys.size} 项授权范围？</p>`,()=>{
+      const scope=draft?.defaultScope;
+      if(!scope)return;
+      draft!.defaultScope={mode:scope.mode,ids:scope.ids.filter(id=>!keys.has(scope.mode+':'+id))};
+      const top=host.querySelector<HTMLElement>('.pc-role-config-scroll')?.scrollTop??0;
+      guard();render();
+      const body=host.querySelector<HTMLElement>('.pc-role-config-scroll');
+      if(body)body.scrollTop=top;
+      requestAnimationFrame(()=>host.querySelector<HTMLElement>('[data-workspace-scope]')?.focus({preventScroll:true}));
+    },'移除');
+  }
+  const roleScopeBoxes=()=>[...host.querySelectorAll<HTMLInputElement>('#m-role-stores [data-provider-extra-selection]')];
+  function syncRoleScopeSelection():void {
+    const all=host.querySelector<HTMLInputElement>('#m-role-stores [data-provider-scope-all]');
+    const batch=host.querySelector<HTMLButtonElement>('[data-workspace-scope-remove]');
+    if(!all||!batch)return;
+    const boxes=roleScopeBoxes(),checked=boxes.filter(box=>box.checked).length;
+    all.checked=checked===boxes.length;
+    all.indeterminate=checked>0&&checked<boxes.length;
+    batch.disabled=checked===0;
+  }
   function save():void {
     if(!draft||readonly)throw Error('暂无操作权限');
     if(!draft.name.trim()){host.querySelector<HTMLInputElement>('[data-role-name]')?.focus();throw Error('请输入角色名称');}
@@ -213,8 +236,10 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
       return;
     }
     if(!draft){host.innerHTML=renderStandalonePageHeader({titleHtml:'角色不存在',backHtml:link('返回角色列表',prefix)});return;}
-    const countValue=count(draft),ranges=provider?scopes(draft):[];
-    host.innerHTML=`<section class="pc-full pc-role-config">${renderStandalonePageHeader({className:'pc-heading',titleHtml:esc(creation?mode==='copy'?'复制角色':'新建角色':name(draft)),backHtml:link('返回角色列表',prefix),actionsHtml:readonly?'':`<span class="pc-muted" role="status" data-role-dirty>${dirty()?'有未保存修改':''}</span>${action('保存','data-workspace-save',creation||dirty(),true)}`})}<p class="pc-error" role="alert" data-workspace-error></p><div class="pc-role-config-scroll"><section class="pc-role-config-surface"><h2>基本信息</h2><div class="pc-role-fields"><label><span>角色名称 <b class="pc-role-required">*</b></span><input data-role-name placeholder="输入角色名称" maxlength="30" value="${esc(draft.name)}" ${readonly?'readonly':'required'}></label><label>描述<textarea data-role-description placeholder="输入角色描述" maxlength="160" ${readonly?'readonly':''}>${esc(draft.description)}</textarea></label></div></section><section class="pc-role-config-surface" id="m-role-permissions"><div class="pc-role-section-heading"><div><h2>角色权限</h2>${countValue?`<p class="pc-role-summary-count">共 <mark>${countValue}</mark> 项</p>`:''}</div><div class="pc-actions">${countValue?action('查看菜单效果','data-workspace-preview'):''}${readonly?'':action(countValue?'配置':'添加','data-workspace-picker')}</div></div>${countValue?summary(draft):'<div class="pc-picker-empty">未配置</div>'}</section>${provider?`<section class="pc-role-config-surface" id="m-role-stores"><div class="pc-role-section-heading"><div><h2>授权门店</h2>${ranges.length?`<p class="pc-muted">${merchantScopeCount(ranges)}</p>`:''}</div>${readonly?'':`<div class="pc-actions">${action('按品牌授权','data-workspace-brand-scope')}${action(ranges.some(scope=>scope.mode==='stores'&&scope.ids.length)?'配置':'添加','data-workspace-scope')}</div>`}</div>${!draft.defaultScope&&ranges.length?'<p class="pc-muted">按员工原授权</p>':''}${ranges.length?merchantScopeTable(merchantScopeRows(ranges,scopeDirectory)):renderStaffAuthorizationEmpty('未配置')}</section>`:''}</div></section>`;
+    const countValue=count(draft),ranges=provider?scopes(draft).filter(scope=>scope.ids.length):[];
+    const scopeRows=merchantScopeRows(ranges,scopeDirectory);
+    const removableScope=!readonly&&!!draft.defaultScope;
+    host.innerHTML=`<section class="pc-full pc-role-config">${renderStandalonePageHeader({className:'pc-heading',titleHtml:esc(creation?mode==='copy'?'复制角色':'新建角色':name(draft)),backHtml:link('返回角色列表',prefix),actionsHtml:readonly?'':`<span class="pc-muted" role="status" data-role-dirty>${dirty()?'有未保存修改':''}</span>${action('保存','data-workspace-save',creation||dirty(),true)}`})}<p class="pc-error" role="alert" data-workspace-error></p><div class="pc-role-config-scroll"><section class="pc-role-config-surface"><h2>基本信息</h2><div class="pc-role-fields"><label><span>角色名称 <b class="pc-role-required">*</b></span><input data-role-name placeholder="输入角色名称" maxlength="30" value="${esc(draft.name)}" ${readonly?'readonly':'required'}></label><label>描述<textarea data-role-description placeholder="输入角色描述" maxlength="160" ${readonly?'readonly':''}>${esc(draft.description)}</textarea></label></div></section><section class="pc-role-config-surface" id="m-role-permissions"><div class="pc-role-section-heading"><div><h2>角色权限</h2>${countValue?`<p class="pc-role-summary-count">共 <mark>${countValue}</mark> 项</p>`:''}</div><div class="pc-actions">${countValue?action('查看菜单效果','data-workspace-preview'):''}${readonly?'':action(countValue?'配置':'添加','data-workspace-picker')}</div></div>${countValue?summary(draft):'<div class="pc-picker-empty">未配置</div>'}</section>${provider?`<section class="pc-role-config-surface" id="m-role-stores"><div class="pc-role-section-heading"><div><h2>授权门店</h2>${ranges.length?`<p class="pc-muted">${merchantScopeCount(ranges)}</p>`:''}</div>${readonly?'':`<div class="pc-actions">${action('批量移除','data-workspace-scope-remove',false)}${action('按品牌授权','data-workspace-brand-scope')}${action('添加门店','data-workspace-scope')}</div>`}</div>${!draft.defaultScope&&ranges.length?'<p class="pc-muted">按员工原授权</p>':''}${ranges.length?merchantScopeTable(scopeRows,{employeeWorkspace:true,selectable:removableScope,removable:removableScope}):renderStaffAuthorizationEmpty('未配置')}</section>`:''}</div></section>`;
   }
   host.addEventListener('input',event=>{
     const input=event.target as HTMLInputElement;
@@ -222,6 +247,12 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
     if(!readonly&&draft&&(input.hasAttribute('data-role-name')||input.hasAttribute('data-role-description'))){if(input.hasAttribute('data-role-name'))draft.name=input.value;else draft.description=input.value;guard();const status=host.querySelector('[data-role-dirty]');if(status)status.textContent=dirty()?'有未保存修改':'';const saveButton=host.querySelector<HTMLButtonElement>('[data-workspace-save]');if(saveButton)saveButton.disabled=!creation&&!dirty();}
   });
   host.addEventListener('change',event=>{const input=event.target as HTMLSelectElement;if(input.hasAttribute('data-workspace-size')){size=Number(input.value);index=0;render();}});
+  host.addEventListener('change',event=>{
+    const input=event.target;
+    if(!(input instanceof HTMLInputElement)||!input.closest('#m-role-stores'))return;
+    if(input.hasAttribute('data-provider-scope-all'))roleScopeBoxes().forEach(box=>{box.checked=input.checked;});
+    if(input.matches('[data-provider-scope-all],[data-provider-extra-selection]'))syncRoleScopeSelection();
+  });
   host.addEventListener('click',event=>{
     const target=(event.target as Element).closest<HTMLElement>('button');if(!target||target.hasAttribute('disabled'))return;
     try{
@@ -231,6 +262,8 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
       if(target.hasAttribute('data-workspace-picker'))picker();
       if(target.hasAttribute('data-workspace-preview'))preview();
       if(target.hasAttribute('data-workspace-scope')||target.hasAttribute('data-workspace-brand-scope'))configureScope(target,target.hasAttribute('data-workspace-brand-scope'));
+      if(target.hasAttribute('data-workspace-scope-remove'))removeAuthorizedScope(new Set(roleScopeBoxes().filter(box=>box.checked).map(box=>box.value)));
+      if(target.dataset.providerExtraRemove&&target.closest('#m-role-stores'))removeAuthorizedScope(new Set([target.dataset.providerExtraRemove]));
       if(target.hasAttribute('data-workspace-save'))save();
       if(target.dataset.roleSummaryCategory){category=target.dataset.roleSummaryCategory;render();}
       if(target.dataset.roleSummaryExpand)host.querySelectorAll<HTMLDetailsElement>('.pc-role-summary-detail details').forEach(detail=>detail.open=target.dataset.roleSummaryExpand==='open');

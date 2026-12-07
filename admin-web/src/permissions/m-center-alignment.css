@@ -161,3 +161,8 @@
 #m-permission-center .pc-brand-authorization-picker .pc-store-picker-table th:nth-child(3) { width:auto; }
 #m-permission-center .pc-brand-authorization-picker .pc-store-picker-table tbody td { height:56px; }
 #m-permission-center .pc-brand-authorization-picker .pc-brand-scope-note { margin:12px 0 0; font-size:13px; }
+
+#m-permission-center #m-role-stores .pc-store-picker-scroll { margin-top:24px; border:0; }
+#m-permission-center #m-role-stores .pc-actions { flex-wrap:wrap; }
+#m-permission-center #m-role-stores button[data-workspace-scope] { color:var(--color-brand-primary,#1677ff); }
+#m-permission-center #m-role-stores button[data-workspace-scope-remove]:disabled { color:var(--pc-prototype-muted,#767676); }
