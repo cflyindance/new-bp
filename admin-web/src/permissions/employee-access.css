@@ -13,3 +13,15 @@
 #m-permission-center .employee-workbench .standalone-page-actions .primary { min-height:48px; min-width:96px; border:0; border-radius:12px; background:#1677ff; font-size:16px; }
 #m-permission-center .employee-workbench .pc-toolbar { flex-wrap:wrap; }
 #m-permission-center .employee-workbench .provider-access .pc-footer { position:static; padding:0; border:0; }
+
+#m-permission-center .mp-account-store-table { min-width:480px; }
+#m-permission-center .employee-workbench [data-account-store-scope] .pc-store-picker-scroll { margin-top:24px; border:0; }
+#m-permission-center .mp-account-store-table :is(th,td) { background:transparent; padding:12px; }
+#m-permission-center .mp-account-store-table td { height:64px; }
+#m-permission-center .mp-account-store-table .pc-store-picker-name { display:flex; align-items:center; gap:12px; }
+#m-permission-center .mp-account-store-table .pc-store-picker-name svg { flex:none; }
+#m-permission-center .mp-account-store-table small { color:var(--pc-prototype-muted,#767676); }
+#m-permission-center .mp-account-store-table :is(th,td):has(input[type=checkbox]) { width:40px; text-align:center; }
+#m-permission-center .mp-account-store-table :is(th,td):has(.pc-extra-store-remove),#m-permission-center .mp-account-store-table .mp-remove-heading { text-align:center; }
+#m-permission-center .mp-account-store-table .pc-extra-store-remove { display:inline-grid; place-items:center; width:40px; height:40px; padding:0; border:0; background:transparent; }
+#m-permission-center .mp-account-store-table .pc-extra-store-remove:hover { background:var(--pc-prototype-soft,#eee); }

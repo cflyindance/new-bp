@@ -53,7 +53,20 @@ export function openMerchantScopePicker(options:{title:string;initial:ProviderSc
   }catch(e){dialog.querySelector('[data-scope-error]')!.textContent=(e as Error).message;}};
   dialog.showModal();
 }
-export function merchantScopeTable(rows:MerchantScopeRow[],options:{selectable?:boolean;removable?:boolean;source?:boolean}={}):string {
+export function merchantScopeTable(rows:MerchantScopeRow[],options:{selectable?:boolean;removable?:boolean;source?:boolean;employeeWorkspace?:boolean}={}):string {
+  if(options.employeeWorkspace){
+    const selectAll=options.selectable?'<th scope="col"><input type="checkbox" data-provider-scope-all aria-label="全选单独授权门店"></th>':'';
+    const rowsHtml=rows.map(row=>{
+      const key=esc(row.mode+':'+row.id),name=esc(row.name);
+      return `<tr>
+        ${options.selectable?`<td><input type="checkbox" data-provider-extra-selection value="${key}" aria-label="选择 ${name}"></td>`:''}
+        <td><div class="pc-store-picker-name"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.1"><path d="M3 7.6v5.6h10V7.6M2.2 5.7 3.6 3h8.8l1.4 2.7v.8a1.5 1.5 0 0 1-2.9.4 1.5 1.5 0 0 1-2.9 0 1.5 1.5 0 0 1-2.9 0 1.5 1.5 0 0 1-2.9-.4v-.8ZM6.5 13.2V9.7h3v3.5"/></svg><span>${name}<br><small>${esc(row.code)}${row.mode==='brands'?' · 品牌（含新增门店）':''}</small></span></div></td>
+        <td>${esc(row.address||'—')}</td>
+        ${options.removable?`<td><button type="button" class="pc-extra-store-remove" data-provider-extra-remove="${key}" aria-label="移除 ${name}" title="移除"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4h9m-7 0V2.5h5V4m1 0-.5 9h-6l-.5-9m2 2v5m3-5v5"/></svg></button></td>`:''}
+      </tr>`;
+    }).join('');
+    return `<div class="pc-store-picker-scroll"><table class="pc-store-picker-table mp-account-store-table"><thead><tr>${selectAll}<th scope="col">门店</th><th scope="col">地址</th>${options.removable?'<th scope="col" class="mp-remove-heading">操作</th>':''}</tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+  }
   return `<div class="pc-store-picker-scroll"><table class="pc-store-picker-table"><thead><tr>${options.selectable?'<th><input type="checkbox" data-provider-scope-all aria-label="全选当前商户"></th>':''}<th>商户</th><th>类型</th><th>编号</th><th>地址</th><th>邮编</th>${options.source?'<th>授权来源</th>':''}${options.removable?'<th>操作</th>':''}</tr></thead><tbody>${rows.map(row=>`<tr data-merchant-scope-row data-search="${esc([row.name,row.code,row.address,row.postalCode].join(' '))}">${options.selectable?`<td><input type="checkbox" data-provider-extra-selection value="${esc(row.mode+':'+row.id)}" aria-label="选择 ${esc(row.name)}"></td>`:''}<td>${esc(row.name)}</td><td>${row.mode==='brands'?'品牌（含新增门店）':'门店'}</td><td>${esc(row.code)}</td><td>${esc(row.address||'—')}</td><td>${esc(row.postalCode||'—')}</td>${options.source?`<td>${row.sources?.map(esc).join('、')||'—'}</td>`:''}${options.removable?`<td><button type="button" class="danger" data-provider-extra-remove="${esc(row.mode+':'+row.id)}">移除</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${5+Number(options.selectable)+Number(options.source)+Number(options.removable)}" class="pc-empty">暂无授权商户</td></tr>`}</tbody></table></div>`;
 }
 export function openMerchantScopeList(title:string,rows:MerchantScopeRow[],trigger?:HTMLElement,onRemove?:(keys:Set<string>,dialog:HTMLDialogElement)=>void):void {

@@ -156,8 +156,16 @@ export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(
   function addExtra(trigger:HTMLElement):void {
     const existing=draft.employees.find(e=>e.employeeId===employeeId)?.extraScopes??[];
     const candidates={stores:directory.stores.filter(store=>!existing.some(scope=>scope.mode==='stores'&&scope.ids.includes(store.id))),brands:directory.brands.filter(brand=>!existing.some(scope=>scope.mode==='brands'&&scope.ids.includes(brand.id)))};
-    openMerchantScopePicker({title:'添加商户',submitLabel:'确认添加',initial:{mode:'stores',ids:[]},directory:candidates,trigger,onSave:scope=>{
-      if(!canEdit())throw Error('暂无授权管理权限。');const employee=employeeDraft();employee.extraScopes=mergeMerchantScopes(employee.extraScopes??[],scope);mark();render();
+    const brandMode=trigger.hasAttribute('data-provider-add-extra-brand');
+    openMerchantScopePicker({
+      title:options.workbench?(brandMode?'添加授权品牌':'添加授权门店'):'添加商户',
+      submitLabel:options.workbench?'确定':'确认添加',workspace:!!options.workbench&&!brandMode,
+      initial:{mode:brandMode?'brands':'stores',ids:[]},directory:candidates,trigger,onSave:scope=>{
+      if(!canEdit())throw Error('暂无授权管理权限。');
+      const employee=employeeDraft();
+      employee.extraScopes=mergeMerchantScopes(employee.extraScopes??[],scope);
+      mark();render();
+      requestAnimationFrame(()=>host.querySelector<HTMLElement>(brandMode?'[data-provider-add-extra-brand]':'[data-provider-add-extra]')?.focus({preventScroll:true}));
     }});
   }
   function removeExtras(keys:Set<string>):void {
@@ -201,9 +209,9 @@ export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(
       const assigned=`<section class="pc-card" data-staff-roles><header class="pc-toolbar"><h2>已分配角色</h2><div class="pc-actions">
         ${previewAction}<button type="button" data-provider-add-binding ${readOnly?'disabled':''}>分配员工角色</button></div></header>
         <ul class="pc-role-cards pc-role-bindings">${cards||'<li class="pc-empty">该员工尚未分配角色</li>'}</ul></section>`;
-      const extra=`<section class="pc-card" data-account-store-scope><header class="pc-toolbar"><h2>账号单独授权商户</h2><div class="pc-actions">
-        <button type="button" data-provider-remove-extras disabled>批量移除</button><button type="button" data-provider-add-extra ${readOnly?'disabled':''}>添加商户</button></div></header>
-        ${extras.length?merchantScopeTable(extras,{selectable:!readOnly,removable:!readOnly}):renderStaffAuthorizationEmpty('未配置')}</section>`;
+      const extra=`<section class="pc-card" data-account-store-scope><header class="pc-toolbar"><h2>账号单独授权门店</h2><div class="pc-actions">
+        <button type="button" data-provider-remove-extras disabled>批量移除</button><button type="button" data-provider-add-extra ${readOnly?'disabled':''}>添加门店</button><button type="button" data-provider-add-extra-brand ${readOnly?'disabled':''}>添加品牌</button></div></header>
+        ${extras.length?merchantScopeTable(extras,{selectable:!readOnly,removable:!readOnly,employeeWorkspace:true}):renderStaffAuthorizationEmpty('未配置')}</section>`;
       if(options.workbench){
         body=draft.systemEmployeeIds.includes(employeeId)
           ?`<section class="pc-card" data-staff-roles><header class="pc-toolbar"><h2>已分配角色</h2>${previewAction}</header><p class="pc-notice">系统管理员：全部品牌／门店，按商户菜单上限访问。</p></section>`
@@ -254,7 +262,7 @@ export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(
       if(b.dataset.providerAssignedScope){const binding=bindings().find(item=>item.id===b.dataset.providerAssignedScope);if(binding)openMerchantScopeList('角色授权商户',merchantScopeRows([providerBindingScope(binding,draft.roles.find(r=>r.id===binding.roleId))],fullDirectory),b);return;}
       if(!canEdit())throw Error('暂无授权管理权限。');
       if(b.dataset.providerRoleScope){editRoleScope(b.dataset.providerRoleScope,b);return;}
-      if(b.hasAttribute('data-provider-add-extra')){addExtra(b);return;}
+      if(b.hasAttribute('data-provider-add-extra')||b.hasAttribute('data-provider-add-extra-brand')){addExtra(b);return;}
       if(b.dataset.providerExtraRemove){removeExtras(new Set([b.dataset.providerExtraRemove]));return;}
       if(b.hasAttribute('data-provider-remove-extras')){removeExtras(new Set([...host.querySelectorAll<HTMLInputElement>('[data-provider-extra-selection]:checked')].map(input=>input.value)));return;}
       if(b.hasAttribute('data-provider-new')){roleDialog();return;}
