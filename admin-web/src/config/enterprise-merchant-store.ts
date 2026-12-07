@@ -1893,6 +1893,43 @@ export function getMerchantRegions(merchantId: string): MerchantOrgRegion[] {
   return readSnapshot().regions.filter((r) => r.merchantId === merchantId);
 }
 
+export function createMerchantRegion(merchantId: string, name: string, storeIds: string[]): MerchantOrgRegion {
+  const actor = getAuthenticatedEmail();
+  const snapshot = structuredClone(readSnapshot());
+  const merchant = snapshot.merchants.find(item => item.merchantId === merchantId);
+  if (!merchant || !actor || !canEditBrandBasicInfo(merchant)) throw Error('当前品牌不可新建区域。');
+  const value = name.trim();
+  if (!value || value.length > 60) throw Error('区域名称需为 1–60 个字符。');
+  if (snapshot.regions.some(region => region.merchantId === merchantId && region.name.trim().toLowerCase() === value.toLowerCase())) {
+    throw Error('当前品牌已存在同名区域。');
+  }
+  const ids = new Set(storeIds);
+  const stores = snapshot.stores.filter(store => ids.has(store.storeId) && store.merchantId === merchantId);
+  if (stores.length !== ids.size || stores.some(store => !providerTargetAllowed(merchantId, store.storeId))) {
+    throw Error('所选门店的归属或查看权限已变化，请刷新后重试。');
+  }
+  const organization = snapshot.brands.find(brand => brand.merchantId === merchantId &&
+    (stores.length ? brand.brandId === stores[0].brandId : brand.status === 'active'));
+  if (!organization || stores.some(store => store.brandId !== organization.brandId)) {
+    throw Error('请选择同一品牌组织下的门店。');
+  }
+  const regionId = genId('region');
+  const region = { regionId, merchantId, brandId: organization.brandId, name: value, code: regionId };
+  snapshot.regions.push(region);
+  stores.forEach(store => { store.regionId = regionId; });
+  appendChangelog(snapshot, {
+    merchantId, action: 'org.region.create', operatorEmail: actor,
+    detail: `新建区域「${value}」，纳入 ${stores.length} 家门店`,
+    facts: {
+      category: '品牌区域', title: '新建区域', target: value, source: 'M 平台运营',
+      fields: [{ name: '区域名称', before: '—', after: value }],
+    },
+  });
+  persistBrandConfiguration(snapshot);
+  notifyChainBrandOrgSyncForMerchant(merchantId);
+  return region;
+}
+
 export function getMerchantStores(merchantId: string): MerchantOrgStore[] {
   const snap = readSnapshot();
   const stores = snap.stores.filter((s) => s.merchantId === merchantId&&(!providerScopeActive()||providerTargetAllowed(merchantId,s.storeId)));

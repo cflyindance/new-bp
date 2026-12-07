@@ -1,3 +1,4 @@
+import { bindBrandRegions, renderBrandRegions } from './brand-regions-ui';
 import './brand-detail.css';
 import {renderBrandListFilters,renderBrandManagementTable,bindBrandManagementList,readBrandListFilter} from './brand-management-list';
 import {canEditBrandBasicInfo,getStoreOperatingStatus} from './enterprise-merchant-store';
@@ -600,6 +601,7 @@ function renderChangeLogPage(): string {
 function renderDetailTabs(merchantId: string, active: MerchantDetailTab): string {
   const tabs: readonly (readonly [MerchantDetailTab, string])[] = [
     ["overview", "概览"],
+    ["regions", "品牌区域"],
     ["org", "品牌门店"],
     ...(mCanVisit(MERCHANT_SUBSCRIPTIONS_PATH) ? [["services", "服务权益"] as const] : []),
     ["capabilities", "品牌菜单"],
@@ -937,6 +939,7 @@ function renderMerchantDetailPage(merchantId: string, tab: MerchantDetailTab): s
   }
   let body = "";
   if (tab === "org" || tab === "capabilities" || tab === "accounts" || tab === "changelog") body = renderBrandWorkspace(merchantId, tab);
+  else if (tab === "regions") body = renderBrandRegions(merchantId);
   else if (tab === "services") body = renderBrandServiceEntitlements(merchantId,{cards:true});
   else if (tab === "usage") body = `<section data-merchant-usage>${mCanVisit(activityContextPath({kind: "brand", id: merchantId})) ? renderActivityPage(activityContextPath({kind: "brand", id: merchantId}), true) : "<p>暂无系统使用分析权限，请联系服务商管理员。</p>"}</section>`;
   else if (tab === "hardware") body = mCanVisit(ENTERPRISE_HARDWARE_DEVICES_PATH) ? renderBrandHardwareAssets(merchantId) : "<p>暂无硬件资产查看权限。</p>";
@@ -1183,6 +1186,7 @@ function readStoreFilter(form: HTMLFormElement): Parameters<typeof getEnterprise
 
 export function bindEnterpriseMerchant(onMount: () => void): void {
   bindBrandServiceEntitlements(onMount);
+  bindBrandRegions();
   const changeLog = document.querySelector<HTMLElement>('[data-enterprise-change-log]');
   if (changeLog) {
     const entries = getMerchantChangelog();

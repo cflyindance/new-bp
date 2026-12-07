@@ -661,3 +661,13 @@
 @media (max-width: 720px) {
   .ba-audit-card { padding: 16px; }
 }
+
+.brand-region-panel { margin-bottom: 12px; border: 1px solid var(--brand-detail-line); border-radius: 12px; }
+.brand-region-panel summary { padding: 14px 16px; cursor: pointer; }
+.brand-region-panel summary strong { margin-inline: 8px; }
+.brand-region-panel .ba-table-wrap { padding-inline: 16px; }
+.brand-region-panel tbody th { text-align: left; white-space: normal; }
+.brand-region-panel small, .brand-region-picker small { display: block; }
+.brand-region-picker { margin: 20px 0 0; padding: 0; border: 0; min-width: 0; }
+.brand-region-picker .ba-table-wrap { margin-top: 10px; }
+.brand-region-picker td label { display: flex; align-items: center; gap: 8px; }
