@@ -1,5 +1,5 @@
 /* Merchant permission center presentation, based on the supplied prototype. */
-#permission-center {
+:is(#permission-center,#m-permission-center) {
   --pc-prototype-ink: var(--color-text-primary, #1f1f1f);
   --pc-prototype-muted: var(--color-text-secondary, #7a7a7a);
   --pc-prototype-border: var(--color-border-default, #f0f0f0);
@@ -9,133 +9,133 @@
   color: var(--pc-prototype-ink);
 }
 
-#permission-center .pc-prototype-toolbar {
+:is(#permission-center,#m-permission-center) .pc-prototype-toolbar {
   gap: 12px;
   margin-block: 0 16px;
 }
-#permission-center .pc-prototype-toolbar > .pc-actions { flex-wrap: wrap; }
-#permission-center .pc-prototype-search { width: min(360px, 100%); }
-#permission-center .pc-prototype-search input { width: 100%; min-height: 48px; border-radius: 10px; }
-#permission-center .pc-filter-pill { min-height: 42px; border-radius: 999px; padding-inline: 14px; }
+:is(#permission-center,#m-permission-center) .pc-prototype-toolbar > .pc-actions { flex-wrap: wrap; }
+:is(#permission-center,#m-permission-center) .pc-prototype-search { width: min(360px, 100%); }
+:is(#permission-center,#m-permission-center) .pc-prototype-search input { width: 100%; min-height: 48px; border-radius: 10px; }
+:is(#permission-center,#m-permission-center) .pc-filter-pill { min-height: 42px; border-radius: 999px; padding-inline: 14px; }
 
-#permission-center .pc-role-cards,
-#permission-center .pc-staff-cards { display: grid; gap: 16px; list-style: none; padding: 0; margin: 0; }
-#permission-center .pc-role-cards { grid-template-columns: minmax(0, 1fr); }
-#permission-center .pc-staff-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); align-items: start; }
-#permission-center .pc-role-card,
-#permission-center .pc-staff-card { min-width: 0; border: 1px solid var(--pc-prototype-border); border-radius: 16px; background: var(--pc-prototype-surface); }
-#permission-center .pc-role-card { display: flex; align-items: center; padding-inline-end: 16px; }
-#permission-center .pc-role-card:hover { background: var(--pc-prototype-soft); }
-#permission-center .pc-role-card-main { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 15px; }
-#permission-center .pc-role-symbol,
-#permission-center .pc-staff-card-avatar { display: grid; place-items: center; flex: 0 0 40px; height: 40px; }
-#permission-center .pc-role-symbol { background: #edf5ff; color: var(--pc-prototype-blue); border-radius: 12px; font-size: 20px; }
-#permission-center .pc-role-card-heading { min-width: 0; }
-#permission-center .pc-role-card-heading h2,
-#permission-center .pc-role-card-heading p { margin: 0; }
-#permission-center .pc-role-card-title { color: inherit; font-size: 16px; text-decoration: none; }
-#permission-center .pc-role-card-title:hover { color: var(--pc-prototype-blue); }
-#permission-center .pc-role-card-summary { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--pc-prototype-blue); }
-#permission-center .pc-role-card-summary a { text-decoration: none; }
-#permission-center .pc-role-card-summary button,
-#permission-center .pc-staff-card-info button { padding: 2px 0; border: 0; background: transparent; color: var(--pc-prototype-blue); }
+:is(#permission-center,#m-permission-center) .pc-role-cards,
+:is(#permission-center,#m-permission-center) .pc-staff-cards { display: grid; gap: 16px; list-style: none; padding: 0; margin: 0; }
+:is(#permission-center,#m-permission-center) .pc-role-cards { grid-template-columns: minmax(0, 1fr); }
+:is(#permission-center,#m-permission-center) .pc-staff-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); align-items: start; }
+:is(#permission-center,#m-permission-center) .pc-role-card,
+:is(#permission-center,#m-permission-center) .pc-staff-card { min-width: 0; border: 1px solid var(--pc-prototype-border); border-radius: 16px; background: var(--pc-prototype-surface); }
+:is(#permission-center,#m-permission-center) .pc-role-card { display: flex; align-items: center; padding-inline-end: 16px; }
+:is(#permission-center,#m-permission-center) .pc-role-card:hover { background: var(--pc-prototype-soft); }
+:is(#permission-center,#m-permission-center) .pc-role-card-main { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 15px; }
+:is(#permission-center,#m-permission-center) .pc-role-symbol,
+:is(#permission-center,#m-permission-center) .pc-staff-card-avatar { display: grid; place-items: center; flex: 0 0 40px; height: 40px; }
+:is(#permission-center,#m-permission-center) .pc-role-symbol { background: #edf5ff; color: var(--pc-prototype-blue); border-radius: 12px; font-size: 20px; }
+:is(#permission-center,#m-permission-center) .pc-role-card-heading { min-width: 0; }
+:is(#permission-center,#m-permission-center) .pc-role-card-heading h2,
+:is(#permission-center,#m-permission-center) .pc-role-card-heading p { margin: 0; }
+:is(#permission-center,#m-permission-center) .pc-role-card-title { color: inherit; font-size: 16px; text-decoration: none; }
+:is(#permission-center,#m-permission-center) .pc-role-card-title:hover { color: var(--pc-prototype-blue); }
+:is(#permission-center,#m-permission-center) .pc-role-card-summary { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--pc-prototype-blue); }
+:is(#permission-center,#m-permission-center) .pc-role-card-summary a { text-decoration: none; }
+:is(#permission-center,#m-permission-center) .pc-role-card-summary button,
+:is(#permission-center,#m-permission-center) .pc-staff-card-info button { padding: 2px 0; border: 0; background: transparent; color: var(--pc-prototype-blue); }
 
-#permission-center .pc-card-more { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; color: var(--pc-prototype-blue); border: 0; border-radius: 12px; background: transparent; font-size: 24px; }
-#permission-center .pc-card-more:hover { background: var(--pc-prototype-soft); }
-#permission-center .pc-card-menu { border: 1px solid var(--pc-prototype-border); margin: 0; padding: 6px; border-radius: 12px; background: var(--pc-prototype-surface); color: var(--pc-prototype-ink); box-shadow: 0 8px 28px #0002; min-width: 144px; }
-#permission-center .pc-card-menu:popover-open { display: grid; gap: 2px; }
-#permission-center .pc-card-menu :is(a,button) { background: transparent; border: 0; text-align: left; white-space: nowrap; }
-#permission-center .pc-card-menu :is(a,button):hover { background: var(--pc-prototype-soft); }
+:is(#permission-center,#m-permission-center) .pc-card-more { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; color: var(--pc-prototype-blue); border: 0; border-radius: 12px; background: transparent; font-size: 24px; }
+:is(#permission-center,#m-permission-center) .pc-card-more:hover { background: var(--pc-prototype-soft); }
+:is(#permission-center,#m-permission-center) .pc-card-menu { border: 1px solid var(--pc-prototype-border); margin: 0; padding: 6px; border-radius: 12px; background: var(--pc-prototype-surface); color: var(--pc-prototype-ink); box-shadow: 0 8px 28px #0002; min-width: 144px; }
+:is(#permission-center,#m-permission-center) .pc-card-menu:popover-open { display: grid; gap: 2px; }
+:is(#permission-center,#m-permission-center) .pc-card-menu :is(a,button) { background: transparent; border: 0; text-align: left; white-space: nowrap; }
+:is(#permission-center,#m-permission-center) .pc-card-menu :is(a,button):hover { background: var(--pc-prototype-soft); }
 
-#permission-center .pc-staff-card { display: grid; gap: 16px; padding: 23px; background: var(--pc-prototype-surface); }
-#permission-center .pc-staff-card-header,
-#permission-center .pc-staff-card-identity { display: flex; align-items: center; min-width: 0; }
-#permission-center .pc-staff-card-identity { flex: 1; gap: 12px; }
-#permission-center .pc-staff-card-avatar { border-radius: 50%; background: var(--color-surface-strong, #252525); color: var(--color-text-on-color, #fff); font-weight: 600; }
-#permission-center .pc-staff-card-heading { min-width: 0; }
-#permission-center .pc-staff-card-name { font-weight: 600; }
-#permission-center .pc-staff-card-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; color: var(--pc-prototype-muted); overflow-wrap: anywhere; }
-#permission-center .pc-staff-card-method::before { content: "·"; margin-inline-end: 6px; }
-#permission-center .pc-staff-card-info { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; padding: 10px 16px; margin: 0; border-radius: 12px; background: var(--pc-prototype-soft); }
-#permission-center .pc-staff-card-info > div + div { border-inline-start: 1px solid var(--pc-prototype-border); padding-inline-start: 16px; }
-#permission-center .pc-staff-card-info dt { font-size: 12px; color: var(--pc-prototype-muted); }
-#permission-center .pc-staff-card-info dd { margin: 0; min-height: 24px; }
-#permission-center .pc-staff-status[data-tone=success] { color: var(--color-success, #38835d); }
-#permission-center .pc-staff-status[data-tone=danger] { color: var(--color-error, #b42318); }
-#permission-center .pc-staff-card-roles { display: flex; flex-wrap: wrap; gap: 4px; padding: 0; margin: 0; list-style: none; }
-#permission-center .pc-staff-card-roles li { padding: 2px 8px; border-radius: 8px; background: var(--color-accent-geekblue-container, #f0f5ff); color: var(--color-accent-geekblue, #2f54eb); font-size: 12px; }
-#permission-center .pc-staff-card-roles[data-unassigned] li { background: var(--pc-prototype-soft); color: var(--pc-prototype-muted); }
+:is(#permission-center,#m-permission-center) .pc-staff-card { display: grid; gap: 16px; padding: 23px; background: var(--pc-prototype-surface); }
+:is(#permission-center,#m-permission-center) .pc-staff-card-header,
+:is(#permission-center,#m-permission-center) .pc-staff-card-identity { display: flex; align-items: center; min-width: 0; }
+:is(#permission-center,#m-permission-center) .pc-staff-card-identity { flex: 1; gap: 12px; }
+:is(#permission-center,#m-permission-center) .pc-staff-card-avatar { border-radius: 50%; background: var(--color-surface-strong, #252525); color: var(--color-text-on-color, #fff); font-weight: 600; }
+:is(#permission-center,#m-permission-center) .pc-staff-card-heading { min-width: 0; }
+:is(#permission-center,#m-permission-center) .pc-staff-card-name { font-weight: 600; }
+:is(#permission-center,#m-permission-center) .pc-staff-card-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; color: var(--pc-prototype-muted); overflow-wrap: anywhere; }
+:is(#permission-center,#m-permission-center) .pc-staff-card-method::before { content: "·"; margin-inline-end: 6px; }
+:is(#permission-center,#m-permission-center) .pc-staff-card-info { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; padding: 10px 16px; margin: 0; border-radius: 12px; background: var(--pc-prototype-soft); }
+:is(#permission-center,#m-permission-center) .pc-staff-card-info > div + div { border-inline-start: 1px solid var(--pc-prototype-border); padding-inline-start: 16px; }
+:is(#permission-center,#m-permission-center) .pc-staff-card-info dt { font-size: 12px; color: var(--pc-prototype-muted); }
+:is(#permission-center,#m-permission-center) .pc-staff-card-info dd { margin: 0; min-height: 24px; }
+:is(#permission-center,#m-permission-center) .pc-staff-status[data-tone=success] { color: var(--color-success, #38835d); }
+:is(#permission-center,#m-permission-center) .pc-staff-status[data-tone=danger] { color: var(--color-error, #b42318); }
+:is(#permission-center,#m-permission-center) .pc-staff-card-roles { display: flex; flex-wrap: wrap; gap: 4px; padding: 0; margin: 0; list-style: none; }
+:is(#permission-center,#m-permission-center) .pc-staff-card-roles li { padding: 2px 8px; border-radius: 8px; background: var(--color-accent-geekblue-container, #f0f5ff); color: var(--color-accent-geekblue, #2f54eb); font-size: 12px; }
+:is(#permission-center,#m-permission-center) .pc-staff-card-roles[data-unassigned] li { background: var(--pc-prototype-soft); color: var(--pc-prototype-muted); }
 
-#permission-center .pc-role-config-scroll { min-height: 0; overflow: auto; flex: 1; padding: 16px 2px; }
-#permission-center .pc-role-config-surface { padding: 24px; margin-block-end: 16px; border: 1px solid var(--pc-prototype-border); border-radius: 16px; background: var(--pc-prototype-surface); }
-#permission-center .pc-role-config-surface h2 { margin: 0 0 16px; }
-#permission-center .pc-role-fields { display: grid; gap: 16px; }
-#permission-center .pc-role-fields textarea { resize: vertical; min-height: 80px; }
-#permission-center .pc-role-section-heading { display: flex; align-items: flex-start; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
-#permission-center .pc-role-count { padding: 16px; color: var(--pc-prototype-muted); background: var(--pc-prototype-soft); border-radius: 12px; }
+:is(#permission-center,#m-permission-center) .pc-role-config-scroll { min-height: 0; overflow: auto; flex: 1; padding: 16px 2px; }
+:is(#permission-center,#m-permission-center) .pc-role-config-surface { padding: 24px; margin-block-end: 16px; border: 1px solid var(--pc-prototype-border); border-radius: 16px; background: var(--pc-prototype-surface); }
+:is(#permission-center,#m-permission-center) .pc-role-config-surface h2 { margin: 0 0 16px; }
+:is(#permission-center,#m-permission-center) .pc-role-fields { display: grid; gap: 16px; }
+:is(#permission-center,#m-permission-center) .pc-role-fields textarea { resize: vertical; min-height: 80px; }
+:is(#permission-center,#m-permission-center) .pc-role-section-heading { display: flex; align-items: flex-start; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+:is(#permission-center,#m-permission-center) .pc-role-count { padding: 16px; color: var(--pc-prototype-muted); background: var(--pc-prototype-soft); border-radius: 12px; }
 
-#permission-center .pc-staff-authorization-workspace { width: min(1080px, calc(100vw - 32px)); }
-#permission-center .pc-staff-authorization-body { padding-block: 16px; }
-#permission-center .pc-prototype-audit-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; padding-block-end: 16px; }
-#permission-center .pc-prototype-audit-table thead { background: var(--pc-prototype-soft); }
-#permission-center .pc-prototype-audit-table .pc-audit-type { white-space: nowrap; border-radius: 6px; background: var(--pc-prototype-soft); padding: 4px 8px; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace { width: min(1080px, calc(100vw - 32px)); }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body { padding-block: 16px; }
+:is(#permission-center,#m-permission-center) .pc-prototype-audit-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; padding-block-end: 16px; }
+:is(#permission-center,#m-permission-center) .pc-prototype-audit-table thead { background: var(--pc-prototype-soft); }
+:is(#permission-center,#m-permission-center) .pc-prototype-audit-table .pc-audit-type { white-space: nowrap; border-radius: 6px; background: var(--pc-prototype-soft); padding: 4px 8px; }
 @media (max-width: 620px) {
-  #permission-center .pc-staff-card { padding: 14px; }
-  #permission-center .pc-staff-card-info { grid-template-columns: minmax(0,1fr); gap: 4px; }
-  #permission-center .pc-staff-card-info > div { display: flex; justify-content: space-between; gap: 6px; }
-  #permission-center .pc-staff-card-info > div + div { border-inline-start: 0; border-block-start: 1px solid var(--pc-prototype-border); padding: 4px 0 0; }
-  #permission-center .pc-role-config-surface { padding: 14px; }
+  :is(#permission-center,#m-permission-center) .pc-staff-card { padding: 14px; }
+  :is(#permission-center,#m-permission-center) .pc-staff-card-info { grid-template-columns: minmax(0,1fr); gap: 4px; }
+  :is(#permission-center,#m-permission-center) .pc-staff-card-info > div { display: flex; justify-content: space-between; gap: 6px; }
+  :is(#permission-center,#m-permission-center) .pc-staff-card-info > div + div { border-inline-start: 0; border-block-start: 1px solid var(--pc-prototype-border); padding: 4px 0 0; }
+  :is(#permission-center,#m-permission-center) .pc-role-config-surface { padding: 14px; }
 }
 
-#permission-center .pc-role-card[data-role-row] { cursor: pointer; }
-#permission-center .pc-card-menu { position-area: block-end span-inline-start; position-try-fallbacks: flip-block, flip-inline; }
-#permission-center .pc-audit-date-range { position: relative; }
-#permission-center .pc-audit-date-range summary { display: flex; align-items: center; list-style: none; border: 1px solid var(--pc-prototype-border); cursor: pointer; }
-#permission-center .pc-audit-date-range summary::marker { content: ""; }
-#permission-center .pc-audit-date-options { position: absolute; z-index: 2; top: calc(100% + 6px); right: 0; min-width: 200px; padding: 12px; background: var(--pc-prototype-surface); border-radius: 12px; border: 1px solid var(--pc-prototype-border); box-shadow: 0 8px 28px #0002; }
-#permission-center .pc-staff-authorization-workspace,
+:is(#permission-center,#m-permission-center) .pc-role-card[data-role-row] { cursor: pointer; }
+:is(#permission-center,#m-permission-center) .pc-card-menu { position-area: block-end span-inline-start; position-try-fallbacks: flip-block, flip-inline; }
+:is(#permission-center,#m-permission-center) .pc-audit-date-range { position: relative; }
+:is(#permission-center,#m-permission-center) .pc-audit-date-range summary { display: flex; align-items: center; list-style: none; border: 1px solid var(--pc-prototype-border); cursor: pointer; }
+:is(#permission-center,#m-permission-center) .pc-audit-date-range summary::marker { content: ""; }
+:is(#permission-center,#m-permission-center) .pc-audit-date-options { position: absolute; z-index: 2; top: calc(100% + 6px); right: 0; min-width: 200px; padding: 12px; background: var(--pc-prototype-surface); border-radius: 12px; border: 1px solid var(--pc-prototype-border); box-shadow: 0 8px 28px #0002; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace,
 .merchant-prototype-dialog { border-radius: 16px; }
-#permission-center .pc-staff-authorization-workspace footer,
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace footer,
 .merchant-prototype-dialog footer { background: var(--color-surface-container, #fff); }
 @media (max-width: 620px) {
-  #permission-center .pc-audit-date-options { position: static; margin-top: 6px; }
+  :is(#permission-center,#m-permission-center) .pc-audit-date-options { position: static; margin-top: 6px; }
 }
 
-#permission-center .pc-staff-binding-card { padding-inline-end: 12px; }
-#permission-center .pc-staff-authorization-workspace .pc-heading h2 { margin: 0; }
+:is(#permission-center,#m-permission-center) .pc-staff-binding-card { padding-inline-end: 12px; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace .pc-heading h2 { margin: 0; }
 
-#permission-center .pc-role-permission-workspace { width: min(1250px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border-radius: 16px; }
-#permission-center .pc-role-permission-workspace > .pc { padding: 20px 24px; }
-#permission-center .pc-role-permission-workspace .pc-rt { height: min(62dvh, 680px); }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace { width: min(1250px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border-radius: 16px; }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace > .pc { padding: 20px 24px; }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace .pc-rt { height: min(62dvh, 680px); }
 .pc-role-store-workspace-dialog { width: min(960px, calc(100vw - 32px)); }
-#permission-center .pc-prototype-toolbar .primary { background: var(--pc-blue); color: #fff; }
+:is(#permission-center,#m-permission-center) .pc-prototype-toolbar .primary { background: var(--pc-blue); color: #fff; }
 
 /* Surfaces verified by opening the corresponding controls in the permission prototype. */
-#permission-center .pc-prototype-toolbar { margin-block-end: 24px; }
-#permission-center .pc-prototype-search { width: min(320px, 100%); }
-#permission-center .pc-prototype-search input { border-radius: 24px; }
-#permission-center .pc-prototype-toolbar .primary { min-height: 48px; border-radius: 12px; padding-inline: 16px; }
-#permission-center .pc-role-card-main { position: relative; min-height: 78px; }
-#permission-center .pc-role-card-heading { width: 100%; }
-#permission-center .pc-role-symbol { flex-basis: 48px; height: 48px; color: var(--pc-prototype-ink); background: var(--color-surface-subtle, #eee); }
-#permission-center .pc-role-card-summary { color: var(--pc-prototype-muted); font-size: 12px; }
-#permission-center .pc-role-card-summary :is(a,button) { color: inherit; }
-#permission-center .pc-role-card-summary :is(a,button):hover { color: var(--pc-prototype-blue); }
-#permission-center .pc-prototype-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-block: 14px 8px; color: var(--pc-prototype-muted); }
-#permission-center .pc-prototype-pagination > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-#permission-center .pc-prototype-pagination button { min-width: 32px; height: 32px; padding: 0 8px; border: 0; background: transparent; border-radius: 8px; }
-#permission-center .pc-prototype-pagination button[aria-current=page] { background: var(--pc-prototype-soft); color: var(--pc-prototype-blue); }
-#permission-center .pc-prototype-pagination select { height: 32px; padding-block: 0; }
-#permission-center[data-mb-list=page]:has(.pc-role-cards,.pc-staff-cards,.pc-prototype-audit-table) > .pc-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#permission-center .pc-staff-authorization-workspace { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; background: var(--color-surface-subtle, #eef0f1); }
-#permission-center .pc-staff-authorization-workspace > .pc { padding: 24px; }
-#permission-center .pc-staff-authorization-workspace .pc-heading { position: sticky; top: 0; z-index: 2; margin: 0; padding: 0; background: var(--color-surface-subtle, #eef0f1); }
-#permission-center .pc-staff-authorization-workspace .pc-heading button { min-height: 48px; border-radius: 12px; }
-#permission-center .pc-staff-authorization-workspace .pc-heading [data-do=back] { width: 48px; background: var(--color-surface-container-subtle, #e1e2e3); }
-#permission-center .pc-staff-authorization-body { max-width: 1120px; margin-inline: auto; padding-top: 24px; }
-#permission-center .pc-staff-authorization-body .pc-card { border: 0; border-radius: 16px; margin-bottom: 24px; padding: 24px; }
-#permission-center .pc-staff-authorization-body .pc-role-bindings { grid-template-columns: repeat(auto-fill,minmax(min(100%,280px),1fr)); gap: 16px; background: var(--pc-prototype-soft); padding: 16px; border-radius: 16px; }
-#permission-center .pc-staff-authorization-body .pc-staff-binding-card { border: 0; }
+:is(#permission-center,#m-permission-center) .pc-prototype-toolbar { margin-block-end: 24px; }
+:is(#permission-center,#m-permission-center) .pc-prototype-search { width: min(320px, 100%); }
+:is(#permission-center,#m-permission-center) .pc-prototype-search input { border-radius: 24px; }
+:is(#permission-center,#m-permission-center) .pc-prototype-toolbar .primary { min-height: 48px; border-radius: 12px; padding-inline: 16px; }
+:is(#permission-center,#m-permission-center) .pc-role-card-main { position: relative; min-height: 78px; }
+:is(#permission-center,#m-permission-center) .pc-role-card-heading { width: 100%; }
+:is(#permission-center,#m-permission-center) .pc-role-symbol { flex-basis: 48px; height: 48px; color: var(--pc-prototype-ink); background: var(--color-surface-subtle, #eee); }
+:is(#permission-center,#m-permission-center) .pc-role-card-summary { color: var(--pc-prototype-muted); font-size: 12px; }
+:is(#permission-center,#m-permission-center) .pc-role-card-summary :is(a,button) { color: inherit; }
+:is(#permission-center,#m-permission-center) .pc-role-card-summary :is(a,button):hover { color: var(--pc-prototype-blue); }
+:is(#permission-center,#m-permission-center) .pc-prototype-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-block: 14px 8px; color: var(--pc-prototype-muted); }
+:is(#permission-center,#m-permission-center) .pc-prototype-pagination > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+:is(#permission-center,#m-permission-center) .pc-prototype-pagination button { min-width: 32px; height: 32px; padding: 0 8px; border: 0; background: transparent; border-radius: 8px; }
+:is(#permission-center,#m-permission-center) .pc-prototype-pagination button[aria-current=page] { background: var(--pc-prototype-soft); color: var(--pc-prototype-blue); }
+:is(#permission-center,#m-permission-center) .pc-prototype-pagination select { height: 32px; padding-block: 0; }
+:is(#permission-center,#m-permission-center)[data-mb-list=page]:has(.pc-role-cards,.pc-staff-cards,.pc-prototype-audit-table) > .pc-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; background: var(--color-surface-subtle, #eef0f1); }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace > .pc { padding: 24px; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace .pc-heading { position: sticky; top: 0; z-index: 2; margin: 0; padding: 0; background: var(--color-surface-subtle, #eef0f1); }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace .pc-heading button { min-height: 48px; border-radius: 12px; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace .pc-heading [data-do=back] { width: 48px; background: var(--color-surface-container-subtle, #e1e2e3); }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body { max-width: 1120px; margin-inline: auto; padding-top: 24px; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-card { border: 0; border-radius: 16px; margin-bottom: 24px; padding: 24px; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-role-bindings { grid-template-columns: repeat(auto-fill,minmax(min(100%,280px),1fr)); gap: 16px; background: var(--pc-prototype-soft); padding: 16px; border-radius: 16px; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-staff-binding-card { border: 0; }
 .pc-dialog.pc-prototype-workspace-modal,.pc-dialog.pc-staff-store-detail { border-radius: 16px; background: var(--color-surface-subtle, #eef0f1); box-shadow: 0 6px 14px #0003; }
 .pc-dialog.pc-prototype-workspace-modal > .pc { padding: 16px; }
 .pc-prototype-workspace-modal .pc-heading { margin: 0 0 16px; padding: 0; gap: 12px; justify-content: space-between; }
@@ -170,7 +170,7 @@
 .pc-prototype-store-name small { color:var(--color-text-secondary,#7a7a7a); }
 @media(max-width:800px){
   .pc-prototype-assignment { grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) minmax(0,1.25fr); }
-  #permission-center .pc-staff-authorization-workspace > .pc { padding:12px; }
+  :is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace > .pc { padding:12px; }
 }
 
 .pc-rt-prototype-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:16px; border-radius:12px 12px 0 0; background:var(--color-surface-container,#fff); }
@@ -189,82 +189,82 @@
 .pc-role-store-workspace-dialog .pc-store-picker-toolbar input[type=search] { border-radius:24px; }
 .pc-role-store-workspace-dialog .pc-store-picker-toolbar select { max-width:220px; border-radius:24px; }
 
-#permission-center .pc-role-config { background:var(--color-surface-subtle,#eef0f1); padding-inline:24px; }
-#permission-center .pc-role-config > .pc-heading { padding-block:24px 16px; border:0; }
-#permission-center .pc-role-config-scroll { max-width:1080px; width:100%; align-self:center; padding-block:8px 24px; }
-#permission-center .pc-role-config-surface { border:0; margin-bottom:24px; }
-#permission-center .pc-role-config-surface :is(input,textarea) { border-radius:12px; }
-#permission-center .pc-role-config-surface input:not([type=checkbox]) { min-height:48px; }
-#permission-center .pc-role-config-surface textarea { min-height:104px; }
-#permission-center .pc-prototype-inline-stores { overflow:auto; }
-#permission-center .pc-role-config-surface .pc-role-count,
-#permission-center .pc-role-config-surface .pc-empty,
-#permission-center .pc-staff-authorization-body .pc-empty { background:transparent; padding:24px; text-align:center; }
+:is(#permission-center,#m-permission-center) .pc-role-config { background:var(--color-surface-subtle,#eef0f1); padding-inline:24px; }
+:is(#permission-center,#m-permission-center) .pc-role-config > .pc-heading { padding-block:24px 16px; border:0; }
+:is(#permission-center,#m-permission-center) .pc-role-config-scroll { max-width:1080px; width:100%; align-self:center; padding-block:8px 24px; }
+:is(#permission-center,#m-permission-center) .pc-role-config-surface { border:0; margin-bottom:24px; }
+:is(#permission-center,#m-permission-center) .pc-role-config-surface :is(input,textarea) { border-radius:12px; }
+:is(#permission-center,#m-permission-center) .pc-role-config-surface input:not([type=checkbox]) { min-height:48px; }
+:is(#permission-center,#m-permission-center) .pc-role-config-surface textarea { min-height:104px; }
+:is(#permission-center,#m-permission-center) .pc-prototype-inline-stores { overflow:auto; }
+:is(#permission-center,#m-permission-center) .pc-role-config-surface .pc-role-count,
+:is(#permission-center,#m-permission-center) .pc-role-config-surface .pc-empty,
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-empty { background:transparent; padding:24px; text-align:center; }
 
-#permission-center .pc-binding-remove { border:0; background:transparent; min-width:40px; min-height:40px; border-radius:12px; font-size:20px; }
-#permission-center .pc-binding-remove:hover { background:var(--pc-prototype-soft); }
+:is(#permission-center,#m-permission-center) .pc-binding-remove { border:0; background:transparent; min-width:40px; min-height:40px; border-radius:12px; font-size:20px; }
+:is(#permission-center,#m-permission-center) .pc-binding-remove:hover { background:var(--pc-prototype-soft); }
 
-#permission-center .pc-role-permission-workspace { width:min(1200px,calc(100vw - 32px)); background:var(--color-surface-subtle,#eef0f1); }
-#permission-center .pc-role-permission-workspace > .pc { padding:16px; }
-#permission-center .pc-role-permission-workspace > .pc > .pc-heading { margin-bottom:16px; }
-#permission-center .pc-role-permission-workspace .pc-rt-prototype { min-height:0; height:min(64dvh,620px); margin:0 16px 16px; grid-template-columns:minmax(185px,25%) minmax(0,1fr); background:white; }
-#permission-center .pc-rt-prototype .pc-rt-control { justify-self:end; }
-#permission-center .pc-rt-current-choice { border:0; border-radius:999px; background:#eee; padding:3px 10px; font-size:12px; }
-#permission-center .pc-rt-current-choice:not([data-tone=hidden]) { background:#e6f4ff; color:#1677ff; }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace { width:min(1200px,calc(100vw - 32px)); background:var(--color-surface-subtle,#eef0f1); }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace > .pc { padding:16px; }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace > .pc > .pc-heading { margin-bottom:16px; }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace .pc-rt-prototype { min-height:0; height:min(64dvh,620px); margin:0 16px 16px; grid-template-columns:minmax(185px,25%) minmax(0,1fr); background:white; }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype .pc-rt-control { justify-self:end; }
+:is(#permission-center,#m-permission-center) .pc-rt-current-choice { border:0; border-radius:999px; background:#eee; padding:3px 10px; font-size:12px; }
+:is(#permission-center,#m-permission-center) .pc-rt-current-choice:not([data-tone=hidden]) { background:#e6f4ff; color:#1677ff; }
 .pc-rt-choice-options { position-area:block-end span-inline-start; position-try-fallbacks:flip-block,flip-inline; margin:4px 0; padding:6px; border:1px solid #eee; border-radius:12px; background:#fff; box-shadow:0 6px 20px #0002; min-width:150px; }
 .pc-rt-choice-options:popover-open { display:grid; }
 .pc .pc-rt-choice-options button { border:0; text-align:start; white-space:nowrap; }
 .pc .pc-rt-choice-options button[aria-pressed=true] { color:#1677ff; background:#e6f4ff; }
-@media(max-width:640px){#permission-center .pc-role-permission-workspace .pc-rt-prototype {grid-template-columns:minmax(94px,34%) minmax(0,1fr);margin-inline:0;}}
+@media(max-width:640px){:is(#permission-center,#m-permission-center) .pc-role-permission-workspace .pc-rt-prototype {grid-template-columns:minmax(94px,34%) minmax(0,1fr);margin-inline:0;}}
 
 /* Merchant role screens measured against the supplied 1920 × 1080 reference. */
-#permission-center .pc-role-config { background:#eef0f1; }
-#permission-center .pc-role-config-scroll { width:min(100%,1080px); padding-top:0; }
-#permission-center .pc-role-fields { gap:24px; }
-#permission-center .pc-role-fields label { display:grid; gap:12px; }
-#permission-center .pc-role-required { color:#ff4d4f; }
-#permission-center .pc-role-config-surface h2 { font-size:16px; font-weight:600; }
-#permission-center .pc-role-section-heading { align-items:center; }
-#permission-center .pc-role-section-heading h2 { margin:0; }
-#permission-center .pc-role-section-heading button { height:48px; background:#eee; color:#1677ff; border:0; border-radius:12px; }
-#permission-center .pc-picker-empty { min-height:116px; display:grid; justify-items:center; align-content:center; gap:16px; color:#7a7a7a; margin:0; }
-#permission-center .pc-picker-empty::before { content:""; display:block; width:68px; height:48px; border:1px solid #ccc; border-radius:7px; background:linear-gradient(#fafafa 38%,#eef0f1 39%); box-shadow:0 7px 0 -3px #eee; }
-#permission-center .pc-role-config:has(.pc-role-permission-workspace[open]) .pc-role-config-scroll { visibility:hidden; }
-#permission-center .pc-role-permission-workspace { width:min(1200px,calc(100vw - 32px)); height:84dvh; max-height:calc(100dvh - 32px); border:0; border-radius:16px; background:#eef0f1; overflow:hidden; }
-#permission-center .pc-role-permission-workspace::backdrop,.pc-role-store-workspace-dialog::backdrop { background:rgb(0 0 0 / 35%); }
-#permission-center .pc-role-permission-workspace > .pc { display:flex; flex-direction:column; height:100%; box-sizing:border-box; padding:16px; }
-#permission-center .pc-role-permission-workspace .pc-heading,.pc-role-store-workspace-dialog .pc-heading { margin:0 0 16px; padding:0; border:0; }
-#permission-center .pc-role-permission-workspace .pc-heading h2,.pc-role-store-workspace-dialog .pc-heading h2 { margin:0; font-size:20px; line-height:26px; }
-#permission-center .pc-role-permission-workspace .pc-heading .pc-actions { gap:16px; }
-#permission-center .pc-role-permission-workspace .pc-heading button,.pc-role-store-workspace-dialog .pc-heading button { height:48px; min-width:48px; border:0; border-radius:12px; }
-#permission-center .pc-role-permission-workspace [data-do=close-role-permission-picker] { padding:0; background:#e0e1e2; }
-#permission-center .pc-role-permission-workspace .primary,.pc-role-store-workspace-dialog .primary { min-width:64px; background:#1677ff; color:#fff; }
-#permission-center .pc-picker-body { display:flex; flex:1; flex-direction:column; min-height:0; padding:16px; border-radius:12px; background:#fff; }
-#permission-center .pc-rt-prototype-toolbar { padding:0; margin:0 0 16px; gap:12px; }
-#permission-center .pc-picker-search { flex:0 1 280px; min-width:0; }
-#permission-center .pc-picker-search input { width:100%; }
-#permission-center .pc-picker-filter,.pc-role-store-workspace-dialog .pc-picker-filter { height:48px; padding:0 16px; border:0; border-radius:999px; background:#eee; color:#596168; }
-#permission-center :is(.pc-picker-batch,.pc-picker-all,.pc-picker-reset) { height:48px; border:0; border-radius:12px; background:#eee; }
-#permission-center .pc-picker-batch:disabled { background:#f5f5f5; color:#888; opacity:1; }
-#permission-center .pc-picker-all { color:#1677ff; }
-#permission-center .pc-picker-reset { background:transparent; color:#777; }
-#permission-center .pc-role-permission-workspace .pc-rt-prototype { flex:1; height:auto; min-height:0; margin:0; border:1px solid #d5d5d5; border-radius:16px; grid-template-columns:minmax(160px,280px) minmax(0,1fr); }
-#permission-center .pc-rt-prototype .pc-rt-nav { background:#f6f6f6; border:0; padding:16px; }
-#permission-center .pc-rt-prototype [hidden] { display:none; }
-#permission-center .pc-rt-prototype .pc-rt-category { display:flex; align-items:center; gap:0; min-height:48px; padding-inline:12px; border:0; margin:0 0 2px; border-radius:12px; }
-#permission-center .pc-rt-prototype .pc-rt-category.active { background:#e4f3ff; color:#1677ff; }
-#permission-center .pc-rt-prototype .pc-rt-category button { flex:1; background:transparent; min-width:0; padding:0 0 0 8px; }
-#permission-center .pc-rt-prototype .pc-rt-category small { border-radius:8px; padding:3px 7px; background:#e8e8e8; font-weight:400; }
-#permission-center .pc-rt-prototype .pc-rt-category.active small { background:#1677ff; color:white; }
-#permission-center .pc-rt-prototype input[type=checkbox],.pc-role-store-workspace-dialog input[type=checkbox] { width:16px; height:16px; accent-color:#1677ff; }
-#permission-center .pc-rt-prototype .pc-rt-heading { padding:16px; min-height:72px; margin:0; border:0; }
-#permission-center .pc-rt-prototype .pc-rt-heading h2 { margin:0; font-size:14px; }
-#permission-center .pc-rt-prototype .pc-rt-expand button { border:0; background:none; font-size:12px; }
-#permission-center .pc-rt-prototype .pc-rt-scroll { padding:0 24px; }
-#permission-center .pc-rt-prototype .pc-rt-row { min-height:65px; border:0; border-bottom:1px solid #e8e8e8; }
-#permission-center .pc-rt-prototype .pc-rt-name { gap:8px; }
-#permission-center .pc-rt-prototype .pc-rt-spacer { display:none; }
-#permission-center .pc-rt-current-choice { display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; }
+:is(#permission-center,#m-permission-center) .pc-role-config { background:#eef0f1; }
+:is(#permission-center,#m-permission-center) .pc-role-config-scroll { width:min(100%,1080px); padding-top:0; }
+:is(#permission-center,#m-permission-center) .pc-role-fields { gap:24px; }
+:is(#permission-center,#m-permission-center) .pc-role-fields label { display:grid; gap:12px; }
+:is(#permission-center,#m-permission-center) .pc-role-required { color:#ff4d4f; }
+:is(#permission-center,#m-permission-center) .pc-role-config-surface h2 { font-size:16px; font-weight:600; }
+:is(#permission-center,#m-permission-center) .pc-role-section-heading { align-items:center; }
+:is(#permission-center,#m-permission-center) .pc-role-section-heading h2 { margin:0; }
+:is(#permission-center,#m-permission-center) .pc-role-section-heading button { height:48px; background:#eee; color:#1677ff; border:0; border-radius:12px; }
+:is(#permission-center,#m-permission-center) .pc-picker-empty { min-height:116px; display:grid; justify-items:center; align-content:center; gap:16px; color:#7a7a7a; margin:0; }
+:is(#permission-center,#m-permission-center) .pc-picker-empty::before { content:""; display:block; width:68px; height:48px; border:1px solid #ccc; border-radius:7px; background:linear-gradient(#fafafa 38%,#eef0f1 39%); box-shadow:0 7px 0 -3px #eee; }
+:is(#permission-center,#m-permission-center) .pc-role-config:has(.pc-role-permission-workspace[open]) .pc-role-config-scroll { visibility:hidden; }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace { width:min(1200px,calc(100vw - 32px)); height:84dvh; max-height:calc(100dvh - 32px); border:0; border-radius:16px; background:#eef0f1; overflow:hidden; }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace::backdrop,.pc-role-store-workspace-dialog::backdrop { background:rgb(0 0 0 / 35%); }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace > .pc { display:flex; flex-direction:column; height:100%; box-sizing:border-box; padding:16px; }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace .pc-heading,.pc-role-store-workspace-dialog .pc-heading { margin:0 0 16px; padding:0; border:0; }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace .pc-heading h2,.pc-role-store-workspace-dialog .pc-heading h2 { margin:0; font-size:20px; line-height:26px; }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace .pc-heading .pc-actions { gap:16px; }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace .pc-heading button,.pc-role-store-workspace-dialog .pc-heading button { height:48px; min-width:48px; border:0; border-radius:12px; }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace [data-do=close-role-permission-picker] { padding:0; background:#e0e1e2; }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace .primary,.pc-role-store-workspace-dialog .primary { min-width:64px; background:#1677ff; color:#fff; }
+:is(#permission-center,#m-permission-center) .pc-picker-body { display:flex; flex:1; flex-direction:column; min-height:0; padding:16px; border-radius:12px; background:#fff; }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype-toolbar { padding:0; margin:0 0 16px; gap:12px; }
+:is(#permission-center,#m-permission-center) .pc-picker-search { flex:0 1 280px; min-width:0; }
+:is(#permission-center,#m-permission-center) .pc-picker-search input { width:100%; }
+:is(#permission-center,#m-permission-center) .pc-picker-filter,.pc-role-store-workspace-dialog .pc-picker-filter { height:48px; padding:0 16px; border:0; border-radius:999px; background:#eee; color:#596168; }
+:is(#permission-center,#m-permission-center) :is(.pc-picker-batch,.pc-picker-all,.pc-picker-reset) { height:48px; border:0; border-radius:12px; background:#eee; }
+:is(#permission-center,#m-permission-center) .pc-picker-batch:disabled { background:#f5f5f5; color:#888; opacity:1; }
+:is(#permission-center,#m-permission-center) .pc-picker-all { color:#1677ff; }
+:is(#permission-center,#m-permission-center) .pc-picker-reset { background:transparent; color:#777; }
+:is(#permission-center,#m-permission-center) .pc-role-permission-workspace .pc-rt-prototype { flex:1; height:auto; min-height:0; margin:0; border:1px solid #d5d5d5; border-radius:16px; grid-template-columns:minmax(160px,280px) minmax(0,1fr); }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype .pc-rt-nav { background:#f6f6f6; border:0; padding:16px; }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype [hidden] { display:none; }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype .pc-rt-category { display:flex; align-items:center; gap:0; min-height:48px; padding-inline:12px; border:0; margin:0 0 2px; border-radius:12px; }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype .pc-rt-category.active { background:#e4f3ff; color:#1677ff; }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype .pc-rt-category button { flex:1; background:transparent; min-width:0; padding:0 0 0 8px; }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype .pc-rt-category small { border-radius:8px; padding:3px 7px; background:#e8e8e8; font-weight:400; }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype .pc-rt-category.active small { background:#1677ff; color:white; }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype input[type=checkbox],.pc-role-store-workspace-dialog input[type=checkbox] { width:16px; height:16px; accent-color:#1677ff; }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype .pc-rt-heading { padding:16px; min-height:72px; margin:0; border:0; }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype .pc-rt-heading h2 { margin:0; font-size:14px; }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype .pc-rt-expand button { border:0; background:none; font-size:12px; }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype .pc-rt-scroll { padding:0 24px; }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype .pc-rt-row { min-height:65px; border:0; border-bottom:1px solid #e8e8e8; }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype .pc-rt-name { gap:8px; }
+:is(#permission-center,#m-permission-center) .pc-rt-prototype .pc-rt-spacer { display:none; }
+:is(#permission-center,#m-permission-center) .pc-rt-current-choice { display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; }
 .pc-picker-lock { position:relative; width:10px; height:8px; border:1px solid currentColor; border-radius:2px; }
 .pc-picker-lock::before { position:absolute; left:1px; top:-5px; width:6px; height:5px; border:1px solid currentColor; border-bottom:0; border-radius:3px 3px 0 0; content:""; }
 .pc-rt-choice-options { position-area:block-end span-inline-start; border:0; min-width:176px; padding:8px; border-radius:12px; box-shadow:0 5px 14px #0003; }
@@ -280,15 +280,15 @@
 .pc-role-store-workspace-dialog .pc-store-picker-table td { height:64px; }
 .pc-role-store-workspace-dialog .pc-store-picker-table td small { color:#7a7a7a; }
 .pc-role-store-workspace-dialog [data-store-count] { display:none; }
-#permission-center .pc-role-card { min-height:80px; }
-#permission-center .pc-role-card-main { padding:15px; }
-#permission-center .pc-role-card-summary { column-gap:8px; }
-#permission-center .pc-role-card-summary > * + *::before { content:""; display:inline-block; height:10px; border-inline-start:1px solid #ddd; margin-inline-end:8px; }
-#permission-center .pc-role-cards { padding-inline-end:4px; }
-#permission-center[data-mb-list=page]:has(.pc-role-cards) { display:flex; flex-direction:column; min-height:0; }
-#permission-center .pc-role-list-scroll { flex:1; min-height:0; overflow:auto; }
-#permission-center .pc-role-card:has(.pc-card-menu:popover-open) { border-color:#999; background:#f6f6f6; }
-#permission-center :is(.pc-role-card,.pc-staff-card) .pc-card-menu {
+:is(#permission-center,#m-permission-center) .pc-role-card { min-height:80px; }
+:is(#permission-center,#m-permission-center) .pc-role-card-main { padding:15px; }
+:is(#permission-center,#m-permission-center) .pc-role-card-summary { column-gap:8px; }
+:is(#permission-center,#m-permission-center) .pc-role-card-summary > * + *::before { content:""; display:inline-block; height:10px; border-inline-start:1px solid #ddd; margin-inline-end:8px; }
+:is(#permission-center,#m-permission-center) .pc-role-cards { padding-inline-end:4px; }
+:is(#permission-center,#m-permission-center)[data-mb-list=page]:has(.pc-role-cards) { display:flex; flex-direction:column; min-height:0; }
+:is(#permission-center,#m-permission-center) .pc-role-list-scroll { flex:1; min-height:0; overflow:auto; }
+:is(#permission-center,#m-permission-center) .pc-role-card:has(.pc-card-menu:popover-open) { border-color:#999; background:#f6f6f6; }
+:is(#permission-center,#m-permission-center) :is(.pc-role-card,.pc-staff-card) .pc-card-menu {
   width: 160px;
   padding: 8px;
   margin-top: 4px;
@@ -298,8 +298,8 @@
   color: #262626;
   box-shadow: 0 8px 24px #0002, 0 3px 8px #0002;
 }
-#permission-center :is(.pc-role-card,.pc-staff-card) .pc-card-menu:popover-open { gap: 4px; }
-#permission-center :is(.pc-role-card,.pc-staff-card) .pc-card-menu :is(a,button) {
+:is(#permission-center,#m-permission-center) :is(.pc-role-card,.pc-staff-card) .pc-card-menu:popover-open { gap: 4px; }
+:is(#permission-center,#m-permission-center) :is(.pc-role-card,.pc-staff-card) .pc-card-menu :is(a,button) {
   min-height: 48px;
   padding: 0 12px;
   display: flex;
@@ -311,16 +311,16 @@
   font-weight: 400;
   color: inherit;
 }
-#permission-center :is(.pc-role-card,.pc-staff-card) .pc-card-menu :is(a,button):hover { background: #f4f4f4; }
-#permission-center .pc-card-action-icon { width: 16px; height: 16px; flex: none; }
-#permission-center .pc-card-action-divider { border-top: 1px solid #eee; margin-block: 2px; }
-#permission-center :is(.pc-role-card,.pc-staff-card) .pc-card-menu .danger { color: #ff4d4f; }
-#permission-center :is(.pc-role-card,.pc-staff-card) .pc-card-menu .danger:hover { background: #fff2f0; }
+:is(#permission-center,#m-permission-center) :is(.pc-role-card,.pc-staff-card) .pc-card-menu :is(a,button):hover { background: #f4f4f4; }
+:is(#permission-center,#m-permission-center) .pc-card-action-icon { width: 16px; height: 16px; flex: none; }
+:is(#permission-center,#m-permission-center) .pc-card-action-divider { border-top: 1px solid #eee; margin-block: 2px; }
+:is(#permission-center,#m-permission-center) :is(.pc-role-card,.pc-staff-card) .pc-card-menu .danger { color: #ff4d4f; }
+:is(#permission-center,#m-permission-center) :is(.pc-role-card,.pc-staff-card) .pc-card-menu .danger:hover { background: #fff2f0; }
 @media(max-width:660px){
- #permission-center .pc-role-permission-workspace .pc-rt-prototype{grid-template-columns:minmax(90px,32%) minmax(0,1fr);}
- #permission-center .pc-rt-prototype :is(.pc-rt-nav,.pc-rt-scroll){padding-inline:6px;}
- #permission-center .pc-rt-prototype .pc-rt-category{padding-inline:4px;}
- #permission-center .pc-picker-body{padding:8px;}
+ :is(#permission-center,#m-permission-center) .pc-role-permission-workspace .pc-rt-prototype{grid-template-columns:minmax(90px,32%) minmax(0,1fr);}
+ :is(#permission-center,#m-permission-center) .pc-rt-prototype :is(.pc-rt-nav,.pc-rt-scroll){padding-inline:6px;}
+ :is(#permission-center,#m-permission-center) .pc-rt-prototype .pc-rt-category{padding-inline:4px;}
+ :is(#permission-center,#m-permission-center) .pc-picker-body{padding:8px;}
 }
 
 .pc-dialog.pc-prototype-member-dialog { background: #eff0f0; }
@@ -346,15 +346,15 @@
 :is(.pc-role-delete-dialog,.pc-account-toggle-dialog,.pc-revoke-binding-dialog) footer [data-close] { background: #eee; color: #1677ff; }
 :is(.pc-role-delete-dialog,.pc-account-toggle-dialog,.pc-revoke-binding-dialog) footer [type="submit"] { background: #1677ff; color: #fff; }
 
-#permission-center .pc-staff-card { min-height: 216px; }
-#permission-center .pc-staff-card-info { background: #f4f4f4; padding-block: 12px; align-items: center; }
-#permission-center .pc-staff-status { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
-#permission-center .pc-staff-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-#permission-center .pc-staff-status[data-tone=pending] { color: #986000; }
-#permission-center .pc-card-more:has(+ :popover-open) { background: #e3e3e3; }
-#permission-center [data-do=reset-staff-filters] { color: #666; border: 0; background: transparent; }
-#permission-center [data-do=reset-staff-filters]::before { content: "↻" / ""; margin-inline-end: 8px; }
-#permission-center [data-do=invite].primary::before, #permission-center [data-do=new-role].primary::before { content: "＋"; margin-inline-end: 6px; }
+:is(#permission-center,#m-permission-center) .pc-staff-card { min-height: 216px; }
+:is(#permission-center,#m-permission-center) .pc-staff-card-info { background: #f4f4f4; padding-block: 12px; align-items: center; }
+:is(#permission-center,#m-permission-center) .pc-staff-status { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+:is(#permission-center,#m-permission-center) .pc-staff-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+:is(#permission-center,#m-permission-center) .pc-staff-status[data-tone=pending] { color: #986000; }
+:is(#permission-center,#m-permission-center) .pc-card-more:has(+ :popover-open) { background: #e3e3e3; }
+:is(#permission-center,#m-permission-center) [data-do=reset-staff-filters] { color: #666; border: 0; background: transparent; }
+:is(#permission-center,#m-permission-center) [data-do=reset-staff-filters]::before { content: "↻" / ""; margin-inline-end: 8px; }
+:is(#permission-center,#m-permission-center) [data-do=invite].primary::before, :is(#permission-center,#m-permission-center) [data-do=new-role].primary::before { content: "＋"; margin-inline-end: 6px; }
 .pc-prototype-account .pc-form { gap: 24px; }
 .pc-prototype-account .pc-form label { display: block; }
 .pc-prototype-account .pc-form .pc-required { color: #c93838; }
@@ -366,26 +366,26 @@
 .pc-prototype-account [data-account-method] input { accent-color: #1677ff; }
 .pc-prototype-account [data-account-passwords]:not([hidden]) { display: grid; gap: 24px; }
 
-#permission-center .pc-prototype-audit-toolbar { align-items: center; }
-#permission-center .pc-prototype-audit-toolbar [data-do=reset-audit-filters] { border: 0; background: transparent; color: #666; }
-#permission-center .pc-prototype-audit-table :is(th,td) { background: transparent; padding-inline: 12px; }
-#permission-center .pc-prototype-audit-table td { height: 64px; }
-#permission-center .pc-prototype-audit-table [data-mb-list-actions] { width: 72px; text-align: center; }
-#permission-center .pc-prototype-audit-table thead { background: transparent; }
-#permission-center .pc-prototype-audit-table .pc-audit-type { font-size: 12px; }
-#permission-center #pc-audit-calendar { position-area: block-end span-inline-end; width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 64px); overflow: auto; padding: 0; }
-#permission-center #pc-audit-calendar:popover-open { display: block; }
+:is(#permission-center,#m-permission-center) .pc-prototype-audit-toolbar { align-items: center; }
+:is(#permission-center,#m-permission-center) .pc-prototype-audit-toolbar [data-do=reset-audit-filters] { border: 0; background: transparent; color: #666; }
+:is(#permission-center,#m-permission-center) .pc-prototype-audit-table :is(th,td) { background: transparent; padding-inline: 12px; }
+:is(#permission-center,#m-permission-center) .pc-prototype-audit-table td { height: 64px; }
+:is(#permission-center,#m-permission-center) .pc-prototype-audit-table [data-mb-list-actions] { width: 72px; text-align: center; }
+:is(#permission-center,#m-permission-center) .pc-prototype-audit-table thead { background: transparent; }
+:is(#permission-center,#m-permission-center) .pc-prototype-audit-table .pc-audit-type { font-size: 12px; }
+:is(#permission-center,#m-permission-center) #pc-audit-calendar { position-area: block-end span-inline-end; width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 64px); overflow: auto; padding: 0; }
+:is(#permission-center,#m-permission-center) #pc-audit-calendar:popover-open { display: block; }
 .pc-audit-months { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
 .pc-audit-month { min-width: 0; padding: 16px 24px 12px; }
 .pc-audit-month + .pc-audit-month { border-inline-start: 1px solid #eee; }
 .pc-audit-month header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 .pc-audit-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); text-align: center; }
 .pc-audit-days span { padding: 8px 0; color: #777; border-bottom: 1px solid #eee; }
-#permission-center .pc-audit-days button { min-width: 0; padding: 0; height: 44px; margin: 2px; text-align: center; }
-#permission-center .pc-audit-days button[aria-pressed=true] { background: #e4f2ff; color: #005abe; }
-#permission-center .pc-audit-days button[aria-current=date] { color: #005abe; }
-#permission-center #pc-audit-calendar footer { display: flex; justify-content: space-between; border-top: 1px solid #eee; padding: 12px; }
-#permission-center #pc-audit-calendar footer .primary { background: #1677ff; color: #fff; }
+:is(#permission-center,#m-permission-center) .pc-audit-days button { min-width: 0; padding: 0; height: 44px; margin: 2px; text-align: center; }
+:is(#permission-center,#m-permission-center) .pc-audit-days button[aria-pressed=true] { background: #e4f2ff; color: #005abe; }
+:is(#permission-center,#m-permission-center) .pc-audit-days button[aria-current=date] { color: #005abe; }
+:is(#permission-center,#m-permission-center) #pc-audit-calendar footer { display: flex; justify-content: space-between; border-top: 1px solid #eee; padding: 12px; }
+:is(#permission-center,#m-permission-center) #pc-audit-calendar footer .primary { background: #1677ff; color: #fff; }
 .pc-dialog.pc-audit-detail-dialog { width: min(1000px,calc(100vw - 32px)); }
 .pc-audit-operation { background: #e4f2fc; border-radius: 12px; padding: 16px 24px; }
 .pc-audit-operation strong { display: block; margin-bottom: 4px; }
@@ -394,12 +394,12 @@
   .pc-audit-month + .pc-audit-month { border-inline-start: 0; border-block-start: 1px solid #eee; }
 }
 
-#permission-center .pc-audit-scroll { flex: 1; min-height: 0; overflow: auto; }
-#permission-center[data-mb-list=page]:has(> .pc-staff-records) { width: 100%; max-width: none; }
-#permission-center .pc-staff-records { min-height: 0; height: 100%; display: flex; flex-direction: column; }
-#permission-center .pc-staff-records > .pc-heading { margin-bottom: 24px; }
-#permission-center .pc-staff-records > .pc-content { min-height: 0; flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 0; }
-#permission-center .pc-staff-records [data-do=back] { width:48px; height:48px; border:0; border-radius:12px; background:#eee; }
+:is(#permission-center,#m-permission-center) .pc-audit-scroll { flex: 1; min-height: 0; overflow: auto; }
+:is(#permission-center,#m-permission-center)[data-mb-list=page]:has(> .pc-staff-records) { width: 100%; max-width: none; }
+:is(#permission-center,#m-permission-center) .pc-staff-records { min-height: 0; height: 100%; display: flex; flex-direction: column; }
+:is(#permission-center,#m-permission-center) .pc-staff-records > .pc-heading { margin-bottom: 24px; }
+:is(#permission-center,#m-permission-center) .pc-staff-records > .pc-content { min-height: 0; flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+:is(#permission-center,#m-permission-center) .pc-staff-records [data-do=back] { width:48px; height:48px; border:0; border-radius:12px; background:#eee; }
 .pc-audit-operation { position: relative; padding-inline-start: 56px; }
 .pc-audit-operation::before { content: "i" / ""; position: absolute; inset-inline-start: 22px; top: 18px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #1677ff; color: white; font-weight: 700; }
 .pc-audit-detail-dialog .pc-audit-group table { border: 0; }
@@ -409,9 +409,9 @@
 .pc-audit-detail-dialog .pc-audit-badge { border-radius: 4px; padding: 1px 5px; background: #eef8e9; }
 .pc-audit-detail-dialog .pc-audit-removed .pc-audit-badge { background: #fff0ee; }
 
-#permission-center .pc-staff-records { position: static; inset: auto; z-index: auto; padding: 0; background: transparent; }
-#permission-center .pc-staff-records > .pc-heading { border: 0; padding: 0; }
-#permission-center .pc-prototype-toolbar a.primary[href="#/permissions/roles/new"]::before { content: "＋"; margin-inline-end: 6px; }
+:is(#permission-center,#m-permission-center) .pc-staff-records { position: static; inset: auto; z-index: auto; padding: 0; background: transparent; }
+:is(#permission-center,#m-permission-center) .pc-staff-records > .pc-heading { border: 0; padding: 0; }
+:is(#permission-center,#m-permission-center) .pc-prototype-toolbar a.primary[href="#/permissions/roles/new"]::before { content: "＋"; margin-inline-end: 6px; }
 .pc-dialog:is(.pc-role-delete-dialog,.pc-account-toggle-dialog,.pc-revoke-binding-dialog) { padding: 0; }
 .pc-dialog:is(.pc-role-delete-dialog,.pc-account-toggle-dialog,.pc-revoke-binding-dialog) > .pc { padding: 24px 24px 20px; }
 .pc-dialog:is(.pc-role-delete-dialog,.pc-account-toggle-dialog,.pc-revoke-binding-dialog) .pc-heading h2 { margin: 0; }
@@ -420,16 +420,16 @@
 :is(.pc-role-delete-dialog,.pc-account-toggle-dialog,.pc-revoke-binding-dialog) .pc-form p { margin: 0; }
 :is(.pc-role-delete-dialog,.pc-account-toggle-dialog,.pc-revoke-binding-dialog) .pc-form ul { margin: 0; }
 
-#permission-center[data-mb-list=page] { display: flex; flex-direction: column; height: calc(100dvh - 72px); min-height: 0; }
-#permission-center :is(.pc-role-list-scroll,.pc-staff-cards-scroll,.pc-audit-scroll) { flex: 1; min-height: 0; overflow: auto; }
-#permission-center .pc-prototype-pagination { flex: none; }
-#permission-center .pc-picker-options { margin: 4px 0 0; border: 0; border-radius: 12px; background: #fff; box-shadow: 0 6px 16px #0003; }
-#permission-center .pc-picker-radio { padding: 8px; }
-#permission-center .pc-picker-radio:popover-open { display: grid; gap: 4px; }
-#permission-center .pc-picker-radio button { border: 0; border-radius: 10px; min-height: 48px; justify-content: flex-start; }
-#permission-center .pc-picker-radio button[aria-pressed=true] { background: #e4f2ff; color: #005abe; }
-#permission-center #pc-audit-calendar :is(.pc-audit-days button,.pc-audit-month header button,[data-do=audit-today]) { border: 0; border-radius: 12px; }
-#permission-center #pc-audit-calendar [data-do=audit-today] { color: #005abe; }
+:is(#permission-center,#m-permission-center)[data-mb-list=page] { display: flex; flex-direction: column; height: calc(100dvh - 72px); min-height: 0; }
+:is(#permission-center,#m-permission-center) :is(.pc-role-list-scroll,.pc-staff-cards-scroll,.pc-audit-scroll) { flex: 1; min-height: 0; overflow: auto; }
+:is(#permission-center,#m-permission-center) .pc-prototype-pagination { flex: none; }
+:is(#permission-center,#m-permission-center) .pc-picker-options { margin: 4px 0 0; border: 0; border-radius: 12px; background: #fff; box-shadow: 0 6px 16px #0003; }
+:is(#permission-center,#m-permission-center) .pc-picker-radio { padding: 8px; }
+:is(#permission-center,#m-permission-center) .pc-picker-radio:popover-open { display: grid; gap: 4px; }
+:is(#permission-center,#m-permission-center) .pc-picker-radio button { border: 0; border-radius: 10px; min-height: 48px; justify-content: flex-start; }
+:is(#permission-center,#m-permission-center) .pc-picker-radio button[aria-pressed=true] { background: #e4f2ff; color: #005abe; }
+:is(#permission-center,#m-permission-center) #pc-audit-calendar :is(.pc-audit-days button,.pc-audit-month header button,[data-do=audit-today]) { border: 0; border-radius: 12px; }
+:is(#permission-center,#m-permission-center) #pc-audit-calendar [data-do=audit-today] { color: #005abe; }
 
 .pc-dialog.pc-role-menu-preview { width: min(1000px, calc(100vw - 32px)); }
 .pc-role-menu-preview::backdrop { background: rgb(0 0 0 / 35%); }
@@ -455,47 +455,47 @@
 .pc-role-menu-preview th { background: #f5f5f5; }
 .pc-role-menu-preview .pc-category-controls .pc-muted { margin-block: 6px; }
 
-#permission-center .pc-role-summary-count { margin: 6px 0 0; color: #767676; font-size: 12px; }
-#permission-center .pc-role-summary-count mark { border-radius: 4px; padding: 0 4px; background: #e4f2ff; color: #0673f4; }
-#permission-center .pc-role-summary { display: grid; grid-template-columns: minmax(150px, 280px) minmax(0, 1fr); gap: 24px; height: 500px; margin-top: 24px; }
-#permission-center .pc-role-summary nav { min-width: 0; overflow: auto; padding: 16px; background: #f6f6f6; border-radius: 16px; }
-#permission-center .pc-role-summary nav button { display: flex; width: 100%; min-height: 48px; margin-bottom: 2px; justify-content: space-between; border: 0; border-radius: 12px; background: transparent; text-align: left; }
-#permission-center .pc-role-summary nav button[aria-current] { background: #e4f2ff; color: #0068df; }
-#permission-center .pc-role-summary nav small { padding: 3px 8px; border-radius: 8px; background: #e8e8e8; }
-#permission-center .pc-role-summary nav button[aria-current] small { background: #1677ff; color: #fff; }
-#permission-center .pc-role-summary-detail { min-width: 0; overflow: auto; }
-#permission-center .pc-role-summary-detail header { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; gap: 8px; }
-#permission-center .pc-role-summary-detail header button { border: 0; font-size: 12px; }
-#permission-center .pc-role-summary-detail ul { padding: 0; margin: 0; list-style: none; }
-#permission-center .pc-role-summary-detail li ul { padding-inline-start: 16px; }
-#permission-center .pc-role-summary-detail :is(summary,.pc-role-summary-row) { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 64px; padding: 12px; border-bottom: 1px solid #ededed; }
-#permission-center .pc-role-summary-detail summary { cursor: pointer; }
-#permission-center .pc-role-summary-detail summary::before { content: "▸"; }
-#permission-center .pc-role-summary-detail details[open] > summary::before { content: "▾"; }
-#permission-center .pc-role-summary-detail summary > span { flex: 1; }
-#permission-center #pc-role-permissions [data-do=preview] { border: 0; color: #1677ff; }
+:is(#permission-center,#m-permission-center) .pc-role-summary-count { margin: 6px 0 0; color: #767676; font-size: 12px; }
+:is(#permission-center,#m-permission-center) .pc-role-summary-count mark { border-radius: 4px; padding: 0 4px; background: #e4f2ff; color: #0673f4; }
+:is(#permission-center,#m-permission-center) .pc-role-summary { display: grid; grid-template-columns: minmax(150px, 280px) minmax(0, 1fr); gap: 24px; height: 500px; margin-top: 24px; }
+:is(#permission-center,#m-permission-center) .pc-role-summary nav { min-width: 0; overflow: auto; padding: 16px; background: #f6f6f6; border-radius: 16px; }
+:is(#permission-center,#m-permission-center) .pc-role-summary nav button { display: flex; width: 100%; min-height: 48px; margin-bottom: 2px; justify-content: space-between; border: 0; border-radius: 12px; background: transparent; text-align: left; }
+:is(#permission-center,#m-permission-center) .pc-role-summary nav button[aria-current] { background: #e4f2ff; color: #0068df; }
+:is(#permission-center,#m-permission-center) .pc-role-summary nav small { padding: 3px 8px; border-radius: 8px; background: #e8e8e8; }
+:is(#permission-center,#m-permission-center) .pc-role-summary nav button[aria-current] small { background: #1677ff; color: #fff; }
+:is(#permission-center,#m-permission-center) .pc-role-summary-detail { min-width: 0; overflow: auto; }
+:is(#permission-center,#m-permission-center) .pc-role-summary-detail header { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; gap: 8px; }
+:is(#permission-center,#m-permission-center) .pc-role-summary-detail header button { border: 0; font-size: 12px; }
+:is(#permission-center,#m-permission-center) .pc-role-summary-detail ul { padding: 0; margin: 0; list-style: none; }
+:is(#permission-center,#m-permission-center) .pc-role-summary-detail li ul { padding-inline-start: 16px; }
+:is(#permission-center,#m-permission-center) .pc-role-summary-detail :is(summary,.pc-role-summary-row) { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 64px; padding: 12px; border-bottom: 1px solid #ededed; }
+:is(#permission-center,#m-permission-center) .pc-role-summary-detail summary { cursor: pointer; }
+:is(#permission-center,#m-permission-center) .pc-role-summary-detail summary::before { content: "▸"; }
+:is(#permission-center,#m-permission-center) .pc-role-summary-detail details[open] > summary::before { content: "▾"; }
+:is(#permission-center,#m-permission-center) .pc-role-summary-detail summary > span { flex: 1; }
+:is(#permission-center,#m-permission-center) #pc-role-permissions [data-do=preview] { border: 0; color: #1677ff; }
 @media (max-width: 680px) {
   .pc-role-menu-preview .pc-editor { grid-template-columns: minmax(115px, 34%) minmax(0, 1fr); }
   .pc-role-menu-preview :is(.pc-tree,.pc-detail) { padding: 10px; }
-  #permission-center .pc-role-summary { grid-template-columns: minmax(100px, 34%) minmax(0, 1fr); gap: 8px; }
-  #permission-center .pc-role-summary nav { padding: 6px; }
-  #permission-center .pc-role-summary-detail header { flex-wrap: wrap; }
+  :is(#permission-center,#m-permission-center) .pc-role-summary { grid-template-columns: minmax(100px, 34%) minmax(0, 1fr); gap: 8px; }
+  :is(#permission-center,#m-permission-center) .pc-role-summary nav { padding: 6px; }
+  :is(#permission-center,#m-permission-center) .pc-role-summary-detail header { flex-wrap: wrap; }
 }
 
-#permission-center .pc-role-config {
+:is(#permission-center,#m-permission-center) .pc-role-config {
   display: block;
   overflow-y: auto;
   padding-inline: 0;
   scrollbar-gutter: stable;
 }
-#permission-center .pc-role-config > .pc-heading {
+:is(#permission-center,#m-permission-center) .pc-role-config > .pc-heading {
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
   padding: 12px 24px;
   background: #eef0f1;
 }
-#permission-center .pc-role-config-scroll {
+:is(#permission-center,#m-permission-center) .pc-role-config-scroll {
   width: min(1080px, calc(100% - 32px));
   margin-inline: auto;
   overflow: visible;
@@ -541,15 +541,15 @@
   .pc-role-menu-preview .pc-categories { max-height: 110px; }
 }
 
-#permission-center .pc-staff-card-account-actions { display: contents; }
+:is(#permission-center,#m-permission-center) .pc-staff-card-account-actions { display: contents; }
 
-#permission-center:is([data-path="/permissions/roles"],[data-path="/permissions/staff"],[data-path="/permissions/change-log"])[data-mb-list=page] { height: auto; }
-#permission-center[data-path="/permissions/roles"] .pc-role-list-scroll,
-#permission-center[data-path="/permissions/staff"] .pc-staff-cards-scroll { flex: none; overflow: visible; }
-#permission-center[data-path="/permissions/change-log"] .pc-audit-scroll { flex: none; overflow-x: auto; }
+:is(#permission-center,#m-permission-center):is([data-path="/permissions/roles"],[data-path="/permissions/staff"],[data-path="/permissions/change-log"])[data-mb-list=page] { height: auto; }
+:is(#permission-center,#m-permission-center)[data-path="/permissions/roles"] .pc-role-list-scroll,
+:is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] .pc-staff-cards-scroll { flex: none; overflow: visible; }
+:is(#permission-center,#m-permission-center)[data-path="/permissions/change-log"] .pc-audit-scroll { flex: none; overflow-x: auto; }
 
-#permission-center .pc-role-store-workspace-dialog > form.pc > .pc-heading { min-height: 48px; background: transparent; }
-#permission-center .pc-role-store-workspace-dialog > form.pc > .pc-form {
+:is(#permission-center,#m-permission-center) .pc-role-store-workspace-dialog > form.pc > .pc-heading { min-height: 48px; background: transparent; }
+:is(#permission-center,#m-permission-center) .pc-role-store-workspace-dialog > form.pc > .pc-form {
   margin: 0;
   padding: 16px;
   border: 0;
@@ -557,67 +557,67 @@
   background: #fff;
   color: #1f1f1f;
 }
-#permission-center .pc-role-store-workspace-dialog .pc-heading h2 { color: #1f1f1f; font-weight: 600; }
-#permission-center .pc-role-store-workspace-dialog .pc-prototype-count { line-height: 16px; margin: 0; color: #767676; }
+:is(#permission-center,#m-permission-center) .pc-role-store-workspace-dialog .pc-heading h2 { color: #1f1f1f; font-weight: 600; }
+:is(#permission-center,#m-permission-center) .pc-role-store-workspace-dialog .pc-prototype-count { line-height: 16px; margin: 0; color: #767676; }
 .pc-role-store-workspace-dialog .pc-prototype-count mark { background: #e4f2ff; color: #1677ff; border-radius: 4px; padding-inline: 4px; }
-#permission-center .pc-role-store-workspace-dialog .pc-store-picker-toolbar { margin: 0 0 8px; }
-#permission-center .pc-role-store-workspace-dialog .pc-store-picker-scroll {
+:is(#permission-center,#m-permission-center) .pc-role-store-workspace-dialog .pc-store-picker-toolbar { margin: 0 0 8px; }
+:is(#permission-center,#m-permission-center) .pc-role-store-workspace-dialog .pc-store-picker-scroll {
   max-height: min(568px, calc(88dvh - 192px), calc(100dvh - 224px));
   border: 0;
   border-radius: 0;
 }
-#permission-center .pc-role-store-workspace-dialog .pc-store-picker-table :is(th,td) { padding-block: 10px; }
-#permission-center .pc-role-store-workspace-dialog .pc-store-picker-table th { height: 56px; color: #1f1f1f; }
-#permission-center .pc-role-store-workspace-dialog .pc-store-picker-table td { height: 64px; }
-#permission-center .pc-role-store-workspace-dialog .pc-store-picker-name { line-height: 20px; }
-#permission-center .pc-role-store-workspace-dialog .pc-store-picker-table :is(th,td):first-child { width: 44px; }
-#permission-center .pc-role-store-workspace-dialog input[type=checkbox] { vertical-align: middle; }
+:is(#permission-center,#m-permission-center) .pc-role-store-workspace-dialog .pc-store-picker-table :is(th,td) { padding-block: 10px; }
+:is(#permission-center,#m-permission-center) .pc-role-store-workspace-dialog .pc-store-picker-table th { height: 56px; color: #1f1f1f; }
+:is(#permission-center,#m-permission-center) .pc-role-store-workspace-dialog .pc-store-picker-table td { height: 64px; }
+:is(#permission-center,#m-permission-center) .pc-role-store-workspace-dialog .pc-store-picker-name { line-height: 20px; }
+:is(#permission-center,#m-permission-center) .pc-role-store-workspace-dialog .pc-store-picker-table :is(th,td):first-child { width: 44px; }
+:is(#permission-center,#m-permission-center) .pc-role-store-workspace-dialog input[type=checkbox] { vertical-align: middle; }
 
-#permission-center .pc-role-store-workspace-dialog .pc-heading .primary { min-width: 64px; font-size: 16px; }
-#permission-center .pc-role-store-workspace-dialog .pc-heading [data-close] { font-size: 20px; font-weight: 400; }
+:is(#permission-center,#m-permission-center) .pc-role-store-workspace-dialog .pc-heading .primary { min-width: 64px; font-size: 16px; }
+:is(#permission-center,#m-permission-center) .pc-role-store-workspace-dialog .pc-heading [data-close] { font-size: 20px; font-weight: 400; }
 
-#permission-center .pc-prototype-assignment-dialog::backdrop { background: rgb(0 0 0 / 35%); }
-#permission-center .pc-prototype-assignment-dialog > form.pc > .pc-heading { min-height: 48px; background: transparent; }
-#permission-center .pc-prototype-assignment-dialog > form.pc > .pc-form { padding: 0; margin: 0; border: 0; background: transparent; }
-#permission-center .pc-prototype-assignment-dialog .pc-heading h2 { font-size: 20px; font-weight: 600; color: #1f1f1f; }
-#permission-center .pc-prototype-assignment-dialog .pc-heading [data-close] { font-size: 20px; font-weight: 400; }
-#permission-center .pc-prototype-assignment-dialog .pc-heading .primary { min-width: 96px; font-size: 16px; background: #1677ff; }
-#permission-center .pc-prototype-assignment-dialog .pc-prototype-count { margin: 0; line-height: 16px; }
-#permission-center .pc-prototype-assignment { grid-template-columns: minmax(220px, calc((100% - 20px) / 3)) minmax(0,1fr); height: min(calc(84dvh - 96px), calc(100dvh - 128px)); }
-#permission-center :is(.pc-prototype-assignment-left,.pc-prototype-assignment-right) { color: #1f1f1f; }
-#permission-center .pc-prototype-assignment-left li button { justify-content: flex-start; }
-#permission-center .pc-prototype-assignment-left li:has([aria-pressed=true]) { background: #e4f2ff; color: #0068df; }
-#permission-center .pc-prototype-assignment-left input[type=search] { width: 100%; padding-inline-start: 36px; border-color: #d6d6d6; }
-#permission-center .pc-prototype-assignment-left .pc-prototype-store-search { position: relative; }
-#permission-center .pc-prototype-assignment-left .pc-prototype-store-search::before { content: ""; position: absolute; inset-inline-start: 14px; inset-block-start: 17px; width: 10px; height: 10px; border: 1px solid #777; border-radius: 50%; pointer-events: none; }
-#permission-center .pc-prototype-assignment-left .pc-prototype-store-search::after { content: ""; position: absolute; inset-inline-start: 23px; inset-block-start: 27px; width: 5px; height: 1px; transform: rotate(45deg); background: #777; pointer-events: none; }
-#permission-center .pc-prototype-assignment-right > h3 { margin: 0; font-size: 16px; }
-#permission-center .pc-prototype-assignment-right > section { margin-block: 16px 0; background: #f6f6f6; }
-#permission-center .pc-prototype-assignment-right h4 { font-size: 14px; font-weight: 600; color: #1f1f1f; }
-#permission-center .pc-assignment-count { color: #767676; font-size: 12px; margin: 5px 0 16px; }
-#permission-center .pc-prototype-assignment-dialog mark { border-radius: 4px; padding-inline: 4px; color: #1677ff; background: #e4f2ff; }
-#permission-center .pc-assignment-permission-tree, #permission-center .pc-assignment-permission-tree ul { margin: 0; padding: 0; list-style: none; }
-#permission-center .pc-assignment-permission-tree ul { margin-inline-start: 20px; border-inline-start: 1px solid #dedede; padding-inline-start: 0; }
-#permission-center .pc-assignment-permission-tree :is(summary,.pc-role-summary-row) { display: flex; align-items: center; justify-content: space-between; min-height: 48px; gap: 8px; padding-inline-start: 12px; }
-#permission-center .pc-assignment-permission-tree summary { cursor: pointer; }
-#permission-center .pc-assignment-permission-tree summary::before { content: "▸" / ""; }
-#permission-center .pc-assignment-permission-tree details[open] > summary::before { content: "▾" / ""; }
-#permission-center .pc-assignment-permission-tree summary > span { flex: 1; }
-#permission-center .pc-assignment-permission-tree small { color: #767676; text-align: end; }
-#permission-center .pc-prototype-assignment-right .pc-prototype-inline-stores { max-height: none; overflow: auto; }
-#permission-center .pc-prototype-assignment-right table :is(th,td) { padding: 10px 12px; background: transparent; border-color: #d6d6d6; }
-#permission-center .pc-prototype-assignment-right th { color: #1f1f1f; }
-#permission-center .pc-prototype-assignment-right td { height: 64px; }
-#permission-center .pc-assignment-store-name { display: flex; align-items: center; gap: 12px; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-dialog::backdrop { background: rgb(0 0 0 / 35%); }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-dialog > form.pc > .pc-heading { min-height: 48px; background: transparent; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-dialog > form.pc > .pc-form { padding: 0; margin: 0; border: 0; background: transparent; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-dialog .pc-heading h2 { font-size: 20px; font-weight: 600; color: #1f1f1f; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-dialog .pc-heading [data-close] { font-size: 20px; font-weight: 400; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-dialog .pc-heading .primary { min-width: 96px; font-size: 16px; background: #1677ff; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-dialog .pc-prototype-count { margin: 0; line-height: 16px; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment { grid-template-columns: minmax(220px, calc((100% - 20px) / 3)) minmax(0,1fr); height: min(calc(84dvh - 96px), calc(100dvh - 128px)); }
+:is(#permission-center,#m-permission-center) :is(.pc-prototype-assignment-left,.pc-prototype-assignment-right) { color: #1f1f1f; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-left li button { justify-content: flex-start; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-left li:has([aria-pressed=true]) { background: #e4f2ff; color: #0068df; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-left input[type=search] { width: 100%; padding-inline-start: 36px; border-color: #d6d6d6; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-left .pc-prototype-store-search { position: relative; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-left .pc-prototype-store-search::before { content: ""; position: absolute; inset-inline-start: 14px; inset-block-start: 17px; width: 10px; height: 10px; border: 1px solid #777; border-radius: 50%; pointer-events: none; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-left .pc-prototype-store-search::after { content: ""; position: absolute; inset-inline-start: 23px; inset-block-start: 27px; width: 5px; height: 1px; transform: rotate(45deg); background: #777; pointer-events: none; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-right > h3 { margin: 0; font-size: 16px; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-right > section { margin-block: 16px 0; background: #f6f6f6; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-right h4 { font-size: 14px; font-weight: 600; color: #1f1f1f; }
+:is(#permission-center,#m-permission-center) .pc-assignment-count { color: #767676; font-size: 12px; margin: 5px 0 16px; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-dialog mark { border-radius: 4px; padding-inline: 4px; color: #1677ff; background: #e4f2ff; }
+:is(#permission-center,#m-permission-center) .pc-assignment-permission-tree, :is(#permission-center,#m-permission-center) .pc-assignment-permission-tree ul { margin: 0; padding: 0; list-style: none; }
+:is(#permission-center,#m-permission-center) .pc-assignment-permission-tree ul { margin-inline-start: 20px; border-inline-start: 1px solid #dedede; padding-inline-start: 0; }
+:is(#permission-center,#m-permission-center) .pc-assignment-permission-tree :is(summary,.pc-role-summary-row) { display: flex; align-items: center; justify-content: space-between; min-height: 48px; gap: 8px; padding-inline-start: 12px; }
+:is(#permission-center,#m-permission-center) .pc-assignment-permission-tree summary { cursor: pointer; }
+:is(#permission-center,#m-permission-center) .pc-assignment-permission-tree summary::before { content: "▸" / ""; }
+:is(#permission-center,#m-permission-center) .pc-assignment-permission-tree details[open] > summary::before { content: "▾" / ""; }
+:is(#permission-center,#m-permission-center) .pc-assignment-permission-tree summary > span { flex: 1; }
+:is(#permission-center,#m-permission-center) .pc-assignment-permission-tree small { color: #767676; text-align: end; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-right .pc-prototype-inline-stores { max-height: none; overflow: auto; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-right table :is(th,td) { padding: 10px 12px; background: transparent; border-color: #d6d6d6; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-right th { color: #1f1f1f; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-right td { height: 64px; }
+:is(#permission-center,#m-permission-center) .pc-assignment-store-name { display: flex; align-items: center; gap: 12px; }
 @media (max-width: 720px) {
-  #permission-center .pc-prototype-assignment { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0, .8fr) minmax(0, 1.2fr); }
+  :is(#permission-center,#m-permission-center) .pc-prototype-assignment { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0, .8fr) minmax(0, 1.2fr); }
 }
 
 
-#permission-center .pc-prototype-assignment-left li { margin-bottom: 2px; }
-#permission-center .pc-prototype-assignment-left li input[type=checkbox] { width: 16px; height: 16px; margin: 0; flex: 0 0 16px; accent-color: #1677ff; }
-#permission-center .pc-prototype-assignment-left li button[aria-pressed=true] { background: transparent; }
-#permission-center .pc-assignment-permission-tree summary::before {
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-left li { margin-bottom: 2px; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-left li input[type=checkbox] { width: 16px; height: 16px; margin: 0; flex: 0 0 16px; accent-color: #1677ff; }
+:is(#permission-center,#m-permission-center) .pc-prototype-assignment-left li button[aria-pressed=true] { background: transparent; }
+:is(#permission-center,#m-permission-center) .pc-assignment-permission-tree summary::before {
   content: "";
   width: 6px;
   height: 6px;
@@ -625,40 +625,40 @@
   border-bottom: 1.25px solid #333;
   transform: rotate(-45deg);
 }
-#permission-center .pc-assignment-permission-tree details[open] > summary::before { content: ""; transform: rotate(45deg); }
+:is(#permission-center,#m-permission-center) .pc-assignment-permission-tree details[open] > summary::before { content: ""; transform: rotate(45deg); }
 
-#permission-center .pc-staff-authorization-workspace > .pc { width: 100%; max-width: none; padding: 0; }
-#permission-center .pc-staff-authorization-workspace > .pc > .pc-heading { padding: 24px; background: #eef0f1; }
-#permission-center .pc-staff-authorization-workspace > .pc > .pc-heading .pc-actions { gap: 16px; align-items: center; }
-#permission-center .pc-staff-authorization-workspace .pc-heading h2 { color: #1f1f1f; font-size: 20px; font-weight: 500; }
-#permission-center .pc-staff-authorization-workspace .pc-heading [data-do=back] { border: 0; font-size: 20px; font-weight: 400; }
-#permission-center .pc-staff-authorization-workspace .pc-heading [data-do=save] { min-width: 96px; border: 0; background: #1677ff; font-size: 16px; }
-#permission-center .pc-staff-authorization-body { width: min(1120px, calc(100% - 32px)); padding: 0 0 24px; }
-#permission-center .pc-staff-authorization-body > .pc-card { margin: 0 0 24px; background: #fff; }
-#permission-center .pc-staff-authorization-body .pc-toolbar { gap: 12px; margin: 0; }
-#permission-center .pc-staff-authorization-body [data-staff-roles] .pc-toolbar { margin-bottom: 24px; }
-#permission-center .pc-staff-authorization-body .pc-toolbar h2 { margin: 0; font-size: 16px; font-weight: 600; color: #1f1f1f; }
-#permission-center .pc-staff-authorization-body .pc-toolbar button { min-height: 48px; padding-inline: 16px; border: 0; border-radius: 12px; background: #eee; color: #1f1f1f; font-size: 16px; }
-#permission-center .pc-staff-authorization-body .pc-toolbar button:is([data-do=assign],[data-do=add-store-supplement]) { color: #1677ff; }
-#permission-center .pc-staff-authorization-body .pc-toolbar button:disabled { background: #f4f4f4; color: #777; opacity: .7; }
-#permission-center .pc-staff-authorization-body .pc-role-bindings { grid-template-columns: repeat(3,minmax(0,1fr)); background: #f6f6f6; }
-#permission-center .pc-staff-authorization-body .pc-staff-binding-card { position: relative; background: #fff; }
-#permission-center .pc-staff-authorization-body .pc-staff-binding-card h3 { margin: 0; color: #1f1f1f; font-size: 14px; font-weight: 400; }
-#permission-center .pc-staff-authorization-body .pc-staff-binding-card .pc-role-card-summary { margin-top: 4px; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace > .pc { width: 100%; max-width: none; padding: 0; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace > .pc > .pc-heading { padding: 24px; background: #eef0f1; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace > .pc > .pc-heading .pc-actions { gap: 16px; align-items: center; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace .pc-heading h2 { color: #1f1f1f; font-size: 20px; font-weight: 500; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace .pc-heading [data-do=back] { border: 0; font-size: 20px; font-weight: 400; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace .pc-heading [data-do=save] { min-width: 96px; border: 0; background: #1677ff; font-size: 16px; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body { width: min(1120px, calc(100% - 32px)); padding: 0 0 24px; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body > .pc-card { margin: 0 0 24px; background: #fff; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-toolbar { gap: 12px; margin: 0; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body [data-staff-roles] .pc-toolbar { margin-bottom: 24px; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-toolbar h2 { margin: 0; font-size: 16px; font-weight: 600; color: #1f1f1f; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-toolbar button { min-height: 48px; padding-inline: 16px; border: 0; border-radius: 12px; background: #eee; color: #1f1f1f; font-size: 16px; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-toolbar button:is([data-do=assign],[data-do=add-store-supplement]) { color: #1677ff; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-toolbar button:disabled { background: #f4f4f4; color: #777; opacity: .7; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-role-bindings { grid-template-columns: repeat(3,minmax(0,1fr)); background: #f6f6f6; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-staff-binding-card { position: relative; background: #fff; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-staff-binding-card h3 { margin: 0; color: #1f1f1f; font-size: 14px; font-weight: 400; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-staff-binding-card .pc-role-card-summary { margin-top: 4px; }
 .pc-staff-role-icon { display: grid; place-items: center; flex: 0 0 44px; height: 44px; color: #262626; background: #eee; border-radius: 12px; }
-#permission-center .pc-staff-authorization-body .pc-binding-remove { opacity: 0; }
-#permission-center .pc-staff-authorization-body .pc-staff-binding-card:is(:hover,:focus-within) .pc-binding-remove { opacity: 1; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-binding-remove { opacity: 0; }
+:is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-staff-binding-card:is(:hover,:focus-within) .pc-binding-remove { opacity: 1; }
 @media (hover: none) {
-  #permission-center .pc-staff-authorization-body .pc-binding-remove { opacity: 1; }
+  :is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-binding-remove { opacity: 1; }
 }
 .pc-staff-auth-empty { min-height: 116px; display: grid; align-content: center; justify-items: center; gap: 10px; color: #767676; text-align: center; }
 .pc-staff-auth-empty p { margin: 0; }
 .pc-dialog.pc-prototype-effective { width: min(1000px,calc(100vw - 32px)); }
 .pc-prototype-effective::backdrop { background: rgb(0 0 0 / 30%); }
-#permission-center .pc-prototype-effective > form.pc > .pc-heading { background: transparent; }
-#permission-center .pc-prototype-effective .pc-heading h2 { margin: 0; color: #1f1f1f; font-size: 20px; font-weight: 500; }
-#permission-center .pc-prototype-effective .pc-heading [data-close] { font-size: 20px; font-weight: 400; }
-#permission-center .pc-prototype-effective > form.pc > .pc-form { margin: 0; padding: 16px; border: 0; background: #fff; }
+:is(#permission-center,#m-permission-center) .pc-prototype-effective > form.pc > .pc-heading { background: transparent; }
+:is(#permission-center,#m-permission-center) .pc-prototype-effective .pc-heading h2 { margin: 0; color: #1f1f1f; font-size: 20px; font-weight: 500; }
+:is(#permission-center,#m-permission-center) .pc-prototype-effective .pc-heading [data-close] { font-size: 20px; font-weight: 400; }
+:is(#permission-center,#m-permission-center) .pc-prototype-effective > form.pc > .pc-form { margin: 0; padding: 16px; border: 0; background: #fff; }
 .pc-effective-store-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .pc-effective-store-toolbar select { width: min(240px,100%); height: 48px; border: 1px solid #d6d6d6; border-radius: 12px; color: #1f1f1f; }
 .pc-effective-role-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #767676; }
@@ -667,51 +667,51 @@
 .pc-prototype-effective .pc-staff-auth-empty { min-height: 164px; padding-top: 24px; }
 .pc-prototype-effective .pc-editor { margin-top: 16px; min-height: 260px; height: min(52dvh, 570px); }
 @media (max-width: 930px) {
-  #permission-center .pc-staff-authorization-body .pc-role-bindings { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  :is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-role-bindings { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 620px) {
-  #permission-center .pc-staff-authorization-workspace > .pc > .pc-heading { padding: 12px 16px; }
-  #permission-center .pc-staff-authorization-body .pc-role-bindings { grid-template-columns: minmax(0,1fr); }
+  :is(#permission-center,#m-permission-center) .pc-staff-authorization-workspace > .pc > .pc-heading { padding: 12px 16px; }
+  :is(#permission-center,#m-permission-center) .pc-staff-authorization-body .pc-role-bindings { grid-template-columns: minmax(0,1fr); }
   .pc-prototype-effective .pc-editor { grid-template-columns: minmax(100px,34%) minmax(0,1fr); }
 }
 
-#permission-center .pc-extra-store-role-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; border: 0; min-width: 0; }
-#permission-center .pc-extra-store-role-options legend { margin-bottom: 8px; font-weight: 600; }
-#permission-center .pc-extra-store-role-options label { padding: 8px 12px; border: 1px solid #d6d6d6; border-radius: 10px; }
-#permission-center .pc-extra-store-role-options label:has(:checked) { border-color: #1677ff; background: #e4f2ff; }
-#permission-center .pc-extra-store-dialog .pc-store-picker-scroll { max-height: min(500px, calc(88dvh - 290px)); }
+:is(#permission-center,#m-permission-center) .pc-extra-store-role-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; border: 0; min-width: 0; }
+:is(#permission-center,#m-permission-center) .pc-extra-store-role-options legend { margin-bottom: 8px; font-weight: 600; }
+:is(#permission-center,#m-permission-center) .pc-extra-store-role-options label { padding: 8px 12px; border: 1px solid #d6d6d6; border-radius: 10px; }
+:is(#permission-center,#m-permission-center) .pc-extra-store-role-options label:has(:checked) { border-color: #1677ff; background: #e4f2ff; }
+:is(#permission-center,#m-permission-center) .pc-extra-store-dialog .pc-store-picker-scroll { max-height: min(500px, calc(88dvh - 290px)); }
 
 
 .pc-dialog.pc-revoke-binding-dialog footer [type="submit"] { min-width: 96px; }
 .pc-revoke-binding-dialog .pc-form { overflow-wrap: anywhere; }
 .pc-dialog.pc-binding-stores-dialog { width: min(800px, calc(100vw - 32px)); }
-#permission-center .pc-binding-stores-dialog .pc-form { min-height: min(240px, 50vh); }
-#permission-center .pc-binding-stores-dialog .pc-prototype-inline-stores { max-height: min(480px, 60vh); }
-#permission-center .pc-binding-stores-dialog th,
-#permission-center .pc-binding-stores-dialog td { padding: 12px; background: #fff; border-bottom-color: #d6d6d6; }
-#permission-center .pc-binding-stores-dialog th { height: 48px; color: inherit; }
-#permission-center .pc-binding-stores-dialog td { height: 64px; }
-#permission-center .pc-binding-stores-dialog th:nth-child(1) { width: 35%; }
-#permission-center .pc-binding-stores-dialog th:nth-child(2) { width: 31%; }
-#permission-center .pc-binding-stores-dialog th:nth-child(3) { width: 22%; }
-#permission-center .pc-binding-stores-dialog .pc-assignment-store-name { display: flex; align-items: center; gap: 12px; }
-#permission-center .pc-binding-stores-dialog .pc-assignment-store-name svg { flex: none; }
+:is(#permission-center,#m-permission-center) .pc-binding-stores-dialog .pc-form { min-height: min(240px, 50vh); }
+:is(#permission-center,#m-permission-center) .pc-binding-stores-dialog .pc-prototype-inline-stores { max-height: min(480px, 60vh); }
+:is(#permission-center,#m-permission-center) .pc-binding-stores-dialog th,
+:is(#permission-center,#m-permission-center) .pc-binding-stores-dialog td { padding: 12px; background: #fff; border-bottom-color: #d6d6d6; }
+:is(#permission-center,#m-permission-center) .pc-binding-stores-dialog th { height: 48px; color: inherit; }
+:is(#permission-center,#m-permission-center) .pc-binding-stores-dialog td { height: 64px; }
+:is(#permission-center,#m-permission-center) .pc-binding-stores-dialog th:nth-child(1) { width: 35%; }
+:is(#permission-center,#m-permission-center) .pc-binding-stores-dialog th:nth-child(2) { width: 31%; }
+:is(#permission-center,#m-permission-center) .pc-binding-stores-dialog th:nth-child(3) { width: 22%; }
+:is(#permission-center,#m-permission-center) .pc-binding-stores-dialog .pc-assignment-store-name { display: flex; align-items: center; gap: 12px; }
+:is(#permission-center,#m-permission-center) .pc-binding-stores-dialog .pc-assignment-store-name svg { flex: none; }
 
-#permission-center[data-path="/permissions/staff"] .pc-prototype-toolbar > .pc-actions {
+:is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] .pc-prototype-toolbar > .pc-actions {
   flex: 1 1 460px;
   min-width: 0;
   gap: 12px;
   align-items: center;
 }
-#permission-center[data-path="/permissions/staff"] .pc-prototype-search { position: relative; width: min(320px, 100%); }
-#permission-center[data-path="/permissions/staff"] .pc-prototype-search input { width: 100%; min-height: 48px; padding-inline-start: 36px; border: 1px solid #d6d6d6; border-radius: 24px; }
-#permission-center[data-path="/permissions/staff"] .pc-prototype-search::before { content: ""; position: absolute; inset-inline-start: 14px; top: 18px; width: 10px; height: 10px; border: 1px solid #777; border-radius: 50%; pointer-events: none; }
-#permission-center[data-path="/permissions/staff"] .pc-prototype-search::after { content: ""; position: absolute; inset-inline-start: 23px; top: 27px; width: 5px; border-top: 1px solid #777; transform: rotate(45deg); pointer-events: none; }
-#permission-center[data-path="/permissions/staff"] .pc-picker-filter,
-#permission-center[data-path="/permissions/staff"] [data-do=reset-staff-filters],
-#permission-center[data-path="/permissions/staff"] [data-do=invite] { font-size: 16px; }
-#permission-center[data-path="/permissions/staff"] .pc-picker-filter { padding-inline: 12px; color: #767676; }
-#permission-center[data-path="/permissions/staff"] .pc-picker-filter:has(+ :popover-open) { background: #e3e3e3; }
-#permission-center[data-path="/permissions/staff"] [data-do=reset-staff-filters] { min-height: 48px; padding-inline: 16px; color: #767676; }
-#permission-center[data-path="/permissions/staff"] [data-do=invite] { margin-inline-start: auto; background: #1677ff; }
-#permission-center[data-path="/permissions/staff"] [data-do=invite]::before { content: "＋" / ""; margin-inline-end: 6px; }
+:is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] .pc-prototype-search { position: relative; width: min(320px, 100%); }
+:is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] .pc-prototype-search input { width: 100%; min-height: 48px; padding-inline-start: 36px; border: 1px solid #d6d6d6; border-radius: 24px; }
+:is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] .pc-prototype-search::before { content: ""; position: absolute; inset-inline-start: 14px; top: 18px; width: 10px; height: 10px; border: 1px solid #777; border-radius: 50%; pointer-events: none; }
+:is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] .pc-prototype-search::after { content: ""; position: absolute; inset-inline-start: 23px; top: 27px; width: 5px; border-top: 1px solid #777; transform: rotate(45deg); pointer-events: none; }
+:is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] .pc-picker-filter,
+:is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] [data-do=reset-staff-filters],
+:is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] [data-do=invite] { font-size: 16px; }
+:is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] .pc-picker-filter { padding-inline: 12px; color: #767676; }
+:is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] .pc-picker-filter:has(+ :popover-open) { background: #e3e3e3; }
+:is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] [data-do=reset-staff-filters] { min-height: 48px; padding-inline: 16px; color: #767676; }
+:is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] [data-do=invite] { margin-inline-start: auto; background: #1677ff; }
+:is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] [data-do=invite]::before { content: "＋" / ""; margin-inline-end: 6px; }

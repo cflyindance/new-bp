@@ -1,3 +1,4 @@
+import {bindMRoleWorkspace} from './m-role-workspace';
 import {openMerchantScopePicker,openMerchantScopeList,merchantScopeRows,merchantScopeCount,merchantScopeTable,mergeMerchantScopes,removeMerchantScopes} from './provider-merchant-scopes';
 import {effectiveMenuView} from './center-effective-menu';
 import {openRoleAuditPanel} from './role-audit-panel';
@@ -9,7 +10,7 @@ import {getStoreCapability} from '../config/enterprise-merchant-store';
 import { esc, renderPermissionEditor } from './center-editor';
 import { buildCenterCatalog } from './center-catalog';
 import { roleAccess, type Access, type Role } from './center-domain';
-import {renderRoleTree,treeChoices,visibleRoleTree} from './center-role-tree';
+import {renderRoleTree,renderRoleGrantedTree,treeChoices,visibleRoleTree} from './center-role-tree';
 import {applyTreeBatch,applyTreeChoice,buildRoleTree,countEffectiveRolePermissions,createRoleTreeState,flattenRoleTree,roleTreePath,selectSavedRolePermissions,treeChanged,treeSelection,type RoleTreeNode} from './center-role-tree-model';
 import {bindPermissionCheckboxTree,refreshPermissionTreeChecks} from './permission-checkbox-controls';
 import {openMPermissionComparison} from './m-permission-comparison';
@@ -18,10 +19,12 @@ import { currentMAccess } from './m-platform-store';
 import { PERMISSION_ROLE_LABELS, mActionKey } from './m-platform-catalog';
 import { listStaffLoginAccounts } from './enterprise-staff-account-store';
 import { providerScopeEqual, providerApplicableBindings, providerBindingScope, providerRoleScopes, providerCanTarget, providerRoleAccess, type ProviderBinding, type ProviderScope } from './provider-access-domain';
+import {renderStaffAuthorizationEmpty,renderStaffBindingCard,openStaffRolePicker} from './center-staff-roles';
 import './provider-access.css';
 const prefix='/m-platform/permissions/provider-roles';
 const link=(path:string,text:string)=>`<a class="pc-link" href="#${path}">${esc(text)}</a>`;
-export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(()=>boolean)|undefined)=>void,options:{embedded?:boolean;employeePreview?:boolean;workbench?:boolean;actionsHost?:HTMLElement}={}):void {
+export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(()=>boolean)|undefined)=>void,options:{embedded?:boolean;employeePreview?:boolean;workbench?:boolean;previewAction?:boolean;actionsHost?:HTMLElement}={}):void {
+  if(!options.embedded&&bindMRoleWorkspace(host,url,setLeave,'provider'))return;
   const path=url.split('?')[0];
   const roleView=new URLSearchParams(location.hash.split('?')[1]??'').get('view')==='effective';
   let saved=readProviderState(),draft=structuredClone(saved),page='module:dashboard',group='',query='',preview=roleView,target='',dirty=false,roleQuery='';
@@ -33,7 +36,7 @@ export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(
   const canEdit=()=>!options.employeePreview&&currentMAccess(mActionKey('provider-roles','manage'))==='edit';
   const role=()=>draft.roles.find(r=>r.id===roleId);
   const originalRole=()=>saved.roles.find(r=>r.id===roleId)!;
-  const treeNodes=roleId||path===prefix?buildRoleTree(catalog):[];
+  const treeNodes=roleId||employeeId||path===prefix?buildRoleTree(catalog):[];
   const treeState=createRoleTreeState();
   const visibleNodes=()=>visibleRoleTree(catalog,role()!,originalRole(),treeState).nodes;
   if(role()){
@@ -124,7 +127,18 @@ export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(
     });
   }
   const bindings=():ProviderBinding[]=>draft.employees.find(e=>e.employeeId===employeeId)?.bindings??[];
-  function bindingDialog():void {
+  function bindingDialog(trigger:HTMLElement):void {
+    if(options.workbench){
+      openStaffRolePicker(draft.roles.map(role=>({id:role.id,name:role.name,preview:()=>{
+        const rows=merchantScopeRows(role.defaultScope?[role.defaultScope]:[],fullDirectory);
+        return `<section><h4>角色权限</h4><p class="pc-assignment-count">共 <mark>${countEffectiveRolePermissions(catalog,treeNodes,role)}</mark> 项</p>${renderRoleGrantedTree(catalog,role,treeNodes)}</section><section><h4>授权商户</h4>${rows.length?merchantScopeTable(rows):renderStaffAuthorizationEmpty('未配置')}</section>`;
+      }})),new Set(bindings().map(binding=>binding.roleId)),trigger,ids=>{
+        if(!canEdit())throw Error('暂无授权管理权限。');
+        employeeDraft().bindings.push(...ids.map(roleId=>({id:crypto.randomUUID(),roleId,scope:{mode:'stores' as const,ids:[]}})));
+        mark();render();host.querySelector<HTMLElement>('[data-provider-add-binding]')?.focus();
+      });
+      return;
+    }
     const assigned=new Set(bindings().map(b=>b.roleId)),pending=new Set<string>();
     const candidates=draft.roles.filter(r=>!assigned.has(r.id));
     const dialog=modal('分配员工角色',`<div class="pc-role-assignment-list"><table><thead><tr><th>选择</th><th>角色</th><th>授权商户</th><th>操作</th></tr></thead><tbody>${candidates.map(r=>`<tr><td><input type="checkbox" data-provider-assign-role="${esc(r.id)}" aria-label="选择 ${esc(r.name)}"></td><td>${esc(r.name)}</td><td>${scopeText(r.defaultScope?[r.defaultScope]:[])}${r.defaultScope?`<button type="button" data-provider-role-scope-view="${esc(r.id)}">${merchantScopeCount([r.defaultScope])}，查看全部</button>`:''}</td><td><button type="button" data-provider-role-preview="${esc(r.id)}">查看角色权限</button></td></tr>`).join('')||'<tr><td colspan="4" class="pc-empty">暂无可分配角色</td></tr>'}</tbody></table></div>`,()=>{
@@ -175,7 +189,28 @@ export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(
       if(!account){host.innerHTML='<p class="pc-empty">员工不存在</p>';return;}
       const employee=draft.employees.find(e=>e.employeeId===employeeId);
       const extras=merchantScopeRows(employee?.extraScopes??[],fullDirectory);
+      const previewAction=options.previewAction?'<button type="button" data-employee-mode="effective">查看员工生效权限</button>':'';
+      const cards=bindings().map(binding=>{
+        const role=draft.roles.find(item=>item.id===binding.roleId);
+        const scope=providerBindingScope(binding,role),name=role?.name??'已失效角色';
+        return renderStaffBindingCard(name,
+          `<button type="button" data-provider-role-preview="${esc(binding.roleId)}" ${role?'':'disabled'} title="查看角色权限">权限：${role?countEffectiveRolePermissions(catalog,treeNodes,role):0}</button>
+          <button type="button" data-provider-assigned-scope="${esc(binding.id)}" ${scope.ids.length?'':'disabled'}>授权商户：${scope.ids.length}</button>${role?.defaultScope?'':'<span>按员工原授权</span>'}`,
+          readOnly?'':`<button type="button" class="danger pc-binding-remove" data-provider-remove="${esc(binding.id)}" aria-label="解除角色：${esc(name)}" title="解除角色">×</button>`);
+      }).join('');
+      const assigned=`<section class="pc-card" data-staff-roles><header class="pc-toolbar"><h2>已分配角色</h2><div class="pc-actions">
+        ${previewAction}<button type="button" data-provider-add-binding ${readOnly?'disabled':''}>分配员工角色</button></div></header>
+        <ul class="pc-role-cards pc-role-bindings">${cards||'<li class="pc-empty">该员工尚未分配角色</li>'}</ul></section>`;
+      const extra=`<section class="pc-card" data-account-store-scope><header class="pc-toolbar"><h2>账号单独授权商户</h2><div class="pc-actions">
+        <button type="button" data-provider-remove-extras disabled>批量移除</button><button type="button" data-provider-add-extra ${readOnly?'disabled':''}>添加商户</button></div></header>
+        ${extras.length?merchantScopeTable(extras,{selectable:!readOnly,removable:!readOnly}):renderStaffAuthorizationEmpty('未配置')}</section>`;
+      if(options.workbench){
+        body=draft.systemEmployeeIds.includes(employeeId)
+          ?`<section class="pc-card" data-staff-roles><header class="pc-toolbar"><h2>已分配角色</h2>${previewAction}</header><p class="pc-notice">系统管理员：全部品牌／门店，按商户菜单上限访问。</p></section>`
+          :assigned+extra;
+      }else{
       body=draft.systemEmployeeIds.includes(employeeId)?'<p class="pc-notice">系统管理员：全部品牌／门店，按商户菜单上限访问。</p>':`<section class="pc-card"><header class="pc-toolbar"><h2>已分配角色</h2><button type="button" data-provider-add-binding ${readOnly?'disabled':''}>分配员工角色</button></header><table><thead><tr><th>商户访问角色</th><th>授权范围</th><th>操作</th></tr></thead><tbody>${bindings().map(b=>{const r=draft.roles.find(r=>r.id===b.roleId),scope=providerBindingScope(b,r);return `<tr><td>${esc(r?.name??'已失效角色')}</td><td>${scopeText([scope])}<br><button type="button" data-provider-assigned-scope="${esc(b.id)}">${merchantScopeCount([scope])}，查看全部</button>${r?.defaultScope?'':'<small>按员工原授权</small>'}</td><td><div class="pc-actions"><button type="button" data-provider-role-preview="${esc(b.roleId)}">查看角色权限</button><button type="button" class="danger" data-provider-remove="${esc(b.id)}" ${readOnly?'disabled':''}>解除角色</button></div></td></tr>`;}).join('')||'<tr><td colspan="3" class="pc-empty">该员工尚未分配角色</td></tr>'}</tbody></table></section><section class="pc-card"><header class="pc-toolbar"><h2>额外授权商户</h2><div class="pc-actions"><button type="button" data-provider-remove-extras disabled>批量移除</button><button type="button" data-provider-add-extra ${readOnly?'disabled':''}>添加商户</button></div></header>${merchantScopeTable(extras,{selectable:!readOnly,removable:!readOnly})}</section>`;
+      }
     }else if(roleId){
       const r=role();if(!r){host.innerHTML='<p class="pc-empty">访问角色不存在</p>';return;}title=r.name;
       const targetParts=target.split('|'),previewTarget={brandId:targetParts[0]??'',storeId:targetParts[1]||undefined};
@@ -198,16 +233,17 @@ export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(
         delete:`<button type="button" data-provider-delete="${esc(r.id)}" ${readOnly?'disabled':''}>${ROLE_ACTION_LABELS.delete}</button>`,
       })}</td></tr>`).join(''),!!roleQuery.trim(),'授权商户');
     }
-    if(options.actionsHost)options.actionsHost.innerHTML=!options.employeePreview&&employeeId&&!readOnly&&!draft.systemEmployeeIds.includes(employeeId)?`<button type="button" class="primary" data-provider-save ${!dirty||readOnly?'disabled':''}>${employeeId?'保存商户访问授权':'保存授权'}</button>`:'';
+    if(options.actionsHost)options.actionsHost.innerHTML=!options.employeePreview&&employeeId&&!readOnly&&!draft.systemEmployeeIds.includes(employeeId)?`<button type="button" class="primary" data-provider-save ${!dirty||readOnly?'disabled':''}>保存更改</button>`:'';
     const roleActions=roleId?(roleView?(readOnly?'':link(path,'编辑权限')):
       `<button type="button" data-provider-preview>${preview?'返回编辑':'查看菜单效果'}</button>${preview||readOnly?'':link(prefix,'取消')+`<button type="button" class="primary" data-provider-save ${dirty?'':'disabled'}>保存更改</button>`}`):'';
-    host.innerHTML=`<div class="provider-access ${path===prefix?'provider-role-list':''} ${roleId?'provider-editor':''}">${!options.embedded&&(employeeId||roleId)?renderStandalonePageHeader({className:'pc-heading',titleHtml:esc(title),backHtml:link(employeeId?'/m-platform/permissions/staff':prefix,'返回列表'),subtitleHtml:roleId?`<span class="pc-tag">${roleView?'查看权限':'编辑权限'}</span>`:undefined,actionsHtml:`${roleActions}${!roleId&&!options.employeePreview?`<button type="button" class="primary" data-provider-save ${!dirty||readOnly?'disabled':''}>保存商户访问授权</button>`:''}` }):`<header class="pc-heading ${path===prefix?'permission-role-list-heading':''}"><div class="provider-title">${(!options.embedded&&(employeeId||roleId))?link(employeeId?'/m-platform/permissions/staff':prefix,'返回列表'):''}${options.embedded?`<h2>${options.employeePreview?'商户访问权限':'商户访问授权'}</h2>`:`<h1>${esc(title)}</h1>`}</div>${roleActions}</header>`}<p class="pc-error" data-provider-error role="alert"></p>${path===prefix?`<div class="pc-toolbar mp-list-toolbar"><input data-provider-role-search aria-label="搜索角色" placeholder="搜索角色名称" value="${esc(roleQuery)}"><button type="button" class="primary" data-provider-new ${readOnly?'disabled':''}>${ROLE_LIST_CREATE_LABEL}</button></div>`:''}<div class="provider-body">${body}</div>${(!options.employeePreview&&(employeeId||roleId)&&(!options.workbench||!readOnly&&!draft.systemEmployeeIds.includes(employeeId)))?`<footer class="pc-footer"><span>${options.workbench?(dirty?'有未保存的修改':'无未保存修改'):(dirty?'有未保存的修改':roleId?roleSaveNotice||'所有修改已保存':'商户访问授权已保存')}</span>${(!options.embedded&&(employeeId||roleId)||options.actionsHost)?'':`<button type="button" class="primary" data-provider-save ${!dirty||readOnly?'disabled':''}>${employeeId?'保存商户访问授权':'保存授权'}</button>`}</footer>`:''}</div>`;
+    host.innerHTML=`<div class="provider-access ${path===prefix?'provider-role-list':''} ${roleId?'provider-editor':''}">${options.workbench&&!options.employeePreview?'':!options.embedded&&(employeeId||roleId)?renderStandalonePageHeader({className:'pc-heading',titleHtml:esc(title),backHtml:link(employeeId?'/m-platform/permissions/staff':prefix,'返回列表'),subtitleHtml:roleId?`<span class="pc-tag">${roleView?'查看权限':'编辑权限'}</span>`:undefined,actionsHtml:`${roleActions}${!roleId&&!options.employeePreview?`<button type="button" class="primary" data-provider-save ${!dirty||readOnly?'disabled':''}>保存商户访问授权</button>`:''}` }):`<header class="pc-heading ${path===prefix?'permission-role-list-heading':''}"><div class="provider-title">${(!options.embedded&&(employeeId||roleId))?link(employeeId?'/m-platform/permissions/staff':prefix,'返回列表'):''}${options.embedded?`<h2>${options.employeePreview?'商户访问权限':'商户访问授权'}</h2>`:`<h1>${esc(title)}</h1>`}</div>${roleActions}</header>`}<p class="pc-error" data-provider-error role="alert"></p>${path===prefix?`<div class="pc-toolbar mp-list-toolbar"><input data-provider-role-search aria-label="搜索角色" placeholder="搜索角色名称" value="${esc(roleQuery)}"><button type="button" class="primary" data-provider-new ${readOnly?'disabled':''}>${ROLE_LIST_CREATE_LABEL}</button></div>`:''}<div class="provider-body">${body}</div>${(!options.employeePreview&&(employeeId||roleId)&&(!options.workbench||!readOnly&&!draft.systemEmployeeIds.includes(employeeId)))?`<footer class="pc-footer"><span>${options.workbench?(dirty?'有未保存的修改':'无未保存修改'):(dirty?'有未保存的修改':roleId?roleSaveNotice||'所有修改已保存':'商户访问授权已保存')}</span>${(!options.embedded&&(employeeId||roleId)||options.actionsHost)?'':`<button type="button" class="primary" data-provider-save ${!dirty||readOnly?'disabled':''}>${employeeId?'保存商户访问授权':'保存授权'}</button>`}</footer>`:''}</div>`;
     if(isEditingRole())refreshPermissionTreeChecks(host,treeNodes,visibleNodes(),treeState);
     for(const [id,top]of positions){const el=host.querySelector<HTMLElement>(`[data-scroll="${id}"]`);if(el)el.scrollTop=top;}
   }
   const handleClick=(ev:Event)=>{
     const b=(ev.target as Element).closest<HTMLElement>('button');if(!b||b.hasAttribute('disabled'))return;
     try{
+      if(b.hasAttribute('data-employee-mode'))return;
       if(b.dataset.page){page=b.dataset.page;group='';render();return;}
       if(b.dataset.group){group=b.dataset.group;render();return;}
       if(b.hasAttribute('data-provider-preview')){preview=!preview;render();return;}
@@ -225,7 +261,7 @@ export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(
       if(b.dataset.providerInfo){roleDialog(b.dataset.providerInfo);return;}
       if(b.dataset.providerCopy){roleDialog(b.dataset.providerCopy,true);return;}
       if(b.dataset.providerDelete){const id=b.dataset.providerDelete;if(members(id))throw Error('此角色仍有员工绑定，请先解除绑定。');modal('删除访问角色','<p>删除后无法恢复。</p>',()=>{draft.roles=draft.roles.filter(r=>r.id!==id);persist('删除访问角色',id);},'确认删除');return;}
-      if(b.hasAttribute('data-provider-add-binding')){bindingDialog();return;}
+      if(b.hasAttribute('data-provider-add-binding')){bindingDialog(b);return;}
       if(b.dataset.providerRemove){modal('解除角色','<p>确认解除该角色？额外授权商户保持不变。</p>',()=>{const employee=employeeDraft();employee.bindings=employee.bindings.filter(x=>x.id!==b.dataset.providerRemove);mark();},'解除角色');return;}
       if(b.hasAttribute('data-provider-save')){
         if(!dirty)return;

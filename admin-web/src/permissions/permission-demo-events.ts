@@ -1,3 +1,4 @@
+import {permissionDemoAccounts,type PermissionDemoAccount} from './permission-demo-identities';
 import type {MRole,MState} from './m-platform-domain';
 import type {ProviderAccessState,ProviderEmployee} from './provider-access-domain';
 
@@ -61,4 +62,28 @@ export function merchantOperationExamples(state:ProviderAccessState) {
     add('更新商户访问范围',employee.employeeId,{employees:[]},{roles:state.roles,employees:[employee]});
   }
   return logs.reverse();
+}
+
+
+/** Employee history is generated for reserved demo identities only, without writing account or grant state. */
+export function employeePermissionAuditExamples(account:PermissionDemoAccount) {
+  if(!permissionDemoAccounts([account]).length)return [];
+  const {employeeId,employeeName,loginEmail,enabled}=account;
+  const profile={employeeId,employeeName,loginEmail,openedVia:'password',enabled:true};
+  const prefix='m-demo-log-staff-'+employeeId+'-';
+  const add=(index:number,action:string,before:unknown,after:unknown)=>
+    permissionFixtureLog(index,action,employeeName,before,after,prefix);
+  if(employeeId.startsWith('permission-invite-')){
+    const sentAt='2026-11-26T02:00:00.000Z',expiresAt='2026-11-29T02:00:00.000Z';
+    const invitation={sentAt,expiresAt};
+    const invited={...profile,openedVia:'email',enabled:false,invitation};
+    const logs=[add(0,'创建邀请',null,invited)];
+    return logs;
+  }
+  const logs=[add(0,'新增员工账号',null,profile),add(1,'更新密码',{employeeId,passwordChanged:false},{employeeId,passwordChanged:true})];
+  if(!enabled&&employeeId!=='ent003'&&employeeId!=='demo-permission-disabled')logs.push(add(2,'停用账号',profile,{...profile,enabled:false}));
+  if(employeeId==='ent003'){
+    logs.push(add(2,'停用账号',profile,{...profile,enabled:false}),add(3,'启用账号',{...profile,enabled:false},profile));
+  }
+  return logs;
 }

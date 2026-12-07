@@ -3,7 +3,7 @@ import {buildSync} from 'esbuild';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 const output=fileURLToPath(new URL('../.cache/employee-preview/test.cjs',import.meta.url));
-buildSync({entryPoints:[fileURLToPath(new URL('./verify-employee-merchant-preview.ts',import.meta.url))],bundle:true,platform:'node',format:'cjs',outfile:output,loader:{'.css':'empty'},logLevel:'silent'});
+buildSync({entryPoints:[fileURLToPath(new URL('./verify-employee-merchant-preview.ts',import.meta.url))],bundle:true,platform:'node',format:'cjs',outfile:output,loader:{'.css':'empty','.jpg':'empty'},logLevel:'silent'});
 globalThis.window=new EventTarget();
 window.location={hostname:'127.0.0.1',hash:'',pathname:'/'};
 globalThis.location=window.location;

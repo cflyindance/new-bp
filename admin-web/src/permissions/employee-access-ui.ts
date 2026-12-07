@@ -8,9 +8,11 @@ import { listStaffLoginAccounts } from './enterprise-staff-account-store';
 import { bindProviderAccess } from './provider-access-ui';
 import {buildMEditorCatalog,mEditorValue,renderMRolePermissionEditor} from './m-platform-editor';
 import {mResolve,mRoleState,type MRole} from './m-platform-domain';
-import {mRoleName,openMPermissionComparison} from './m-permission-comparison';
+import {mRoleName,mPermissionTitle,openMPermissionComparison} from './m-permission-comparison';
 import {invitationStatus} from './account-opening-ui';
 import {mStaffAccountName} from './m-staff-account-scenarios';
+import {renderStaffBindingCard,openStaffRolePicker} from './center-staff-roles';
+import {M_RESOURCES} from './m-platform-catalog';
 import './employee-access.css';
 const prefix='/m-platform/permissions/staff';
 
@@ -33,13 +35,11 @@ export function bindEmployeeAccess(host:HTMLElement,id:string,preview:boolean,se
     modal.querySelector('form')!.onsubmit=event=>{event.preventDefault();setLeave(undefined);modal.close();location.hash=destination;};modal.showModal();return false;
   }:undefined);updateChrome();};
   const route=`${prefix}/${encodeURIComponent(id)}/roles`;
-  host.innerHTML=`<div class="employee-access employee-workbench">${renderStandalonePageHeader({className:'employee-workbench-header',titleHtml:'<span data-employee-page-title>管理授权</span>',backHtml:`<a class="pc-link" data-employee-back href="#${prefix}">返回列表</a>`,subtitleHtml:`<p class="pc-muted"><strong>${esc(mStaffAccountName(account))}</strong> · ${esc(account.loginEmail)} <span class="pc-tag">${invitationStatus(account)}</span></p>`,actionsHtml:'<button type="button" data-employee-mode="effective">查看员工生效权限</button><span data-employee-header-actions="m"></span><span data-employee-header-actions="merchant" hidden></span>'})}<div class="employee-surface-tabs" role="tablist" aria-label="权限维度"><button type="button" role="tab" id="employee-surface-m" data-employee-surface="m">${PERMISSION_ROLE_LABELS.platformScope}<span data-employee-m-dot hidden> · 未保存</span></button><button type="button" role="tab" id="employee-surface-merchant" data-employee-surface="merchant">${PERMISSION_ROLE_LABELS.merchantScope}<span data-employee-provider-dot hidden> · 未保存</span></button></div><p class="pc-notice" role="status" data-employee-snapshot-note hidden></p><div class="employee-stage"><section class="employee-workbench-panel" role="tabpanel" aria-labelledby="employee-surface-m" data-workbench-panel="config:m"><div data-employee-m></div></section><section class="employee-workbench-panel" role="tabpanel" aria-labelledby="employee-surface-merchant" data-workbench-panel="config:merchant"><div data-employee-provider></div></section><section class="employee-workbench-panel employee-effective-panel" role="tabpanel" aria-labelledby="employee-surface-m" data-workbench-panel="effective:m"><div data-employee-m-preview></div></section><section class="employee-workbench-panel employee-effective-panel" role="tabpanel" aria-labelledby="employee-surface-merchant" data-workbench-panel="effective:merchant"><div data-employee-provider-preview></div></section></div></div>`;
+  host.innerHTML=`<div class="employee-access employee-workbench pc-staff-authorization-workspace"><div class="pc employee-workbench-inner">${renderStandalonePageHeader({className:'pc-heading employee-workbench-header',titleHtml:'<span data-employee-page-title>管理授权</span>',backHtml:`<a class="pc-link" data-employee-back href="#${prefix}">返回列表</a>`,subtitleHtml:`<p class="pc-muted"><strong>${esc(mStaffAccountName(account))}</strong> · ${esc(account.loginEmail)} <span class="pc-tag">${invitationStatus(account)}</span></p>`,actionsHtml:'<span data-employee-header-actions="m"></span><span data-employee-header-actions="merchant" hidden></span>'})}<div class="employee-surface-tabs pc-staff-authorization-body" role="tablist" aria-label="权限维度"><button type="button" role="tab" id="employee-surface-m" data-employee-surface="m">${PERMISSION_ROLE_LABELS.platformScope}<span data-employee-m-dot hidden> · 未保存</span></button><button type="button" role="tab" id="employee-surface-merchant" data-employee-surface="merchant">${PERMISSION_ROLE_LABELS.merchantScope}<span data-employee-provider-dot hidden> · 未保存</span></button></div><p class="pc-notice" role="status" data-employee-snapshot-note hidden></p><div class="employee-stage pc-staff-authorization-body"><section class="employee-workbench-panel" role="tabpanel" aria-labelledby="employee-surface-m" data-workbench-panel="config:m"><div data-employee-m></div></section><section class="employee-workbench-panel" role="tabpanel" aria-labelledby="employee-surface-merchant" data-workbench-panel="config:merchant"><div data-employee-provider></div></section><section class="employee-workbench-panel employee-effective-panel" role="tabpanel" aria-labelledby="employee-surface-m" data-workbench-panel="effective:m"><div data-employee-m-preview></div></section><section class="employee-workbench-panel employee-effective-panel" role="tabpanel" aria-labelledby="employee-surface-merchant" data-workbench-panel="effective:merchant"><div data-employee-provider-preview></div></section></div></div></div>`;
   function updateChrome():void {
     host.querySelector('[data-employee-page-title]')!.textContent=mode==='config'?'管理授权':'员工生效权限';
     host.querySelectorAll<HTMLElement>('[data-employee-header-actions]').forEach(slot=>{slot.hidden=mode!=='config'||slot.dataset.employeeHeaderActions!==surface;});
     host.querySelectorAll<HTMLElement>('[data-workbench-panel]').forEach(panel=>{panel.hidden=panel.dataset.workbenchPanel!==mode+':'+surface;});
-    const modeAction=host.querySelector<HTMLButtonElement>('[data-employee-mode]')!;
-    modeAction.hidden=mode==='effective';
     const back=host.querySelector<HTMLAnchorElement>('[data-employee-back]')!;
     back.href=mode==='effective'?`#${route}${surface==='merchant'?'?surface=merchant':''}`:`#${prefix}`;
     const backLabel=mode==='effective'?'返回管理授权':'返回列表';
@@ -63,11 +63,16 @@ export function bindEmployeeAccess(host:HTMLElement,id:string,preview:boolean,se
     mActions.innerHTML=canAssign()?`<button type="button" class="primary" data-mp-do="save-assignment" ${dirty()?'':'disabled'}>保存更改</button>`:'<span class="pc-muted">只读</span>';
     const rows=selected.map(roleId=>{
       const role=saved.roles.find(item=>item.id===roleId);
-      return `<tr><td><strong>${esc(roleName(roleId))}</strong></td><td>${esc(role?.description||'—')}</td>${canAssign()?`<td><button type="button" class="danger" data-employee-remove-role="${esc(roleId)}">解除角色</button></td>`:''}</tr>`;
+      const state=role?mRoleState(role):undefined;
+      const count=state?[...M_RESOURCES].filter(([key,item])=>item.kind!=='module'&&mResolve(state,'preview',key)!=='hidden').length:0;
+      return renderStaffBindingCard(roleName(roleId),
+        `<button type="button" data-employee-view-role="${esc(roleId)}" ${role&&currentMAccess(mPageKey('roles'))!=='hidden'?'':'disabled'} title="查看角色权限">权限：${count}</button>`,
+        canAssign()?`<button type="button" class="danger pc-binding-remove" data-employee-remove-role="${esc(roleId)}" aria-label="解除角色：${esc(roleName(roleId))}" title="解除角色">×</button>`:'');
     }).join('');
-    mHost.innerHTML=`<div class="pc-toolbar"><h2>已分配角色</h2>${canAssign()?'<button type="button" data-employee-choose-roles>分配员工角色</button>':''}</div>
-      <table><thead><tr><th scope="col">平台管理角色</th><th scope="col">描述</th>${canAssign()?'<th scope="col">操作</th>':''}</tr></thead><tbody>${rows||`<tr><td colspan="${canAssign()?3:2}" class="pc-empty">尚未分配角色</td></tr>`}</tbody></table>
-      <footer class="employee-section-footer"><span role="status">${dirty()?'有未保存的修改':savedNotice||'所有修改已保存'}</span></footer>`;
+    mHost.innerHTML=`<section class="pc-card" data-staff-roles><div class="pc-toolbar"><h2>已分配角色</h2>
+      <div class="pc-actions"><button type="button" data-employee-mode="effective">查看员工生效权限</button>${canAssign()?'<button type="button" data-employee-choose-roles>分配员工角色</button>':''}</div></div>
+      <ul class="pc-role-cards pc-role-bindings">${rows||'<li class="pc-empty">该员工尚未分配角色</li>'}</ul>
+      <span role="status" class="pc-muted">${dirty()?'有未保存的修改':savedNotice}</span></section>`;
   }
   function showAssignedRolePermissions(role:MRole,trigger:HTMLElement):void {
     const catalog=buildMEditorCatalog(),state=mRoleState(role);
@@ -95,45 +100,27 @@ export function bindEmployeeAccess(host:HTMLElement,id:string,preview:boolean,se
     });
     document.body.append(dialog);draw();dialog.showModal();
   }
-  function chooseRoles(trigger: HTMLElement):void {
-    const pending=new Set(selected);
-    const modal=document.createElement('dialog');
-    modal.className='pc-dialog mp-permission-dialog';
-    modal.setAttribute('aria-label','分配员工角色');
-    modal.innerHTML=`<form class="pc"><h2>分配员工角色</h2><div class="pc-form"><label>搜索角色<input data-employee-role-search placeholder="输入角色名称"></label><div class="pc-choice-list" data-employee-role-options></div></div>
-      <footer><button type="button" data-cancel>取消</button><button type="submit" class="primary">确认</button></footer></form>`;
-    const search=modal.querySelector<HTMLInputElement>('[data-employee-role-search]')!;
-    const options=modal.querySelector<HTMLElement>('[data-employee-role-options]')!;
-    const draw=()=>{options.innerHTML=saved.roles.filter(role=>roleName(role.id).toLowerCase().includes(search.value.trim().toLowerCase())).map(role=>
-      `<div class="pc-role-picker-row"><label><input type="checkbox" data-employee-role="${esc(role.id)}" ${pending.has(role.id)?'checked':''}>${esc(roleName(role.id))}</label>${currentMAccess(mPageKey('roles'))!=='hidden'?`<button type="button" data-picker-role-preview="${esc(role.id)}" aria-label="查看${esc(roleName(role.id))}的权限">查看权限</button>`:''}</div>`
-    ).join('')||'<p class="pc-empty">没有匹配角色</p>';};
-    search.addEventListener('input',draw);
-    options.addEventListener('change',event=>{
-      const input=event.target as HTMLInputElement;
-      const roleId=input.dataset.employeeRole;
-      if(!roleId)return;
-      if(input.checked)pending.add(roleId);else pending.delete(roleId);
+  function chooseRoles(trigger:HTMLElement):void {
+    const canPreview=currentMAccess(mPageKey('roles'))!=='hidden';
+    openStaffRolePicker(saved.roles.map(role=>({
+      id:role.id,name:roleName(role.id),preview:()=>{
+        if(!canPreview)return '<p class="pc-muted">暂无角色权限的查看权限</p>';
+        const state=mRoleState(role);
+        const granted=[...M_RESOURCES].filter(([key,item])=>item.kind!=='module'&&mResolve(state,'preview',key)!=='hidden');
+        return `<section><h4>角色权限</h4><p class="pc-assignment-count">共 <mark>${granted.length}</mark> 项</p><ul class="pc-assignment-permission-tree">${granted.map(([key])=>`<li class="pc-role-summary-row">${esc(mPermissionTitle(key))}</li>`).join('')||'<li class="pc-empty">未配置</li>'}</ul></section>`;
+      },
+    })),new Set(selected),trigger,ids=>{
+      if(!canAssign())throw Error('暂无授权管理权限。');
+      selected=[...selected,...ids];savedNotice='';guard();renderM();
+      mHost.querySelector<HTMLElement>('[data-employee-choose-roles]')?.focus();
     });
-    options.addEventListener('click',event=>{
-      const button=(event.target as Element).closest<HTMLElement>('[data-picker-role-preview]');
-      const role=saved.roles.find(item=>item.id===button?.dataset.pickerRolePreview);
-      if(button&&role&&currentMAccess(mPageKey('roles'))!=='hidden')showAssignedRolePermissions(role,button);
-    });
-    modal.querySelector('[data-cancel]')!.addEventListener('click',()=>modal.close());
-    modal.addEventListener('close',()=>{
-      modal.remove();
-      (trigger.isConnected?trigger:mHost.querySelector<HTMLElement>('[data-employee-choose-roles]'))?.focus();
-    },{once:true});
-    modal.querySelector('form')!.onsubmit=event=>{
-      event.preventDefault();
-      if(!canAssign())return;
-      selected=[...pending];savedNotice='';guard();renderM();modal.close();
-    };
-    document.body.append(modal);draw();modal.showModal();
   }
   renderM();
   mHost.addEventListener('click',event=>{
     const trigger=(event.target as Element).closest<HTMLElement>('[data-employee-choose-roles]');
+    const previewButton=(event.target as Element).closest<HTMLElement>('[data-employee-view-role]');
+    const role=saved.roles.find(item=>item.id===previewButton?.dataset.employeeViewRole);
+    if(previewButton&&role&&currentMAccess(mPageKey('roles'))!=='hidden'){showAssignedRolePermissions(role,previewButton);return;}
     if(!canAssign())return;
     if(trigger){chooseRoles(trigger);return;}
     const button=(event.target as Element).closest<HTMLElement>('[data-employee-remove-role]');
@@ -146,7 +133,7 @@ export function bindEmployeeAccess(host:HTMLElement,id:string,preview:boolean,se
   function mountMerchant(target:HTMLElement,effective:boolean):void {
     if(currentMAccess(mPageKey('provider-roles'))==='hidden'){target.innerHTML='<h2>商户访问授权</h2><p class="pc-muted">暂无商户访问授权的查看权限</p>';return;}
     const child=document.createElement('div');target.replaceChildren(child);
-    try{bindProviderAccess(child,`${prefix}/${encodeURIComponent(id)}/merchant-access`,effective?()=>{}:g=>{merchantGuard=g;guard();},{embedded:true,employeePreview:effective,workbench:true,actionsHost:effective?undefined:merchantActions});}
+    try{bindProviderAccess(child,`${prefix}/${encodeURIComponent(id)}/merchant-access`,effective?()=>{}:g=>{merchantGuard=g;guard();},{embedded:true,employeePreview:effective,workbench:true,previewAction:!effective,actionsHost:effective?undefined:merchantActions});}
     catch(e){child.innerHTML=`<p class="pc-error" role="alert">${esc((e as Error).message)}</p>`;}
   }
   function ensurePanel():void {

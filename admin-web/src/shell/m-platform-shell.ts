@@ -59,6 +59,11 @@ import { mountDemoSwitchFab } from "./demo-switch-control";
 export const M_PLATFORM_PRESET_PATH = "/m-platform/platform-preset";
 export const M_PLATFORM_PERMISSIONS_PATH = "/m-platform/permissions/overview";
 const isMPlatformPermissionsPath = (path: string) => path === "/m-platform/permissions" || path.startsWith("/m-platform/permissions/");
+const isMStandalonePermissionPath = (path:string) => {
+  const route=path.split('?')[0];
+  const employeeRecords=/^\/m-platform\/permissions\/staff\/[^/]+\/records$/.test(route);
+  return !employeeRecords&&/^\/m-platform\/permissions\/(?:(?:roles|provider-roles)\/(?:new$|(?:edit|copy)\/.+)|staff\/.+)/.test(route);
+};
 const isMPlatformPermissionCenterPath = (path: string) => isMPlatformPermissionsPath(path) && !isAnySubscriptionAdminPath(path);
 
 export { NAV_BLUEPRINT_ROUTE_PREFIX } from "../config/nav-blueprint-ui";
@@ -205,7 +210,7 @@ function renderMPlatformShell(_onMount: () => void, path: string): string {
       <main class="brand-detail-main" data-brand-detail-full-page data-m-platform-content>${renderEnterpriseMerchantPage(path)}</main>
     </div>`;
   }
-  if (/^\/m-platform\/permissions\/(roles\/edit|provider-roles\/edit|staff)\/.+/.test(path) && mCanVisit(path)) {
+  if (isMStandalonePermissionPath(path) && mCanVisit(path)) {
     return `<div class="relative h-full min-h-0 w-full overflow-hidden">${renderMCenter(path)}</div>`;
   }
   if ((isSubscriptionServiceCreatePath(path) || isSubscriptionServiceDetailPath(path) || parseSubscriptionBrandRightsPath(path)) && mCanVisit(path)) {
@@ -232,7 +237,7 @@ export function bindMPlatformShell(onMount: () => void): void {
   document.querySelector('[data-provider-notice-close]')?.addEventListener('click',()=>{sessionStorage.removeItem('menusifu:provider-access-notice');document.querySelector('[data-provider-session-notice]')?.remove();});
   installMRuntimeGuards();
   bindMNavigation();
-  if (/^\/m-platform\/permissions\/(roles\/edit|provider-roles\/edit|staff)\/.+/.test(currentPath) && mCanVisit(currentPath)) { bindMCenter(onMount); return; }
+  if (isMStandalonePermissionPath(currentPath) && mCanVisit(currentPath)) { bindMCenter(onMount); return; }
   if ((isSubscriptionServiceCreatePath(currentPath) || isSubscriptionServiceDetailPath(currentPath) || parseSubscriptionBrandRightsPath(currentPath)) && mCanVisit(currentPath)) {
     bindSubscriptionServicePage(onMount);
     applyMControlStates();
