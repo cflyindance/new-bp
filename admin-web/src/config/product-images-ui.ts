@@ -321,7 +321,7 @@ export function bindProductImages(root: HTMLElement): void {
       ${single ? `<div class="mpi-single-target">${replacingSingle ? thumbnail(single.id) : ''}
         <div><strong>${esc(single.name)}</strong><p>${esc(single.store)} · ${channelName(single.channel)}</p></div></div>` : ''}
       ${retry ? `<p>请重新选择失败的原图。已保存项不会参与本次重试。</p>${resultTable(retry)}` : ''}
-      <nav class="mpi-upload-steps" aria-label="批量上传进度" ${single ? 'hidden' : ''}><span aria-current="step" data-stage="1">选择门店</span><span data-stage="2">选择产线/渠道</span><span data-stage="3">上传与核对</span></nav>
+      ${single ? '' : '<div class="mpi-batch-progress" role="progressbar" aria-label="批量上传进度" aria-valuemin="0" aria-valuemax="3" aria-valuenow="1"></div>'}
       <div class="mpi-store-step display-reference-store-layout" data-store-step ${single ? 'hidden' : ''}>
         <section class="display-reference-store-card"><h2>门店列表</h2>
           <div class="display-reference-store-search">
@@ -346,8 +346,8 @@ export function bindProductImages(root: HTMLElement): void {
         <aside class="display-reference-selected-card"><h2>已选门店 <span data-store-total></span></h2>
           <div class="display-reference-selected-list mpi-selected-rail" data-selected-stores></div></aside>
       </div>
-      <div class="mpi-line-step mpi-upload-panel" data-lines-step hidden>
-        <h4>选择产线/渠道</h4>
+      <div class="mpi-line-layout" data-lines-step hidden>
+        <section class="mpi-line-step mpi-upload-panel" aria-label="产线与渠道选项">
         ${imageChannelGroups.map(group => `<fieldset class="mpi-channel-group"><legend>${group.name}</legend>
           <div class="mpi-lines">${group.channels.map(channel => `<label><input type="checkbox" data-pick-line="${channel.id}">
             <strong>${channel.name}</strong><span data-line-coverage="${channel.id}"></span></label>`).join('')}</div></fieldset>`).join('')}
@@ -355,6 +355,7 @@ export function bindProductImages(root: HTMLElement): void {
           ${options.map(scope => `<input type="checkbox" name="scope" data-store-id="${esc(scope.storeId)}" data-channel="${scope.channel}"
             value="${esc(scopeKey(scope))}" ${retry || single ? 'checked' : ''}>`).join('')}
         </div>
+        </section>
       </div>
       <div class="mpi-upload-setup mpi-image-step" data-upload-setup ${single ? '' : 'hidden'}>
         <section class="mpi-upload-inputs" aria-label="图片文件">
@@ -364,7 +365,7 @@ export function bindProductImages(root: HTMLElement): void {
             <span>${single ? 'JPG、PNG、WebP' : '文件名须与商品名称一致。支持 JPG、PNG、WebP。'}</span>
           </label>
           <div class="mpi-files" data-files-list></div>
-          ${single ? '' : '<div data-upload-preview></div><details class="mpi-batch-fit" data-batch-fit hidden><summary>渠道图片预览与设置</summary><section data-images-fit></section></details>'}
+          ${single ? '' : '<p class="mpi-batch-count" data-batch-count aria-live="polite"></p><div data-upload-preview></div><details class="mpi-batch-fit" data-batch-fit hidden><summary>渠道图片预览与设置</summary><section data-images-fit></section></details>'}
         </section>
         ${single ? '' : `<aside class="mpi-batch-sidebar">
           <section class="mpi-upload-panel"><h4>更新范围</h4><p class="mpi-scope-summary" data-active-scope></p>
@@ -379,7 +380,6 @@ export function bindProductImages(root: HTMLElement): void {
       ${single ? '<div class="mpi-upload-review"><section class="mpi-upload-panel" data-images-fit></section></div>' : ''}`, single ? '确认更新' : '下一步');
     dialog.classList.add(single ? 'mpi-single-upload' : 'mpi-batch-upload');
     const setup = dialog.querySelector<HTMLElement>('[data-upload-setup]')!;
-    const batchFooter = document.createElement('footer');
     const confirm = dialog.querySelector<HTMLButtonElement>('[data-confirm]')!;
     const storeStep = dialog.querySelector<HTMLElement>('[data-store-step]')!;
     const linesStep = dialog.querySelector<HTMLElement>('[data-lines-step]')!;
@@ -388,16 +388,12 @@ export function bindProductImages(root: HTMLElement): void {
     let activeSource = '';
     const back = dialog.querySelector<HTMLButtonElement>('[data-close]')!;
     const heading = dialog.querySelector<HTMLElement>('header h3')!;
-    const progress = dialog.querySelector<HTMLElement>('.mpi-upload-steps')!;
+    const progress = dialog.querySelector<HTMLElement>('.mpi-batch-progress');
+    const selectedRail = storeStep.querySelector<HTMLElement>('.display-reference-selected-card')!;
     if (!single) {
       dialog.classList.add('display-reference-flow');
       back.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 12H5m7-7-7 7 7 7"/></svg>';
-      dialog.querySelector('header')!.after(progress);
-      batchFooter.className = 'mpi-batch-footer';
-      batchFooter.hidden = true;
-      batchFooter.innerHTML = '<button type="button" class="ba-btn" data-previous>上一步</button><span data-batch-count aria-live="polite"></span>';
-      dialog.append(batchFooter);
-      batchFooter.querySelector<HTMLButtonElement>('[data-previous]')!.onclick = () => { if (!saving && !reading) changeStep(2); };
+      dialog.querySelector('header')!.after(progress!);
     }
     function syncHeader() {
       if (single) return;
@@ -406,20 +402,16 @@ export function bindProductImages(root: HTMLElement): void {
       dialog.setAttribute('aria-label', label);
       dialog.dataset.flowStep = String(step);
       back.setAttribute('aria-label', step === 1 ? '关闭' : '上一步');
-      progress.style.setProperty('--mpi-progress', `${step / 3 * 100}%`);
+      progress!.setAttribute('aria-valuenow', String(step));
+      progress!.style.setProperty('--mpi-progress', `${step / 3 * 100}%`);
     }
     function changeStep(next: number) {
       step = next;
       storeStep.hidden = next !== 1;
       linesStep.hidden = next !== 2;
       setup.hidden = next !== 3;
-      batchFooter.hidden = next !== 3;
-      (next === 3 ? batchFooter : dialog.querySelector('header')!).append(confirm);
+      if (next < 3) (next === 1 ? storeStep : linesStep).append(selectedRail);
       syncHeader();
-      dialog.querySelectorAll<HTMLElement>('[data-stage]').forEach(indicator => {
-        if (Number(indicator.dataset.stage) === next) indicator.setAttribute('aria-current', 'step');
-        else indicator.removeAttribute('aria-current');
-      });
       dialog.querySelector<HTMLElement>('.mpi-dialog-body')!.scrollTop = 0;
       renderScope();
       if (next === 3) renderFit();
@@ -428,7 +420,11 @@ export function bindProductImages(root: HTMLElement): void {
       else if (next === 3) files.focus();
       else back.focus();
     }
-    back.onclick = () => { if (single || step === 1) dialog.close(); else changeStep(step - 1); };
+    back.onclick = () => {
+      if (saving || reading) return;
+      if (single || step === 1) dialog.close();
+      else changeStep(step - 1);
+    };
     syncHeader();
     const files = dialog.querySelector<HTMLInputElement>('[data-mpi-files]')!;
     const fileList = dialog.querySelector<HTMLElement>('[data-files-list]')!;
@@ -753,7 +749,7 @@ export function bindProductImages(root: HTMLElement): void {
     function renderPreview() {
       const rows = step === 3 ? getRows() : [];
       const ready = rows.filter(row => row.result.status === 'ready' && !excluded.has(rowKey(row.source, row.result)));
-      const blocked = saving || reading || (step === 1 ? !selectedStores.size : step === 2 ? missingStores().length > 0 : !ready.length);
+      const blocked = saving || reading || (step === 1 ? !selectedStores.size : step === 2 ? !selectedStores.size || missingStores().length > 0 : !ready.length);
       confirm.disabled = blocked;
       confirm.dataset.blocked = String(blocked);
       confirm.textContent = single ? '保存图片' : step < 3 ? '下一步' : ready.length ? `确认更新 ${ready.length} 项` : '确认更新';
@@ -761,11 +757,11 @@ export function bindProductImages(root: HTMLElement): void {
       const failed = rows.filter(row => row.result.status === 'failed');
       const unmatched = failed.filter(row => row.candidates?.length === 0);
       const skipped = rows.length - ready.length - failed.length;
-      const updating = batchFooter.querySelector<HTMLElement>('[data-batch-count]')!;
+      const updating = setup.querySelector<HTMLElement>('[data-batch-count]')!;
       const replacing = ready.filter(row => row.target && state.assignments[row.target.id]).length;
       updating.textContent = reading ? '正在读取图片…' : sources.length
         ? `新增 ${ready.length - replacing} 项 · 覆盖 ${replacing} 项 · 跳过 ${skipped} 项 · 待处理 ${failed.length} 项` : '';
-      batchFooter.querySelector<HTMLButtonElement>('[data-previous]')!.disabled = reading || saving;
+      back.disabled = reading || saving;
       files.disabled = reading || saving;
       const dropZone = files.closest('.mpi-upload')!;
       dropZone.classList.toggle('mpi-upload-compact', sources.length > 0);
@@ -939,7 +935,7 @@ export function bindProductImages(root: HTMLElement): void {
         updateStore(input);
         onScopeChange();
         selectedList.querySelector<HTMLButtonElement>('button')?.focus();
-        if (!selectedList.querySelector('button')) picker.focus();
+        if (!selectedList.querySelector('button')) (step === 1 ? picker : back).focus();
       });
       const summary: string[] = [];
       for (const line of lineInputs) {
@@ -1031,7 +1027,6 @@ export function bindProductImages(root: HTMLElement): void {
       if (!single) confirm.textContent = '正在更新…';
       const body = dialog.querySelector<HTMLElement>('.mpi-dialog-body')!;
       body.inert = true;
-      if (!single) batchFooter.querySelector<HTMLButtonElement>('[data-previous]')!.disabled = true;
       try {
         const assets = new Map<string, ImageAsset>();
         const updates: { target: ImageTarget; assetId: string; variant: string; result: ImageResult }[] = [];
