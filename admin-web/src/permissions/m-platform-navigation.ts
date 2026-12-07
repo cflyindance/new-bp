@@ -30,7 +30,7 @@ export function buildMNavigationModules(authorized: MModule[]): MModule[] {
 
 export const M_NESTED_NAV_IDS = ['role-permissions-nav','registry-nav','menu-config-nav'];
 export function mNavigationHasChildren(module: MModule): boolean {
-  return module.id==='menu-config-nav'||module.id==='registry-nav'||module.id==='routing'||module.id==='activity-analysis'||
+  return module.id==='menu-config-nav'||module.id==='registry-nav'||module.id==='routing'||module.id==='activity-analysis'||module.id==='brand-decoration'||
     (M_MODULES.find(original=>original.id===module.id)?.pages.length??module.pages.length)>1||module.id==='permissions';
 }
 

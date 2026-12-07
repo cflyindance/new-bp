@@ -333,10 +333,23 @@ try{
     const timedSuite = { ...D.pageSuites('kiosk')[0], priceUsdCents:1900, pricing:[monthly, quarterly, fixed] };
     const timedData = { schema:1, revision:0, schemes:[], releases:[] };
     const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-    Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:{ getItem:() => JSON.stringify([
-      { id:timedSuite.id, channel:'kiosk', active:timedSuite }
-    ]) } });
+    const merchantSuite = { ...timedSuite, id:'merchant-example', name:'自建套件' };
+    const catalogKey = 'menusifu:brand-decoration:suites:v1';
+    const rows = new Map([
+      [catalogKey, [{ id:timedSuite.id, channel:'kiosk', active:timedSuite }]],
+      [catalogKey + ':brand:brand-a', [{ id:merchantSuite.id, channel:'kiosk', active:merchantSuite }]],
+    ]);
+    Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:{ getItem:key => JSON.stringify(rows.get(key) ?? []) } });
     try {
+      const suitesA = () => D.availablePageSuites(timedData, 'kiosk', undefined, 'brand-a');
+      assert.equal(suitesA().find(suite => suite.id === merchantSuite.id)?.source, 'merchant');
+      assert.equal(suitesA().find(suite => suite.id === merchantSuite.id)?.priceUsdCents, undefined);
+      assert.equal(suitesA().find(suite => suite.id === timedSuite.id)?.priceUsdCents, 1900);
+      assert.ok(!D.availablePageSuites(timedData, 'kiosk', undefined, 'brand-b').some(suite => suite.id === merchantSuite.id));
+      assert.ok(!D.availablePageSuites(timedData, 'emenu', undefined, 'brand-a').some(suite => suite.id === merchantSuite.id));
+      assert.throws(() => D.purchasePageSuite(timedData, 'kiosk', merchantSuite.id), /无需购买或已停售/);
+      rows.get(catalogKey + ':brand:brand-a')[0].offline = true;
+      assert.ok(!suitesA().some(suite => suite.id === merchantSuite.id));
       assert.throws(() => D.purchasePageSuite(timedData,'kiosk',timedSuite.id,{ ...monthly, cents:99 },purchasedAt), /定价已更新/);
       D.purchasePageSuite(timedData,'kiosk',timedSuite.id,monthly,purchasedAt);
       const timedScheme = D.newScheme('kiosk','定期购买','测试');

@@ -14,6 +14,7 @@ const page = (id: string, title: string, path: string, editable = true, actions:
 import { notificationPage, notificationPath } from '../config/activity-notifications';
 const merchants = '/m-platform/merchants';
 const permissions = '/m-platform/permissions';
+export const PLATFORM_SUITE_PATH = '/m-platform/brand-decoration/suites';
 export const DECORATION_USAGE_PATH = '/m-platform/decoration-usage';
 export const MERCHANT_ACTIVITY_TITLE = '门店活跃';
 export const DEVICE_ACTIVITY_TITLE = '设备活跃';
@@ -67,6 +68,12 @@ export const M_MODULES: MModule[] = [
     ]),
     page('device-activity', DEVICE_ACTIVITY_TITLE, `${merchants}/device-activity`, false),
     page('decoration-usage', DECORATION_USAGE_TITLE, DECORATION_USAGE_PATH, false),
+  ] },
+  { id: 'brand-decoration', title: '品牌装修', pages: [
+    page('platform-suites', '套件管理', PLATFORM_SUITE_PATH, true, [
+      action('manage', '管理套件', '[data-suite-action=new],[data-suite-action=edit],[data-suite-action=publish],[data-suite-action=offline],[data-suite-action=delete]'),
+      action('price', '管理定价', '[data-suite-action=price]'),
+    ]),
   ] },
   { id: 'hardware', title: '硬件资产中心', pages: [
     page('hardware-overview', '总览', '/m-platform/hardware/overview', false),

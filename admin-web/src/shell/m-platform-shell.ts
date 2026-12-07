@@ -4,6 +4,9 @@ import { bindSidebarUtilities, renderSidebarUtilities } from './sidebar-utilitie
 import {isBusinessMenuTemplatePath} from '../config/business-menu-template-scope';
 import {renderBusinessMenuTemplatePage,bindBusinessMenuTemplatePage} from '../config/business-menu-template-manager';
 import { renderMCenter, bindMCenter } from '../permissions/m-platform-ui';
+import { bindSuiteManager } from '../brand-decoration/suite-manager';
+import { PLATFORM_SUITE_PATH, mActionKey } from '../permissions/m-platform-catalog';
+import { currentMAccess } from '../permissions/m-platform-store';
 import { mCanVisit, mDenied, renderMNavigation, bindMNavigation, installMRuntimeGuards, applyMControlStates } from '../permissions/m-platform-runtime';
 /**
  * M 平台 · 精简 Shell（企业级配置）
@@ -70,6 +73,7 @@ export { NAV_BLUEPRINT_ROUTE_PREFIX } from "../config/nav-blueprint-ui";
 
 export function isMPlatformContentPath(path: string): boolean {
   return (
+    path.split("?")[0] === PLATFORM_SUITE_PATH ||
     isDisplayRegionPath(path) ||
     isDecorationUsagePath(path) ||
     path === notificationPath ||
@@ -130,6 +134,7 @@ function renderMPlatformHeader(path: string): string {
 
 function renderMPlatformContent(path: string): string {
   if (!mCanVisit(path)) return mDenied();
+  if (path === PLATFORM_SUITE_PATH) return '<section class="bd overflow-auto" data-platform-suites></section>';
   if (isDisplayRegionPath(path)) return renderMarketingDisplayPage(path);
   if (path === notificationPath) return renderNotifications();
   if (isDeviceActivityPath(path)) return renderDeviceActivityPage(path);
@@ -150,7 +155,7 @@ function renderMPlatformContent(path: string): string {
 
 function usesBrandListLayout(path: string): boolean {
   const routePath = path.split("?")[0].replace(/\/+$/, "");
-  return routePath === ENTERPRISE_MERCHANT_ROUTE_PREFIX || isDecorationUsagePath(routePath);
+  return routePath === ENTERPRISE_MERCHANT_ROUTE_PREFIX || isDecorationUsagePath(routePath) || routePath === PLATFORM_SUITE_PATH;
 }
 
 function isMActivityWorkspace(path: string): boolean {
@@ -250,6 +255,14 @@ export function bindMPlatformShell(onMount: () => void): void {
 
   const path = currentPath;
   if (!mCanVisit(path)) return;
+  if (path === PLATFORM_SUITE_PATH) {
+    const root = document.querySelector<HTMLElement>('[data-platform-suites]');
+    const can = (action: string) => location.hash.split('?')[0] === '#' + PLATFORM_SUITE_PATH &&
+      mCanVisit(path) && currentMAccess(mActionKey('platform-suites', action)) === 'edit';
+    if (root) bindSuiteManager(root, { platform: true, brandName: '示例门店', canWrite: () => can('manage'), canPrice: () => can('price') });
+    applyMControlStates();
+    return;
+  }
   if (isDisplayRegionPath(path)) {bindMarketingDisplayPage();applyMControlStates();return;}
   if(isBusinessMenuTemplatePath(path)){bindBusinessMenuTemplatePage();applyMControlStates();return;}
   bindNavBlueprint(onMount);

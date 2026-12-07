@@ -1,6 +1,6 @@
 import { suiteExpiresAt, suitePriceKey, suitePriceLabel, suitePrices, type SuitePrice } from './suite-pricing';
 import { pageCard, revealPageCard } from './preview-page-cards';
-import { bindSuiteManager } from './suite-manager';
+import { bindMerchantSuiteManager } from './suite-manager';
 import { INDUSTRY_DESIGNS, SUITE_INDUSTRIES, type SuiteIndustry } from './industry-suites';
 import { renderPageStoreFilter } from "../ui/page-store-filter";
 import { analyzeReferenceImage, isReferenceImage, referenceTheme, templateMatches, type HomeLayout, type HomeTemplate } from './reference-template';
@@ -49,7 +49,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     if (!container)
         return;
     const root: HTMLElement = container;
-    if (route() === ROOT + '/suites') { dispose = bindSuiteManager(root); return; }
+    if (route() === ROOT + '/suites') { dispose = bindMerchantSuiteManager(root); return; }
     const scope = decorationScope();
     if (!scope.key) {
         root.innerHTML = '<div class="bd-empty">请先选择有权访问的品牌或门店，再管理装修方案。</div>';
@@ -862,14 +862,16 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
 
     function openSuitePicker(s: Scheme, pagePresetPurchase?: CatalogPageSuite) {
         const availableSuites = (industry?: SuiteIndustry) =>
-            availablePageSuites(data, s.channel, industry).filter(suite => !legacy || !suite.priceUsdCents);
+            availablePageSuites(data, s.channel, industry, scope.suiteBrand).filter(suite => !legacy || !suite.priceUsdCents);
+        const generalSuites = () => [...availableSuites(), ...SUITE_INDUSTRIES.flatMap(group =>
+            availableSuites(group.id).filter(suite => suite.source === 'merchant'))];
         const price = (cents: number) => 'US$' + (cents / 100).toFixed(2);
         const locked = (suite?: CatalogPageSuite) => !!suite?.priceUsdCents && !hasSuitePurchase(data, s.channel, suite.id);
         const canPurchase = () => {
             const current = decorationScope();
             return !legacy && current.key === scope.key && current.demo && current.canWrite;
         };
-        const badge = (suite?: CatalogPageSuite) => suite?.priceUsdCents
+        const badge = (suite?: CatalogPageSuite) => suite?.source === 'merchant' ? '我的套件' : suite?.priceUsdCents
             ? locked(suite) ? (suitePrices(suite).filter(item => item.enabled).length > 1 ? price(suite.priceUsdCents) + ' 起'
                 : suitePriceLabel(suitePrices(suite).find(item => item.enabled)!)) : '已购'
             : '免费';
@@ -878,17 +880,22 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         const initialOverrides = !pagePresetPurchase && !s.pageSuite && previewPages.filter(([id]) => s.styles[id].mode === 'custom').length;
         const selectedId = pagePresetPurchase?.id ?? s.pageSuite?.id ?? '';
         let cards: Array<CatalogPageSuite | undefined> = pagePresetPurchase ? [pagePresetPurchase]
-            : s.pageSuite?.industry ? availableSuites(s.pageSuite.industry) : [undefined, ...availableSuites()];
-        const renderSuiteCards = (selected: string) => cards.map(suite => {
+            : s.pageSuite?.industry ? availableSuites(s.pageSuite.industry) : [undefined, ...generalSuites()];
+        let suiteSource = '';
+        const visibleSuites = () => cards.filter(item => !suiteSource || !!item &&
+            (suiteSource === 'merchant' ? item.source === 'merchant' : item.source !== 'merchant'));
+        const renderSuiteCards = (selected: string) => visibleSuites().map(suite => {
             const preset = suite?.preset ? LAYOUT_PRESETS[suite.preset] : undefined;
             const name = suite?.name;
             return `<label class="bd-suite-option">
                 <input type="radio" name="bd-suite" value="${esc(suite?.id ?? '')}" ${(suite?.id ?? '') === selected ? 'checked' : ''}>
-                <strong>${esc(name ?? '系统布局')}</strong><span class="bd-suite-badge" data-bd-suite-badge>${badge(suite)}</span>
+                <strong>${esc(name ?? '系统布局')}</strong><span class="bd-suite-badge" data-bd-suite-badge>${suite && suite.source !== 'merchant' ? '平台套件 · ' : ''}${suite ? badge(suite) : '内置'}</span>
                 ${preset ? `<small>${esc(preset.note)}</small>` : ''}
             </label>`;
-        }).join('');
-        const industryFilter = pagePresetPurchase ? '' : `<label class="bd-suite-industry">业态
+        }).join('') || '<p class="bd-empty">暂无匹配套件</p>';
+        const industryFilter = pagePresetPurchase ? '' : `<label class="bd-suite-industry">来源
+            <select data-bd-suite-source><option value="">全部</option><option value="platform">平台套件</option><option value="merchant">我的套件</option></select>
+        </label><label class="bd-suite-industry">业态
             <select data-bd-suite-industry>${industryOptions(s.pageSuite?.industry)}</select>
         </label>`;
         openModal(`<div class="bd-modal" role="dialog" aria-modal="true" aria-labelledby="bd-suite-title">
@@ -952,7 +959,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
                 }
                 if (mutate(data => {
                     const current = data.schemes.find(item => item.id === s.id)!;
-                    if (next && !availablePageSuites(data, current.channel, next.industry).some(item => item.id === next.id && item.version === next.version))
+                    if (next && !availablePageSuites(data, current.channel, next.industry, scope.suiteBrand).some(item => item.id === next.id && item.version === next.version))
                         throw Error('套件已更新或下架，请重新选择');
                     requirePageSuitePurchase(data, current.channel, next);
                     if (pagePresetPurchase?.preset) {
@@ -989,7 +996,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         let previewPage = page;
         const pageCards = Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-bd-suite-page]'));
         const frame = dialog.querySelector<HTMLIFrameElement>('[data-bd-suite-frame]')!;
-        const candidate = () => cards.find(suite => suite?.id === dialog.querySelector<HTMLInputElement>('[name=bd-suite]:checked')?.value);
+        const candidate = () => cards.find(suite => (suite?.id ?? '') === dialog.querySelector<HTMLInputElement>('[name=bd-suite]:checked')?.value);
         const refresh = () => {
             const suite = candidate();
             const changed = !!pagePresetPurchase || (suite?.id ?? '') !== selectedId || suite?.version !== s.pageSuite?.version || !!reset?.checked;
@@ -998,10 +1005,11 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             checkout.hidden = !checkingOut;
             title.textContent = checkingOut ? '购买套件' : pagePresetPurchase ? '页面模板' : '选择页面套件';
             applyButton.textContent = checkingOut ? '确认模拟支付' : needsPurchase ? '购买套件' : pagePresetPurchase ? '应用到当前页' : '应用套件';
-            applyButton.disabled = needsPurchase ? !canPurchase() : !changed;
+            applyButton.disabled = !dialog.querySelector('[name=bd-suite]:checked') || (needsPurchase ? !canPurchase() : !changed);
             applyButton.title = needsPurchase && applyButton.disabled ? '请联系有付款权限的账号购买' : '';
             suiteOptions.querySelectorAll<HTMLElement>('[data-bd-suite-badge]').forEach((target, index) => {
-                target.textContent = badge(cards[index]);
+                const item = visibleSuites()[index];
+                target.textContent = item ? (item.source === 'merchant' ? '' : '平台套件 · ') + badge(item) : '内置';
             });
             error.hidden = true;
             if (checkingOut) return;
@@ -1044,10 +1052,12 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         });
         dialog.addEventListener('change', event => {
             const source = event.target;
-            if (source instanceof HTMLSelectElement && source.matches('[data-bd-suite-industry]')) {
-                const group = SUITE_INDUSTRIES.find(item => item.id === source.value);
-                cards = group ? availableSuites(group.id) : [undefined, ...availableSuites()];
-                const choice = cards.some(item => (item?.id ?? '') === selectedId) ? selectedId : cards[0]?.id ?? '';
+            if (source instanceof HTMLSelectElement && source.matches('[data-bd-suite-industry], [data-bd-suite-source]')) {
+                const group = SUITE_INDUSTRIES.find(item => item.id === dialog.querySelector<HTMLSelectElement>('[data-bd-suite-industry]')?.value);
+                suiteSource = dialog.querySelector<HTMLSelectElement>('[data-bd-suite-source]')?.value ?? '';
+                cards = group ? availableSuites(group.id) : [undefined, ...generalSuites()];
+                const shown = visibleSuites();
+                const choice = shown.some(item => (item?.id ?? '') === selectedId) ? selectedId : shown[0]?.id ?? '';
                 suiteOptions.innerHTML = renderSuiteCards(choice);
                 suiteOptions.scrollTop = 0;
             }

@@ -115,6 +115,7 @@ export interface PageSuite {
 }
 
 export interface CatalogPageSuite extends PageSuite {
+    source?: 'merchant';
     cover?: string;
     priceUsdCents?: number;
     pricing?: SuitePrice[];
@@ -154,14 +155,16 @@ export function pageSuites(channel: Channel, industry?: SuiteIndustry): CatalogP
     ];
 }
 
-export function availablePageSuites(data: DecorationData, channel: Channel, industry?: SuiteIndustry): CatalogPageSuite[] {
+export function availablePageSuites(data: DecorationData, channel: Channel, industry?: SuiteIndustry, brand?: string): CatalogPageSuite[] {
     const managed = readSuites().filter(item => item.channel === channel);
     const standard = pageSuites(channel, industry).filter(item => !managed.some(row => row.id === item.id));
     return [...standard, ...managed.flatMap(row => {
         const owned = activeSuitePurchase(data, channel, row.id);
         const version = owned?.versionSnapshot ?? row.active;
         return version && version.industry === industry && (!row.offline || owned) ? [version] : [];
-    })];
+    }), ...(brand ? readSuites(brand).flatMap(row =>
+        row.channel === channel && !row.offline && row.active && row.active.industry === industry
+            ? [{ ...row.active, source: 'merchant' as const, priceUsdCents: undefined, pricing: undefined }] : []) : [])];
 }
 
 function activeSuitePurchase(data: DecorationData, channel: Channel, suiteId: string, at = Date.now()) {
