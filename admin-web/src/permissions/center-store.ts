@@ -1,7 +1,7 @@
 import {DEMO_LOGIN_ACCOUNT,getAuthenticatedEmail} from '../auth/login';
 import {buildDemoScenarios} from './center-demo-scenarios';
 import {seedDemoBindings} from './center-demo-bindings';
-import {seedDemoAudit} from './center-demo-audit';
+import {seedDemoAudit,seedDemoRoleAudit} from './center-demo-audit';
 import { getRbacSnapshot } from "./rbac-store";
 import { listStaffLoginAccounts,upsertStaffLoginAccount } from "./staff-account-store";
 import { buildPermissionResourceIndex } from "../config/permission-registry";
@@ -48,7 +48,8 @@ export function readCenterState(): CenterState {
     const roleOnly=migrateRoleOnlyState(localStorage,CENTER_KEY,state,raw);
     const expectedRaw=roleOnly===state?raw:JSON.stringify(roleOnly);
     const migrated=migrateNavigationPermissions(roleOnly,buildCenterCatalog().resources,centerStores());
-    const seeded=seedDemoAudit(seedDemoBindings(migrated,centerStores(),DEFAULT_DEMO_STORE_ID),centerStores());
+    const stores=centerStores();
+    const seeded=seedDemoRoleAudit(seedDemoAudit(seedDemoBindings(migrated,stores,DEFAULT_DEMO_STORE_ID),stores),stores);
     if(seeded!==migrated){
       if(localStorage.getItem(CENTER_KEY)!==expectedRaw)throw Error('权限数据已被其他窗口修改，请刷新后初始化演示记录');
       localStorage.setItem(CENTER_KEY,JSON.stringify(seeded));
@@ -75,7 +76,8 @@ export function readCenterState(): CenterState {
     return {id,name:row?.employeeName??account?.employeeName??id,email:account?.loginEmail??'',status:account ? account.enabled?'enabled':'disabled':'unopened',bindings:scope ? (row?.roleIds??[]).map(roleId=>({id:crypto.randomUUID(),roleId,scope:structuredClone(scope)})) : [],overrides:{},migrationReview:!scope && !!row?.roleIds.length};
   }),logs:[]};
   // Keep all legacy keys untouched. Fail visibly if persistence is unavailable.
-  const migrated=seedDemoAudit(seedDemoBindings(migrateNavigationPermissions(state,catalog.resources,centerStores()),centerStores(),DEFAULT_DEMO_STORE_ID),centerStores());
+  const stores=centerStores();
+  const migrated=seedDemoRoleAudit(seedDemoAudit(seedDemoBindings(migrateNavigationPermissions(state,catalog.resources,stores),stores,DEFAULT_DEMO_STORE_ID),stores),stores);
   localStorage.setItem(CENTER_KEY,JSON.stringify(migrated));
   return initializeDemoScenarios(migrated,localStorage.getItem(CENTER_KEY));
 }

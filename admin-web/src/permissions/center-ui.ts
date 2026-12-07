@@ -52,6 +52,8 @@ export function bindCenterPage(): void {
   if(path==='/permissions/staff-accounts')path='/permissions/staff';
   let draft=structuredClone(state),dirty=false,storeId=stores[0]?.id??'';
   let page=[...catalog.resources.values()].find(r=>r.type==='page')?.key??'',group='',menuSearch='',query='',filter='';
+  const roleRecordsRoute=/^\/permissions\/roles\/records\/([^/]+)$/.exec(path);
+  const recordsRole=state.roles.find(role=>encodeURIComponent(role.id)===roleRecordsRoute?.[1]);
   const roleRoute=rolePageRoute(path);
   const creationPath=path==='/permissions/roles/new';
   const copyRoute=/^\/permissions\/roles\/copy\/([^/]+)$/.exec(path);
@@ -73,7 +75,7 @@ export function bindCenterPage(): void {
   const staffPath=(id:string)=>'/permissions/staff/'+encodeURIComponent(id);
   const staffEditable=staffView==='authorization'&&!!employeeId;
   const isDetail=!!roleId||path.startsWith('/permissions/staff/');
-  if (path === '/permissions/roles' || path === '/permissions/staff' || path === '/permissions/change-log' || staffView==='records') root.dataset.mbList = 'page';
+  if (path === '/permissions/roles' || path === '/permissions/staff' || path === '/permissions/change-log' || staffView==='records' || roleRecordsRoute) root.dataset.mbList = 'page';
   const role=()=>draft.roles.find(r=>r.id===roleId);
   const roleTree=createRoleTreeState();
   let roleSummaryCategory='';
@@ -118,8 +120,9 @@ export function bindCenterPage(): void {
   function auditFilters():string {
     return `<div class="pc-prototype-audit-toolbar" role="group" aria-label="变更记录筛选">
       ${queryControl('搜索变更记录','搜索操作人、对象或操作')}
+      ${roleRecordsRoute?'':`
       <button type="button" class="pc-picker-filter" popovertarget="pc-audit-type-options" aria-label="变更类型">${esc(auditType||'变更类型')}</button>
-      <div class="pc-picker-options pc-picker-radio" id="pc-audit-type-options" popover="auto">${['角色','员工授权','账号'].map(type=>`<button type="button" data-audit-type-filter="${type}" aria-pressed="${auditType===type}">${type}</button>`).join('')}</div>
+      <div class="pc-picker-options pc-picker-radio" id="pc-audit-type-options" popover="auto">${['角色','员工授权','账号'].map(type=>`<button type="button" data-audit-type-filter="${type}" aria-pressed="${auditType===type}">${type}</button>`).join('')}</div>`}
       <button type="button" class="pc-picker-filter" popovertarget="pc-audit-calendar" aria-label="筛选时间范围">▦ &nbsp;${esc(auditFrom||'开始时间')} → ${esc(auditTo||'结束时间')}</button>
       <div id="pc-audit-calendar" class="pc-picker-options" popover="auto" aria-label="选择日期范围">${auditCalendar()}</div>
       <button type="button" data-do="reset-audit-filters">↻ &nbsp;重置</button>
@@ -133,10 +136,11 @@ export function bindCenterPage(): void {
     const needle=query.trim().toLowerCase();
     const rows=state.logs.filter(log=>{
       if(isRoleOnlyMigrationAudit(log))return false;
-      if(objectId&&log.objectId!==objectId&&!log.storeChanges?.some(change=>change.employeeId===objectId))return false;
+      if(roleRecordsRoute && log.objectId!==objectId)return false;
+      if(!roleRecordsRoute&&objectId&&log.objectId!==objectId&&!log.storeChanges?.some(change=>change.employeeId===objectId))return false;
       const time=Date.parse(log.at);
       return (!auditFrom||time>=Date.parse(auditFrom+'T00:00:00'))&&(!auditTo||time<=Date.parse(auditTo+'T23:59:59.999'));
-    }).map(log=>({log,...presentAudit(log,state,objectId)})).filter(row=>
+    }).map(log=>({log,...presentAudit(log,state,roleRecordsRoute?undefined:objectId)})).filter(row=>
       (!auditType||row.category===auditType)&&
       (!needle||[row.actor,row.log.actor,row.log.action,row.log.objectId,row.name,row.action].join(' ').toLowerCase().includes(needle))
     );
@@ -209,7 +213,7 @@ export function bindCenterPage(): void {
     const matching=state.roles.filter(r=>`${r.name} ${roleDescription(r.description)}`.toLowerCase().includes(needle));
     const cards=listPage(matching).map(r=>{
       const id=encodeURIComponent(r.id), details='/permissions/roles/configure/'+id, name=esc(r.name), key=esc(r.id);
-      const menu=cardActions('center-role-menu-'+id,r.name,link(cardActionLabel('edit','编辑角色'),details)+link(cardActionLabel('permissions','编辑权限'),'/permissions/roles/edit/'+id)+link(cardActionLabel('stores','授权门店'),details+'/stores')+
+      const menu=cardActions('center-role-menu-'+id,r.name,link(cardActionLabel('edit','编辑角色'),details)+link(cardActionLabel('permissions','编辑权限'),'/permissions/roles/edit/'+id)+link(cardActionLabel('stores','授权门店'),details+'/stores')+link(cardActionLabel('records','变更记录'),'/permissions/roles/records/'+id)+
         `<button type="button" data-members="${key}">${cardActionLabel('members','查看成员')}</button>${link(cardActionLabel('copy','复制角色'),'/permissions/roles/copy/'+id)}<div class="pc-card-action-divider" aria-hidden="true"></div><button type="button" class="danger" data-delete="${key}">${cardActionLabel('remove','删除角色')}</button>`);
       return `<li class="pc-role-card" data-role-row="${key}"><div class="pc-role-card-main"><span class="pc-role-symbol" aria-hidden="true">♙</span><div class="pc-role-card-heading"><h2><a class="pc-role-card-title" href="#${details}">${name}</a></h2><div class="pc-role-card-summary"><a href="#${details}/section/permissions">权限：${permissionCount(r)}</a><button type="button" data-members="${key}">成员：${memberCount(r.id)}</button><a href="#${details}/section/stores">授权门店：${r.defaultStoreIds?.length??0}</a></div></div></div>${menu}</li>`;
     });
@@ -254,7 +258,6 @@ export function bindCenterPage(): void {
     const e=employee();if(!e)return '<div class="pc-empty">员工不存在</div>';
     if(staffEditable)return renderStaffRoles(e,draft.roles,stores,permissionCount);
     if(staffView==='security')return staffSecurityContent(e);
-    if(staffView==='records')return `${auditFilters()}${logs(e.id)}`;
     const assigned=e.bindings.map(binding=>{
       const name=draft.roles.find(r=>r.id===binding.roleId)?.name??'失效角色';
       return `<li><strong>${esc(name)}</strong>${renderScope(roleBindingScope(binding,draft.roles.find(r=>r.id===binding.roleId)),stores,false,binding.id)}</li>`;
@@ -263,11 +266,23 @@ export function bindCenterPage(): void {
       <section class="pc-card"><header><h2>已分配角色</h2>${link('管理授权',staffPath(e.id)+'/authorization')}</header>${assigned?`<ul class="pc-staff-summary">${assigned}</ul>`:'<p class="pc-muted">尚未分配角色</p>'}</section>
     </div>`;
   }
+  function objectRecords(object:{id:string;name:string}|undefined):string {
+    const header=renderStandalonePageHeader({
+      className:'pc-heading',
+      titleHtml:'变更记录',
+      subtitleHtml:object?esc(auditDisplayText(object.name)):undefined,
+      backHtml:'<button type="button" data-do="back" aria-label="返回">←</button>',
+    });
+    const body=object?`${auditFilters()}${logs(object.id)}`:'<div class="pc-empty">记录不存在</div>';
+    return `<section class="pc-full pc-object-records">${header}<div class="pc-content">${body}</div></section>`;
+  }
   function render():void {
 
     const scroll=new Map([...root!.querySelectorAll<HTMLElement>('[data-scroll]')].map(el=>[el.dataset.scroll!,el.scrollTop]));
     const expanded=new Map([...root!.querySelectorAll<HTMLDetailsElement>('[data-menu-node]')].map(el=>[el.dataset.menuNode!,el.open]));
-    if(roleId&&role()){
+    if(roleRecordsRoute||staffView==='records'){
+      root!.innerHTML=objectRecords(roleRecordsRoute?recordsRole:employee());
+    }else if(roleId&&role()){
       root!.innerHTML=roleWorkspace(role()!);
     }else if(staffEditable&&employee()){
       const current=employee()!;
@@ -278,8 +293,8 @@ export function bindCenterPage(): void {
     }else if(isDetail){
       const staffEmployee=!roleId?employee():undefined;
       const staffTitle={overview:'门店与权限',authorization:'管理授权',security:'登录与安全',records:'变更记录'}[staffView];
-      const staffSubtitle=staffEmployee&&!staffEditable?`<span>${esc(staffView==='records'?auditDisplayText(staffEmployee.name):staffEmployee.name)}</span> ${staffView==='records'?'':`<span class="pc-tag">${accountStatus(staffEmployee)}</span>`}`:'';
-      root!.innerHTML=`<section class="pc-full${staffView==='records'?' pc-staff-records':''}${staffEditable?' pc-staff-authorization':''}">${renderStandalonePageHeader({className:'pc-heading',titleHtml:esc(role()?.name??(staffEmployee?staffTitle:'记录不存在')),backHtml:staffView==='records'?'<button type="button" data-do="back" aria-label="返回">←</button>':btn('← 返回','back'),subtitleHtml:staffEmployee?staffSubtitle:`<span class="pc-tag">${roleView?'查看权限':roleId?'编辑权限':staffEditable?'管理授权':'员工详情'}</span>`,actionsHtml:(roleId&&role()?(roleView?link('编辑权限',`/permissions/roles/edit/${encodeURIComponent(roleId)}`):btn('查看菜单效果','preview')):'')+(staffEditable?`<span class="pc-muted" role="status">${dirty?'有未保存修改':''}</span>${btn('取消','cancel')}<button type="button" class="primary" data-do="save" ${dirty?'':'disabled'}>保存更改</button>`:roleId&&!roleView?btn('取消','cancel')+btn('保存更改','save','primary'):'')})}<div class="pc-content">${roleId?(role()?`${roleView?'<div class="pc-toolbar"><h3>当前角色生效权限</h3></div>':''}${editor()}`:'<div class="pc-empty">角色不存在</div>'):staffDetail()}</div>${roleView?`<footer class="pc-footer"><span class="pc-muted">仅展示当前角色实际生效的菜单与已授权功能</span></footer>`:roleId?`<footer class="pc-footer"><span role="status">${hasPendingChanges()?'有未保存修改':roleSaveNotice||'所有修改已保存'}</span></footer>`:''}</section>`;
+      const staffSubtitle=staffEmployee&&!staffEditable?`<span>${esc(staffEmployee.name)}</span> <span class="pc-tag">${accountStatus(staffEmployee)}</span>`:'';
+      root!.innerHTML=`<section class="pc-full${staffEditable?' pc-staff-authorization':''}">${renderStandalonePageHeader({className:'pc-heading',titleHtml:esc(role()?.name??(staffEmployee?staffTitle:'记录不存在')),backHtml:btn('← 返回','back'),subtitleHtml:staffEmployee?staffSubtitle:`<span class="pc-tag">${roleView?'查看权限':roleId?'编辑权限':staffEditable?'管理授权':'员工详情'}</span>`,actionsHtml:(roleId&&role()?(roleView?link('编辑权限',`/permissions/roles/edit/${encodeURIComponent(roleId)}`):btn('查看菜单效果','preview')):'')+(staffEditable?`<span class="pc-muted" role="status">${dirty?'有未保存修改':''}</span>${btn('取消','cancel')}<button type="button" class="primary" data-do="save" ${dirty?'':'disabled'}>保存更改</button>`:roleId&&!roleView?btn('取消','cancel')+btn('保存更改','save','primary'):'')})}<div class="pc-content">${roleId?(role()?`${roleView?'<div class="pc-toolbar"><h3>当前角色生效权限</h3></div>':''}${editor()}`:'<div class="pc-empty">角色不存在</div>'):staffDetail()}</div>${roleView?`<footer class="pc-footer"><span class="pc-muted">仅展示当前角色实际生效的菜单与已授权功能</span></footer>`:roleId?`<footer class="pc-footer"><span role="status">${hasPendingChanges()?'有未保存修改':roleSaveNotice||'所有修改已保存'}</span></footer>`:''}</section>`;
     }else{
       let body='';
       if(path.includes('/roles'))body=roleCards();
@@ -911,7 +926,7 @@ export function bindCenterPage(): void {
         case 'add-store-supplement':addStoreSupplement();break;
         case 'staff-effective':showStaffEffective();break;
 
-        case 'back':case 'cancel':if(!hasPendingChanges()||confirm('放弃未保存的修改？')){dirty=false;leaveGuard=undefined;location.hash=roleId?'/permissions/roles':'/permissions/staff';}break;
+        case 'back':case 'cancel':if(!hasPendingChanges()||confirm('放弃未保存的修改？')){dirty=false;leaveGuard=undefined;location.hash=roleId||roleRecordsRoute?'/permissions/roles':'/permissions/staff';}break;
         case 'save':{
           if(initialRole)validateRole(draft,role()!);
           if(!initialRole&&!hasPendingChanges()){

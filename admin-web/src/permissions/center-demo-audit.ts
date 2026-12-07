@@ -1,4 +1,4 @@
-import type {Audit,CenterState,Employee,Store} from './center-domain';
+import type {Audit,CenterState,Employee,Role,Store} from './center-domain';
 
 const presetIds=['e001','e002','e003','hq001','zj-hq001','zj-brand-ops','zj-brand-single'];
 /** Fictitious examples only. Snapshots never become active employee or role state. */
@@ -33,4 +33,29 @@ export function seedDemoAudit(state:CenterState,stores:Store[]):CenterState {
   }
   const existingIds=new Set(state.logs.map(l=>l.id));
   return {...state,demoAuditSeedVersion:1,version:state.version+1,logs:[...state.logs,...logs.filter(l=>!existingIds.has(l.id)).sort((a,b)=>b.at.localeCompare(a.at))]};
+}
+
+const presetRoleIds=['store-manager','hq-admin','brand-ops-east','brand-ops-single','cashier','floor-staff'];
+
+export function seedDemoRoleAudit(state:CenterState,stores:Store[]):CenterState {
+  const existingIds=new Set(state.logs.map(log=>log.id));
+  const logs:Audit[]=[];
+  for(const [index,id] of presetRoleIds.entries()){
+    const role=state.roles.find(item=>item.id===id);
+    if(!role)continue;
+    const emit=(scenario:string,action:string,day:number,before:Role|null,after:Role)=>{
+      const logId=`permission-demo-role-audit-v1:${id}:${scenario}`;
+      if(existingIds.has(logId))return;
+      logs.push({id:logId,source:'demo',at:new Date(Date.UTC(2026,11,1+day,2,index)).toISOString(),actor:'管理员',objectId:id,action,before:JSON.stringify(before),after:JSON.stringify(after)});
+    };
+    const created:Role={id,name:role.name,description:'',system:role.system,grants:{}};
+    const configured:Role={...created,description:role.description,grants:{'page:/orders/all':id==='cashier'?'edit':'read'}};
+    emit('create','新增角色',0,null,created);
+    emit('permissions','更新角色权限',1,created,configured);
+    const sampleStore=stores.length?stores[index%stores.length]:undefined;
+    const storeIds=role.defaultStoreIds?.length?role.defaultStoreIds:sampleStore?[sampleStore.id]:[];
+    if(storeIds.length)emit('stores','更新角色授权门店',2,configured,{...configured,defaultStoreIds:storeIds});
+  }
+  if(!logs.length)return state;
+  return {...state,version:state.version+1,logs:[...state.logs,...logs].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))};
 }

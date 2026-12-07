@@ -395,11 +395,11 @@
 }
 
 :is(#permission-center,#m-permission-center) .pc-audit-scroll { flex: 1; min-height: 0; overflow: auto; }
-:is(#permission-center,#m-permission-center)[data-mb-list=page]:has(> .pc-staff-records) { width: 100%; max-width: none; }
-:is(#permission-center,#m-permission-center) .pc-staff-records { min-height: 0; height: 100%; display: flex; flex-direction: column; }
-:is(#permission-center,#m-permission-center) .pc-staff-records > .pc-heading { margin-bottom: 24px; }
-:is(#permission-center,#m-permission-center) .pc-staff-records > .pc-content { min-height: 0; flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 0; }
-:is(#permission-center,#m-permission-center) .pc-staff-records [data-do=back] { width:48px; height:48px; border:0; border-radius:12px; background:#eee; }
+:is(#permission-center,#m-permission-center)[data-mb-list=page]:has(> .pc-object-records) { width: 100%; max-width: none; }
+:is(#permission-center,#m-permission-center) .pc-object-records { min-height: 0; height: 100%; display: flex; flex-direction: column; }
+:is(#permission-center,#m-permission-center) .pc-object-records > .pc-heading { margin-bottom: 24px; }
+:is(#permission-center,#m-permission-center) .pc-object-records > .pc-content { min-height: 0; flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+:is(#permission-center,#m-permission-center) .pc-object-records [data-do=back] { width:48px; height:48px; border:0; border-radius:12px; background:#eee; }
 .pc-audit-operation { position: relative; padding-inline-start: 56px; }
 .pc-audit-operation::before { content: "i" / ""; position: absolute; inset-inline-start: 22px; top: 18px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #1677ff; color: white; font-weight: 700; }
 .pc-audit-detail-dialog .pc-audit-group table { border: 0; }
@@ -409,8 +409,8 @@
 .pc-audit-detail-dialog .pc-audit-badge { border-radius: 4px; padding: 1px 5px; background: #eef8e9; }
 .pc-audit-detail-dialog .pc-audit-removed .pc-audit-badge { background: #fff0ee; }
 
-:is(#permission-center,#m-permission-center) .pc-staff-records { position: static; inset: auto; z-index: auto; padding: 0; background: transparent; }
-:is(#permission-center,#m-permission-center) .pc-staff-records > .pc-heading { border: 0; padding: 0; }
+:is(#permission-center,#m-permission-center) .pc-object-records { position: static; inset: auto; z-index: auto; padding: 0; background: transparent; }
+:is(#permission-center,#m-permission-center) .pc-object-records > .pc-heading { border: 0; padding: 0; }
 :is(#permission-center,#m-permission-center) .pc-prototype-toolbar a.primary[href="#/permissions/roles/new"]::before { content: "＋"; margin-inline-end: 6px; }
 .pc-dialog:is(.pc-role-delete-dialog,.pc-account-toggle-dialog,.pc-revoke-binding-dialog) { padding: 0; }
 .pc-dialog:is(.pc-role-delete-dialog,.pc-account-toggle-dialog,.pc-revoke-binding-dialog) > .pc { padding: 24px 24px 20px; }
