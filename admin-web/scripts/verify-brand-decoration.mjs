@@ -324,6 +324,12 @@ try{
     assert.equal(Pricing.suiteExpiresAt(fixed, purchasedAt), new Date(purchasedAt + 90 * 86400000).toISOString());
     assert.throws(() => Pricing.validateSuitePrices([{ type:'free', cents:0, enabled:true }, monthly]));
     assert.throws(() => Pricing.validateSuitePrices([{ ...fixed, days:0 }]));
+    assert.deepEqual(Pricing.suitePrices({ pricing:[monthly,quarterly] }).map(Pricing.suitePriceKey), ['months:1','months:3']);
+    assert.equal(Pricing.suiteExpiresAt({ ...fixed, days:undefined, months:1 },purchasedAt), Pricing.suiteExpiresAt(monthly,purchasedAt));
+    const secondTerm = { ...fixed, days:30 };
+    Pricing.validateSuitePrices([fixed,secondTerm]);
+    assert.notEqual(Pricing.suitePriceKey(fixed),Pricing.suitePriceKey(secondTerm));
+    assert.throws(() => Pricing.validateSuitePrices([monthly,{ ...monthly,type:'term',months:1,cents:1800 }]), /相同期限/);
     const timedSuite = { ...D.pageSuites('kiosk')[0], priceUsdCents:1900, pricing:[monthly, quarterly, fixed] };
     const timedData = { schema:1, revision:0, schemes:[], releases:[] };
     const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');

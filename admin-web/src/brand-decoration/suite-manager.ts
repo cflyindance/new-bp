@@ -1,4 +1,4 @@
-import { PRICE_TYPES, suitePrices, suitePriceLabel, validateSuitePrices, type PriceType } from './suite-pricing';
+import { suitePrices, suitePriceLabel, validateSuitePrices, type SuitePrice } from './suite-pricing';
 import { pageCard, revealPageCard } from './preview-page-cards';
 
 import { applyPageSuite, newScheme, pages, pageSuites, LAYOUT_PRESETS, type Channel, type CatalogPageSuite } from './domain';
@@ -135,33 +135,62 @@ export function bindSuiteManager(root: HTMLElement) {
     function pricing(row: SuiteRow) {
         const suiteValue = suite(row);
         const prices = suitePrices(suiteValue);
-        const node = dialog('定价 · ' + suiteValue.name, '<form><p role="alert"></p>' +
-            (Object.entries(PRICE_TYPES) as [PriceType, string][]).map(([type, label]) => {
-                const current = prices.find(item => item.type === type);
-                return '<fieldset class="bd-suite-price-row" data-price-type="' + type + '"><legend>' + label + '</legend>' +
-                    '<label class="bd-radio"><input type="checkbox" data-enabled ' + (current?.enabled ? 'checked' : '') + '>启用</label>' +
-                    (type !== 'free' ? '<label>价格（USD）<input type="number" data-cents min="0.01" max="99999" step="0.01" value="' +
-                        (current?.cents ? (current.cents / 100).toFixed(2) : '') + '"></label>' : '') +
-                    (type === 'term' ? '<label>有效期（天）<input type="number" data-days min="1" max="3650" step="1" value="' + (current?.days ?? 30) + '"></label>' : '') +
-                    '</fieldset>';
-            }).join('') + '<button class="bd-primary">保存定价</button></form>');
+        const paymentInput = (value?: SuitePrice) => '<label>价格（USD）<input type="number" data-cents min="0.01" max="99999" step="0.01" value="' +
+            (value?.cents ? (value.cents / 100).toFixed(2) : '') + '"></label>';
+        const setting = (type: 'free' | 'buyout', label: string) => {
+            const current = prices.find(item => item.type === type);
+            return '<fieldset class="bd-suite-price-row" data-price-type="' + type + '"><legend>' + label + '</legend>' +
+                '<label class="bd-radio"><input type="checkbox" data-enabled ' + (current?.enabled ? 'checked' : '') + '>启用</label>' +
+                (type === 'buyout' ? paymentInput(current) : '') + '</fieldset>';
+        };
+        const termRow = (current?: SuitePrice) => '<div class="bd-suite-term-row" data-term-row>' +
+            '<label class="bd-radio"><input type="checkbox" data-enabled ' + (current?.enabled ?? true ? 'checked' : '') + '>启用</label>' +
+            '<label>期限<input type="number" data-term-count min="1" step="1" value="' + (current?.months ?? current?.days ?? 30) + '"></label>' +
+            '<label>单位<select data-term-unit>' + opt('days','天',current?.months !== undefined ? 'months' : 'days') +
+            opt('months','自然月',current?.months !== undefined ? 'months' : 'days') + '</select></label>' +
+            paymentInput(current) + '<button type="button" class="bd-link" data-remove-term>移除</button></div>';
+        const node = dialog('定价 · ' + suiteValue.name, '<form><p role="alert"></p>' + setting('free','免费') + setting('buyout','买断') +
+            '<fieldset class="bd-suite-price-row bd-suite-term-pricing"><legend>限期使用</legend><div data-terms>' +
+            prices.filter(item => item.type === 'term').map(termRow).join('') +
+            '</div><button type="button" data-add-term>添加期限</button></fieldset><button class="bd-primary">保存定价</button></form>');
         const form = node.querySelector('form')!;
-        const priceRows = [...form.querySelectorAll<HTMLElement>('[data-price-type]')];
-        const sync = () => priceRows.forEach(panel => {
+        const termList = form.querySelector<HTMLElement>('[data-terms]')!;
+        const priceRows = () => [...form.querySelectorAll<HTMLElement>('[data-price-type], [data-term-row]')];
+        const sync = () => priceRows().forEach(panel => {
             const enabled = panel.querySelector<HTMLInputElement>('[data-enabled]')!.checked;
             panel.querySelectorAll<HTMLInputElement>('input[type=number]').forEach(input => { input.disabled = !enabled; input.required = enabled; });
+            const units = panel.querySelector<HTMLSelectElement>('[data-term-unit]');
+            const count = panel.querySelector<HTMLInputElement>('[data-term-count]');
+            if (units && count) {
+                units.disabled = !enabled;
+                count.max = units.value === 'months' ? '120' : '3650';
+            }
         });
         form.onchange = sync;
+        form.onclick = event => {
+            const target = event.target as HTMLElement;
+            if (target.closest('[data-add-term]')) {
+                termList.insertAdjacentHTML('beforeend', termRow());
+                termList.lastElementChild?.querySelector<HTMLInputElement>('[data-term-count]')?.focus();
+                sync();
+            }
+            target.closest('[data-remove-term]')?.closest('[data-term-row]')?.remove();
+        };
         sync();
         form.onsubmit = event => {
             event.preventDefault();
             try {
-                const configured = priceRows.map(panel => ({
-                    type: panel.dataset.priceType as PriceType,
-                    enabled: panel.querySelector<HTMLInputElement>('[data-enabled]')!.checked,
-                    cents: Math.round(Number(panel.querySelector<HTMLInputElement>('[data-cents]')?.value ?? 0) * 100),
-                    days: panel.querySelector<HTMLInputElement>('[data-days]')?.valueAsNumber,
-                }));
+                const configured: SuitePrice[] = priceRows().map(panel => {
+                    const type = panel.dataset.priceType === 'free' ? 'free' : panel.dataset.priceType === 'buyout' ? 'buyout' : 'term';
+                    const price = {
+                        type, enabled: panel.querySelector<HTMLInputElement>('[data-enabled]')!.checked,
+                        cents: Math.round(Number(panel.querySelector<HTMLInputElement>('[data-cents]')?.value ?? 0) * 100),
+                    } satisfies SuitePrice;
+                    if (type !== 'term') return price;
+                    const count = Number(panel.querySelector<HTMLInputElement>('[data-term-count]')!.value);
+                    return panel.querySelector<HTMLSelectElement>('[data-term-unit]')!.value === 'months'
+                        ? { ...price, months: count } : { ...price, days: count };
+                });
                 validateSuitePrices(configured);
                 const enabled = configured.filter(item => item.enabled);
                 const cents = Math.min(...enabled.map(item => item.cents));

@@ -1,4 +1,4 @@
-import { suiteExpiresAt, suitePrices, type SuitePrice } from './suite-pricing';
+import { suiteExpiresAt, suitePriceKey, suitePrices, type SuitePrice } from './suite-pricing';
 import { readSuites } from './suite-registry';
 import { INDUSTRY_DESIGNS, SUITE_INDUSTRIES, type SuiteIndustry } from './industry-suites';
 import { templateMatches, templateTarget, validHomeLayout, validHomeTemplate, type HomeLayout, type HomeTemplate } from './reference-template';
@@ -190,7 +190,7 @@ export function purchasePageSuite(data: DecorationData, channel: Channel, suiteI
     if (!suite?.priceUsdCents) throw Error('该套件无需购买或已停售');
     if (activeSuitePurchase(data, channel, suiteId, at)) return;
     const options = suitePrices(suite).filter(price => price.enabled && price.type !== 'free');
-    const price = quoted ? options.find(item => item.type === quoted.type && item.cents === quoted.cents && item.days === quoted.days) : options[0];
+    const price = quoted ? options.find(item => suitePriceKey(item) === suitePriceKey(quoted) && item.cents === quoted.cents) : options[0];
     if (!price) throw Error('定价已更新，请重新打开购买窗口');
     (data.suitePurchases ??= []).push({
         purchaseId: crypto.randomUUID(), channel, suiteId, purchasedAt: new Date(at).toISOString(),

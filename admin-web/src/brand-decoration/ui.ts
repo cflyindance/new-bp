@@ -1,4 +1,4 @@
-import { suiteExpiresAt, suitePriceLabel, suitePrices, type SuitePrice } from './suite-pricing';
+import { suiteExpiresAt, suitePriceKey, suitePriceLabel, suitePrices, type SuitePrice } from './suite-pricing';
 import { pageCard, revealPageCard } from './preview-page-cards';
 import { bindSuiteManager } from './suite-manager';
 import { INDUSTRY_DESIGNS, SUITE_INDUSTRIES, type SuiteIndustry } from './industry-suites';
@@ -934,14 +934,14 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
                         checkingOut = true;
                         dialog.querySelector<HTMLElement>('[data-bd-purchase-suite]')!.textContent = next.name;
                         quotedPrices = suitePrices(next).filter(item => item.enabled && item.type !== 'free');
-                        purchasePlan.innerHTML = quotedPrices.map(item => '<option value="' + item.type + '">' + esc(suitePriceLabel(item)) + '</option>').join('');
+                        purchasePlan.innerHTML = quotedPrices.map(item => '<option value="' + suitePriceKey(item) + '">' + esc(suitePriceLabel(item)) + '</option>').join('');
                         showExpiry();
                         refresh();
                         return;
                     }
                     if (mutate(draft => {
                         if (!canPurchase()) throw Error('暂无套件购买权限');
-                        const quote = quotedPrices.find(item => item.type === purchasePlan.value);
+                        const quote = quotedPrices.find(item => suitePriceKey(item) === purchasePlan.value);
                         if (!quote) throw Error('请选择定价方案');
                         purchasePageSuite(draft, s.channel, next.id, quote);
                     })) {
@@ -979,7 +979,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         let quotedPrices: SuitePrice[] = [];
         const purchasePlan = checkout.querySelector<HTMLSelectElement>('[data-bd-purchase-plan]')!;
         const showExpiry = () => {
-            const quote = quotedPrices.find(item => item.type === purchasePlan.value);
+            const quote = quotedPrices.find(item => suitePriceKey(item) === purchasePlan.value);
             const expiry = quote && suiteExpiresAt(quote, Date.now());
             checkout.querySelector<HTMLElement>('[data-bd-purchase-expiry]')!.textContent = expiry ? date(expiry) : '长期有效';
         };
