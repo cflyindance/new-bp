@@ -39,14 +39,65 @@ function scopeDialog(title:string,trigger?:HTMLElement,workspace=false):HTMLDial
   (workspace?trigger?.closest('#m-permission-center')??document.body:document.body).append(dialog);
   return dialog;
 }
+function bindWorkspaceBrandPicker(dialog:HTMLDialogElement,initial:ProviderScope,directory:MerchantScopeDirectory):()=>ProviderScope {
+  const selected=new Set(initial.ids);
+  const brands=[...directory.brands,...initial.ids.filter(id=>!directory.brands.some(brand=>brand.id===id)).map(id=>({id,name:'原授权品牌',bid:undefined}))];
+  const count=document.createElement('small');
+  count.className='pc-muted pc-prototype-count';
+  count.setAttribute('aria-live','polite');
+  dialog.querySelector('.pc-prototype-modal-heading h2')!.append(count);
+  const body=dialog.querySelector<HTMLElement>('[data-scope-body]')!;
+  body.innerHTML=`<div class="pc-store-picker-toolbar"><label class="pc-prototype-store-search"><input type="search" aria-label="搜索品牌" placeholder="搜索品牌名称或编号"></label><button type="button" data-store-prototype-reset>重置</button></div>
+    <div class="pc-store-picker-scroll"><table class="pc-store-picker-table"><thead><tr><th scope="col"><input type="checkbox" data-brand-scope-all aria-label="全选当前筛选品牌"></th><th scope="col">品牌名称</th><th scope="col">品牌编号 / BID</th></tr></thead><tbody>
+    ${brands.map(brand=>`<tr data-brand-scope-row data-search="${esc([brand.name,brand.bid,brand.id].join(' ').toLowerCase())}"><td><input type="checkbox" value="${esc(brand.id)}" aria-label="选择 ${esc(brand.name)}" ${selected.has(brand.id)?'checked':''}></td><td>${esc(brand.name)}</td><td>${esc(brand.bid||brand.id)}</td></tr>`).join('')}
+    <tr data-brand-scope-empty hidden><td class="pc-empty" colspan="3">没有匹配品牌</td></tr></tbody></table></div><p class="pc-muted pc-brand-scope-note">授权范围包含品牌下现有及未来新增的门店。</p>`;
+  const search=body.querySelector<HTMLInputElement>('input[type=search]')!;
+  const all=body.querySelector<HTMLInputElement>('[data-brand-scope-all]')!;
+  const rows=[...body.querySelectorAll<HTMLElement>('[data-brand-scope-row]')];
+  const visibleBoxes=()=>rows.filter(row=>!row.hidden).map(row=>row.querySelector<HTMLInputElement>('input')!);
+  const sync=()=>{
+    const query=search.value.trim().toLowerCase();
+    rows.forEach(row=>{row.hidden=!row.dataset.search!.includes(query);});
+    const visible=visibleBoxes();
+    const checked=visible.filter(box=>box.checked).length;
+    all.disabled=!visible.length;
+    all.checked=!!visible.length&&checked===visible.length;
+    all.indeterminate=!!checked&&checked<visible.length;
+    body.querySelector<HTMLElement>('[data-brand-scope-empty]')!.hidden=!!visible.length;
+    count.innerHTML=`已选 <mark>${selected.size}</mark> 个品牌`;
+  };
+  search.oninput=sync;
+  body.querySelector<HTMLButtonElement>('[data-store-prototype-reset]')!.onclick=()=>{search.value='';sync();search.focus();};
+  body.onchange=event=>{
+    const target=event.target;
+    if(!(target instanceof HTMLInputElement)||target.type!=='checkbox')return;
+    for(const box of target===all?visibleBoxes():[target]){
+      box.checked=target.checked;
+      if(box.checked)selected.add(box.value);else selected.delete(box.value);
+    }
+    sync();
+  };
+  sync();
+  return ()=>{
+    if(!selected.size)throw Error('请选择至少一个品牌');
+    return {mode:'brands',ids:[...selected]};
+  };
+}
+
 export function openMerchantScopePicker(options:{title:string;initial:ProviderScope;directory:MerchantScopeDirectory;allowEmpty?:boolean;subject?:string;submitLabel?:string;workspace?:boolean;onSave:(scope:ProviderScope)=>void;trigger?:HTMLElement}):void {
   const dialog=scopeDialog(options.title,options.trigger,options.workspace);
   const initial=structuredClone(options.initial);
   if(options.workspace)dialog.classList.add('pc-role-store-workspace-dialog');
   dialog.querySelector('[data-scope-actions]')!.innerHTML=`<button type="submit" class="primary">${esc(options.submitLabel??'保存')}</button>`;
-  const choices=scopePickerOptions(initial).replace('动态品牌（原授权）','指定品牌（含新增门店）')+(initial.mode==='brands'?'':'<option value="brands">指定品牌（含新增门店）</option>');
-  dialog.querySelector('[data-scope-body]')!.innerHTML=`${options.subject?`<p>${esc(options.subject)}</p>`:''}${options.workspace?'<select name="mode" hidden aria-hidden="true"><option value="stores">指定门店</option></select>':`<label>范围类型<select name="mode">${choices}</select></label>`}<div data-scope-options></div>`;
-  const read=bindScopePicker(dialog,initial,options.directory.stores,options.directory.brands,{allowEmptyStores:options.allowEmpty,prototype:true});
+  let read:ReturnType<typeof bindScopePicker>;
+  if(options.workspace&&initial.mode==='brands'){
+    dialog.classList.add('pc-brand-authorization-picker');
+    read=bindWorkspaceBrandPicker(dialog,initial,options.directory);
+  }else{
+    const choices=scopePickerOptions(initial).replace('动态品牌（原授权）','指定品牌（含新增门店）')+(initial.mode==='brands'?'':'<option value="brands">指定品牌（含新增门店）</option>');
+    dialog.querySelector('[data-scope-body]')!.innerHTML=`${options.subject?`<p>${esc(options.subject)}</p>`:''}${options.workspace?'<select name="mode" hidden aria-hidden="true"><option value="stores">指定门店</option></select>':`<label>范围类型<select name="mode">${choices}</select></label>`}<div data-scope-options></div>`;
+    read=bindScopePicker(dialog,initial,options.directory.stores,options.directory.brands,{allowEmptyStores:options.allowEmpty,prototype:true});
+  }
   dialog.querySelector('form')!.onsubmit=event=>{event.preventDefault();try{
     const scope=read();if(scope.mode==='regions')throw Error('请选择品牌或门店');
     options.onSave({mode:scope.mode,ids:scope.ids});dialog.close();

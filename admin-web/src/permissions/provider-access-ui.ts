@@ -159,7 +159,7 @@ export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(
     const brandMode=trigger.hasAttribute('data-provider-add-extra-brand');
     openMerchantScopePicker({
       title:options.workbench?(brandMode?'添加授权品牌':'添加授权门店'):'添加商户',
-      submitLabel:options.workbench?'确定':'确认添加',workspace:!!options.workbench&&!brandMode,
+      submitLabel:options.workbench?'确定':'确认添加',workspace:options.workbench,
       initial:{mode:brandMode?'brands':'stores',ids:[]},directory:candidates,trigger,onSave:scope=>{
       if(!canEdit())throw Error('暂无授权管理权限。');
       const employee=employeeDraft();

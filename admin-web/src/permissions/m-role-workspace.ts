@@ -179,7 +179,7 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
       :{mode:'stores',ids:[...new Set(existing.flatMap(scope=>scope.mode==='stores'?scope.ids:scopeDirectory.stores.filter(store=>scope.ids.includes(store.brand)).map(store=>store.id)))]};
     const scroll=host.querySelector<HTMLElement>('.pc-role-config-scroll')?.scrollTop??0;
     openMerchantScopePicker({
-      title:brandMode?'配置授权品牌':'配置授权门店',workspace:!brandMode,initial,directory:scopeDirectory,
+      title:brandMode?'配置授权品牌':'配置授权门店',workspace:true,initial,directory:scopeDirectory,
       allowEmpty:true,submitLabel:'确定',trigger,onSave:scope=>{
         draft!.defaultScope=scope;
         guard();render();

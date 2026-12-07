@@ -156,3 +156,8 @@
   overflow:visible;
   max-height:none;
 }
+
+#m-permission-center .pc-brand-authorization-picker .pc-store-picker-table th:nth-child(2) { width:55%; }
+#m-permission-center .pc-brand-authorization-picker .pc-store-picker-table th:nth-child(3) { width:auto; }
+#m-permission-center .pc-brand-authorization-picker .pc-store-picker-table tbody td { height:56px; }
+#m-permission-center .pc-brand-authorization-picker .pc-brand-scope-note { margin:12px 0 0; font-size:13px; }
