@@ -128,18 +128,19 @@ function rowInfo(log:AuditRecord, presetRoleNames: ReadonlySet<string>){
     object:preset||presetRoleNames.has(log.object)?log.object.replace(/^演示\s*[·：:]\s*/,''):log.object,
   };
 }
-export function bindPermissionAudit(host:HTMLElement,employee?:{id:string;name:string},roleContext?:{type:'m'|'provider';roleId:string;onDetailOpen?:(dialog:HTMLDialogElement)=>void}):void {
+export function bindPermissionAudit(host:HTMLElement,employee?:{id:string;name:string},roleContext?:{type:'m'|'provider';roleId:string}):void {
   const params=new URLSearchParams(location.hash.split('?')[1]??'');
   const legacy=location.hash.startsWith('#/m-platform/permissions/provider-roles/change-log');
-  let type=roleContext?.type??params.get('type')??(legacy?'provider':'all'),roleId=roleContext?.roleId??params.get('role')??'',search='',action='',from='',to='';
+  let type=roleContext?.type??params.get('type')??(legacy?'provider':'all'),roleId=roleContext?.roleId??params.get('role')??'',search='',from='',to='';
   const canReadPlatform=currentMAccess(mPageKey('permission-log'))!=='hidden';
-  const allowed=allowedAuditTypes(canReadPlatform,(!employee||canReadPlatform)&&currentMAccess(mPageKey('provider-roles'))!=='hidden').filter(source=>!roleContext||source===roleContext.type);
+  const allowed=allowedAuditTypes(canReadPlatform,(!(employee||roleContext)||canReadPlatform)&&currentMAccess(mPageKey('provider-roles'))!=='hidden').filter(source=>!roleContext||source===roleContext.type);
   const globalAudit=!employee&&!roleContext;
-  const referenceList=!roleContext;
-  const header=roleContext?'':employee?renderStandalonePageHeader({className:'pc-heading',titleHtml:'变更记录',
-    backHtml:'<a data-do="back" href="#/m-platform/permissions/staff" aria-label="返回">返回</a>',
-    subtitleHtml:`<span>${esc(employee.name)}</span>`}):'<h1 class="mp-audit-heading">变更记录</h1>';
-  if(!allowed.length){host.innerHTML=header+'<p class="pc-empty">暂无变更记录查看权限</p>';return;}
+  const scopedPage=!!employee||!!roleContext;
+  const backSection=employee?'staff':roleContext?.type==='provider'?'provider-roles':'roles';
+  const scopedHeading=(name:string)=>renderStandalonePageHeader({className:'pc-heading',titleHtml:'变更记录',
+    backHtml:`<a data-do="back" href="#/m-platform/permissions/${backSection}" aria-label="返回">返回</a>`,
+    subtitleHtml:name?`<span>${esc(name)}</span>`:undefined});
+  if(!allowed.length){host.innerHTML=(scopedPage?scopedHeading(''):'')+'<p class="pc-empty">暂无变更记录查看权限</p>';return;}
   const records:AuditRecord[]=[],errors:string[]=[];
   const rolesByType={m:new Map<string,string>(),provider:new Map<string,string>()};
   for(const source of allowed){
@@ -149,6 +150,11 @@ export function bindPermissionAudit(host:HTMLElement,employee?:{id:string;name:s
       records.push(...(employee?logs.filter(log=>auditMatchesEmployee(log,employee.id)):logs));
       state.roles.forEach(role=>rolesByType[source].set(role.id,role.name));
     }catch{errors.push(label(source)+'记录无法读取，请保留原数据并联系管理员。');}
+  }
+  const scopedRoleName=roleContext?rolesByType[roleContext.type].get(roleContext.roleId):undefined;
+  const header=scopedPage?scopedHeading(employee?.name??(scopedRoleName?mRoleName(roleId,scopedRoleName):roleId)):'<h1 class="mp-audit-heading">变更记录</h1>';
+  if(roleContext&&!scopedRoleName&&!errors.length){
+    host.innerHTML=header+'<p class="pc-empty">角色不存在</p>';return;
   }
   if(employee&&allowed.includes('m')){
     const account=listStaffLoginAccounts().find(item=>item.employeeId===employee.id);
@@ -160,19 +166,18 @@ export function bindPermissionAudit(host:HTMLElement,employee?:{id:string;name:s
   const presetRoleNames=new Set([...rolesByType.m].filter(([id])=>id.startsWith('m-demo-')).map(([,name])=>name));
   const sync=()=>{if(roleContext)return;const next=new URLSearchParams({type});if(roleId)next.set('role',roleId);history.replaceState(null,'',location.hash.split('?')[0]+'?'+next);};
   let rangeStart='',rangeEnd='',calendarMonth=new Date();
-  let page=0,size=20,employeeCategory='all';
+  let page=0,size=20,scopedCategory='all';
   const draw=()=>{
     const roleName=type==='m'||type==='provider'?rolesByType[type].get(roleId):undefined;
     const needle=search.trim().toLowerCase();
     const source=filterAuditRecords(records,allowed,type,roleId,roleName);
-    const employeeCategories=new Map(employee?source.map(log=>[log,recordCategory(log.type==='provider'
+    const employeeCategories=new Map(scopedPage?source.map(log=>[log,recordCategory(employee&&log.type==='provider'
       ?providerEmployeeChanges(log,employee.id,rolesByType.provider):changes(log,rolesByType.m))]):[]);
-    const actions=[...new Set(source.map(log=>rowInfo(log,presetRoleNames).action))];
     const start=from?new Date(from+'T00:00:00').getTime():-Infinity;
     const end=to?new Date(to+'T23:59:59.999').getTime():Infinity;
     const matching=source.filter(log=>{
       const info=rowInfo(log,presetRoleNames),at=Date.parse(log.at);
-      return (employeeCategory==='all'||employeeCategories.get(log)===employeeCategory)&&(!action||action===info.action)&&(!from&&!to||at>=start&&at<=end)
+      return (scopedCategory==='all'||employeeCategories.get(log)===scopedCategory)&&(!from&&!to||at>=start&&at<=end)
         &&[...Object.values(info),label(log.type)].some(value=>value.toLowerCase().includes(needle));
     });
     const pages=Math.max(1,Math.ceil(matching.length/size));
@@ -180,28 +185,24 @@ export function bindPermissionAudit(host:HTMLElement,employee?:{id:string;name:s
     const visible=matching.slice(page*size,(page+1)*size);
     const firstPage=Math.max(0,Math.min(page-2,pages-5));
     const pageNumbers=Array.from({length:Math.min(5,pages)},(_,index)=>firstPage+index);
-    const dateId=employee?'pc-audit-calendar':'audit-dates-'+(roleContext?'role':'global');
+    const dateId=scopedPage?'pc-audit-calendar':'audit-dates-global';
     host.classList.add('mp-audit-reference');
     host.classList.toggle('mp-audit-global',globalAudit);
-    if(employee)host.dataset.mbList='page';
-    host.innerHTML=`<section data-permission-audit class="${employee?'pc-full pc-staff-records':''}">${header}${employee?'<div class="pc-content">':''}<div class="pc-audit-filters pc-prototype-audit-toolbar" role="group" aria-label="变更记录筛选"><div class="pc-prototype-search">${referenceList?'<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>':''}<input aria-label="搜索变更记录" data-audit-search type="text" value="${esc(search)}" placeholder="搜索操作人、对象或操作"></div>${roleContext?'':employee?permissionFilter('mp-audit-employee-category','变更类型',employeeCategory,[['all','全部'],['员工授权','员工授权'],['账号','账号'],['角色','角色']]):permissionFilter('mp-audit-type',referenceList?'变更类型':'权限类型',type,[['all','全部'],...allowed.map(t=>[t,label(t)] as const)])}${referenceList?'':permissionFilter('mp-audit-action','操作',action,[['','全部'],...actions.map(value=>[value,value] as const)])}<button type="button" class="pc-picker-filter" popovertarget="${dateId}" aria-label="筛选时间范围">${employee?'▦ &nbsp;':''}${esc((from||'开始时间')+' → '+(to||'结束时间'))}</button><div class="pc-picker-options ${employee?'pc-staff-audit-calendar':'mp-audit-date-options'}" id="${dateId}" popover="auto" aria-label="选择日期范围">${employee?renderAuditCalendar(calendarMonth,rangeStart,rangeEnd):`<label>开始日期<input type="date" data-audit-from value="${esc(from)}"></label><label>结束日期<input type="date" data-audit-to value="${esc(to)}"></label><button type="button" data-audit-apply-date>确定</button>`}</div><button type="button" class="pc-picker-reset" data-audit-reset>↻ 重置</button>${roleId&&!roleContext?`<div class="pc-actions"><span>${esc(type==='m'?mRoleName(roleId,roleName??roleId):roleName??roleId)}</span><button type="button" data-audit-clear>清除角色筛选</button></div>`:''}</div>${type!=='all'&&!allowed.some(t=>t===type)?'<p class="pc-notice">暂无该类型变更记录查看权限。</p>':''}${errors.map(e=>`<p class="pc-error" role="alert">${esc(e)}</p>`).join('')}<div class="${employee?'pc-audit-scroll':'pc-card'} permission-audit-scroll"><table class="pc-prototype-audit-table"><thead><tr><th scope="col">时间</th><th scope="col">操作人</th>${referenceList?`${globalAudit?'<th scope="col">对象名称</th>':''}<th scope="col">变更类型</th><th scope="col">操作</th><th scope="col">变更摘要</th><th scope="col">详情</th>`:'<th scope="col">权限类型</th><th scope="col">操作</th><th scope="col">变更对象</th><th scope="col">变更详情</th>'}</tr></thead><tbody>${visible.map((log,index)=>{
+    if(scopedPage)host.dataset.mbList='page';
+    host.innerHTML=`<section data-permission-audit class="${scopedPage?'pc-full pc-staff-records':''}">${header}${scopedPage?'<div class="pc-content">':''}<div class="pc-audit-filters pc-prototype-audit-toolbar" role="group" aria-label="变更记录筛选"><div class="pc-prototype-search">${'<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>'}<input aria-label="搜索变更记录" data-audit-search type="text" value="${esc(search)}" placeholder="搜索操作人、对象或操作"></div>${scopedPage?permissionFilter('mp-audit-scoped-category','变更类型',scopedCategory,[['all','全部'],['员工授权','员工授权'],['账号','账号'],['角色','角色']]):permissionFilter('mp-audit-type','变更类型',type,[['all','全部'],...allowed.map(t=>[t,label(t)] as const)])}<button type="button" class="pc-picker-filter" popovertarget="${dateId}" aria-label="筛选时间范围">${scopedPage?'▦ &nbsp;':''}${esc((from||'开始时间')+' → '+(to||'结束时间'))}</button><div class="pc-picker-options ${scopedPage?'pc-staff-audit-calendar':'mp-audit-date-options'}" id="${dateId}" popover="auto" aria-label="选择日期范围">${scopedPage?renderAuditCalendar(calendarMonth,rangeStart,rangeEnd):`<label>开始日期<input type="date" data-audit-from value="${esc(from)}"></label><label>结束日期<input type="date" data-audit-to value="${esc(to)}"></label><button type="button" data-audit-apply-date>确定</button>`}</div><button type="button" class="pc-picker-reset" data-audit-reset>↻ 重置</button>${roleId&&!roleContext?`<div class="pc-actions"><span>${esc(type==='m'?mRoleName(roleId,roleName??roleId):roleName??roleId)}</span><button type="button" data-audit-clear>清除角色筛选</button></div>`:''}</div>${type!=='all'&&!allowed.some(t=>t===type)?'<p class="pc-notice">暂无该类型变更记录查看权限。</p>':''}${errors.map(e=>`<p class="pc-error" role="alert">${esc(e)}</p>`).join('')}<div class="${scopedPage?'pc-audit-scroll':'pc-card'} permission-audit-scroll"><table class="pc-prototype-audit-table"><thead><tr><th scope="col">时间</th><th scope="col">操作人</th>${globalAudit?'<th scope="col">对象名称</th>':''}<th scope="col">变更类型</th><th scope="col">操作</th><th scope="col">变更摘要</th><th scope="col">详情</th></tr></thead><tbody>${visible.map((log,index)=>{
       const row=rowInfo(log,presetRoleNames);
-      if(referenceList){
         const diffs=employee&&log.type==='provider'?providerEmployeeChanges(log,employee.id,rolesByType.provider):changes(log,rolesByType.m);
         const summary=diffs.length===1&&[diffs[0].before,diffs[0].after].every(value=>value.length<=36&&!value.includes('\n'))
           ?diffs[0].before+' → '+diffs[0].after:diffs.length?'变更 '+diffs.length+' 项':'—';
-        return `<tr><td>${esc(new Date(log.at).toLocaleString('sv-SE'))}</td><td>${esc(row.actor)}</td>${globalAudit?`<td>${esc(row.object)}</td>`:''}<td><span class="pc-audit-type">${employee?recordCategory(diffs):label(log.type)}</span></td><td>${esc(row.action)}</td><td>${esc(summary)}</td><td><button type="button" data-audit-detail="${index}" aria-label="查看变更详情" title="查看变更详情">▤</button></td></tr>`;
-      }
-      return `<tr><td>${esc(new Date(log.at).toLocaleString())}</td><td>${esc(row.actor)}</td><td><span class="pc-audit-type">${label(log.type)}</span></td><td>${esc(row.action)}</td><td>${esc(row.object)}</td><td>${log.type==='m'||employee||roleContext?`<button type="button" data-audit-detail="${index}">查看前后值</button>`:'—'}</td></tr>`;
-    }).join('')||`<tr><td colspan="${globalAudit?7:6}" class="pc-empty">暂无匹配变更记录</td></tr>`}</tbody></table></div><nav class="pc-prototype-pagination" aria-label="分页"><span>共 ${matching.length} 条</span><div><button type="button" data-audit-page="${page-1}" aria-label="上一页" ${page===0?'disabled':''}>‹</button>${referenceList?pageNumbers.map(number=>`<button type="button" data-audit-page="${number}" aria-label="第 ${number+1} 页" ${number===page?'aria-current="page"':''}>${number+1}</button>`).join(''):`<span>${page+1} / ${pages}</span>`}<button type="button" data-audit-page="${page+1}" aria-label="下一页" ${page+1===pages?'disabled':''}>›</button><select data-audit-size aria-label="每页条数">${[20,50,100].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n} 条/页</option>`).join('')}</select></div></nav>${employee?'</div>':''}</section>`;
+        return `<tr><td>${esc(new Date(log.at).toLocaleString('sv-SE'))}</td><td>${esc(row.actor)}</td>${globalAudit?`<td>${esc(row.object)}</td>`:''}<td><span class="pc-audit-type">${scopedPage?recordCategory(diffs):label(log.type)}</span></td><td>${esc(row.action)}</td><td>${esc(summary)}</td><td><button type="button" data-audit-detail="${index}" aria-label="查看变更详情" title="查看变更详情">▤</button></td></tr>`;
+    }).join('')||`<tr><td colspan="${globalAudit?7:6}" class="pc-empty">暂无匹配变更记录</td></tr>`}</tbody></table></div><nav class="pc-prototype-pagination" aria-label="分页"><span>共 ${matching.length} 条</span><div><button type="button" data-audit-page="${page-1}" aria-label="上一页" ${page===0?'disabled':''}>‹</button>${pageNumbers.map(number=>`<button type="button" data-audit-page="${number}" aria-label="第 ${number+1} 页" ${number===page?'aria-current="page"':''}>${number+1}</button>`).join('')}<button type="button" data-audit-page="${page+1}" aria-label="下一页" ${page+1===pages?'disabled':''}>›</button><select data-audit-size aria-label="每页条数">${[20,50,100].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n} 条/页</option>`).join('')}</select></div></nav>${scopedPage?'</div>':''}</section>`;
     bindPermissionFilters(host,(id,value)=>{
       page=0;
-      if(id==='mp-audit-type'){type=value;roleId='';action='';sync();}
-      else if(id==='mp-audit-employee-category')employeeCategory=value;
-      else action=value;
+      if(id==='mp-audit-type'){type=value;roleId='';sync();}
+      else if(id==='mp-audit-scoped-category')scopedCategory=value;
       draw();
     });
-    if(employee){
+    if(scopedPage){
       const calendar=host.querySelector<HTMLElement>('.pc-staff-audit-calendar')!;
       calendar.addEventListener('click',event=>{
         const button=(event.target as Element).closest<HTMLButtonElement>('button');
@@ -229,7 +230,7 @@ export function bindPermissionAudit(host:HTMLElement,employee?:{id:string;name:s
       page=0;draw();host.querySelector<HTMLElement>('[popovertarget="'+dateId+'"]')?.focus();
     });
     host.querySelector('[data-audit-reset]')?.addEventListener('click',()=>{
-      from=to=search=action=rangeStart=rangeEnd='';calendarMonth=new Date();employeeCategory='all';if(!roleContext){type='all';roleId='';sync();}page=0;draw();
+      from=to=search=rangeStart=rangeEnd='';calendarMonth=new Date();scopedCategory='all';if(!roleContext){type='all';roleId='';sync();}page=0;draw();
     });
     host.querySelectorAll<HTMLButtonElement>('[data-audit-page]').forEach(button=>button.onclick=()=>{page=Number(button.dataset.auditPage);draw();});
     host.querySelector<HTMLSelectElement>('[data-audit-size]')!.onchange=event=>{size=Number((event.target as HTMLSelectElement).value);page=0;draw();};
@@ -267,7 +268,6 @@ export function bindPermissionAudit(host:HTMLElement,employee?:{id:string;name:s
       const heading=document.createElement('strong');heading.textContent='操作内容';
       const text=document.createElement('p');text.textContent=[row.action,row.object].filter(Boolean).join(' · ');
       content.append(heading,text);detail.querySelector('.mp-comparison-body')?.prepend(content);
-      if(roleContext){detail.setAttribute('data-role-audit-detail','');roleContext.onDetailOpen?.(detail);}
     });
   };
   draw();

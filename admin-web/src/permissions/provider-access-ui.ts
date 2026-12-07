@@ -1,7 +1,7 @@
 import {bindMRoleWorkspace} from './m-role-workspace';
 import {openMerchantScopePicker,openMerchantScopeList,merchantScopeRows,merchantScopeCount,merchantScopeTable,mergeMerchantScopes,removeMerchantScopes} from './provider-merchant-scopes';
 import {effectiveMenuView} from './center-effective-menu';
-import {openRoleAuditPanel} from './role-audit-panel';
+import {mRoleRecordsPath} from './permission-audit-domain';
 import {ROLE_LIST_CREATE_LABEL, ROLE_ACTION_LABELS, renderRoleActions, renderRoleListTable, renderRoleMemberCount, uniqueRoleEmployeeIds, openRoleMembersDialog} from './role-list-ui';
 import {renderStandalonePageHeader} from '../ui/standalone-page-header';
 import {employeeMerchantPreviewAccess} from './employee-access-domain';
@@ -255,7 +255,7 @@ export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(
       if(b.dataset.page){page=b.dataset.page;group='';render();return;}
       if(b.dataset.group){group=b.dataset.group;render();return;}
       if(b.hasAttribute('data-provider-preview')){preview=!preview;render();return;}
-      if(b.dataset.roleAuditOpen){const r=draft.roles.find(r=>r.id===b.dataset.roleAuditOpen);if(r)openRoleAuditPanel('provider',r.id,r.name,b);return;}
+      if(b.dataset.roleAuditOpen){const r=draft.roles.find(r=>r.id===b.dataset.roleAuditOpen);if(r)location.hash=mRoleRecordsPath('provider',r.id);return;}
       if(b.dataset.providerMembers){const r=draft.roles.find(r=>r.id===b.dataset.providerMembers);if(r)openRoleMembersDialog(r.name,memberIds(r.id),accounts,b);return;}
       if(b.dataset.providerRoleScopeView){viewRoleScope(b.dataset.providerRoleScopeView,b);return;}
       if(b.dataset.providerRolePreview){previewRole(b.dataset.providerRolePreview);return;}

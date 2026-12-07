@@ -42,3 +42,5 @@ export function auditMatchesEmployee(log:AuditRecord,employeeId:string):boolean 
   }catch{/* Older summaries can still carry the exact employee identifier. */}
   return log.object===employeeId;
 }
+
+export const mRoleRecordsPath=(type:AuditType,id:string)=>`/m-platform/permissions/${type==='m'?'roles':'provider-roles'}/${encodeURIComponent(id)}/records`;

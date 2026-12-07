@@ -1,7 +1,7 @@
 import {permissionFilter,bindPermissionFilters} from './permission-filter';
 import {bindMRoleWorkspace} from './m-role-workspace';
 import {openMerchantScopeList,merchantScopeRows,merchantScopeCount} from './provider-merchant-scopes';
-import {openRoleAuditPanel} from './role-audit-panel';
+import {mRoleRecordsPath} from './permission-audit-domain';
 import {accountOpeningFields,accountPasswordFields,bindAccountOpening,invitationStatus} from './account-opening-ui';
 import {ROLE_LIST_CREATE_LABEL, ROLE_ACTION_LABELS, renderRoleActions, renderRoleListTable, renderRoleMemberCount, uniqueRoleEmployeeIds, openRoleMembersDialog} from './role-list-ui';
 import {renderStandalonePageHeader} from '../ui/standalone-page-header';
@@ -42,6 +42,15 @@ export function bindMCenter(onMount: () => void): void {
   const root = document.getElementById('m-permission-center');
   if (!root) return;
   const host: HTMLElement = root;
+  const roleRecords=/^\/m-platform\/permissions\/(roles|provider-roles)\/([^/?]+)\/records$/.exec((root.dataset.path??'').split('?')[0]);
+  if(roleRecords){
+    const type=roleRecords[1]==='roles'?'m':'provider';
+    let roleId:string;
+    try{roleId=decodeURIComponent(roleRecords[2]);}
+    catch{host.innerHTML='<p class="pc-empty">角色不存在</p>';return;}
+    bindPermissionAudit(host,undefined,{type,roleId});
+    return;
+  }
   if(bindMRoleWorkspace(root,root.dataset.path??'',guard=>{canLeave=guard;editorHash=location.hash;},'m'))return;
   const recordsPath=/^\/m-platform\/permissions\/staff\/([^/?]+)\/records$/.exec((root.dataset.path??'').split('?')[0]);
   if(recordsPath){
@@ -346,7 +355,7 @@ export function bindMCenter(onMount: () => void): void {
       }
       if (target.dataset.roleAuditOpen) {
         const r=state.roles.find(r=>r.id===target.dataset.roleAuditOpen);
-        if(r)openRoleAuditPanel('m',r.id,r.name,target);
+        if(r)location.hash=mRoleRecordsPath('m',r.id);
         return;
       }
       if (target.dataset.mpMembers) {
