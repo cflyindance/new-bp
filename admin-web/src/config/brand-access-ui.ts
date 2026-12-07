@@ -754,8 +754,12 @@ export function bindBrandWorkspaces(storeDetails?: {canView:(brandId:string,stor
         const storeActions = `${admin?button('批量配置菜单','batch',true):''}${source==='m-platform'?button('添加新门店','associate'):''}`;
         const rows = stores.map(store=>{
           const canViewDetails=source==='m-platform'&&!!storeDetails?.canView(id,store.storeId);
+          const configAction = source === 'm-platform' && detail
+            ? `<button type="button" class="ba-btn" aria-disabled="true" aria-describedby="store-menu-tip-${esc(store.storeId)}" data-brand-more-unavailable>配置菜单</button>
+               <span class="brand-more-tooltip" role="tooltip" popover="manual" id="store-menu-tip-${esc(store.storeId)}">暂不支持</span>`
+            : button('配置菜单',`store:${store.storeId}`);
           const actions=(canViewDetails?`<button type="button" class="ba-btn" data-brand-store-details data-ba="details:${esc(store.storeId)}">门店详情</button>`:'')
-            +(admin?button('查看生效菜单',`effective:${store.storeId}`)+button('配置菜单',`store:${store.storeId}`):'')
+            +(admin?button('查看生效菜单',`effective:${store.storeId}`) + configAction:'')
             +(source==='m-platform'&&canRemoveBrandStore(merchant,store)?`<button type="button" class="ba-btn" data-ba="remove-store:${esc(store.storeId)}">移除门店</button>`:'');
           return `<tr data-store-row="${esc(store.name+' '+store.storeId)}">
             <td><input type="checkbox" data-store-id="${esc(store.storeId)}" aria-label="选择${esc(store.name)}"></td>

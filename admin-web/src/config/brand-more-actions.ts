@@ -15,7 +15,35 @@ export function bindBrandMoreActions(root: HTMLElement): void {
     const popup = wrapper.querySelector<HTMLElement>('[popover]')!;
     const items = [...popup.querySelectorAll<HTMLElement>('a,button')];
     const isOpen = () => popup.matches(':popover-open');
+    const unavailable = popup.querySelector<HTMLButtonElement>('[data-brand-more-unavailable]');
+    const tooltip = popup.querySelector<HTMLElement>('.brand-more-tooltip');
+    const hideTooltip = () => {
+      if (tooltip?.matches(':popover-open')) tooltip.hidePopover();
+    };
+    const showTooltip = () => {
+      if (!isOpen() || !tooltip || !unavailable) return;
+      if (!tooltip.matches(':popover-open')) tooltip.showPopover();
+      const item = unavailable.getBoundingClientRect();
+      const menu = popup.getBoundingClientRect();
+      const { width, height } = tooltip.getBoundingClientRect();
+      const side = menu.left - width - 8 >= 8 ? menu.left - width - 8 : menu.right + 8;
+      const fitsSide = side >= 8 && side + width <= innerWidth - 8;
+      const left = fitsSide ? side : Math.max(8, Math.min(item.left, innerWidth - width - 8));
+      const top = fitsSide ? item.top + (item.height - height) / 2
+        : item.top - height - 8 >= 8 ? item.top - height - 8 : item.bottom + 8;
+      tooltip.style.left = left + 'px';
+      tooltip.style.top = Math.max(8, Math.min(top, innerHeight - height - 8)) + 'px';
+    };
+    unavailable?.addEventListener('pointerenter', showTooltip);
+    unavailable?.addEventListener('pointerleave', () => {
+      if (!unavailable.matches(':focus-visible')) hideTooltip();
+    });
+    unavailable?.addEventListener('focus', showTooltip);
+    unavailable?.addEventListener('blur', () => {
+      if (!unavailable.matches(':hover')) hideTooltip();
+    });
     const close = (restore = false) => {
+      hideTooltip();
       if (isOpen()) popup.hidePopover();
       if (restore && trigger.isConnected) trigger.focus({preventScroll:true});
     };
@@ -44,8 +72,17 @@ export function bindBrandMoreActions(root: HTMLElement): void {
       event.preventDefault();
       open(event.key === 'ArrowUp');
     };
-    popup.addEventListener('toggle', () => trigger.setAttribute('aria-expanded', String(isOpen())));
+    popup.addEventListener('toggle', event => {
+      if (event.target !== popup) return;
+      trigger.setAttribute('aria-expanded', String(isOpen()));
+      if (!isOpen()) hideTooltip();
+    });
     popup.onkeydown = event => {
+      if (event.key === 'Escape' && tooltip?.matches(':popover-open')) {
+        event.preventDefault();
+        hideTooltip();
+        return;
+      }
       if (event.key === 'Escape' || event.key === 'Tab') {
         if (event.key === 'Escape') event.preventDefault();
         close(true);
@@ -62,7 +99,12 @@ export function bindBrandMoreActions(root: HTMLElement): void {
       item.setAttribute('role', 'menuitem');
       item.tabIndex = -1;
       item.insertAdjacentHTML('afterbegin', /详情|查看/.test(item.textContent ?? '') ? documentIcon : editIcon);
-      item.addEventListener('click', () => close(true), {capture:true});
+      item.addEventListener('click', event => {
+        if (item === unavailable) {
+          event.preventDefault();
+          showTooltip();
+        } else close(true);
+      }, {capture:true});
     });
   });
 }

@@ -44,3 +44,21 @@
 }
 .brand-more-popover [role=menuitem]:is(:hover,:focus-visible) { background: #1677ff14; color: #1677ff; }
 .brand-more-popover svg { flex: none; }
+
+.brand-more-popover [role=menuitem][aria-disabled=true] {
+  color: var(--color-muted-foreground);
+  cursor: not-allowed;
+}
+.brand-more-tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 6px 10px;
+  max-width: calc(100vw - 16px);
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-foreground);
+  color: var(--color-background);
+  font-size: 12px;
+  pointer-events: none;
+}
