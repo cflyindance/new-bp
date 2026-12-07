@@ -1,5 +1,5 @@
 import { formatLocal } from './schedule';
-import { copy, pages, requireSchemeSuitePurchase, type Channel, type DecorationData, type Release, type Scheme } from './domain';
+import { copy, pages, requireSchemeSuitePurchase, suiteAccessExpired, type Channel, type DecorationData, type Release, type Scheme } from './domain';
 
 export interface PlanRules {
     kind: 'default' | 'activity';
@@ -41,7 +41,7 @@ export function validatePlanRules(rules: PlanRules, channel: Channel, stores: Pl
 
 export function planAt(data: DecorationData, store: string, channel: Channel, at: number) {
     const releases = latestPlanReleases(data).filter(release =>
-        release.snapshot.channel === channel && release.rules.storeIds.includes(store));
+        release.snapshot.channel === channel && release.rules.storeIds.includes(store) && !suiteAccessExpired(data, release.snapshot, at));
     const order = new Map(data.releases.map((release, index) => [release.id, index]));
     const defaultPriority = (candidate: PlanRelease) => {
         let priority = order.get(candidate.id)!;

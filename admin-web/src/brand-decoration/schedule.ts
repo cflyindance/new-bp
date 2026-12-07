@@ -1,4 +1,4 @@
-import { pages, type Channel, type DecorationData } from './domain';
+import { pages, suiteAccessExpired, type Channel, type DecorationData } from './domain';
 
 export interface DecorationActivity {
     id: string;
@@ -21,15 +21,17 @@ export const effectiveEnd = (activity: DecorationActivity) => Math.min(activity.
 
 export function resolveSchedule(data: DecorationData, channel: Channel, at: number) {
     const schedule = data.schedule ?? emptySchedule();
-    const activities = schedule.activities.filter(activity => activity.channel === channel);
+    const available = data.releases.filter(release => !suiteAccessExpired(data, release.snapshot, at));
+    const activities = schedule.activities.filter(activity => activity.channel === channel &&
+        available.some(release => release.id === activity.releaseId));
     const active = activities.find(activity => activity.starts <= at && at < effectiveEnd(activity));
     const upcoming = activities.filter(activity => activity.starts > at && activity.starts < effectiveEnd(activity))
         .sort((left, right) => left.starts - right.starts)[0];
     return {
         active,
         upcoming,
-        fallback: data.releases.find(release => release.id === schedule.defaults[channel] && release.snapshot.channel === channel),
-        activeRelease: data.releases.find(release => release.id === active?.releaseId && release.snapshot.channel === channel),
+        fallback: available.find(release => release.id === schedule.defaults[channel] && release.snapshot.channel === channel),
+        activeRelease: available.find(release => release.id === active?.releaseId && release.snapshot.channel === channel),
     };
 }
 

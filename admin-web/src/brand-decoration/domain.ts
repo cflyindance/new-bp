@@ -1,3 +1,4 @@
+import { suiteExpiresAt, suitePrices, type SuitePrice } from './suite-pricing';
 import { readSuites } from './suite-registry';
 import { INDUSTRY_DESIGNS, SUITE_INDUSTRIES, type SuiteIndustry } from './industry-suites';
 import { templateMatches, templateTarget, validHomeLayout, validHomeTemplate, type HomeLayout, type HomeTemplate } from './reference-template';
@@ -116,6 +117,7 @@ export interface PageSuite {
 export interface CatalogPageSuite extends PageSuite {
     cover?: string;
     priceUsdCents?: number;
+    pricing?: SuitePrice[];
 }
 
 export interface SuitePurchase {
@@ -124,6 +126,9 @@ export interface SuitePurchase {
     purchasedAt: string;
     priceUsdCents: number;
     versionSnapshot?: CatalogPageSuite;
+    purchaseId?: string;
+    priceSnapshot?: SuitePrice;
+    expiresAt?: string;
 }
 
 export function pageSuites(channel: Channel, industry?: SuiteIndustry): CatalogPageSuite[] {
@@ -152,22 +157,46 @@ export function pageSuites(channel: Channel, industry?: SuiteIndustry): CatalogP
 export function availablePageSuites(data: DecorationData, channel: Channel, industry?: SuiteIndustry): CatalogPageSuite[] {
     const managed = readSuites().filter(item => item.channel === channel);
     const standard = pageSuites(channel, industry).filter(item => !managed.some(row => row.id === item.id));
-    return [...standard, ...managed.flatMap(row => row.active?.industry === industry && row.active &&
-        (!row.offline || hasSuitePurchase(data, channel, row.id)) ? [
-            data.suitePurchases?.find(item => item.channel === channel && item.suiteId === row.id)?.versionSnapshot ?? row.active
-        ] : [])];
+    return [...standard, ...managed.flatMap(row => {
+        const owned = activeSuitePurchase(data, channel, row.id);
+        const version = owned?.versionSnapshot ?? row.active;
+        return version && version.industry === industry && (!row.offline || owned) ? [version] : [];
+    })];
+}
+
+function activeSuitePurchase(data: DecorationData, channel: Channel, suiteId: string, at = Date.now()) {
+    return data.suitePurchases?.slice().reverse().find(item => item.channel === channel && item.suiteId === suiteId &&
+        (!item.expiresAt || (Date.parse(item.purchasedAt) <= at && at < Date.parse(item.expiresAt))));
 }
 
 export function hasSuitePurchase(data: DecorationData, channel: Channel, suiteId: string): boolean {
-    return data.suitePurchases?.some(item => item.channel === channel && item.suiteId === suiteId) ?? false;
+    return !!activeSuitePurchase(data, channel, suiteId);
 }
 
-export function purchasePageSuite(data: DecorationData, channel: Channel, suiteId: string) {
+export function suiteAccessExpired(data: DecorationData, scheme: Scheme, at: number) {
+    const expired = (id: string) => !!data.suitePurchases?.some(item => item.channel === scheme.channel && item.suiteId === id &&
+        item.expiresAt && Date.parse(item.expiresAt) <= at) && !activeSuitePurchase(data, scheme.channel, id, at);
+    if (scheme.pageSuite && expired(scheme.pageSuite.id)) return true;
+    return Object.values(scheme.styles).some(style => {
+        if (style.mode !== 'custom' || style.fromSuite) return false;
+        const suite = paidSuiteForPreset(scheme.channel, style.preset);
+        return !!suite && expired(suite.id);
+    });
+}
+
+export function purchasePageSuite(data: DecorationData, channel: Channel, suiteId: string, quoted?: SuitePrice, at = Date.now()) {
     const managed = readSuites().find(row => row.channel === channel && row.id === suiteId);
     const suite = managed ? (managed.offline ? undefined : managed.active) : pageSuites(channel).find(item => item.id === suiteId);
     if (!suite?.priceUsdCents) throw Error('该套件无需购买或已停售');
-    if (hasSuitePurchase(data, channel, suiteId)) return;
-    (data.suitePurchases ??= []).push({ channel, suiteId, purchasedAt: new Date().toISOString(), priceUsdCents: suite.priceUsdCents, versionSnapshot: copy({ ...suite, cover: undefined }) });
+    if (activeSuitePurchase(data, channel, suiteId, at)) return;
+    const options = suitePrices(suite).filter(price => price.enabled && price.type !== 'free');
+    const price = quoted ? options.find(item => item.type === quoted.type && item.cents === quoted.cents && item.days === quoted.days) : options[0];
+    if (!price) throw Error('定价已更新，请重新打开购买窗口');
+    (data.suitePurchases ??= []).push({
+        purchaseId: crypto.randomUUID(), channel, suiteId, purchasedAt: new Date(at).toISOString(),
+        priceUsdCents: price.cents, priceSnapshot: copy(price), expiresAt: suiteExpiresAt(price, at),
+        versionSnapshot: copy({ ...suite, cover: undefined }),
+    });
 }
 
 export function requirePageSuitePurchase(data: DecorationData, channel: Channel, suite?: PageSuite) {
@@ -178,7 +207,11 @@ export function requirePageSuitePurchase(data: DecorationData, channel: Channel,
 }
 
 export function paidSuiteForPreset(channel: Channel, preset?: LayoutPreset) {
-    return preset && pageSuites(channel).find(item => item.priceUsdCents && item.preset === preset) || undefined;
+    const base = preset && pageSuites(channel).find(item => item.priceUsdCents && item.preset === preset);
+    if (!base) return undefined;
+    const managed = readSuites().find(item => item.channel === channel && item.id === base.id);
+    const current = managed?.active ?? base;
+    return current.priceUsdCents ? current : undefined;
 }
 
 export function requireSchemeSuitePurchase(data: DecorationData, scheme: Scheme) {
@@ -310,9 +343,10 @@ export function validateData(data: DecorationData): void {
     if (data.suitePurchases !== undefined) {
         if (!Array.isArray(data.suitePurchases) || !data.suitePurchases.every(item => item &&
             ['kiosk', 'emenu'].includes(item.channel) && typeof item.suiteId === 'string' && !!item.suiteId &&
-            Number.isFinite(Date.parse(item.purchasedAt)) && Number.isInteger(item.priceUsdCents) && item.priceUsdCents > 0))
+            Number.isFinite(Date.parse(item.purchasedAt)) && Number.isInteger(item.priceUsdCents) && item.priceUsdCents > 0 &&
+            (item.expiresAt === undefined || Date.parse(item.expiresAt) > Date.parse(item.purchasedAt))))
             throw Error('套件购买记录无效');
-        const keys = data.suitePurchases.map(item => item.channel + ':' + item.suiteId);
+        const keys = data.suitePurchases.map(item => item.purchaseId ?? item.channel + ':' + item.suiteId);
         if (new Set(keys).size !== keys.length) throw Error('套件购买记录重复');
     }
     if (data.homeTemplates !== undefined) {

@@ -1,3 +1,4 @@
+import { suiteExpiresAt, suitePriceLabel, suitePrices, type SuitePrice } from './suite-pricing';
 import { pageCard, revealPageCard } from './preview-page-cards';
 import { bindSuiteManager } from './suite-manager';
 import { INDUSTRY_DESIGNS, SUITE_INDUSTRIES, type SuiteIndustry } from './industry-suites';
@@ -869,7 +870,8 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             return !legacy && current.key === scope.key && current.demo && current.canWrite;
         };
         const badge = (suite?: CatalogPageSuite) => suite?.priceUsdCents
-            ? locked(suite) ? price(suite.priceUsdCents) : '已购'
+            ? locked(suite) ? (suitePrices(suite).filter(item => item.enabled).length > 1 ? price(suite.priceUsdCents) + ' 起'
+                : suitePriceLabel(suitePrices(suite).find(item => item.enabled)!)) : '已购'
             : '免费';
         const previewPages = pages(s.channel).filter(([id]) => !pagePresetPurchase || id === page);
         const customCount = !pagePresetPurchase && s.pageSuite ? previewPages.filter(([id]) => !s.styles[id].fromSuite).length : 0;
@@ -918,7 +920,8 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
                     <dl><div><dt>套件</dt><dd data-bd-purchase-suite></dd></div>
                         <div><dt>适用品牌</dt><dd>${esc(scope.brandName)}</dd></div>
                         <div><dt>适用渠道</dt><dd>${esc(lineLabel[s.channel])}</dd></div>
-                        <div><dt>应付金额</dt><dd data-bd-purchase-price></dd></div></dl>
+                        <div><dt>到期时间</dt><dd data-bd-purchase-expiry></dd></div></dl>
+                    <label>定价方案<select data-bd-purchase-plan></select></label>
                     <p class="bd-help">模拟支付，不会扣款。</p>
                     <button type="button" data-bd-purchase-cancel>返回预览</button>
                 </div>
@@ -930,13 +933,17 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
                     if (!checkingOut) {
                         checkingOut = true;
                         dialog.querySelector<HTMLElement>('[data-bd-purchase-suite]')!.textContent = next.name;
-                        dialog.querySelector<HTMLElement>('[data-bd-purchase-price]')!.textContent = price(next.priceUsdCents!);
+                        quotedPrices = suitePrices(next).filter(item => item.enabled && item.type !== 'free');
+                        purchasePlan.innerHTML = quotedPrices.map(item => '<option value="' + item.type + '">' + esc(suitePriceLabel(item)) + '</option>').join('');
+                        showExpiry();
                         refresh();
                         return;
                     }
                     if (mutate(draft => {
                         if (!canPurchase()) throw Error('暂无套件购买权限');
-                        purchasePageSuite(draft, s.channel, next.id);
+                        const quote = quotedPrices.find(item => item.type === purchasePlan.value);
+                        if (!quote) throw Error('请选择定价方案');
+                        purchasePageSuite(draft, s.channel, next.id, quote);
                     })) {
                         checkingOut = false;
                         refresh();
@@ -969,6 +976,14 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         const error = dialog.querySelector<HTMLElement>('[data-bd-suite-error]')!;
         const suiteOptions = dialog.querySelector<HTMLElement>('[data-bd-suite-options]')!;
         let checkingOut = false;
+        let quotedPrices: SuitePrice[] = [];
+        const purchasePlan = checkout.querySelector<HTMLSelectElement>('[data-bd-purchase-plan]')!;
+        const showExpiry = () => {
+            const quote = quotedPrices.find(item => item.type === purchasePlan.value);
+            const expiry = quote && suiteExpiresAt(quote, Date.now());
+            checkout.querySelector<HTMLElement>('[data-bd-purchase-expiry]')!.textContent = expiry ? date(expiry) : '长期有效';
+        };
+        purchasePlan.addEventListener('change', showExpiry);
         const showError = () => { error.textContent = message; error.hidden = false; };
         const applyButton = dialog.querySelector<HTMLButtonElement>('[data-bd-modal-confirm]')!;
         let previewPage = page;

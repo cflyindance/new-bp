@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 const dir=await mkdtemp(join(process.env.BRAND_DECORATION_TEST_TEMP||tmpdir(),'brand-decoration-'));
 try{
-  await Promise.all(['domain','store','schedule','plans','palette','demo-data','industry-suites','motion','order-trial','usage-analysis-domain','usage-analysis-demo','usage-assets'].map(name=>build({entryPoints:[`src/brand-decoration/${name}.ts`],bundle:true,platform:'node',format:'esm',outfile:join(dir,name+'.mjs')})));
+  await Promise.all(['domain','store','schedule','plans','palette','demo-data','industry-suites','motion','order-trial','usage-analysis-domain','usage-analysis-demo','usage-assets','suite-pricing'].map(name=>build({entryPoints:[`src/brand-decoration/${name}.ts`],bundle:true,platform:'node',format:'esm',outfile:join(dir,name+'.mjs')})));
   const D=await import(pathToFileURL(join(dir,'domain.mjs'))),S=await import(pathToFileURL(join(dir,'store.mjs')));
 
   const U = await import(pathToFileURL(join(dir, 'usage-analysis-domain.mjs')));
@@ -314,6 +314,40 @@ try{
     P.publishPlan(paidData, paidPlan, stores, 'demo');
     assert.equal(paidData.releases[0].snapshot.pageSuite.id, paid.id);
     console.log('PASS: paid suite purchase, channel isolation and publication authorization.');
+    const Pricing = await import(pathToFileURL(join(dir, 'suite-pricing.mjs')));
+    const purchasedAt = Date.UTC(2026, 0, 31, 9);
+    const monthly = { type:'month', cents:1900, enabled:true };
+    const quarterly = { type:'quarter', cents:4900, enabled:true };
+    const fixed = { type:'term', cents:2900, days:90, enabled:true };
+    assert.equal(Pricing.suiteExpiresAt(monthly, purchasedAt), '2026-02-28T09:00:00.000Z');
+    assert.equal(Pricing.suiteExpiresAt(quarterly, purchasedAt), '2026-04-30T09:00:00.000Z');
+    assert.equal(Pricing.suiteExpiresAt(fixed, purchasedAt), new Date(purchasedAt + 90 * 86400000).toISOString());
+    assert.throws(() => Pricing.validateSuitePrices([{ type:'free', cents:0, enabled:true }, monthly]));
+    assert.throws(() => Pricing.validateSuitePrices([{ ...fixed, days:0 }]));
+    const timedSuite = { ...D.pageSuites('kiosk')[0], priceUsdCents:1900, pricing:[monthly, quarterly, fixed] };
+    const timedData = { schema:1, revision:0, schemes:[], releases:[] };
+    const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:{ getItem:() => JSON.stringify([
+      { id:timedSuite.id, channel:'kiosk', active:timedSuite }
+    ]) } });
+    try {
+      assert.throws(() => D.purchasePageSuite(timedData,'kiosk',timedSuite.id,{ ...monthly, cents:99 },purchasedAt), /定价已更新/);
+      D.purchasePageSuite(timedData,'kiosk',timedSuite.id,monthly,purchasedAt);
+      const timedScheme = D.newScheme('kiosk','定期购买','测试');
+      D.applyPageSuite(timedScheme,timedSuite,true);
+      const expiry = Date.parse(timedData.suitePurchases[0].expiresAt);
+      assert.equal(timedData.suitePurchases[0].priceUsdCents,1900);
+      assert.equal(D.suiteAccessExpired(timedData,timedScheme,expiry-1),false);
+      assert.equal(D.suiteAccessExpired(timedData,timedScheme,expiry),true);
+      D.purchasePageSuite(timedData,'kiosk',timedSuite.id,quarterly,expiry);
+      assert.equal(timedData.suitePurchases.length,2);
+      assert.equal(D.suiteAccessExpired(timedData,timedScheme,expiry),false);
+      D.validateData(timedData);
+    } finally {
+      if (previousStorage) Object.defineProperty(globalThis,'localStorage',previousStorage);
+      else delete globalThis.localStorage;
+    }
+    console.log('PASS: plan quotes, calendar dates, expiry, renewal and old record compatibility.');
   const flow=S.readData('flow','甲品牌',storage);
   const makePlan=(name,rules)=>({...D.newScheme('kiosk',name,'甲品牌'),rules});
   const daily=makePlan('日常',{kind:'default',storeIds:['a','b'],timezone:'Asia/Shanghai',pageIds:['home']});

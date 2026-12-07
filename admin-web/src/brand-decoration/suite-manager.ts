@@ -1,3 +1,4 @@
+import { PRICE_TYPES, suitePrices, suitePriceLabel, validateSuitePrices, type PriceType } from './suite-pricing';
 import { pageCard, revealPageCard } from './preview-page-cards';
 
 import { applyPageSuite, newScheme, pages, pageSuites, LAYOUT_PRESETS, type Channel, type CatalogPageSuite } from './domain';
@@ -123,25 +124,56 @@ export function bindSuiteManager(root: HTMLElement) {
         const draft = (): CatalogPageSuite => {
             if (loading || !field('name').value.trim()) throw Error(loading ? '封面正在读取' : '请输入套件名称');
             const template = templates().find(item => item.preset === field('preset').value)!;
-            return { ...template, id: row.id, name: field('name').value.trim(), cover, priceUsdCents: old?.priceUsdCents,
+            return { ...template, id: row.id, name: field('name').value.trim(), cover, priceUsdCents: old?.priceUsdCents, pricing: old?.pricing,
                 version: (row.active?.version ?? 0) + 1,
                 layouts: Object.fromEntries([...form.querySelectorAll<HTMLSelectElement>('[data-layout]')].map(input => [input.dataset.layout!, input.value as keyof typeof themes])) };
         };
         form.onsubmit = event => { event.preventDefault(); try { save({ ...row, draft:draft() }); node.close(); draw(); } catch (failure) { error(failure); } };
         form.querySelector<HTMLButtonElement>('[data-preview]')!.onclick = () => { try { preview(draft(), row.channel); } catch (failure) { error(failure); } };
     }
+    const priceSummary = (value: CatalogPageSuite) => suitePrices(value).filter(item => item.enabled).map(suitePriceLabel).join('、');
     function pricing(row: SuiteRow) {
-        const current = suite(row).priceUsdCents ?? 0;
-        const node = dialog('定价 · ' + suite(row).name, '<form><p role="alert"></p><label>价格（USD）<input type="number" min="0" max="99999" step="0.01" required value="' + (current / 100).toFixed(2) + '"></label><button class="bd-primary">保存价格</button></form>');
-        node.querySelector('form')!.onsubmit = event => {
+        const suiteValue = suite(row);
+        const prices = suitePrices(suiteValue);
+        const node = dialog('定价 · ' + suiteValue.name, '<form><p role="alert"></p>' +
+            (Object.entries(PRICE_TYPES) as [PriceType, string][]).map(([type, label]) => {
+                const current = prices.find(item => item.type === type);
+                return '<fieldset class="bd-suite-price-row" data-price-type="' + type + '"><legend>' + label + '</legend>' +
+                    '<label class="bd-radio"><input type="checkbox" data-enabled ' + (current?.enabled ? 'checked' : '') + '>启用</label>' +
+                    (type !== 'free' ? '<label>价格（USD）<input type="number" data-cents min="0.01" max="99999" step="0.01" value="' +
+                        (current?.cents ? (current.cents / 100).toFixed(2) : '') + '"></label>' : '') +
+                    (type === 'term' ? '<label>有效期（天）<input type="number" data-days min="1" max="3650" step="1" value="' + (current?.days ?? 30) + '"></label>' : '') +
+                    '</fieldset>';
+            }).join('') + '<button class="bd-primary">保存定价</button></form>');
+        const form = node.querySelector('form')!;
+        const priceRows = [...form.querySelectorAll<HTMLElement>('[data-price-type]')];
+        const sync = () => priceRows.forEach(panel => {
+            const enabled = panel.querySelector<HTMLInputElement>('[data-enabled]')!.checked;
+            panel.querySelectorAll<HTMLInputElement>('input[type=number]').forEach(input => { input.disabled = !enabled; input.required = enabled; });
+        });
+        form.onchange = sync;
+        sync();
+        form.onsubmit = event => {
             event.preventDefault();
-            const cents = Math.round(node.querySelector('input')!.valueAsNumber * 100);
-            if (!Number.isSafeInteger(cents) || cents < 0 || cents > 9999900) return;
             try {
-                if (cents !== current) save({ ...row, active:row.active && { ...row.active, priceUsdCents:cents },
-                    draft:row.draft && { ...row.draft, priceUsdCents:cents },
-                    history:[...(row.history ?? []), { from:current, to:cents, at:new Date().toISOString(), actor:getAuthenticatedEmail() ?? '' }] });
-                node.close(); draw();
+                const configured = priceRows.map(panel => ({
+                    type: panel.dataset.priceType as PriceType,
+                    enabled: panel.querySelector<HTMLInputElement>('[data-enabled]')!.checked,
+                    cents: Math.round(Number(panel.querySelector<HTMLInputElement>('[data-cents]')?.value ?? 0) * 100),
+                    days: panel.querySelector<HTMLInputElement>('[data-days]')?.valueAsNumber,
+                }));
+                validateSuitePrices(configured);
+                const enabled = configured.filter(item => item.enabled);
+                const cents = Math.min(...enabled.map(item => item.cents));
+                const updated = { ...suiteValue, pricing: configured, priceUsdCents: cents };
+                if (JSON.stringify(prices) !== JSON.stringify(configured)) save({ ...row,
+                    active: row.active && { ...row.active, pricing:configured, priceUsdCents:cents },
+                    draft: row.draft && { ...row.draft, pricing:configured, priceUsdCents:cents },
+                    history: [...(row.history ?? []), { from:suiteValue.priceUsdCents ?? 0, to:cents,
+                        before:priceSummary(suiteValue), after:priceSummary(updated), at:new Date().toISOString(), actor:getAuthenticatedEmail() ?? '' }],
+                });
+                node.close();
+                draw();
             } catch (failure) { node.querySelector('p')!.textContent = (failure as Error).message; }
         };
     }
@@ -166,7 +198,7 @@ export function bindSuiteManager(root: HTMLElement) {
                 const value = suite(row);
                 const cover = value.cover && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(value.cover) ? '<img class="bd-suite-cover" alt="" src="' + value.cover + '">' : '';
                 return '<tr data-row="' + index + '"><td>' + cover + esc(value.name) + '</td><td>' + esc(industryName(value.industry ?? '')) +
-                    '</td><td>' + (channel === 'kiosk' ? 'Kiosk' : 'eMenu') + '</td><td>' + price(value.priceUsdCents) + '</td><td>' + status(row) +
+                    '</td><td>' + (channel === 'kiosk' ? 'Kiosk' : 'eMenu') + '</td><td>' + esc(priceSummary(value)) + '</td><td>' + status(row) +
                     (row.active && row.draft ? ' · 有新草稿' : '') + '</td><td>' + value.version + '</td><td>' + (row.updated ? esc(new Date(row.updated).toLocaleString()) : '—') + '</td><td>' +
                     button('preview','预览') + button('edit','编辑') + button('price','定价') +
                     (row.draft || row.offline ? button('publish', row.active && !row.offline ? '发布新版本' : '上架') : '') +
@@ -189,7 +221,7 @@ export function bindSuiteManager(root: HTMLElement) {
                     case 'preview': preview(suite(row)); break;
                     case 'edit': editor(row); break;
                     case 'price': pricing(row); break;
-                    case 'history': dialog('价格记录','<ul>' + row.history!.map(entry => '<li>' + price(entry.from) + ' → ' + price(entry.to) + ' · ' +
+                    case 'history': dialog('价格记录','<ul>' + row.history!.map(entry => '<li>' + esc(entry.before ?? price(entry.from)) + ' → ' + esc(entry.after ?? price(entry.to)) + ' · ' +
                         esc(entry.actor) + ' · ' + esc(new Date(entry.at).toLocaleString()) + '</li>').join('') + '</ul>'); break;
                     case 'publish': {
                         const next = (row.draft ?? row.active)!;

@@ -555,3 +555,8 @@ header.standalone-page-header.bd-flow-header[data-standalone-page-header]{
 .bd-suite-management-preview {width:min(1120px,94vw);height:fit-content}
 .bd-suite-management-preview .bd-suite-preview {height:min(690px,calc(90dvh - 100px));grid-template-columns:minmax(120px,26%) minmax(0,1fr);overflow:hidden}
 .bd-suite-management-preview .bd-suite-frame iframe {height:100%;background:transparent}
+
+.bd-suite-price-row {display:grid;grid-template-columns:100px minmax(0,1fr) minmax(0,1fr);align-items:end;gap:12px;padding:12px;border:1px solid var(--bd-border);border-radius:8px}
+.bd-suite-price-row legend {padding-inline:6px}
+.bd-suite-price-row .bd-radio {min-height:48px;margin:0}
+@media(max-width:600px){.bd-suite-price-row {grid-template-columns:minmax(0,1fr)}}
