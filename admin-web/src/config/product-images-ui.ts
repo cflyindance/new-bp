@@ -1,0 +1,758 @@
+import { providerTargetAllowed } from '../auth/provider-access-runtime';
+import { listDemoStoreProducts } from '../demo-scenario/adapters/product-demo-adapter';
+import { ensureDemoScenario, isMerchantDemoAccount } from '../demo-scenario/demo-scenario-browser';
+import { mActionKey, mPageKey } from '../permissions/m-platform-catalog';
+import { currentMAccess, requireMAction } from '../permissions/m-platform-store';
+import { bindFilterCapsules, renderFilterCapsule } from '../ui/admin-filter-capsules';
+import { getMerchantStores, getEnterpriseMerchantSnapshot } from './enterprise-merchant-store';
+import { resolveFlowStorePage } from '../marketing-display/flow-views';
+import { buildDemoScenarioCatalog } from '../demo-scenario/demo-scenario-catalog';
+import type { MenuDishType } from '../demo-scenario/demo-scenario-types';
+import { defaultFit, imageChannels, imageChannelGroups, imageCsv, planImages, productImageName, type ImageAsset, type ImageChannel,
+  type ImageFit, type ImageResult, type ImageScope, type ImageSource, type ImageState, type ImageTarget, type ImageTask } from './product-images-domain';
+import { readImageState, renderImageVariant, updateImageState } from './product-images-storage';
+import './product-images.css';
+
+const esc = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
+const channelName = (id?: ImageChannel) => imageChannels.find(channel => channel.id === id)?.name ?? '';
+const scopeKey = (scope: ImageScope) => JSON.stringify([scope.storeId, scope.channel]);
+const statusLabel = { ready: '待更新', saved: '已保存', deleted: '已删除', skipped: '已跳过', failed: '未完成' };
+const dishTypeLabel: Record<MenuDishType, string> = { regular: '普通菜', 'combo-main': '套餐主菜', 'combo-child': '套餐子菜' };
+const accept = 'image/jpeg,image/png,image/webp';
+const message = (error: unknown) => error instanceof Error ? error.message : '操作失败，请重试';
+type Choice = readonly [string, string];
+
+export function renderProductImages(brandId: string): string {
+  return `<section class="mpi" data-product-images="${esc(brandId)}">
+    <p role="status">正在加载商品图片…</p>
+  </section>`;
+}
+
+function download(name: string, rows: string[][]) {
+  const url = URL.createObjectURL(imageCsv(rows));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name + '.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+const csvResults = (results: ImageResult[]) => [
+  ['文件名', '商品名称', '门店', '渠道', '状态', '原因'],
+  ...results.map(row => [row.filename, row.name, row.store ?? '', channelName(row.channel), statusLabel[row.status], row.reason]),
+];
+
+export function bindProductImages(root: HTMLElement): void {
+  const brandId = root.dataset.productImages!;
+  const allowed = (storeId?: string) => providerTargetAllowed(brandId, storeId)
+    && currentMAccess(mPageKey('brands')) !== 'hidden';
+  if (!allowed()) { root.textContent = '暂无品牌访问权限。'; return; }
+  if (!isMerchantDemoAccount()) { root.textContent = '当前环境未连接门店商品和图片服务。'; return; }
+
+  const edit = () => currentMAccess(mPageKey('brands')) === 'edit'
+    && currentMAccess(mActionKey('brands', 'product-images')) === 'edit';
+  const stores = getMerchantStores(brandId).filter(store =>
+    store.status !== 'archived' && store.status !== 'terminated' && allowed(store.storeId));
+  // The project catalog has store-level products but no ordering-channel assignment feed.
+  // Within the demo account, reuse that catalog in the three preview channels.
+  const scopes = stores.flatMap(store => imageChannels.map(channel =>
+    ({ storeId: store.storeId, store: store.name, channel: channel.id })));
+  const products = listDemoStoreProducts(ensureDemoScenario(), { brandIds: [brandId], storeIds: stores.map(store => store.storeId) });
+  const catalog = buildDemoScenarioCatalog(getEnterpriseMerchantSnapshot()).products;
+  const targets: ImageTarget[] = scopes.flatMap(scope => products
+    .filter(product => product.enabled && product.brandId === brandId && product.storeId === scope.storeId)
+    .map(product => ({ ...scope, id: JSON.stringify([scope.storeId, scope.channel, product.productId]),
+      productId: product.productId, name: product.name, dishType: catalog[product.productId]?.dishType ?? 'regular', category: product.categoryId.split(':').at(-1) ?? '' })));
+
+  let state: ImageState;
+  const selected = new Set<string>();
+  const urls = new Map<Blob, string>();
+  const mediaUrl = (blob: Blob) => {
+    const existing = urls.get(blob);
+    if (existing) return existing;
+    const url = URL.createObjectURL(blob);
+    urls.set(blob, url);
+    return url;
+  };
+  const clearUrls = () => { for (const url of urls.values()) URL.revokeObjectURL(url); urls.clear(); };
+  const route = location.hash;
+  const release = () => {
+    if (!root.isConnected || location.hash !== route) {
+      clearUrls();
+      window.removeEventListener('hashchange', release);
+    }
+  };
+  window.addEventListener('hashchange', release);
+
+  root.innerHTML = `<p role="status" class="mpi-notice" data-mpi-status hidden></p>
+    <div class="mpi-toolbar">
+      <form class="mpi-filters" role="search">
+        <input type="search" placeholder="搜索商品名称" aria-label="搜索商品名称" data-mpi-search>
+      ${renderFilterCapsule('store', '门店', [['', '全部门店'], ...stores.map((store): Choice => [store.storeId, store.name])])}
+      ${renderFilterCapsule('channel', '渠道', [['', '全部渠道'], ...imageChannels.map((channel): Choice => [channel.id, channel.name])])}
+      ${renderFilterCapsule('image', '图片状态', [['', '全部状态'], ['yes', '有图'], ['no', '无图']])}
+        <button type="button" class="mpi-reset" data-mpi-reset hidden>重置</button>
+      </form>
+      <div class="mpi-tools mpi-toolbar-actions">
+        <details class="mpi-export-menu" data-mpi-export-menu>
+          <summary class="ba-btn">导出 <span class="admin-filter-chevron" aria-hidden="true"></span></summary>
+          <div class="mpi-export-options">
+            <button type="button" class="ba-btn" data-mpi-export>导出商品名称</button>
+            <button type="button" class="ba-btn" data-mpi-export-detail>导出范围明细</button>
+          </div>
+        </details>
+        ${edit() ? '<button type="button" class="ba-btn ba-btn-primary" data-mpi-batch>批量上传</button>' : ''}
+      </div>
+    </div>
+    <div data-mpi-list aria-live="polite">正在加载…</div>
+    <section class="mpi-history" data-mpi-history></section>`;
+  const filter = root.querySelector('form')!;
+  const syncFilters = bindFilterCapsules(filter);
+  const list = root.querySelector<HTMLElement>('[data-mpi-list]')!;
+  const search = root.querySelector<HTMLInputElement>('[data-mpi-search]')!;
+  const notice = root.querySelector<HTMLElement>('[data-mpi-status]')!;
+  const history = root.querySelector<HTMLElement>('[data-mpi-history]')!;
+  let page = 0;
+  const pageSize = 20;
+
+  const currentTargets = () => {
+    const data = new FormData(filter);
+    return targets.filter(row => allowed(row.storeId)
+      && (!data.get('store') || row.storeId === data.get('store'))
+      && (!data.get('channel') || row.channel === data.get('channel'))
+      && (!data.get('image') || Boolean(state.assignments[row.id]) === (data.get('image') === 'yes'))
+      && row.name.toLowerCase().includes(search.value.trim().toLowerCase()));
+  };
+  const status = (text: string) => { notice.textContent = text; notice.hidden = !text; };
+  function thumbnail(id: string) {
+    const entry = state.assignments[id];
+    const blob = entry && state.assets[entry.assetId]?.variants[entry.variant];
+    return blob ? `<img class="mpi-thumbnail" src="${mediaUrl(blob)}" alt="商品图片">` : '<span class="text-muted-foreground">无图</span>';
+  }
+  function renderList() {
+    const filtered = currentTargets();
+    const valid = new Set(filtered.map(row => row.id));
+    for (const id of selected) if (!valid.has(id)) selected.delete(id);
+    page = Math.max(0, Math.min(page, Math.ceil(filtered.length / pageSize) - 1));
+    const shown = filtered.slice(page * pageSize, (page + 1) * pageSize);
+    list.innerHTML = `${edit() && selected.size ? `<div class="mpi-selected">已选 ${selected.size} 项
+      <button type="button" class="ba-btn mpi-danger" data-mpi-delete>批量删除图片</button>
+      <button type="button" class="mpi-link" data-mpi-clear-selection>取消选择</button></div>` : ''}
+      <div class="mpi-table"><table><thead><tr>${edit() ? '<th><input type="checkbox" data-mpi-all aria-label="选择本页有图商品"></th>' : ''}
+        <th>图片</th><th>商品名称</th><th>菜品类型</th><th>门店</th><th>渠道</th>${edit() ? '<th>操作</th>' : ''}</tr></thead>
+      <tbody>${shown.map((row, index) => `<tr>${edit() ? `<td><input type="checkbox" data-mpi-row="${index}" aria-label="选择 ${esc(row.name)}"
+        ${state.assignments[row.id] ? '' : 'disabled'} ${selected.has(row.id) ? 'checked' : ''}></td>` : ''}
+        <td>${thumbnail(row.id)}</td><td>${esc(row.name)}</td><td>${dishTypeLabel[row.dishType]}</td><td>${esc(row.store)}</td><td>${channelName(row.channel)}</td>
+        ${edit() ? `<td><button type="button" class="mpi-link" data-mpi-change="${index}">${state.assignments[row.id] ? '换图' : '上传'}</button></td>` : ''}</tr>`).join('')
+        || `<tr><td colspan="${edit() ? 7 : 5}" class="mpi-empty">${stores.length ? '没有符合条件的商品' : '当前品牌没有可访问门店'}</td></tr>`}</tbody></table></div>
+      <div class="mpi-pages"><span>共 ${filtered.length} 项</span><button type="button" class="ba-btn" data-mpi-prev ${page ? '' : 'disabled'}>上一页</button>
+      <button type="button" class="ba-btn" data-mpi-next ${(page + 1) * pageSize < filtered.length ? '' : 'disabled'}>下一页</button></div>`;
+    const checkable = shown.filter(row => state.assignments[row.id]);
+    const all = list.querySelector<HTMLInputElement>('[data-mpi-all]');
+    if (all) {
+      const count = checkable.filter(row => selected.has(row.id)).length;
+      all.disabled = !checkable.length;
+      all.checked = count > 0 && count === checkable.length;
+      all.indeterminate = count > 0 && !all.checked;
+      all.onchange = () => {
+        for (const row of checkable) all.checked ? selected.add(row.id) : selected.delete(row.id);
+        renderList();
+      };
+    }
+    list.querySelectorAll<HTMLInputElement>('[data-mpi-row]').forEach(input => input.onchange = () => {
+      const id = shown[Number(input.dataset.mpiRow)].id;
+      input.checked ? selected.add(id) : selected.delete(id);
+      renderList();
+    });
+    list.querySelectorAll<HTMLButtonElement>('[data-mpi-change]').forEach(button =>
+      button.onclick = () => openUpload(shown[Number(button.dataset.mpiChange)]));
+    list.querySelector<HTMLButtonElement>('[data-mpi-delete]')?.addEventListener('click', openDelete);
+    list.querySelector('[data-mpi-clear-selection]')?.addEventListener('click', () => {
+      selected.clear();
+      renderList();
+      list.querySelector<HTMLInputElement>('[data-mpi-all]')?.focus();
+    });
+    list.querySelector<HTMLButtonElement>('[data-mpi-prev]')!.onclick = () => { page--; renderList(); };
+    list.querySelector<HTMLButtonElement>('[data-mpi-next]')!.onclick = () => { page++; renderList(); };
+  }
+
+  function renderHistory() {
+    history.innerHTML = '<h3>图片任务记录</h3>';
+    const visible = state.tasks.map(task => ({ ...task, results: task.results.filter(row => !row.storeId || allowed(row.storeId)) }))
+      .filter(task => task.results.length);
+    if (!visible.length) history.insertAdjacentHTML('beforeend', '<p class="text-muted-foreground">暂无任务记录</p>');
+    for (const task of visible) {
+      const details = document.createElement('details');
+      const result = task.results.filter(row => row.status === 'failed');
+      details.innerHTML = `<summary>${task.operation === 'delete' ? '批量删除' : '更新图片'} ·
+        ${esc(new Date(task.time).toLocaleString('zh-CN'))} · ${task.results.length} 项</summary>
+        <div class="mpi-tools">${result.length ? '<button type="button" class="ba-btn" data-mpi-errors>导出失败明细</button>'
+        + (task.operation === 'update' && edit() ? '<button type="button" class="ba-btn" data-mpi-retry>重试失败项</button>' : '') : ''}</div>
+        ${resultTable(task.results)}`;
+      details.querySelector('[data-mpi-errors]')?.addEventListener('click', () => download('商品图片失败明细', csvResults(result)));
+      details.querySelector('[data-mpi-retry]')?.addEventListener('click', () => openUpload(undefined, result));
+      history.append(details);
+    }
+  }
+  function resultTable(results: ImageResult[]) {
+    return `<div class="mpi-table"><table><thead><tr><th>文件</th><th>商品</th><th>门店</th><th>渠道</th><th>状态</th><th>说明</th></tr></thead>
+      <tbody>${results.map(row => `<tr><td>${esc(row.filename || '—')}</td><td>${esc(row.name)}</td><td>${esc(row.store || '—')}</td>
+       <td>${channelName(row.channel) || '—'}</td><td>${statusLabel[row.status]}</td><td>${esc(row.reason)}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+
+  function openDialog(title: string, body: string, action: string) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'mpi-dialog';
+    dialog.setAttribute('aria-label', title);
+    dialog.innerHTML = `<header><button type="button" class="ba-btn" data-close aria-label="关闭">×</button>
+      <h3>${title}</h3><button type="button" class="ba-btn ba-btn-primary" data-confirm>${action}</button></header>
+      <div class="mpi-dialog-body">${body}<p role="alert" data-dialog-error></p></div>`;
+    root.append(dialog);
+    dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => dialog.close();
+    dialog.addEventListener('close', () => { dialog.remove(); }, { once: true });
+    dialog.showModal();
+    return dialog;
+  }
+
+  function assertWrite(storeId: string) {
+    requireMAction('brands', 'product-images');
+    if (!edit() || !allowed(storeId) || !getMerchantStores(brandId).some(store =>
+      store.storeId === storeId && store.status !== 'archived' && store.status !== 'terminated')) throw Error('门店权限或组织范围已变更，请重新打开页面');
+  }
+  function addTask(draft: ImageState, operation: ImageTask['operation'], results: ImageResult[]) {
+    draft.tasks = [{ id: crypto.randomUUID(), time: new Date().toISOString(), operation, results }, ...draft.tasks].slice(0, 30);
+  }
+  function saved(next: ImageState, caption: string) {
+    state = next;
+    selected.clear();
+    clearUrls();
+    renderList();
+    renderHistory();
+    status(caption + '。图片仅保存在当前浏览器。');
+  }
+  function guard(dialog: HTMLDialogElement, run: () => Promise<void>) {
+    const confirm = dialog.querySelector<HTMLButtonElement>('[data-confirm]')!;
+    const close = dialog.querySelector<HTMLButtonElement>('[data-close]')!;
+    const error = dialog.querySelector<HTMLElement>('[data-dialog-error]')!;
+    dialog.addEventListener('cancel', event => { if (close.disabled) event.preventDefault(); });
+    confirm.onclick = async () => {
+      confirm.disabled = close.disabled = true;
+      error.textContent = '';
+      try { await run(); }
+      catch (failure) { error.textContent = message(failure); }
+      finally { close.disabled = false; confirm.disabled = confirm.dataset.blocked === 'true'; }
+    };
+    return confirm;
+  }
+
+  function openDelete() {
+    const rows = currentTargets().filter(row => selected.has(row.id) && state.assignments[row.id]);
+    if (!edit() || !rows.length) return;
+    const dialog = openDialog('批量删除图片', `<p>将清除以下 ${rows.length} 项门店渠道图片。清除后这些商品在本工作台显示无图。</p>
+      ${resultTable(rows.map(row => ({ ...row, filename: '', status: 'ready', reason: '清除商品图片' })))}`, '确认删除');
+    dialog.querySelector('[data-confirm]')?.classList.add('mpi-danger-confirm');
+    guard(dialog, async () => {
+      const next = await updateImageState(brandId, draft => {
+        const results: ImageResult[] = rows.map(row => {
+          assertWrite(row.storeId);
+          const same = draft.assignments[row.id]?.version === state.assignments[row.id]?.version;
+          if (same) delete draft.assignments[row.id];
+          return { ...row, filename: '', targetId: row.id, status: same ? 'deleted' : 'failed',
+            reason: same ? '已清除图片关联' : '图片已被其他页面修改，请重新选择' };
+        });
+        addTask(draft, 'delete', results);
+      });
+      dialog.close();
+      const count = next.tasks[0].results.filter(row => row.status === 'deleted').length;
+      saved(next, `删除 ${count} 项，未完成 ${rows.length - count} 项`);
+    });
+  }
+
+  function openUpload(single?: ImageTarget, retry?: ImageResult[]) {
+    if (!edit() || !scopes.length) return;
+    const options = (single ? [single] : scopes).filter(scope =>
+      !retry || retry.some(row => !row.storeId || row.storeId === scope.storeId && row.channel === scope.channel));
+    const dialog = openDialog(single ? '上传商品图片' : retry ? '重试失败项' : '批量上传商品图片', `
+      ${single ? `<p>${esc(single.name)} · ${esc(single.store)} · ${channelName(single.channel)}</p>` : ''}
+      ${retry ? `<p>请重新选择失败的原图。已保存项不会参与本次重试。</p>${resultTable(retry)}` : ''}
+      <nav class="mpi-upload-steps" aria-label="批量上传进度" ${single ? 'hidden' : ''}><span aria-current="step" data-stage="1">选择门店</span><span data-stage="2">选择产线/渠道</span><span data-stage="3">批量更新图片</span></nav>
+      <div class="mpi-store-step display-reference-store-layout" data-store-step ${single ? 'hidden' : ''}>
+        <section class="display-reference-store-card"><h2>门店列表</h2>
+          <div class="display-reference-store-search">
+            <div class="display-reference-search-field"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg></span>
+              <input class="display-input" type="search" placeholder="门店名称 / MID" aria-label="搜索门店" data-store-picker-search></div>
+            <button type="button" class="display-btn" data-picker-reset>重置</button>
+          </div>
+          <div class="display-reference-store-table"><table><thead><tr>
+            <th scope="col"><input type="checkbox" data-store-all aria-label="全选当前页" title="全选当前页"></th>
+            <th scope="col">门店名称</th><th scope="col">MID</th><th scope="col">地址</th><th scope="col">邮编</th>
+          </tr></thead><tbody>${stores.filter(store => options.some(scope => scope.storeId === store.storeId)).map(store =>
+            `<tr data-picker-store><td><input type="checkbox" data-pick-store="${esc(store.storeId)}" aria-label="选择 ${esc(store.name)}" ${retry || single ? 'checked' : ''}></td>
+              <td>${esc(store.name)}</td><td>${esc(store.storeId)}</td><td class="display-store-muted">${esc(store.address?.trim() || '—')}</td>
+              <td class="display-store-muted">${esc(store.postalCode?.trim() || '—')}</td></tr>`).join('')}
+            <tr data-picker-empty hidden><td colspan="5" class="display-store-no-match">无匹配门店，请调整门店名称或 MID</td></tr>
+          </tbody></table></div>
+          <div class="display-reference-store-footer" data-picker-pages><span data-picker-count></span><nav aria-label="门店分页">
+            <button type="button" class="display-btn" data-picker-prev aria-label="门店上一页">‹</button>
+            <span data-picker-number aria-current="page"></span><button type="button" class="display-btn" data-picker-next aria-label="门店下一页">›</button>
+          </nav></div>
+        </section>
+        <aside class="display-reference-selected-card"><h2>已选门店 <span data-store-total></span></h2>
+          <div class="display-reference-selected-list mpi-selected-rail" data-selected-stores></div></aside>
+      </div>
+      <div class="mpi-line-step mpi-upload-panel" data-lines-step hidden>
+        <h4>选择产线/渠道</h4>
+        ${imageChannelGroups.map(group => `<fieldset class="mpi-channel-group"><legend>${group.name}</legend>
+          <div class="mpi-lines">${group.channels.map(channel => `<label><input type="checkbox" data-pick-line="${channel.id}">
+            <strong>${channel.name}</strong><span data-line-coverage="${channel.id}"></span></label>`).join('')}</div></fieldset>`).join('')}
+        <div hidden>
+          ${options.map(scope => `<input type="checkbox" name="scope" data-store-id="${esc(scope.storeId)}" data-channel="${scope.channel}"
+            value="${esc(scopeKey(scope))}" ${retry || single ? 'checked' : ''}>`).join('')}
+        </div>
+      </div>
+      <div class="mpi-upload-setup mpi-image-step" data-upload-setup ${single ? '' : 'hidden'}>
+      <section class="mpi-upload-inputs" aria-label="图片文件">
+      <h4>图片文件</h4>
+      ${single ? '' : '<p class="mpi-scope-summary" data-active-scope></p>'}
+      <label class="mpi-upload"><strong>${single ? '选择图片' : '拖入图片或选择文件'}</strong> <input type="file" accept="${accept}" ${single ? '' : 'multiple'} data-mpi-files>
+        <span>${single ? 'JPG、PNG、WebP' : '文件名需与商品名称一致。支持 JPG、PNG、WebP。'}</span></label>
+      <div class="mpi-files" data-files-list></div>
+      ${single ? '' : '<label class="mpi-field">已有图片 <select data-replace><option value="false">仅补充无图商品</option><option value="true">替换已有图片</option></select></label>'}
+      </section></div>
+      <div class="mpi-upload-review" ${single ? '' : 'hidden'}>
+        <section class="mpi-upload-panel" data-upload-preview></section>
+        <section class="mpi-upload-panel" data-images-fit></section>
+      </div>`, single ? '确认更新' : '下一步');
+    dialog.classList.add(single ? 'mpi-single-upload' : 'mpi-batch-upload');
+    const setup = dialog.querySelector<HTMLElement>('[data-upload-setup]')!;
+    const review = dialog.querySelector<HTMLElement>('.mpi-upload-review')!;
+    const storeStep = dialog.querySelector<HTMLElement>('[data-store-step]')!;
+    const linesStep = dialog.querySelector<HTMLElement>('[data-lines-step]')!;
+    let step = single ? 3 : 1;
+    const selectedStores = new Set(options.filter(() => single || retry).map(scope => scope.storeId));
+    let activeSource = '';
+    const back = dialog.querySelector<HTMLButtonElement>('[data-close]')!;
+    const heading = dialog.querySelector<HTMLElement>('header h3')!;
+    const progress = dialog.querySelector<HTMLElement>('.mpi-upload-steps')!;
+    if (!single) {
+      dialog.classList.add('display-reference-flow');
+      back.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 12H5m7-7-7 7 7 7"/></svg>';
+      dialog.querySelector('header')!.after(progress);
+    }
+    function syncHeader() {
+      if (single) return;
+      const label = ['选择门店', '选择产线/渠道', '批量更新图片'][step - 1];
+      heading.textContent = label;
+      dialog.setAttribute('aria-label', label);
+      dialog.dataset.flowStep = String(step);
+      back.setAttribute('aria-label', step === 1 ? '关闭' : '上一步');
+      progress.style.setProperty('--mpi-progress', `${step / 3 * 100}%`);
+    }
+    function changeStep(next: number) {
+      step = next;
+      storeStep.hidden = next !== 1;
+      linesStep.hidden = next !== 2;
+      setup.hidden = next !== 3;
+      review.hidden = next !== 3;
+      syncHeader();
+      dialog.querySelectorAll<HTMLElement>('[data-stage]').forEach(indicator => {
+        if (Number(indicator.dataset.stage) === next) indicator.setAttribute('aria-current', 'step');
+        else indicator.removeAttribute('aria-current');
+      });
+      dialog.querySelector<HTMLElement>('.mpi-dialog-body')!.scrollTop = 0;
+      renderScope();
+      if (next === 3) renderFit();
+      renderPreview();
+      if (next === 1) dialog.querySelector<HTMLInputElement>('[data-store-picker-search]')?.focus();
+      else back.focus();
+    }
+    back.onclick = () => { if (single || step === 1) dialog.close(); else changeStep(step - 1); };
+    syncHeader();
+    const files = dialog.querySelector<HTMLInputElement>('[data-mpi-files]')!;
+    const fileList = dialog.querySelector<HTMLElement>('[data-files-list]')!;
+    const fitHost = dialog.querySelector<HTMLElement>('[data-images-fit]')!;
+    const preview = dialog.querySelector<HTMLElement>('[data-upload-preview]')!;
+    const error = dialog.querySelector<HTMLElement>('[data-dialog-error]')!;
+    let sources: ImageSource[] = [];
+    const fits = new Map<string, ImageFit>();
+    const resolutions: Record<string, string> = {};
+    const excluded = new Set<string>();
+    let reading = false;
+    let saving = false;
+    const defaultMode = document.createElement('select');
+    defaultMode.innerHTML = '<option value="cover">自动裁切</option><option value="contain">完整显示</option>';
+    defaultMode.setAttribute('aria-label', '默认图片处理');
+    const draftUrls = new Map<Blob, string>();
+    const draftUrl = (blob: Blob) => {
+      if (!draftUrls.has(blob)) draftUrls.set(blob, URL.createObjectURL(blob));
+      return draftUrls.get(blob)!;
+    };
+    dialog.addEventListener('close', () => { for (const url of draftUrls.values()) URL.revokeObjectURL(url); });
+    const selection = () => new Set(Array.from(dialog.querySelectorAll<HTMLInputElement>('input[name=scope]:checked'), input => selectedStores.has(input.dataset.storeId!) ? input.value : '').filter(Boolean));
+    const rowKey = (source: ImageSource, result: ImageResult) => JSON.stringify([source.id, result.targetId]);
+    const getFit = (source: ImageSource, channel: ImageChannel): ImageFit => {
+      const channelFit = fits.get(channel);
+      return fits.get(JSON.stringify([source.id, channel])) ?? channelFit ?? { ...defaultFit, mode: defaultMode.value as ImageFit['mode'] };
+    };
+    const retryMatches = (source: ImageSource, result: ImageResult) => !retry || retry.some(row =>
+      (row.filename === source.filename || row.name === productImageName(source.filename))
+      && (!row.storeId || !result.storeId || row.storeId === result.storeId && row.channel === result.channel)
+      && (!row.targetId || !result.targetId || row.targetId === result.targetId));
+    function getRows() {
+      const selectedScopes = selection();
+      const replace = Boolean(single) || dialog.querySelector<HTMLSelectElement>('[data-replace]')?.value === 'true';
+      const retryTargets = retry?.filter(row => row.targetId);
+      const candidates = targets.filter(target => !retryTargets?.length || retry?.some(row => !row.targetId
+        && (!row.storeId || row.storeId === target.storeId && row.channel === target.channel) && row.name === target.name)
+        || retryTargets.some(row => row.targetId === target.id));
+      const activeScopes = options.filter(scope => selectedScopes.has(scopeKey(scope)) && allowed(scope.storeId));
+      if (!activeScopes.length) return [];
+      if (retry) {
+        const normalRows = planImages(sources, activeScopes, candidates, state.assignments, replace, undefined, resolutions);
+        return sources.flatMap(source => {
+          const explicit = retry.filter(row => row.targetId && (source.filename === row.filename || productImageName(source.filename) === row.name));
+          const duplicate = sources.some(other => other.id !== source.id && productImageName(other.filename) === productImageName(source.filename));
+          const input = duplicate ? { ...source, error: '存在同名图片，请保留一张' } : source;
+          const exact = explicit.flatMap(row => candidates.filter(target => target.id === row.targetId)
+            .flatMap(target => planImages([input], activeScopes.filter(scope => scopeKey(scope) === scopeKey(target)),
+              candidates, state.assignments, false, target.id, resolutions).map(plan => ({ ...plan, source }))));
+          const named = normalRows
+            .filter(row => row.source.id === source.id && retry.some(failure => !failure.targetId && retryMatches(source, row.result)
+              && (failure.filename === source.filename || failure.name === row.result.name)
+              && (!failure.storeId || !row.result.storeId || failure.storeId === row.result.storeId && failure.channel === row.result.channel)));
+          return [...exact, ...named];
+        });
+      }
+      return planImages(sources, activeScopes, candidates, state.assignments, replace, single?.id, resolutions);
+    }
+    function renderFiles() {
+      fileList.innerHTML = sources.map(source => `<div class="mpi-file"><span>${esc(source.filename)}
+        ${source.error ? ' · ' + esc(source.error) : ''}</span><button type="button" class="mpi-link" data-remove="${source.id}">移除</button></div>`).join('');
+      fileList.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach(button => button.onclick = () => {
+        const source = sources.find(item => item.id === button.dataset.remove);
+        if (source?.original) {
+          const url = draftUrls.get(source.original);
+          if (url) URL.revokeObjectURL(url);
+          draftUrls.delete(source.original);
+        }
+        sources = sources.filter(item => item !== source);
+        renderFiles(); renderFit(); renderPreview();
+      });
+    }
+    function renderFit() {
+      const chosen = new Set(options.filter(scope => selection().has(scopeKey(scope))).map(scope => scope.channel));
+      const usable = sources.filter(source => source.original);
+      if (!usable.length || !chosen.size) { fitHost.replaceChildren(); return; }
+      fitHost.innerHTML = `<div class="mpi-upload-panel-head"><h4>渠道图片预览</h4><div class="mpi-tools"><label class="mpi-field" data-default>默认图片处理 </label>
+        <label class="mpi-field">预览图片 <select data-source>${usable.map(source => `<option value="${source.id}">${esc(source.filename)}</option>`).join('')}</select></label></div></div>
+        <div class="mpi-fit-grid"></div>`;
+      fitHost.querySelector('[data-default]')!.append(defaultMode);
+      const dropdown = fitHost.querySelector<HTMLSelectElement>('[data-source]')!;
+      const grid = fitHost.querySelector<HTMLElement>('.mpi-fit-grid')!;
+      const show = () => {
+        const source = usable.find(row => row.id === dropdown.value)!;
+        grid.innerHTML = imageChannels.filter(channel => chosen.has(channel.id)).map(channel => {
+          if (!('width' in channel)) return `<article data-fit="${channel.id}"><strong>${channel.name} · 原图</strong>
+            <div class="mpi-fit-image mpi-fit-original"><img src="${draftUrl(source.original!)}" alt="${channel.name} 预览"></div></article>`;
+          const fit = getFit(source, channel.id);
+          const key = JSON.stringify([source.id, channel.id]);
+          const card = (name: string, own: ImageFit | undefined) => `<label>${name} <select data-mode>
+            <option value="" ${!own ? 'selected' : ''}>继承</option>
+            <option value="cover" ${own?.mode === 'cover' ? 'selected' : ''}>自动裁切</option>
+            <option value="contain" ${own?.mode === 'contain' ? 'selected' : ''}>完整显示</option></select></label>`;
+          return `<article data-fit="${channel.id}"><strong>${channel.name} ${channel.width}∶${channel.height}</strong>
+            <div class="mpi-fit-image" style="aspect-ratio:${channel.width}/${channel.height}"><img src="${draftUrl(source.original!)}" alt="${channel.name} 预览"
+              style="object-fit:${fit.mode};object-position:${fit.x}% ${fit.y}%"></div>
+            ${card('渠道规则', fits.get(channel.id))}${card('本图例外', fits.get(key))}
+            <label ${fit.mode === 'cover' ? '' : 'hidden'}>水平位置 <input type="range" min="0" max="100" value="${fit.x}" data-axis="x"></label>
+            <label ${fit.mode === 'cover' ? '' : 'hidden'}>垂直位置 <input type="range" min="0" max="100" value="${fit.y}" data-axis="y"></label></article>`;
+        }).join('');
+        grid.querySelectorAll<HTMLElement>('[data-fit]').forEach(card => {
+          const channel = card.dataset.fit as ImageChannel;
+          const key = JSON.stringify([source.id, channel]);
+          card.querySelectorAll<HTMLSelectElement>('[data-mode]').forEach((select, index) => select.onchange = () => {
+            const id = index === 0 ? channel : key;
+            if (select.value) fits.set(id, { ...defaultFit, mode: select.value as ImageFit['mode'] }); else fits.delete(id);
+            show();
+          });
+          card.querySelectorAll<HTMLInputElement>('[data-axis]').forEach(input => input.oninput = () => {
+            const fit = { ...getFit(source, channel), [input.dataset.axis!]: Number(input.value) };
+            fits.set(key, fit);
+            card.querySelector('img')!.style.objectPosition = `${fit.x}% ${fit.y}%`;
+            card.querySelectorAll<HTMLSelectElement>('[data-mode]')[1].value = 'cover';
+          });
+        });
+      };
+      if (usable.some(source => source.id === activeSource)) dropdown.value = activeSource;
+      defaultMode.onchange = show;
+      dropdown.onchange = () => { activeSource = dropdown.value; show(); };
+      show();
+    }
+    function renderPreview() {
+      const rows = step === 3 ? getRows() : [];
+      const ready = rows.filter(row => row.result.status === 'ready' && !excluded.has(rowKey(row.source, row.result)));
+      const failed = rows.filter(row => row.result.status === 'failed');
+      const confirm = dialog.querySelector<HTMLButtonElement>('[data-confirm]')!;
+      const blocked = saving || reading || (step === 1 ? !selectedStores.size : step === 2 ? missingStores().length > 0 : single ? !rows.length : ready.length === 0 && failed.length === 0);
+      confirm.disabled = blocked;
+      confirm.dataset.blocked = String(blocked);
+      confirm.textContent = single ? '确认更新' : step < 3 ? '下一步' : ready.length ? `确认更新 ${ready.length} 项` : '保存匹配结果';
+      if (step < 3) return;
+      const counts = ready.filter(row => row.target && state.assignments[row.target.id]).length;
+      preview.innerHTML = rows.length ? `<div class="mpi-upload-panel-head"><h4>匹配结果</h4>
+        ${failed.length ? '<button type="button" class="ba-btn" data-preview-export>导出失败明细</button>' : ''}</div>
+        <p class="mpi-match-counts">新增 ${ready.length - counts} 项 · 替换 ${counts} 项 ·
+        跳过 ${rows.length - ready.length - failed.length} 项 · 未完成 ${failed.length} 项</p>
+        ${sources.map(source => `<details ${sources.length === 1 ? 'open' : ''}><summary data-mpi-source="${source.id}"><strong>${esc(source.filename)}</strong>
+          <span>更新 ${ready.filter(row => row.source.id === source.id).length} 项 · 未完成 ${failed.filter(row => row.source.id === source.id).length} 项</span></summary>
+          <div class="mpi-table"><table><thead><tr><th>门店</th><th>渠道</th><th>菜品类型</th><th>旧图</th><th>结果</th><th>纳入更新</th></tr></thead><tbody>
+          ${rows.map((row, index) => row.source !== source ? '' : `<tr><td>${esc(row.result.store || '—')}</td>
+            <td>${channelName(row.result.channel) || '—'}</td><td>${row.target ? dishTypeLabel[row.target.dishType] : '—'}</td><td>${row.target ? thumbnail(row.target.id) : '—'}</td>
+            <td>${esc(row.result.reason)}${row.candidates && row.candidates.length > 1 ? ` <select data-resolve="${index}" aria-label="选择同名商品"><option value="">请选择</option>
+              ${row.candidates.map(item => `<option value="${esc(item.id)}" ${item.id === row.target?.id ? 'selected' : ''}> ${esc(item.name)} · ${dishTypeLabel[item.dishType]} · ${esc(item.category)} · ${esc(item.productId)}</option>`).join('')}</select>` : ''}</td>
+            <td>${row.result.status === 'ready' ? `<input type="checkbox" data-include="${index}" aria-label="纳入更新" ${excluded.has(rowKey(source, row.result)) ? '' : 'checked'}>` : '—'}</td></tr>`).join('')}
+          </tbody></table></div></details>`).join('')}` : (sources.length ? '<p>请选择适用门店与渠道，或选择待重试的图片。</p>' : '');
+      preview.querySelectorAll<HTMLElement>('[data-mpi-source]').forEach(summary => summary.onclick = () => {
+        activeSource = summary.dataset.mpiSource!;
+        renderFit();
+      });
+      preview.querySelector('[data-preview-export]')?.addEventListener('click', () => download('商品图片失败明细', csvResults(failed.map(row => row.result))));
+      preview.querySelectorAll<HTMLSelectElement>('[data-resolve]').forEach(select => select.onchange = () => {
+        const row = rows[Number(select.dataset.resolve)];
+        resolutions[JSON.stringify([row.result.storeId, row.result.channel, row.result.name])] = select.value;
+        renderPreview();
+      });
+      preview.querySelectorAll<HTMLInputElement>('[data-include]').forEach(input => input.onchange = () => {
+        const row = rows[Number(input.dataset.include)];
+        const key = rowKey(row.source, row.result);
+        input.checked ? excluded.delete(key) : excluded.add(key);
+        renderPreview();
+      });
+    }
+    async function addFiles(selectedFiles: FileList | File[]) {
+      if (reading || saving || !selectedFiles.length) return;
+      reading = true;
+      error.textContent = '';
+      const inbound = Array.from(selectedFiles);
+      if (inbound.length + (single ? 0 : sources.length) > 50) {
+        reading = false;
+        error.textContent = '每批最多选择 50 张图片';
+        return;
+      }
+      renderPreview();
+      try {
+        const decoded: ImageSource[] = [];
+        for (const file of inbound) {
+          const row: ImageSource = { id: crypto.randomUUID(), filename: file.name };
+          try {
+            if (!accept.split(',').includes(file.type) || !/\.(?:jpe?g|png|webp)$/i.test(file.name)) throw Error('图片格式不支持');
+            if (file.size > 15 * 1024 * 1024) throw Error('单张图片不能超过 15 MB');
+            const bitmap = await createImageBitmap(file);
+            const supported = bitmap.width > 0 && bitmap.height > 0 && bitmap.width * bitmap.height <= 32_000_000;
+            bitmap.close();
+            if (!supported) throw Error('图片像素不能超过 3200 万');
+            row.original = file;
+          } catch (failure) { row.error = failure instanceof DOMException ? '图片无法读取' : message(failure); }
+          decoded.push(row);
+        }
+        if (dialog.open) sources = single ? decoded.slice(0, 1) : [...sources, ...decoded];
+      } finally {
+        reading = false;
+        files.value = '';
+        if (dialog.open) { renderFiles(); renderFit(); renderPreview(); }
+      }
+    }
+    files.onchange = () => { if (files.files) void addFiles(files.files); };
+    const dropZone = dialog.querySelector<HTMLElement>('.mpi-upload')!;
+    dropZone.ondragover = event => event.preventDefault();
+    dropZone.ondrop = event => { event.preventDefault(); if (event.dataTransfer) void addFiles(event.dataTransfer.files); };
+    const scopeInputs = Array.from(dialog.querySelectorAll<HTMLInputElement>('input[name=scope]'));
+    const onScopeChange = () => { renderScope(); renderFit(); renderPreview(); };
+    const picker = dialog.querySelector<HTMLInputElement>('[data-store-picker-search]')!;
+    const pickerRows = Array.from(dialog.querySelectorAll<HTMLElement>('[data-picker-store]'));
+    const storeAll = dialog.querySelector<HTMLInputElement>('[data-store-all]')!;
+    const lineInputs = Array.from(dialog.querySelectorAll<HTMLInputElement>('[data-pick-line]'));
+    const visibleStoreInputs = () => pickerRows.filter(row => !row.hidden).map(row => row.querySelector('input')!);
+    const activeInputs = () => scopeInputs.filter(input => selectedStores.has(input.dataset.storeId!));
+    const missingStores = () => {
+      const covered = new Set(activeInputs().filter(input => input.checked).map(input => input.dataset.storeId));
+      return stores.filter(store => selectedStores.has(store.storeId) && !covered.has(store.storeId));
+    };
+    const availableFor = (line: HTMLInputElement) => activeInputs().filter(input => input.dataset.channel === line.dataset.pickLine);
+    function renderScope() {
+      const visible = visibleStoreInputs();
+      storeAll.disabled = !visible.length;
+      storeAll.checked = visible.length > 0 && visible.every(input => input.checked);
+      storeAll.indeterminate = !storeAll.checked && visible.some(input => input.checked);
+      dialog.querySelector('[data-store-total]')!.textContent = `（${selectedStores.size}）`;
+      const selectedList = dialog.querySelector<HTMLElement>('[data-selected-stores]')!;
+      selectedList.innerHTML = stores.filter(store => selectedStores.has(store.storeId)).map(store =>
+        `<article><div><strong>${esc(store.name)}</strong><small>MID ${esc(store.storeId)}</small></div>
+          <button type="button" data-remove-store="${esc(store.storeId)}" aria-label="移除 ${esc(store.name)}">×</button></article>`).join('')
+        || '<div class="mpi-picker-empty">暂无已选，请在左侧勾选门店</div>';
+      selectedList.querySelectorAll<HTMLButtonElement>('[data-remove-store]').forEach(button => button.onclick = () => {
+        const input = pickerRows.map(row => row.querySelector('input')!).find(item => item.dataset.pickStore === button.dataset.removeStore)!;
+        input.checked = false;
+        updateStore(input);
+        onScopeChange();
+        selectedList.querySelector<HTMLButtonElement>('button')?.focus();
+        if (!selectedList.querySelector('button')) picker.focus();
+      });
+      const summary: string[] = [];
+      for (const line of lineInputs) {
+        const eligible = availableFor(line);
+        const count = eligible.filter(input => input.checked).length;
+        line.disabled = !eligible.length;
+        line.checked = count > 0 && count === eligible.length;
+        line.indeterminate = count > 0 && !line.checked;
+        line.closest('label')!.toggleAttribute('data-disabled', line.disabled);
+        const channel = line.dataset.pickLine as ImageChannel;
+        dialog.querySelector(`[data-line-coverage="${channel}"]`)!.textContent = eligible.length
+          ? `${eligible.length}/${selectedStores.size} 家门店可更新` : '所选门店暂无可用产线';
+        if (count) summary.push(`${channelName(channel)} ${count} 家`);
+      }
+      const scopeSummary = dialog.querySelector('[data-active-scope]');
+      if (scopeSummary) scopeSummary.textContent = `更新范围 · ${selectedStores.size} 家门店 · ${summary.join('、')}`;
+    }
+    function updateStore(input: HTMLInputElement) {
+      const id = input.dataset.pickStore!;
+      if (!input.checked) { selectedStores.delete(id); return; }
+      const activeChannels = new Set(activeInputs().filter(item => item.checked).map(item => item.dataset.channel));
+      selectedStores.add(id);
+      for (const scope of scopeInputs) {
+        if (scope.dataset.storeId === id && activeChannels.has(scope.dataset.channel)) scope.checked = true;
+      }
+    }
+    let pickerPage = 1;
+    const pickerStores = pickerRows.map(row => {
+      const id = row.querySelector('input')!.dataset.pickStore!;
+      return { id, name: stores.find(store => store.storeId === id)!.name };
+    });
+    const pickerPrevious = dialog.querySelector<HTMLButtonElement>('[data-picker-prev]')!;
+    const pickerNext = dialog.querySelector<HTMLButtonElement>('[data-picker-next]')!;
+    function renderPickerPage() {
+      const result = resolveFlowStorePage(pickerStores, picker.value, pickerPage);
+      pickerPage = result.page;
+      const visibleIds = new Set(result.items.map(item => item.id));
+      pickerRows.forEach(row => { row.hidden = !visibleIds.has(row.querySelector('input')!.dataset.pickStore!); });
+      dialog.querySelector<HTMLElement>('[data-picker-empty]')!.hidden = result.count > 0;
+      dialog.querySelector<HTMLElement>('[data-picker-pages]')!.hidden = !result.count;
+      dialog.querySelector('[data-picker-count]')!.textContent = `共 ${result.count} 条`;
+      dialog.querySelector('[data-picker-number]')!.textContent = String(result.page);
+      pickerPrevious.disabled = result.page <= 1;
+      pickerNext.disabled = result.page >= result.pages;
+      renderScope();
+    }
+    const resetPicker = () => { pickerPage = 1; renderPickerPage(); };
+    picker.oninput = resetPicker;
+    dialog.querySelector<HTMLButtonElement>('[data-picker-reset]')!.onclick = () => { picker.value = ''; resetPicker(); picker.focus(); };
+    pickerPrevious.onclick = () => { pickerPage--; renderPickerPage(); };
+    pickerNext.onclick = () => { pickerPage++; renderPickerPage(); };
+    pickerRows.forEach(row => {
+      const input = row.querySelector('input')!;
+      input.onchange = () => { updateStore(input); onScopeChange(); };
+    });
+    storeAll.onchange = () => {
+      for (const input of visibleStoreInputs()) {
+        if (input.checked === storeAll.checked) continue;
+        input.checked = storeAll.checked;
+        updateStore(input);
+      }
+      onScopeChange();
+    };
+    lineInputs.forEach(line => line.onchange = () => {
+      for (const input of availableFor(line)) input.checked = line.checked;
+      onScopeChange();
+    });
+    renderPickerPage();
+
+    dialog.querySelector<HTMLSelectElement>('[data-replace]')?.addEventListener('change', renderPreview);
+    guard(dialog, async () => {
+      if (step < 3) { changeStep(step + 1); return; }
+      const rows = getRows();
+      if (!rows.length || reading) return;
+      saving = true;
+      const body = dialog.querySelector<HTMLElement>('.mpi-dialog-body')!;
+      body.inert = true;
+      try {
+        const assets = new Map<string, ImageAsset>();
+        const updates: { target: ImageTarget; assetId: string; variant: string; result: ImageResult }[] = [];
+        for (const row of rows) {
+          const { target, result, source } = row;
+          if (result.status !== 'ready' || !target || !source.original) continue;
+          if (excluded.has(rowKey(source, result))) { result.status = 'skipped'; result.reason = '已排除'; continue; }
+          const fit = getFit(source, target.channel);
+          const variant = JSON.stringify([target.channel, fit.mode, fit.x, fit.y]);
+          const asset = assets.get(source.id) ?? { original: source.original, variants: {} };
+          assets.set(source.id, asset);
+          try {
+            asset.variants[variant] ??= await renderImageVariant(source.original, target.channel, fit);
+            updates.push({ target, assetId: source.id, variant, result });
+          } catch (failure) { result.status = 'failed'; result.reason = message(failure); }
+        }
+        const next = await updateImageState(brandId, draft => {
+          requireMAction('brands', 'product-images');
+          if (!edit() || !allowed()) throw Error('品牌权限已变更');
+          for (const { target, assetId, variant, result } of updates) {
+            assertWrite(target.storeId);
+            if (draft.assignments[target.id]?.version !== state.assignments[target.id]?.version) {
+              result.status = 'failed'; result.reason = '图片已在其他窗口变更，请重新预览';
+              continue;
+            }
+            draft.assets[assetId] = assets.get(assetId)!;
+            draft.assignments[target.id] = { assetId, variant, version: crypto.randomUUID() };
+            result.status = 'saved'; result.reason = '图片已保存';
+          }
+          addTask(draft, 'update', rows.map(row => row.result));
+        });
+        dialog.close();
+        const results = next.tasks[0].results;
+        saved(next, `已保存 ${results.filter(row => row.status === 'saved').length} 项，跳过 ${results.filter(row => row.status === 'skipped').length} 项，未完成 ${results.filter(row => row.status === 'failed').length} 项`);
+      } finally { saving = false; body.inert = false; }
+    });
+    renderPreview();
+  }
+
+  void readImageState(brandId).then(value => {
+    if (!root.isConnected) return;
+    state = value;
+    const reset = filter.querySelector<HTMLButtonElement>('[data-mpi-reset]')!;
+    const refresh = () => {
+      reset.hidden = !search.value && !Array.from(new FormData(filter).values()).some(Boolean);
+      page = 0;
+      renderList();
+    };
+    filter.addEventListener('change', refresh);
+    filter.addEventListener('submit', event => event.preventDefault());
+    search.addEventListener('input', refresh);
+    reset.onclick = () => { filter.reset(); syncFilters(); refresh(); search.focus(); };
+    const exportMenu = root.querySelector<HTMLDetailsElement>('[data-mpi-export-menu]')!;
+    const exportSummary = exportMenu.querySelector('summary')!;
+    exportMenu.addEventListener('focusout', event => {
+      if (!exportMenu.contains(event.relatedTarget as Node | null)) exportMenu.open = false;
+    });
+    exportMenu.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && exportMenu.open) {
+        exportMenu.open = false;
+        exportSummary.focus();
+        event.stopPropagation();
+      }
+    });
+    exportMenu.addEventListener('click', event => {
+      if ((event.target as HTMLElement).closest('button')) {
+        exportMenu.open = false;
+        exportSummary.focus();
+      }
+    });
+    root.querySelector('[data-mpi-batch]')?.addEventListener('click', () => openUpload());
+    const exportRows = () => currentTargets().filter(row => !selected.size || selected.has(row.id));
+    root.querySelector('[data-mpi-export]')?.addEventListener('click', () =>
+      download('商品名称', [['商品名称'], ...[...new Set(exportRows().map(row => row.name))].map(name => [name])]));
+    root.querySelector('[data-mpi-export-detail]')?.addEventListener('click', () => download('商品名称明细', [
+      ['商品名称', '菜品类型', '门店', '渠道', '商品编码'],
+      ...exportRows().map(row => [row.name, dishTypeLabel[row.dishType], row.store, channelName(row.channel), row.productId]),
+    ]));
+    renderList();
+    renderHistory();
+  }).catch(error => { list.textContent = message(error); });
+}

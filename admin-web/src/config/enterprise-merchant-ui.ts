@@ -1,3 +1,4 @@
+import { bindProductImages, renderProductImages } from './product-images-ui';
 import { bindBrandPatchRecords, renderBrandPatchRecords } from './brand-patch-records';
 import { bindBrandUnavailableAction, renderBrandUnavailableAction } from './brand-more-actions';
 import { bindBrandRegions, renderBrandRegions } from './brand-regions-ui';
@@ -607,6 +608,7 @@ function renderDetailTabs(merchantId: string, active: MerchantDetailTab): string
     ["org", "品牌门店"],
     ...(mCanVisit(MERCHANT_SUBSCRIPTIONS_PATH) ? [["services", "订阅服务"] as const] : []),
     ["capabilities", "品牌菜单"],
+    ["product-images", "商品图片管理"],
     ["accounts", "品牌管理员"],
     ...(mCanVisit(activityContextPath({kind: "brand", id: merchantId})) ? [["usage", "使用情况"] as const] : []),
     ...(mCanVisit(ENTERPRISE_HARDWARE_DEVICES_PATH) ? [["hardware", "硬件资产"] as const] : []),
@@ -945,6 +947,7 @@ function renderMerchantDetailPage(merchantId: string, tab: MerchantDetailTab): s
   let body = "";
   if (tab === "org" || tab === "capabilities" || tab === "accounts" || tab === "changelog") body = renderBrandWorkspace(merchantId, tab);
   else if (tab === "regions") body = renderBrandRegions(merchantId);
+  else if (tab === "product-images") body = renderProductImages(merchantId);
   else if (tab === "services") body = renderBrandServiceEntitlements(merchantId,{cards:true});
   else if (tab === "usage") body = `<section data-merchant-usage>${mCanVisit(activityContextPath({kind: "brand", id: merchantId})) ? renderActivityPage(activityContextPath({kind: "brand", id: merchantId}), true) : "<p>暂无系统使用分析权限，请联系服务商管理员。</p>"}</section>`;
   else if (tab === "patches") body = renderBrandPatchRecords(merchantId);
@@ -1192,6 +1195,7 @@ function readStoreFilter(form: HTMLFormElement): Parameters<typeof getEnterprise
 
 export function bindEnterpriseMerchant(onMount: () => void): void {
   bindBrandServiceEntitlements(onMount);
+  document.querySelectorAll<HTMLElement>("[data-product-images]").forEach(bindProductImages);
   bindBrandRegions();
   const changeLog = document.querySelector<HTMLElement>('[data-enterprise-change-log]');
   if (changeLog) {

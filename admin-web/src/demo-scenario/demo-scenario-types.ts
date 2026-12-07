@@ -59,7 +59,10 @@ export interface DemoEmployee {
   authorizedStoreIds: string[];
 }
 
+export type MenuDishType = 'regular' | 'combo-main' | 'combo-child';
+
 export interface DemoProduct {
+  dishType?: MenuDishType;
   productId: string;
   brandId: string;
   name: string;

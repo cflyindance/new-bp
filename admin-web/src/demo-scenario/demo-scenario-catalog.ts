@@ -1,5 +1,5 @@
 import type { EnterpriseMerchantSnapshot } from "../config/enterprise-merchant-types";
-import type { DemoBrandTemplate, DemoProduct, DemoStoreProfile } from "./demo-scenario-types";
+import type { DemoBrandTemplate, DemoProduct, DemoStoreProfile, MenuDishType } from "./demo-scenario-types";
 
 export interface DemoScenarioCatalog {
   brandTemplates: Record<string, DemoBrandTemplate>;
@@ -8,6 +8,7 @@ export interface DemoScenarioCatalog {
 }
 
 interface ProductSeed {
+  dishType?: MenuDishType;
   key: string;
   name: string;
   categoryId: string;
@@ -25,8 +26,8 @@ function productSeedsForBrand(name: string): ProductSeed[] {
   }
   if (name.includes("串串")) {
     return [
-      { key: "beef-skewers", name: "香辣牛肉串", categoryId: "skewers", priceMinor: 1800, taxRateBasisPoints: 600 },
-      { key: "vegetable-skewers", name: "时蔬串串", categoryId: "skewers", priceMinor: 1200, taxRateBasisPoints: 600 },
+      { key: "beef-skewers", name: "招牌串串套餐", dishType: "combo-main", categoryId: "skewers", priceMinor: 1800, taxRateBasisPoints: 600 },
+      { key: "vegetable-skewers", name: "时蔬串串", dishType: "combo-child", categoryId: "skewers", priceMinor: 1200, taxRateBasisPoints: 600 },
       { key: "brown-sugar-rice-cake", name: "红糖糍粑", categoryId: "snack", priceMinor: 2200, taxRateBasisPoints: 600 },
     ];
   }
@@ -60,6 +61,7 @@ export function buildDemoScenarioCatalog(snapshot: EnterpriseMerchantSnapshot): 
         productId,
         brandId: merchant.merchantId,
         name: seed.name,
+        dishType: seed.dishType ?? 'regular',
         categoryId: `${merchant.merchantId}:${seed.categoryId}`,
         taxRateBasisPoints: seed.taxRateBasisPoints,
       };
