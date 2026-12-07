@@ -2,6 +2,7 @@
  * 当前登录用户的侧栏一级模块可见性（RBAC 会话快照 + 组织层级）。
  * 切门店只改数据 scope，不重算 permissionSnapshot。
  */
+import { DEMO_LOGIN_ACCOUNT, getAuthenticatedEmail } from "../auth/login";
 import { getUserSessionContext } from "../auth/session-permissions";
 import {
   getAccountOrgTier,
@@ -126,7 +127,10 @@ export function filterVisibleNavModules(modules: NavModule[]): NavModule[] {
       if (storeList) visible = [storeList, ...visible];
     }
   }
-  return applyMvpNavPresentationFilters(visible);
+  const demo = getAuthenticatedEmail()?.toLowerCase() === DEMO_LOGIN_ACCOUNT.toLowerCase();
+  return applyMvpNavPresentationFilters(visible.map(module => module.id === "brand-decoration" && !demo
+    ? { ...module, children: module.children.filter(item => item.id !== "decoration-suites") }
+    : module));
 }
 
 /** RBAC 角色矩阵：一级导航可见性（与侧栏视角规则一致，不按当前角色快照过滤） */

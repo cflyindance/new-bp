@@ -134,6 +134,7 @@ export const NAV_MODULES: NavModule[] = [
     path: "/brand-decoration", subNavPlacement: "sheet", defaultChildPath: "/brand-decoration/pages",
     children: [
       {id:"decoration-pages",title:"页面装修",titleEn:"Page decoration",path:"/brand-decoration/pages"},
+      {id:"decoration-suites",title:"套件管理",titleEn:"Suite management",path:"/brand-decoration/suites"},
       {id:"decoration-assets",title:"品牌素材",titleEn:"Brand assets",path:"/brand-decoration/assets"},
       {id:"decoration-releases",title:"发布记录",titleEn:"Release history",path:"/brand-decoration/releases"},
     ],

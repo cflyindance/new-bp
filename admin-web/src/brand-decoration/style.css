@@ -541,3 +541,13 @@ header.standalone-page-header.bd-flow-header[data-standalone-page-header]{
 .bd .bd-motion-preset .bd-link,.bd .bd-motion-panel-heading .bd-link {min-height:36px;padding-inline:0}
 .bd-motion-panel-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .bd .bd-motion-panel-heading h2 {margin:0}
+
+.bd-suite-manager-dialog {width:min(820px,92vw);max-height:90vh;overflow:auto;color:var(--foreground);background:var(--card,#fff)}
+.bd-suite-manager-dialog::backdrop {background:#10182866}
+.bd-suite-manager-dialog header {display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.bd-suite-manager-dialog header h2 {margin:0}
+.bd-suite-manager-dialog form {display:grid;gap:14px}
+.bd-suite-manager-dialog iframe {display:block;width:100%;height:min(62vh,630px);border:0;background:var(--muted,#f5f6f8)}
+.bd-suite-pages-form {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.bd-suite-cover {width:40px;height:40px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-inline-end:8px}
+.bd-suite-filters :is(select,input) {border-radius:999px}

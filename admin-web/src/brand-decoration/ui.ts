@@ -1,3 +1,4 @@
+import { bindSuiteManager } from './suite-manager';
 import { INDUSTRY_DESIGNS, SUITE_INDUSTRIES, type SuiteIndustry } from './industry-suites';
 import { renderPageStoreFilter } from "../ui/page-store-filter";
 import { analyzeReferenceImage, isReferenceImage, referenceTheme, templateMatches, type HomeLayout, type HomeTemplate } from './reference-template';
@@ -13,7 +14,7 @@ import { getAuthenticatedEmail } from '../auth/login';
 import { decorationScope } from './scope';
 import { readData, writeData } from './store';
 import { createDecorationDemo } from './demo-data';
-import { LAYOUT_PRESETS, layoutName, presetTheme, pageTemplatePresets, recommendedTemplatePalette, pageTemplatePalette, type LayoutPreset, type TemplateColors, SHARED_HEADER_STYLES, sharedHeaderLayout, type SharedHeaderStyle, copy, newScheme, pages, changes, publish, validateScheme, type Channel, type Scheme, type Style, type DecorationData, type CatalogPageSuite, applyPageSuite, pageSuites, suitePageStyle, hasSuitePurchase, purchasePageSuite, requirePageSuitePurchase, paidSuiteForPreset, requireSchemeSuitePurchase } from './domain';
+import { LAYOUT_PRESETS, layoutName, presetTheme, pageTemplatePresets, recommendedTemplatePalette, pageTemplatePalette, type LayoutPreset, type TemplateColors, SHARED_HEADER_STYLES, sharedHeaderLayout, type SharedHeaderStyle, copy, newScheme, pages, changes, publish, validateScheme, type Channel, type Scheme, type Style, type DecorationData, type CatalogPageSuite, applyPageSuite, availablePageSuites, suitePageStyle, hasSuitePurchase, purchasePageSuite, requirePageSuitePurchase, paidSuiteForPreset, requireSchemeSuitePurchase } from './domain';
 import { MOTION_PRESETS, MOTION_ACTIONS, MOTION_SCENES, MOTION_EFFECTS, MOTION_SPEEDS, MOTION_ORDER,
     isMotionAction, motionEffectLabel, motionTargets, pageMotionScenes, pageMotionSurface, resolvePageMotion, resolveSchemeMotion,
     MOTION_DURATION_LIMITS, motionDurationMs, resolveMotionDurations, validMotionDuration, type MotionAction, type MotionEvent, type PageMotion } from './motion';
@@ -60,6 +61,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     if (!container)
         return;
     const root: HTMLElement = container;
+    if (route() === ROOT + '/suites') { bindSuiteManager(root); return; }
     const scope = decorationScope();
     if (!scope.key) {
         root.innerHTML = '<div class="bd-empty">请先选择有权访问的品牌或门店，再管理装修方案。</div>';
@@ -872,7 +874,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
 
     function openSuitePicker(s: Scheme, pagePresetPurchase?: CatalogPageSuite) {
         const availableSuites = (industry?: SuiteIndustry) =>
-            pageSuites(s.channel, industry).filter(suite => !legacy || !suite.priceUsdCents);
+            availablePageSuites(data, s.channel, industry).filter(suite => !legacy || !suite.priceUsdCents);
         const price = (cents: number) => 'US$' + (cents / 100).toFixed(2);
         const locked = (suite?: CatalogPageSuite) => !!suite?.priceUsdCents && !hasSuitePurchase(data, s.channel, suite.id);
         const canPurchase = () => {
@@ -890,7 +892,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             : s.pageSuite?.industry ? availableSuites(s.pageSuite.industry) : [undefined, ...availableSuites()];
         const renderSuiteCards = (selected: string) => cards.map(suite => {
             const preset = suite?.preset ? LAYOUT_PRESETS[suite.preset] : undefined;
-            const name = suite?.industry ? preset?.name : suite?.name;
+            const name = suite?.name;
             return `<label class="bd-suite-option">
                 <input type="radio" name="bd-suite" value="${esc(suite?.id ?? '')}" ${(suite?.id ?? '') === selected ? 'checked' : ''}>
                 <strong>${esc(name ?? '系统布局')}</strong><span class="bd-suite-badge" data-bd-suite-badge>${badge(suite)}</span>
@@ -956,6 +958,8 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
                 }
                 if (mutate(data => {
                     const current = data.schemes.find(item => item.id === s.id)!;
+                    if (next && !availablePageSuites(data, current.channel, next.industry).some(item => item.id === next.id && item.version === next.version))
+                        throw Error('套件已更新或下架，请重新选择');
                     requirePageSuitePurchase(data, current.channel, next);
                     if (pagePresetPurchase?.preset) {
                         current.styles[previewPage] = { mode: 'custom', theme: presetTheme(pagePresetPurchase.preset, previewPage), preset: pagePresetPurchase.preset };

@@ -1,3 +1,4 @@
+import { readSuites } from './suite-registry';
 import { INDUSTRY_DESIGNS, SUITE_INDUSTRIES, type SuiteIndustry } from './industry-suites';
 import { templateMatches, templateTarget, validHomeLayout, validHomeTemplate, type HomeLayout, type HomeTemplate } from './reference-template';
 import { validatePageContent, type PageContent } from './page-content';
@@ -113,6 +114,7 @@ export interface PageSuite {
 }
 
 export interface CatalogPageSuite extends PageSuite {
+    cover?: string;
     priceUsdCents?: number;
 }
 
@@ -121,6 +123,7 @@ export interface SuitePurchase {
     suiteId: string;
     purchasedAt: string;
     priceUsdCents: number;
+    versionSnapshot?: CatalogPageSuite;
 }
 
 export function pageSuites(channel: Channel, industry?: SuiteIndustry): CatalogPageSuite[] {
@@ -146,19 +149,30 @@ export function pageSuites(channel: Channel, industry?: SuiteIndustry): CatalogP
     ];
 }
 
+export function availablePageSuites(data: DecorationData, channel: Channel, industry?: SuiteIndustry): CatalogPageSuite[] {
+    const managed = readSuites().filter(item => item.channel === channel);
+    const standard = pageSuites(channel, industry).filter(item => !managed.some(row => row.id === item.id));
+    return [...standard, ...managed.flatMap(row => row.active?.industry === industry && row.active &&
+        (!row.offline || hasSuitePurchase(data, channel, row.id)) ? [
+            data.suitePurchases?.find(item => item.channel === channel && item.suiteId === row.id)?.versionSnapshot ?? row.active
+        ] : [])];
+}
+
 export function hasSuitePurchase(data: DecorationData, channel: Channel, suiteId: string): boolean {
     return data.suitePurchases?.some(item => item.channel === channel && item.suiteId === suiteId) ?? false;
 }
 
 export function purchasePageSuite(data: DecorationData, channel: Channel, suiteId: string) {
-    const suite = pageSuites(channel).find(item => item.id === suiteId);
+    const managed = readSuites().find(row => row.channel === channel && row.id === suiteId);
+    const suite = managed ? (managed.offline ? undefined : managed.active) : pageSuites(channel).find(item => item.id === suiteId);
     if (!suite?.priceUsdCents) throw Error('该套件无需购买或已停售');
     if (hasSuitePurchase(data, channel, suiteId)) return;
-    (data.suitePurchases ??= []).push({ channel, suiteId, purchasedAt: new Date().toISOString(), priceUsdCents: suite.priceUsdCents });
+    (data.suitePurchases ??= []).push({ channel, suiteId, purchasedAt: new Date().toISOString(), priceUsdCents: suite.priceUsdCents, versionSnapshot: copy({ ...suite, cover: undefined }) });
 }
 
 export function requirePageSuitePurchase(data: DecorationData, channel: Channel, suite?: PageSuite) {
-    const catalogItem = suite && pageSuites(channel).find(item => item.id === suite.id);
+    const managed = suite && readSuites().find(row => row.channel === channel && row.id === suite.id);
+    const catalogItem = managed ? managed.active : suite && pageSuites(channel).find(item => item.id === suite.id);
     if (catalogItem?.priceUsdCents && !hasSuitePurchase(data, channel, catalogItem.id))
         throw Error('请先购买「' + catalogItem.name + '」套件');
 }
@@ -170,7 +184,7 @@ export function paidSuiteForPreset(channel: Channel, preset?: LayoutPreset) {
 export function requireSchemeSuitePurchase(data: DecorationData, scheme: Scheme) {
     requirePageSuitePurchase(data, scheme.channel, scheme.pageSuite);
     for (const style of Object.values(scheme.styles)) {
-        if (style.mode === 'custom')
+        if (style.mode === 'custom' && !style.fromSuite)
             requirePageSuitePurchase(data, scheme.channel, paidSuiteForPreset(scheme.channel, style.preset));
     }
 }
