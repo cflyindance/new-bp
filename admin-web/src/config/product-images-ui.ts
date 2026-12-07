@@ -506,6 +506,7 @@ export function bindProductImages(root: HTMLElement): void {
         <div class="mpi-single-preview-frame">
           <div class="mpi-fit-image ${output.width ? 'mpi-single-viewport' : 'mpi-fit-original'}" ${output.width ? `style="aspect-ratio:${output.width}/${output.height};max-width:min(100%,${Math.min(360, 280 * output.width / output.height)}px)"` : ''}>
             <img src="${draftUrl(source.original!)}" alt="新图片预览" draggable="false">
+            ${output.width ? `<span class="mpi-output-region" aria-hidden="true">${output.width}∶${output.height} 输出区域</span>` : ''}
           </div>
         </div>
         ${output.width ? `<div class="mpi-single-zoom" data-single-zoom ${fit.mode === 'cover' ? '' : 'hidden'}>
@@ -530,18 +531,22 @@ export function bindProductImages(root: HTMLElement): void {
         const zoom = cover ? next.zoom ?? 1 : 1;
         const x = cover ? next.x : 50;
         const y = cover ? next.y : 50;
-        image.style.objectFit = next.mode;
-        image.style.objectPosition = `${x}% ${y}%`;
-        image.style.width = image.style.height = `${zoom * 100}%`;
-        image.style.left = `${(1 - zoom) * x}%`;
-        image.style.top = `${(1 - zoom) * y}%`;
+        const frameRatio = output.width / output.height;
+        const imageRatio = image.naturalHeight ? image.naturalWidth / image.naturalHeight : frameRatio;
+        const heightScale = (cover ? Math.max(1, frameRatio / imageRatio) : Math.min(1, frameRatio / imageRatio)) * zoom;
+        const widthScale = heightScale * imageRatio / frameRatio;
+        image.style.width = `${widthScale * 100}%`;
+        image.style.height = `${heightScale * 100}%`;
+        image.style.left = `${(1 - widthScale) * x}%`;
+        image.style.top = `${(1 - heightScale) * y}%`;
         viewport.classList.toggle('is-cropping', cover);
         viewport.tabIndex = cover ? 0 : -1;
-        viewport.setAttribute('aria-label', cover ? '裁切预览，可拖动或使用方向键调整' : '完整图片预览');
+        const ratio = `${output.width}∶${output.height} 输出区域`;
+        viewport.setAttribute('aria-label', cover ? `${ratio}，可拖动或使用方向键调整裁切` : `${ratio}，完整图片预览`);
         controls.toggleAttribute('data-inactive', !cover);
         controls.inert = !cover;
         zoomText.value = `${Math.round(zoom * 100)}%`;
-        zoomOut.disabled = zoom <= 1;
+        zoomOut.disabled = zoom <= 0.5;
         zoomIn.disabled = zoom >= 3;
       }
       function update(changes: Partial<ImageFit>) {
@@ -551,7 +556,7 @@ export function bindProductImages(root: HTMLElement): void {
       }
       function changeZoom(delta: number) {
         const current = getFit(source, target.channel).zoom ?? 1;
-        update({ zoom: Math.min(3, Math.max(1, Math.round((current + delta) * 10) / 10)) });
+        update({ zoom: Math.min(3, Math.max(0.5, Math.round((current + delta) * 10) / 10)) });
       }
       function move(deltaX: number, deltaY: number) {
         if (!image.naturalWidth || !image.naturalHeight) return;
@@ -560,14 +565,15 @@ export function bindProductImages(root: HTMLElement): void {
         const width = viewport.clientWidth;
         const height = viewport.clientHeight;
         const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight) * (current.zoom ?? 1);
-        const overflowX = image.naturalWidth * scale - width;
-        const overflowY = image.naturalHeight * scale - height;
+        const gapX = width - image.naturalWidth * scale;
+        const gapY = height - image.naturalHeight * scale;
         update({
-          x: overflowX > 0.5 ? clamp(current.x - deltaX * 100 / overflowX) : current.x,
-          y: overflowY > 0.5 ? clamp(current.y - deltaY * 100 / overflowY) : current.y,
+          x: Math.abs(gapX) > 0.5 ? clamp(current.x + deltaX * 100 / gapX) : current.x,
+          y: Math.abs(gapY) > 0.5 ? clamp(current.y + deltaY * 100 / gapY) : current.y,
         });
       }
 
+      image.onload = () => sync(getFit(source, target.channel));
       sync(fit);
       fitHost.querySelector<HTMLSelectElement>('[data-single-mode]')!.onchange = event =>
         update({ mode: (event.currentTarget as HTMLSelectElement).value as ImageFit['mode'] });

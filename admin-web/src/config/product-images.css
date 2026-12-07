@@ -188,3 +188,9 @@
 .mpi-single-zoom span { margin-inline-end:auto; color:var(--color-muted-foreground); font-size:13px }
 .mpi-single-zoom output { min-width:42px; text-align:center }
 .mpi-single-zoom .ba-btn { min-width:32px; min-height:32px; padding:0 6px }
+
+.mpi-single-preview-frame:has(.mpi-single-viewport) { padding:12px; border-radius:10px; background:var(--color-muted) }
+.mpi-single-preview-frame .mpi-single-viewport { border-radius:2px; outline:2px solid #1677ff; outline-offset:1px }
+.mpi-single-viewport::after { content:""; pointer-events:none; position:absolute; inset:0; box-shadow:inset 0 0 0 1px rgb(255 255 255 / 85%) }
+.mpi-output-region { pointer-events:none; position:absolute; top:8px; left:8px; padding:3px 8px; border-radius:4px; color:white; background:#0f172a; font-size:12px; line-height:18px }
+.mpi-single-preview-frame .mpi-single-viewport:focus-visible { outline:3px solid #1677ff; outline-offset:3px }
