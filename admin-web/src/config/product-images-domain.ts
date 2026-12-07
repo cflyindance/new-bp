@@ -27,7 +27,7 @@ export function defaultImageOutput(channelId: ImageChannel): ImageOutputSpec {
     maxBytes: channelId === 'kiosk' ? kioskImageMaxBytes : 0,
   };
 }
-export interface ImageFit { mode: 'cover' | 'contain'; x: number; y: number }
+export interface ImageFit { mode: 'cover' | 'contain'; x: number; y: number; zoom?: number }
 export const defaultFit: ImageFit = { mode: 'cover', x: 50, y: 50 };
 export interface ImageScope { storeId: string; store: string; channel: ImageChannel }
 export interface ImageTarget extends ImageScope { id: string; productId: string; name: string; dishType: MenuDishType; category: string }

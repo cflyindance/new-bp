@@ -315,8 +315,10 @@ export function bindProductImages(root: HTMLElement): void {
     if (!edit() || !scopes.length) return;
     const options = (single ? [single] : scopes).filter(scope =>
       !retry || retry.some(row => !row.storeId || row.storeId === scope.storeId && row.channel === scope.channel));
-    const dialog = openDialog(single ? '上传商品图片' : retry ? '重试失败项' : '批量上传商品图片', `
-      ${single ? `<p>${esc(single.name)} · ${esc(single.store)} · ${channelName(single.channel)}</p>` : ''}
+    const replacingSingle = Boolean(single && state.assignments[single.id]);
+    const dialog = openDialog(single ? replacingSingle ? '更换图片' : '上传图片' : retry ? '重试失败项' : '批量上传商品图片', `
+      ${single ? `<div class="mpi-single-target">${replacingSingle ? thumbnail(single.id) : ''}
+        <div><strong>${esc(single.name)}</strong><p>${esc(single.store)} · ${channelName(single.channel)}</p></div></div>` : ''}
       ${retry ? `<p>请重新选择失败的原图。已保存项不会参与本次重试。</p>${resultTable(retry)}` : ''}
       <nav class="mpi-upload-steps" aria-label="批量上传进度" ${single ? 'hidden' : ''}><span aria-current="step" data-stage="1">选择门店</span><span data-stage="2">选择产线/渠道</span><span data-stage="3">批量更新图片</span></nav>
       <div class="mpi-store-step display-reference-store-layout" data-store-step ${single ? 'hidden' : ''}>
@@ -355,9 +357,9 @@ export function bindProductImages(root: HTMLElement): void {
       </div>
       <div class="mpi-upload-setup mpi-image-step" data-upload-setup ${single ? '' : 'hidden'}>
       <section class="mpi-upload-inputs" aria-label="图片文件">
-      <h4>图片文件</h4>
+      ${single ? '' : '<h4>图片文件</h4>'}
       ${single ? '' : '<p class="mpi-scope-summary" data-active-scope></p>'}
-      <label class="mpi-upload"><strong>${single ? '选择图片' : '拖入图片或选择文件'}</strong> <input type="file" accept="${accept}" ${single ? '' : 'multiple'} data-mpi-files>
+      <label class="mpi-upload"><strong> ${single ? '选择图片' : '拖入图片或选择文件'}</strong> <input type="file" accept="${accept}" ${single ? '' : 'multiple'} data-mpi-files>
         <span>${single ? 'JPG、PNG、WebP' : '文件名需与商品名称一致。支持 JPG、PNG、WebP。'}</span></label>
       <div class="mpi-files" data-files-list></div>
       ${single ? '' : '<label class="mpi-field">已有图片 <select data-replace><option value="false">仅补充无图商品</option><option value="true">替换已有图片</option></select></label>'}
@@ -471,6 +473,13 @@ export function bindProductImages(root: HTMLElement): void {
       return planImages(sources, activeScopes, candidates, state.assignments, replace, single?.id, resolutions);
     }
     function renderFiles() {
+      if (single) {
+        const source = sources[0];
+        fileList.textContent = source ? source.filename + (source.error ? ' · ' + source.error : '') : '';
+        fileList.toggleAttribute('data-invalid', Boolean(source?.error));
+        dialog.querySelector<HTMLElement>('.mpi-upload strong')!.textContent = source ? '重新选择' : '选择图片';
+        return;
+      }
       fileList.innerHTML = sources.map(source => `<div class="mpi-file"><span>${esc(source.filename)}
         ${source.error ? ' · ' + esc(source.error) : ''}</span><button type="button" class="mpi-link" data-remove="${source.id}">移除</button></div>`).join('');
       fileList.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach(button => button.onclick = () => {
@@ -484,10 +493,113 @@ export function bindProductImages(root: HTMLElement): void {
         renderFiles(); renderFit(); renderPreview();
       });
     }
+    function renderSingleFit(target: ImageTarget, source: ImageSource) {
+      const output = outputFor(target.channel);
+      const fitKey = JSON.stringify([source.id, target.channel]);
+      const fit = getFit(source, target.channel);
+      const specs = [output.width ? `${output.width}∶${output.height}` : '原图比例',
+        output.maxBytes ? `≤ ${output.maxBytes / 1_000_000} MB` : ''].filter(Boolean).join(' · ');
+      fitHost.innerHTML = `<div class="mpi-single-preview-head"><div><h4>新图预览</h4><span>${specs}</span></div>
+        ${output.width ? `<label class="mpi-field">显示方式 <select data-single-mode>
+          <option value="cover" ${fit.mode === 'cover' ? 'selected' : ''}>自动裁切</option>
+          <option value="contain" ${fit.mode === 'contain' ? 'selected' : ''}>完整显示</option></select></label>` : ''}</div>
+        <div class="mpi-single-preview-frame">
+          <div class="mpi-fit-image ${output.width ? 'mpi-single-viewport' : 'mpi-fit-original'}" ${output.width ? `style="aspect-ratio:${output.width}/${output.height};max-width:min(100%,${Math.min(360, 280 * output.width / output.height)}px)"` : ''}>
+            <img src="${draftUrl(source.original!)}" alt="新图片预览" draggable="false">
+          </div>
+        </div>
+        ${output.width ? `<div class="mpi-single-zoom" data-single-zoom ${fit.mode === 'cover' ? '' : 'hidden'}>
+          <span>拖动图片调整裁切范围</span>
+          <button type="button" class="ba-btn" data-zoom-out aria-label="缩小">−</button>
+          <output aria-label="缩放比例">${Math.round((fit.zoom ?? 1) * 100)}%</output>
+          <button type="button" class="ba-btn" data-zoom-in aria-label="放大">+</button>
+          <button type="button" class="mpi-link" data-zoom-reset>重置裁切</button>
+        </div>` : ''}`;
+
+      if (!output.width) return;
+      const image = fitHost.querySelector('img')!;
+      const viewport = fitHost.querySelector<HTMLElement>('.mpi-single-viewport')!;
+      const controls = fitHost.querySelector<HTMLElement>('[data-single-zoom]')!;
+      const zoomOut = controls.querySelector<HTMLButtonElement>('[data-zoom-out]')!;
+      const zoomIn = controls.querySelector<HTMLButtonElement>('[data-zoom-in]')!;
+      const zoomText = controls.querySelector('output')!;
+      const clamp = (value: number) => Math.min(100, Math.max(0, value));
+
+      function sync(next: ImageFit) {
+        const cover = next.mode === 'cover';
+        const zoom = cover ? next.zoom ?? 1 : 1;
+        const x = cover ? next.x : 50;
+        const y = cover ? next.y : 50;
+        image.style.objectFit = next.mode;
+        image.style.objectPosition = `${x}% ${y}%`;
+        image.style.width = image.style.height = `${zoom * 100}%`;
+        image.style.left = `${(1 - zoom) * x}%`;
+        image.style.top = `${(1 - zoom) * y}%`;
+        viewport.classList.toggle('is-cropping', cover);
+        viewport.tabIndex = cover ? 0 : -1;
+        viewport.setAttribute('aria-label', cover ? '裁切预览，可拖动或使用方向键调整' : '完整图片预览');
+        controls.toggleAttribute('data-inactive', !cover);
+        controls.inert = !cover;
+        zoomText.value = `${Math.round(zoom * 100)}%`;
+        zoomOut.disabled = zoom <= 1;
+        zoomIn.disabled = zoom >= 3;
+      }
+      function update(changes: Partial<ImageFit>) {
+        const next = { ...getFit(source, target.channel), ...changes };
+        fits.set(fitKey, next);
+        sync(next);
+      }
+      function changeZoom(delta: number) {
+        const current = getFit(source, target.channel).zoom ?? 1;
+        update({ zoom: Math.min(3, Math.max(1, Math.round((current + delta) * 10) / 10)) });
+      }
+      function move(deltaX: number, deltaY: number) {
+        if (!image.naturalWidth || !image.naturalHeight) return;
+        const current = getFit(source, target.channel);
+        if (current.mode !== 'cover') return;
+        const width = viewport.clientWidth;
+        const height = viewport.clientHeight;
+        const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight) * (current.zoom ?? 1);
+        const overflowX = image.naturalWidth * scale - width;
+        const overflowY = image.naturalHeight * scale - height;
+        update({
+          x: overflowX > 0.5 ? clamp(current.x - deltaX * 100 / overflowX) : current.x,
+          y: overflowY > 0.5 ? clamp(current.y - deltaY * 100 / overflowY) : current.y,
+        });
+      }
+
+      sync(fit);
+      fitHost.querySelector<HTMLSelectElement>('[data-single-mode]')!.onchange = event =>
+        update({ mode: (event.currentTarget as HTMLSelectElement).value as ImageFit['mode'] });
+      zoomOut.onclick = () => changeZoom(-0.1);
+      zoomIn.onclick = () => changeZoom(0.1);
+      controls.querySelector<HTMLButtonElement>('[data-zoom-reset]')!.onclick = () => update({ zoom: 1, x: 50, y: 50 });
+      let drag: { id: number; x: number; y: number } | undefined;
+      viewport.onpointerdown = event => {
+        if (event.button !== 0 || drag || getFit(source, target.channel).mode !== 'cover') return;
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        viewport.setPointerCapture(event.pointerId);
+      };
+      viewport.onpointermove = event => {
+        if (drag?.id !== event.pointerId) return;
+        move(event.clientX - drag.x, event.clientY - drag.y);
+        drag.x = event.clientX;
+        drag.y = event.clientY;
+      };
+      viewport.onlostpointercapture = () => { drag = undefined; };
+      const directions: Record<string, readonly [number, number]> = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] };
+      viewport.onkeydown = event => {
+        const offset = directions[event.key];
+        if (!offset) return;
+        event.preventDefault();
+        move(...offset);
+      };
+    }
     function renderFit() {
       const chosen = new Set(options.filter(scope => selection().has(scopeKey(scope))).map(scope => scope.channel));
       const usable = sources.filter(source => source.original);
       if (!usable.length || !chosen.size) { fitHost.replaceChildren(); return; }
+      if (single) { renderSingleFit(single, usable[0]); return; }
       fitHost.innerHTML = `<div class="mpi-upload-panel-head"><h4>渠道图片预览</h4><div class="mpi-tools"><label class="mpi-field" data-default>默认图片处理 </label>
         <label class="mpi-field">预览图片 <select data-source>${usable.map(source => `<option value="${source.id}">${esc(source.filename)}</option>`).join('')}</select></label></div></div>
         <div class="mpi-fit-grid"></div>`;
@@ -559,11 +671,11 @@ export function bindProductImages(root: HTMLElement): void {
       const ready = rows.filter(row => row.result.status === 'ready' && !excluded.has(rowKey(row.source, row.result)));
       const failed = rows.filter(row => row.result.status === 'failed');
       const confirm = dialog.querySelector<HTMLButtonElement>('[data-confirm]')!;
-      const blocked = saving || reading || (step === 1 ? !selectedStores.size : step === 2 ? missingStores().length > 0 : single ? !rows.length : ready.length === 0 && failed.length === 0);
+      const blocked = saving || reading || (step === 1 ? !selectedStores.size : step === 2 ? missingStores().length > 0 : single ? !ready.length : ready.length === 0 && failed.length === 0);
       confirm.disabled = blocked;
       confirm.dataset.blocked = String(blocked);
-      confirm.textContent = single ? '确认更新' : step < 3 ? '下一步' : ready.length ? `确认更新 ${ready.length} 项` : '保存匹配结果';
-      if (step < 3) return;
+      confirm.textContent = single ? '保存图片' : step < 3 ? '下一步' : ready.length ? `确认更新 ${ready.length} 项` : '保存匹配结果';
+      if (step < 3 || single) return;
       const counts = ready.filter(row => row.target && state.assignments[row.target.id]).length;
       preview.innerHTML = rows.length ? `<div class="mpi-upload-panel-head"><h4>匹配结果</h4>
         ${failed.length ? '<button type="button" class="ba-btn" data-preview-export>导出失败明细</button>' : ''}</div>
@@ -599,7 +711,7 @@ export function bindProductImages(root: HTMLElement): void {
       if (reading || saving || !selectedFiles.length) return;
       reading = true;
       error.textContent = '';
-      const inbound = Array.from(selectedFiles);
+      const inbound = Array.from(selectedFiles).slice(0, single ? 1 : undefined);
       if (inbound.length + (single ? 0 : sources.length) > 50) {
         reading = false;
         error.textContent = '每批最多选择 50 张图片';
@@ -621,7 +733,14 @@ export function bindProductImages(root: HTMLElement): void {
           } catch (failure) { row.error = failure instanceof DOMException ? '图片无法读取' : message(failure); }
           decoded.push(row);
         }
-        if (dialog.open) sources = single ? decoded.slice(0, 1) : [...sources, ...decoded];
+        if (dialog.open) {
+          if (single) {
+            for (const url of draftUrls.values()) URL.revokeObjectURL(url);
+            draftUrls.clear();
+            fits.clear();
+            sources = decoded;
+          } else sources = [...sources, ...decoded];
+        }
       } finally {
         reading = false;
         files.value = '';
@@ -757,12 +876,14 @@ export function bindProductImages(root: HTMLElement): void {
             updates.push({ target, assetId: source.id, variant, result });
           } catch (failure) { result.status = 'failed'; result.reason = message(failure); }
         }
+        if (single && !updates.length) throw Error(rows[0]?.result.reason || '无法保存图片');
         const next = await updateImageState(brandId, draft => {
           requireMAction('brands', 'product-images');
           if (!edit() || !allowed()) throw Error('品牌权限已变更');
           for (const { target, assetId, variant, result } of updates) {
             assertWrite(target.storeId);
             if (draft.assignments[target.id]?.version !== state.assignments[target.id]?.version) {
+              if (single) throw Error('图片已在其他窗口变更，请重新打开后重试');
               result.status = 'failed'; result.reason = '图片已在其他窗口变更，请重新预览';
               continue;
             }

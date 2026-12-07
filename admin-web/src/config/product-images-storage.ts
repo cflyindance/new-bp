@@ -66,7 +66,7 @@ export async function renderImageVariant(file: Blob, output: ImageOutputSpec, fi
     while (true) {
       canvas.width = Math.max(1, Math.round(ratioWidth * units * originalScale));
       canvas.height = Math.max(1, Math.round(ratioHeight * units * originalScale));
-      const scale = Math[cover ? 'max' : 'min'](canvas.width / source.width, canvas.height / source.height);
+      const scale = Math[cover ? 'max' : 'min'](canvas.width / source.width, canvas.height / source.height) * (cover ? fit.zoom ?? 1 : 1);
       const drawnWidth = source.width * scale;
       const drawnHeight = source.height * scale;
       context.drawImage(source, (canvas.width - drawnWidth) * (cover ? fit.x / 100 : .5),

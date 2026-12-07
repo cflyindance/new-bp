@@ -163,3 +163,28 @@
 .mpi-fit-original img { width:100%; height:auto; max-height:280px; object-fit:contain }
 @media (max-width:620px) { .mpi-line-step .mpi-channel-group .mpi-lines { grid-template-columns:minmax(0,1fr) } }
 .mpi-notice[hidden] { display:none }
+
+.mpi-single-upload .mpi-dialog-body { background:var(--color-card); gap:14px }
+.mpi-single-target { display:flex; align-items:center; gap:12px }
+.mpi-single-target p,.mpi-single-preview-head span { color:var(--color-muted-foreground); font-size:13px }
+.mpi-single-upload .mpi-upload-inputs { padding:0; border:0; gap:6px }
+.mpi-single-upload .mpi-upload { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:12px }
+.mpi-single-upload .mpi-files { color:var(--color-muted-foreground); font-size:13px; overflow-wrap:anywhere }
+.mpi-single-upload .mpi-files[data-invalid] { color:var(--color-destructive) }
+.mpi-single-upload .mpi-upload-panel { padding:12px }
+.mpi-single-preview-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px }
+.mpi-single-preview-frame { display:grid; justify-items:center }
+.mpi-single-preview-frame .mpi-fit-image { max-width:min(100%,360px); border-radius:8px }
+.mpi-single-preview-frame .mpi-fit-original img { max-height:280px }
+
+.mpi-single-preview-head > div { display:grid; gap:2px }
+.mpi-single-viewport { position:relative; max-height:none }
+.mpi-single-viewport img { position:absolute; max-width:none; max-height:none; user-select:none }
+.mpi-single-viewport.is-cropping { cursor:grab; touch-action:none }
+.mpi-single-viewport.is-cropping:active { cursor:grabbing }
+.mpi-single-viewport:focus-visible { outline:2px solid var(--color-primary); outline-offset:-2px }
+.mpi-single-zoom { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin-top:10px }
+.mpi-single-zoom[data-inactive] { visibility:hidden }
+.mpi-single-zoom span { margin-inline-end:auto; color:var(--color-muted-foreground); font-size:13px }
+.mpi-single-zoom output { min-width:42px; text-align:center }
+.mpi-single-zoom .ba-btn { min-width:32px; min-height:32px; padding:0 6px }
