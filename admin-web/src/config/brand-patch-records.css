@@ -15,9 +15,6 @@
   vertical-align: middle;
 }
 .brand-patch-table th { white-space: nowrap; }
-.brand-patch-table th:first-child { width: 52%; }
-.brand-patch-table th:nth-child(2) { width: 30%; }
-.brand-patch-table th:nth-child(3) { width: 18%; }
 .brand-patch-table td:first-child { min-inline-size: 8rem; }
 .brand-patch-table td:last-child { white-space: nowrap; }
 .brand-patch-cell { display: grid; gap: 4px; overflow-wrap: anywhere; }
@@ -37,3 +34,6 @@
 .brand-patch-dialog dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 16px; margin: 12px 0 0; }
 .brand-patch-dialog dt { font-size: 12px; color: var(--color-muted-foreground); }
 .brand-patch-dialog dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+
+.brand-patch-table td:nth-child(n+2) { white-space: nowrap; }
+.brand-patch-dialog [data-pos-patch-detail] { border-top: 1px solid var(--color-border); margin-top: 12px; padding-top: 12px; }

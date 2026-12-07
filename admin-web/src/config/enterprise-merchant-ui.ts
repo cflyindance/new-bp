@@ -610,7 +610,7 @@ function renderDetailTabs(merchantId: string, active: MerchantDetailTab): string
     ["accounts", "品牌管理员"],
     ...(mCanVisit(activityContextPath({kind: "brand", id: merchantId})) ? [["usage", "使用情况"] as const] : []),
     ...(mCanVisit(ENTERPRISE_HARDWARE_DEVICES_PATH) ? [["hardware", "硬件资产"] as const] : []),
-    ["patches", "补丁记录"],
+    ["patches", "门店版本配套"],
     ["changelog", "变更记录"],
   ];
   return `<nav class="brand-detail-tabs" aria-label="品牌详情">${tabs.map(([tab, label]) =>
