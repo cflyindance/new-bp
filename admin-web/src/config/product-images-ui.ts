@@ -11,7 +11,7 @@ import { resolveFlowStorePage } from '../marketing-display/flow-views';
 import { buildDemoScenarioCatalog } from '../demo-scenario/demo-scenario-catalog';
 import type { MenuDishType } from '../demo-scenario/demo-scenario-types';
 import { defaultFit, defaultImageOutput, kioskImageMaxBytes, imageChannels, imageChannelGroups, imageCsv, planImages, productImageName, type ImageAsset, type ImageChannel,
-  type ImageFit, type ImageOutputSpec, type ImageResult, type ImageScope, type ImageSource, type ImageState, type ImageTarget, type ImageTask } from './product-images-domain';
+  DEFAULT_IMAGE_BLUR_STRENGTH, imageBlurPercentOfWidth, type ImageFit, type ImageOutputSpec, type ImageResult, type ImageScope, type ImageSource, type ImageState, type ImageTarget, type ImageTask } from './product-images-domain';
 import { readImageState, renderImageVariant, updateImageState } from './product-images-storage';
 import './product-images.css';
 
@@ -500,9 +500,10 @@ export function bindProductImages(root: HTMLElement): void {
       const specs = [output.width ? `${output.width}∶${output.height}` : '原图比例',
         output.maxBytes ? `≤ ${output.maxBytes / 1_000_000} MB` : ''].filter(Boolean).join(' · ');
       fitHost.innerHTML = `<div class="mpi-single-preview-head"><div><h4>新图预览</h4><span>${specs}</span></div>
-        ${output.width ? `<label class="mpi-field">显示方式 <select data-single-mode>
-          <option value="cover" ${fit.mode === 'cover' ? 'selected' : ''}>自动裁切</option>
-          <option value="contain" ${fit.mode === 'contain' ? 'selected' : ''}>完整显示</option></select></label>` : ''}</div>
+        ${output.width ? `<div class="mpi-single-modes" role="group" aria-label="显示方式">
+          <button type="button" data-single-mode="cover" aria-pressed="${fit.mode === 'cover'}">自动裁切</button>
+          <button type="button" data-single-mode="contain" aria-pressed="${fit.mode === 'contain'}">完整显示</button>
+        </div>` : ''}</div>
         <div class="mpi-single-preview-frame">
           <div class="mpi-fit-image ${output.width ? 'mpi-single-viewport' : 'mpi-fit-original'}" ${output.width ? `style="aspect-ratio:${output.width}/${output.height};max-width:min(100%,${Math.min(360, 280 * output.width / output.height)}px)"` : ''}>
             ${output.width ? `<div class="mpi-single-backdrop" data-single-backdrop hidden><img src="${draftUrl(source.original!)}" alt="" draggable="false"></div>` : ''}
@@ -520,14 +521,23 @@ export function bindProductImages(root: HTMLElement): void {
         </div>
         <div class="mpi-background-tools"><label class="mpi-field">输出背景 <select data-output-background>
           <option value="transparent">透明</option><option value="solid">纯色</option><option value="blur">原图模糊</option>
-        </select></label><input type="color" aria-label="背景颜色" data-background-color value="#ffffff" hidden></div>` : ''}`;
+        </select></label><input type="color" aria-label="背景颜色" data-background-color value="#ffffff" hidden>
+          <label class="mpi-field mpi-blur-strength" data-blur-controls hidden>模糊度
+            <input type="range" min="0" max="100" step="1" value="${DEFAULT_IMAGE_BLUR_STRENGTH}">
+            <output>${DEFAULT_IMAGE_BLUR_STRENGTH}%</output>
+          </label>
+        </div>` : ''}`;
 
       if (!output.width) return;
       const image = fitHost.querySelector<HTMLImageElement>('[data-single-image]')!;
       const backdrop = fitHost.querySelector<HTMLElement>('[data-single-backdrop]')!;
       const background = fitHost.querySelector<HTMLSelectElement>('[data-output-background]')!;
       const backgroundColor = fitHost.querySelector<HTMLInputElement>('[data-background-color]')!;
+      const blurControls = fitHost.querySelector<HTMLElement>('[data-blur-controls]')!;
+      const blurInput = blurControls.querySelector<HTMLInputElement>('input')!;
+      const blurValue = blurControls.querySelector<HTMLOutputElement>('output')!;
       const viewport = fitHost.querySelector<HTMLElement>('.mpi-single-viewport')!;
+      const modeButtons = fitHost.querySelectorAll<HTMLButtonElement>('[data-single-mode]');
       const controls = fitHost.querySelector<HTMLElement>('[data-single-zoom]')!;
       const zoomOut = controls.querySelector<HTMLButtonElement>('[data-zoom-out]')!;
       const zoomIn = controls.querySelector<HTMLButtonElement>('[data-zoom-in]')!;
@@ -535,6 +545,9 @@ export function bindProductImages(root: HTMLElement): void {
       const clamp = (value: number) => Math.min(100, Math.max(0, value));
 
       function sync(next: ImageFit) {
+        for (const button of modeButtons) {
+          button.setAttribute('aria-pressed', String(button.dataset.singleMode === next.mode));
+        }
         const cover = next.mode === 'cover';
         const zoom = cover ? next.zoom ?? 1 : 1;
         const x = cover ? next.x : 50;
@@ -556,6 +569,15 @@ export function bindProductImages(root: HTMLElement): void {
         const selectedBackground = next.background;
         background.value = selectedBackground?.mode ?? 'transparent';
         backdrop.hidden = selectedBackground?.mode !== 'blur';
+        blurControls.hidden = backdrop.hidden;
+        viewport.classList.toggle('has-transparent-background', !selectedBackground);
+        if (selectedBackground?.mode === 'blur') {
+          const strength = selectedBackground.strength;
+          blurInput.value = String(strength);
+          blurInput.setAttribute('aria-valuetext', `${strength}%`);
+          blurValue.value = `${strength}%`;
+          backdrop.style.setProperty('--mpi-blur-radius', `${imageBlurPercentOfWidth(strength)}cqw`);
+        }
         backgroundColor.hidden = selectedBackground?.mode !== 'solid';
         viewport.style.backgroundColor = selectedBackground?.mode === 'solid' ? selectedBackground.color : '';
         if (selectedBackground?.mode === 'solid') backgroundColor.value = selectedBackground.color;
@@ -590,12 +612,14 @@ export function bindProductImages(root: HTMLElement): void {
 
       image.onload = () => sync(getFit(source, target.channel));
       sync(fit);
-      fitHost.querySelector<HTMLSelectElement>('[data-single-mode]')!.onchange = event =>
-        update({ mode: (event.currentTarget as HTMLSelectElement).value as ImageFit['mode'] });
+      for (const button of modeButtons) {
+        button.onclick = () => update({ mode: button.dataset.singleMode === 'contain' ? 'contain' : 'cover' });
+      }
       background.onchange = () => {
         const mode = background.value;
-        update({ background: mode === 'solid' ? { mode, color: backgroundColor.value } : mode === 'blur' ? { mode } : undefined });
+        update({ background: mode === 'solid' ? { mode, color: backgroundColor.value } : mode === 'blur' ? { mode, strength: blurInput.valueAsNumber } : undefined });
       };
+      blurInput.oninput = () => update({ background: { mode: 'blur', strength: blurInput.valueAsNumber } });
       backgroundColor.oninput = () => update({ background: { mode: 'solid', color: backgroundColor.value } });
       zoomInput.oninput = () => {
         const percent = zoomInput.valueAsNumber;

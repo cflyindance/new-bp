@@ -1,4 +1,4 @@
-import { type ImageOutputSpec, type ImageFit, type ImageState } from './product-images-domain';
+import { imageBlurPercentOfWidth, type ImageOutputSpec, type ImageFit, type ImageState } from './product-images-domain';
 
 const emptyState = (): ImageState => ({ assignments: {}, assets: {}, tasks: [] });
 
@@ -73,7 +73,7 @@ export async function renderImageVariant(file: Blob, output: ImageOutputSpec, fi
         context.fillStyle = fit.background.color;
         context.fillRect(0, 0, canvas.width, canvas.height);
       } else if (fit.background?.mode === 'blur') {
-        const blurRadius = canvas.width * .03;
+        const blurRadius = canvas.width * imageBlurPercentOfWidth(fit.background.strength) / 100;
         const padding = 8 * blurRadius;
         const backScale = Math.max((canvas.width + padding) / source.width, (canvas.height + padding) / source.height);
         const backWidth = source.width * backScale;

@@ -177,7 +177,19 @@
 .mpi-single-preview-frame .mpi-fit-image { max-width:min(100%,360px); border-radius:8px }
 .mpi-single-preview-frame .mpi-fit-original img { max-height:280px }
 
-.mpi-single-preview-head > div { display:grid; gap:2px }
+.mpi-single-preview-head > div:first-child { display:grid; gap:2px }
+.mpi-single-modes {
+  display:inline-flex; flex:none; align-items:center; gap:2px; padding:3px;
+  border:1px solid var(--color-border); border-radius:8px; background:var(--color-muted);
+}
+.mpi-single-modes button {
+  min-height:30px; padding:4px 10px; border:1px solid transparent; border-radius:6px;
+  background:transparent; color:inherit; font:inherit; font-size:13px; white-space:nowrap; cursor:pointer;
+}
+.mpi-single-modes button[aria-pressed="true"] {
+  border-color:var(--color-border); background:var(--color-card); color:var(--color-primary);
+}
+.mpi-single-modes button:focus-visible { outline:2px solid var(--color-primary); outline-offset:-2px }
 .mpi-single-viewport { position:relative; max-height:none }
 .mpi-single-viewport img { position:absolute; max-width:none; max-height:none; user-select:none }
 .mpi-single-viewport.is-cropping { cursor:grab; touch-action:none }
@@ -201,8 +213,18 @@
 .mpi-single-zoom .mpi-single-zoom-value span { margin:0 }
 
 .mpi-single-viewport { container-type:inline-size }
+.mpi-single-viewport.has-transparent-background {
+  background-image:conic-gradient(#e2e8f0 25%, #fff 0 50%, #e2e8f0 0 75%, #fff 0);
+  background-size:16px 16px;
+}
 .mpi-single-backdrop { position:absolute; inset:0; overflow:hidden; pointer-events:none }
-.mpi-single-backdrop img { width:calc(100% + 24cqw); height:calc(100% + 24cqw); left:-12cqw; top:-12cqw; object-fit:cover; filter:blur(3cqw) }
+.mpi-single-backdrop img { width:calc(100% + 8 * var(--mpi-blur-radius)); height:calc(100% + 8 * var(--mpi-blur-radius));
+  left:calc(-4 * var(--mpi-blur-radius)); top:calc(-4 * var(--mpi-blur-radius));
+  object-fit:cover; filter:blur(var(--mpi-blur-radius)) }
 .mpi-single-viewport > .mpi-output-region { z-index:1 }
 .mpi-background-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px }
+.mpi-blur-strength { display:inline-flex; align-items:center; gap:8px }
+.mpi-blur-strength[hidden] { display:none }
+.mpi-blur-strength input { width:clamp(90px, 20vw, 140px); accent-color:var(--color-primary) }
+.mpi-blur-strength output { min-width:4ch; font-variant-numeric:tabular-nums }
 .mpi-background-tools input[type=color] { width:34px; height:30px; border:1px solid var(--color-border); border-radius:6px; background:var(--color-card); padding:2px }
