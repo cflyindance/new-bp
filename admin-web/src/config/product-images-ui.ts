@@ -505,25 +505,33 @@ export function bindProductImages(root: HTMLElement): void {
           <option value="contain" ${fit.mode === 'contain' ? 'selected' : ''}>完整显示</option></select></label>` : ''}</div>
         <div class="mpi-single-preview-frame">
           <div class="mpi-fit-image ${output.width ? 'mpi-single-viewport' : 'mpi-fit-original'}" ${output.width ? `style="aspect-ratio:${output.width}/${output.height};max-width:min(100%,${Math.min(360, 280 * output.width / output.height)}px)"` : ''}>
-            <img src="${draftUrl(source.original!)}" alt="新图片预览" draggable="false">
+            ${output.width ? `<div class="mpi-single-backdrop" data-single-backdrop hidden><img src="${draftUrl(source.original!)}" alt="" draggable="false"></div>` : ''}
+            <img src="${draftUrl(source.original!)}" alt="新图片预览" data-single-image draggable="false">
             ${output.width ? `<span class="mpi-output-region" aria-hidden="true">${output.width}∶${output.height} 输出区域</span>` : ''}
           </div>
         </div>
         ${output.width ? `<div class="mpi-single-zoom" data-single-zoom ${fit.mode === 'cover' ? '' : 'hidden'}>
           <span>拖动图片调整裁切范围</span>
           <button type="button" class="ba-btn" data-zoom-out aria-label="缩小">−</button>
-          <output aria-label="缩放比例">${Math.round((fit.zoom ?? 1) * 100)}%</output>
+          <label class="mpi-single-zoom-value"><input type="number" inputmode="numeric" min="50" max="300" step="1"
+            aria-label="缩放百分比" value="${Math.round((fit.zoom ?? 1) * 100)}"><span aria-hidden="true">%</span></label>
           <button type="button" class="ba-btn" data-zoom-in aria-label="放大">+</button>
           <button type="button" class="mpi-link" data-zoom-reset>重置裁切</button>
-        </div>` : ''}`;
+        </div>
+        <div class="mpi-background-tools"><label class="mpi-field">输出背景 <select data-output-background>
+          <option value="transparent">透明</option><option value="solid">纯色</option><option value="blur">原图模糊</option>
+        </select></label><input type="color" aria-label="背景颜色" data-background-color value="#ffffff" hidden></div>` : ''}`;
 
       if (!output.width) return;
-      const image = fitHost.querySelector('img')!;
+      const image = fitHost.querySelector<HTMLImageElement>('[data-single-image]')!;
+      const backdrop = fitHost.querySelector<HTMLElement>('[data-single-backdrop]')!;
+      const background = fitHost.querySelector<HTMLSelectElement>('[data-output-background]')!;
+      const backgroundColor = fitHost.querySelector<HTMLInputElement>('[data-background-color]')!;
       const viewport = fitHost.querySelector<HTMLElement>('.mpi-single-viewport')!;
       const controls = fitHost.querySelector<HTMLElement>('[data-single-zoom]')!;
       const zoomOut = controls.querySelector<HTMLButtonElement>('[data-zoom-out]')!;
       const zoomIn = controls.querySelector<HTMLButtonElement>('[data-zoom-in]')!;
-      const zoomText = controls.querySelector('output')!;
+      const zoomInput = controls.querySelector<HTMLInputElement>('input')!;
       const clamp = (value: number) => Math.min(100, Math.max(0, value));
 
       function sync(next: ImageFit) {
@@ -545,7 +553,14 @@ export function bindProductImages(root: HTMLElement): void {
         viewport.setAttribute('aria-label', cover ? `${ratio}，可拖动或使用方向键调整裁切` : `${ratio}，完整图片预览`);
         controls.toggleAttribute('data-inactive', !cover);
         controls.inert = !cover;
-        zoomText.value = `${Math.round(zoom * 100)}%`;
+        const selectedBackground = next.background;
+        background.value = selectedBackground?.mode ?? 'transparent';
+        backdrop.hidden = selectedBackground?.mode !== 'blur';
+        backgroundColor.hidden = selectedBackground?.mode !== 'solid';
+        viewport.style.backgroundColor = selectedBackground?.mode === 'solid' ? selectedBackground.color : '';
+        if (selectedBackground?.mode === 'solid') backgroundColor.value = selectedBackground.color;
+        const percent = Math.round(zoom * 100);
+        if (zoomInput.valueAsNumber !== percent) zoomInput.value = String(percent);
         zoomOut.disabled = zoom <= 0.5;
         zoomIn.disabled = zoom >= 3;
       }
@@ -556,7 +571,7 @@ export function bindProductImages(root: HTMLElement): void {
       }
       function changeZoom(delta: number) {
         const current = getFit(source, target.channel).zoom ?? 1;
-        update({ zoom: Math.min(3, Math.max(0.5, Math.round((current + delta) * 10) / 10)) });
+        update({ zoom: Math.min(3, Math.max(0.5, Math.round((current + delta) * 100) / 100)) });
       }
       function move(deltaX: number, deltaY: number) {
         if (!image.naturalWidth || !image.naturalHeight) return;
@@ -577,6 +592,25 @@ export function bindProductImages(root: HTMLElement): void {
       sync(fit);
       fitHost.querySelector<HTMLSelectElement>('[data-single-mode]')!.onchange = event =>
         update({ mode: (event.currentTarget as HTMLSelectElement).value as ImageFit['mode'] });
+      background.onchange = () => {
+        const mode = background.value;
+        update({ background: mode === 'solid' ? { mode, color: backgroundColor.value } : mode === 'blur' ? { mode } : undefined });
+      };
+      backgroundColor.oninput = () => update({ background: { mode: 'solid', color: backgroundColor.value } });
+      zoomInput.oninput = () => {
+        const percent = zoomInput.valueAsNumber;
+        if (Number.isInteger(percent) && percent >= 50 && percent <= 300) update({ zoom: percent / 100 });
+      };
+      zoomInput.onblur = () => {
+        const percent = zoomInput.valueAsNumber;
+        if (!Number.isFinite(percent)) { sync(getFit(source, target.channel)); return; }
+        update({ zoom: Math.min(300, Math.max(50, Math.round(percent))) / 100 });
+      };
+      zoomInput.onkeydown = event => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        zoomInput.blur();
+      };
       zoomOut.onclick = () => changeZoom(-0.1);
       zoomIn.onclick = () => changeZoom(0.1);
       controls.querySelector<HTMLButtonElement>('[data-zoom-reset]')!.onclick = () => update({ zoom: 1, x: 50, y: 50 });

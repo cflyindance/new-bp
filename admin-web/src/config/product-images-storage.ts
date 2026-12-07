@@ -69,6 +69,20 @@ export async function renderImageVariant(file: Blob, output: ImageOutputSpec, fi
       const scale = Math[cover ? 'max' : 'min'](canvas.width / source.width, canvas.height / source.height) * (cover ? fit.zoom ?? 1 : 1);
       const drawnWidth = source.width * scale;
       const drawnHeight = source.height * scale;
+      if (fit.background?.mode === 'solid') {
+        context.fillStyle = fit.background.color;
+        context.fillRect(0, 0, canvas.width, canvas.height);
+      } else if (fit.background?.mode === 'blur') {
+        const blurRadius = canvas.width * .03;
+        const padding = 8 * blurRadius;
+        const backScale = Math.max((canvas.width + padding) / source.width, (canvas.height + padding) / source.height);
+        const backWidth = source.width * backScale;
+        const backHeight = source.height * backScale;
+        context.save();
+        context.filter = `blur(${blurRadius}px)`;
+        context.drawImage(source, (canvas.width - backWidth) / 2, (canvas.height - backHeight) / 2, backWidth, backHeight);
+        context.restore();
+      }
       context.drawImage(source, (canvas.width - drawnWidth) * (cover ? fit.x / 100 : .5),
         (canvas.height - drawnHeight) * (cover ? fit.y / 100 : .5), drawnWidth, drawnHeight);
       for (const quality of [.9, .75, .55, .35, .2]) {
