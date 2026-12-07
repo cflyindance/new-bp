@@ -134,7 +134,7 @@ export function findMerchantPageTitle(path: string): { title: string; module: st
     const merchant = getMerchantById(detail.merchantId);
     const name = merchant?.name ?? detail.merchantId;
     const tabTitle =
-      detail.tab === "regions" ? "品牌区域" : detail.tab === "services" ? "服务权益" : detail.tab === "usage" ? "使用情况" : detail.tab === "org"
+      detail.tab === "regions" ? "品牌区域" : detail.tab === "services" ? "订阅服务" : detail.tab === "usage" ? "使用情况" : detail.tab === "org"
         ? "品牌门店"
         : detail.tab === "capabilities"
           ? "品牌菜单"

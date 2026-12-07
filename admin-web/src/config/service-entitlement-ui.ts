@@ -54,7 +54,7 @@ function openDialog(title:string,subtitle:string,body:string,action:string,submi
   d.querySelectorAll('[data-ent-close]').forEach(b=>b.addEventListener('click',close));
   d.addEventListener('close',close,{once:true});d.addEventListener('cancel',e=>{e.preventDefault();close();});
   d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();}});
-  d.querySelector('form')!.onsubmit=e=>{e.preventDefault();try{submit(new FormData(e.currentTarget as HTMLFormElement));close();onSaved();showAppToast('服务权益已更新',{variant:'success'});}catch(err){d.querySelector('[data-ent-error]')!.textContent=(err as Error).message;}};
+  d.querySelector('form')!.onsubmit=e=>{e.preventDefault();try{submit(new FormData(e.currentTarget as HTMLFormElement));close();onSaved();showAppToast('订阅服务已更新',{variant:'success'});}catch(err){d.querySelector('[data-ent-error]')!.textContent=(err as Error).message;}};
   document.body.append(d);d.showModal();window.addEventListener('hashchange',close);return d;
 }
 export function openServiceEntitlement(brandId:string,packageId:string,kind:ServiceEntitlementKind,source:'m-platform'|'merchant',onSaved:()=>void,preset?:MerchantSubscription):void {
@@ -98,10 +98,10 @@ export function openServiceEntitlementChange(id:string,operation:'extend'|'disab
   const brandStores=getMerchantStores(grant.subjectId),stores=brandStores.map(s=>s.storeId),previewAt=Date.now();
   const token=JSON.stringify({snapshot,stores}),impact=entitlementDisableImpact(snapshot,id,stores,previewAt);
   const gift=grant.entitlementKind==='gift',extend=operation==='extend';
-  const title=extend?(gift?'延长赠送':'续期服务权益'):'停用提醒';
+  const title=extend?(gift?'延长赠送':'续期订阅服务'):'停用提醒';
   const scoped=grant.scopeMode==='selected'?brandStores.filter(store=>grant.storeIds?.includes(store.storeId)):brandStores;
   const storeCards=scoped.map(store=>`<li><strong>${esc(store.name)}</strong><small>${esc(store.storeId)}</small><small class="block">地址 ${esc(store.address?.trim()||'—')}</small><small class="block">邮编 ${esc(store.postalCode?.trim()||'—')}</small></li>`).join('');
-  const packageName=snapshot.packages.find(pkg=>pkg.id===grant.packageId)?.name??'服务权益';
+  const packageName=snapshot.packages.find(pkg=>pkg.id===grant.packageId)?.name??'订阅服务';
   const body=extend?`${entitlementSummary(kindLabel(grant.entitlementKind),`当前到期时间 · ${date(grant.endAt)}`)}<p class="ba-muted">仅延长当前记录的期限，保留成交价及开通依据；价格或合同变化时请办理新开通。</p><label class="ba-field">新的到期时间<input type="datetime-local" name="value" required></label>${gift?'<label class="ba-field">延长赠送原因<textarea name="reason" required maxlength="200"></textarea></label>':''}`:`<p class="brand-modal-warning"><strong>本条权益将立即停止，历史记录保留</strong><br>其他有效权益继续提供重叠页面。实际失去 ${impact.lost}，其他订阅保留 ${impact.retained}。</p>
     <h3>权益适用门店（${scoped.length} 家）</h3><ul class="brand-log-objects">${storeCards||'<li>暂无适用门店</li>'}</ul>
     <label class="ba-field">停用原因 *<textarea name="value" required maxlength="200" placeholder="填写停用原因"></textarea></label>`;

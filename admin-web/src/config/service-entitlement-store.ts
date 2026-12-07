@@ -23,7 +23,7 @@ function actorFor(brandId: string, source: 'm-platform'|'merchant', action: 'cre
   if (!getMerchantById(brandId)) throw Error('品牌不存在。');
   if (source === 'm-platform') {
     assertProviderTarget(brandId);
-    if (!canManageServiceEntitlements(action)) throw Error('暂无品牌服务权益操作权限。');
+    if (!canManageServiceEntitlements(action)) throw Error('暂无品牌订阅服务操作权限。');
     return getAuthenticatedEmail() ?? 'M平台运营';
   }
   const principal = currentBrandPrincipal();

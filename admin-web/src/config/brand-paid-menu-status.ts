@@ -20,7 +20,7 @@ export function createPaidMenuStatusRenderer(brandId?: string): (choice: MenuCho
     if (!services.length || !isPaidMenuVisible(choice.path)) return badge('待发布收费服务',
       '收费服务发布前，商户后台不会显示此菜单。请确保此菜单及其所属收费上级菜单已加入发布的收费服务。发布后，菜单按品牌配置和账号权限显示。');
     if (!brandId) return badge('收费服务已发布',
-      '菜单按品牌配置和账号权限显示，使用时需要适用范围内有生效权益。创建品牌后，可前往「服务权益」办理开通。');
+      '菜单按品牌配置和账号权限显示，使用时需要适用范围内有生效权益。创建品牌后，可前往「订阅服务」办理开通。');
     const { snapshot } = serviceEntitlementData();
     if (services.some(pkg => serviceAccess(snapshot, pkg, { brandId }).usable)) {
       return badge('收费服务已开通', '当前品牌已有生效权益，覆盖全部品牌门店（含后续新增）。商户仍需相应菜单和账号权限才能使用。');
@@ -30,7 +30,7 @@ export function createPaidMenuStatusRenderer(brandId?: string): (choice: MenuCho
     if (covered) return badge(covered < stores.length ? '部分门店已开通' : '指定门店已开通',
       `当前有 ${covered} 家门店的权益已生效。商户需有相应菜单和账号权限才能使用，其他门店需开通适用权益。`);
     return badge('收费服务未开通',
-      '当前品牌和可管理门店均无生效权益。已获菜单权限的商户可能看到菜单，权益生效后，覆盖范围内的商户才能使用。请前往「服务权益」办理。');
+      '当前品牌和可管理门店均无生效权益。已获菜单权限的商户可能看到菜单，权益生效后，覆盖范围内的商户才能使用。请前往「订阅服务」办理。');
   };
 }
 

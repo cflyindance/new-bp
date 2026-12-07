@@ -19,7 +19,7 @@ export function openSubscriptionBrandRights(brandId:string):void {
 }
 export function renderSubscriptionBrandRightsPage(brandId:string):string {
  const brand=getMerchantById(brandId);
- return `<section class="ba flex h-full min-h-0 flex-col" data-subscription-brand-rights-page="${esc(brandId)}">${renderStandalonePageHeader({className:'shrink-0 border-b border-border bg-card px-6 py-5',level:2,titleHtml:`${esc(brand?.name??'品牌不存在')} · 服务权益`,backHtml:`<a class="text-sm text-primary" href="#${MERCHANT_SUBSCRIPTIONS_PATH}" data-sub-brand-rights-back>← 返回订阅明细</a>`,subtitleHtml:brand?`<p class="ba-muted">${esc(brand.bid??'—')}</p>`:''})}<div class="min-h-0 flex-1 overflow-auto bg-muted/20 p-6"><div class="mx-auto max-w-[92rem]">${brand?renderBrandServiceEntitlements(brandId,{readOnly:true,embedded:true}):'<p class="ba-empty">品牌不存在或已移除，请返回订阅明细。</p>'}</div></div></section>`;
+ return `<section class="ba flex h-full min-h-0 flex-col" data-subscription-brand-rights-page="${esc(brandId)}">${renderStandalonePageHeader({className:'shrink-0 border-b border-border bg-card px-6 py-5',level:2,titleHtml:`${esc(brand?.name??'品牌不存在')} · 订阅服务`,backHtml:`<a class="text-sm text-primary" href="#${MERCHANT_SUBSCRIPTIONS_PATH}" data-sub-brand-rights-back>← 返回订阅明细</a>`,subtitleHtml:brand?`<p class="ba-muted">${esc(brand.bid??'—')}</p>`:''})}<div class="min-h-0 flex-1 overflow-auto bg-muted/20 p-6"><div class="mx-auto max-w-[92rem]">${brand?renderBrandServiceEntitlements(brandId,{readOnly:true,embedded:true}):'<p class="ba-empty">品牌不存在或已移除，请返回订阅明细。</p>'}</div></div></section>`;
 }
 export function bindSubscriptionBrandRightsPage():void {
  bindEntitlementOverview();

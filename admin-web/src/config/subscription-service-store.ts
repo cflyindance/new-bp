@@ -378,7 +378,7 @@ export function createMerchantSubscription(input: { subjectType: SubscriptionSub
   const snapshot = readSubscriptionServiceSnapshot();
   const pkg = snapshot.packages.find((item) => item.id === input.packageId);
   if (!pkg || !packageOnSale(pkg)) throw new Error("只能开通已发布且上架运行中的服务包");
-  if (pkg.commercial) throw Error("该服务已启用权益控制，请从品牌详情的服务权益页开通并记录价格、依据和门店范围。");
+  if (pkg.commercial) throw Error("该服务已启用权益控制，请从品牌详情的订阅服务页开通并记录价格、依据和门店范围。");
   if (!input.subjectId) throw new Error("请选择开通主体");
   if (!Number.isFinite(new Date(input.startAt).getTime())) throw new Error("生效时间无效");
   if (input.endAt && new Date(input.endAt).getTime() <= new Date(input.startAt).getTime()) throw new Error("到期时间必须晚于生效时间");
@@ -398,7 +398,7 @@ export function extendMerchantSubscription(subscriptionId: string, endAt?: strin
   if (subscription && subscription.subjectType !== "brand" && subscription.subjectType !== "store") throw Error("仅支持品牌或门店订阅。");
   if (!subscription || subscriptionLifecycle(subscription) !== "生效中") throw new Error("仅生效中的订阅可以续期");
   const pkg=snapshot.packages.find(p=>p.id===subscription.packageId);if(!pkg||!packageOnSale(pkg))throw Error('服务包已下架或停用，不能续期。');
-  if (subscription.entitlementKind) throw Error("请从品牌服务权益页办理续期，试用不能通过续期重复获取。");
+  if (subscription.entitlementKind) throw Error("请从品牌订阅服务页办理续期，试用不能通过续期重复获取。");
   if (!endAt || !Number.isFinite(Date.parse(endAt))) throw new Error("请选择新的到期时间");
   const now = Date.now(), next = Date.parse(endAt), previous = subscription.endAt ? Date.parse(subscription.endAt) : Number.NEGATIVE_INFINITY;
   if (next <= now || next <= previous) throw new Error("续期后的到期时间必须晚于当前时间和原到期时间");
@@ -417,7 +417,7 @@ export function disableMerchantSubscription(subscriptionId: string, reason: stri
   if(subscription)assertProviderSubscription(subscription.subjectType,subscription.subjectId);
   if (subscription && subscription.subjectType !== "brand" && subscription.subjectType !== "store") throw Error("仅支持品牌或门店订阅。");
   if (!subscription || subscriptionLifecycle(subscription) !== "生效中") throw Error("仅生效中的订阅可以停用");
-  if (subscription.entitlementKind) throw Error("请从品牌服务权益页办理停用。");
+  if (subscription.entitlementKind) throw Error("请从品牌订阅服务页办理停用。");
   const normalizedReason = reason.trim();
   if (!normalizedReason || normalizedReason.length > 200) throw Error("停用原因需填写 1 至 200 字。");
   assertSubscriptionImpactPreview(snapshot, preview);
@@ -449,7 +449,7 @@ export function updateScheduledMerchantSubscription(input: UpdateScheduledMercha
   if(subscription)assertProviderSubscription(subscription.subjectType,subscription.subjectId);
   assertProviderSubscription(input.subjectType,input.subjectId);
   if (!subscription || subscriptionLifecycle(subscription) !== "待生效") throw Error("仅待生效订阅可以编辑。");
-  if (subscription.entitlementKind) throw Error("请从品牌服务权益页办理变更。");
+  if (subscription.entitlementKind) throw Error("请从品牌订阅服务页办理变更。");
   const policy = subscriptionOperationPolicy(snapshot, subscription);
   const currentPackage = snapshot.packages.find((item) => item.id === subscription.packageId);
   const nextPackage = snapshot.packages.find((item) => item.id === input.packageId);
@@ -489,7 +489,7 @@ export function adjustMerchantSubscriptionEnd(subscriptionId: string, endAt: str
   const subscription = snapshot.subscriptions.find((item) => item.id === subscriptionId);
   if(subscription)assertProviderSubscription(subscription.subjectType,subscription.subjectId);
   if (!subscription || subscriptionLifecycle(subscription) !== "生效中") throw Error("仅生效中的订阅可以调整到期时间。");
-  if (subscription.entitlementKind) throw Error("请从品牌服务权益页办理变更。");
+  if (subscription.entitlementKind) throw Error("请从品牌订阅服务页办理变更。");
   const next = Date.parse(endAt), now = Date.now(), previous = subscription.endAt ? Date.parse(subscription.endAt) : undefined;
   if (!Number.isFinite(next) || next <= now || (previous !== undefined && next >= previous)) throw Error("新的到期时间必须晚于当前时间且早于原到期时间。");
   const normalizedReason = reason.trim();
@@ -508,7 +508,7 @@ export function cancelScheduledMerchantSubscription(subscriptionId: string, reas
   const subscription = snapshot.subscriptions.find((item) => item.id === subscriptionId);
   if(subscription)assertProviderSubscription(subscription.subjectType,subscription.subjectId);
   if (!subscription || subscriptionLifecycle(subscription) !== "待生效") throw Error("仅待生效订阅可以撤销。");
-  if (subscription.entitlementKind) throw Error("请从品牌服务权益页办理变更。");
+  if (subscription.entitlementKind) throw Error("请从品牌订阅服务页办理变更。");
   const normalizedReason = reason.trim();
   if (!normalizedReason || normalizedReason.length > 200) throw Error("撤销原因需填写 1 至 200 字。");
   assertSubscriptionImpactPreview(snapshot, preview);
