@@ -22,13 +22,45 @@
 [popovertarget="foh-audit-dates"] { anchor-name: --foh-audit-date; }
 .foh-audit-popover {
   position-anchor: --foh-audit-date;
-  inset: anchor(bottom) auto auto anchor(left);
+  --foh-calendar-width: min(55rem, calc(100vw - 16px));
+  inset: anchor(bottom) auto auto clamp(8px, anchor(left), calc(100vw - var(--foh-calendar-width) - 8px));
   margin: 8px 0 0;
-  max-inline-size: calc(100vw - 16px);
-  position-try-fallbacks: flip-inline, flip-block; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-card); color: var(--color-card-foreground); padding: 12px; box-shadow: 0 6px 24px #0002; }
-.foh-audit-popover:popover-open { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.foh-audit-popover input, .foh-audit-popover button { border-radius: 8px; border: 1px solid var(--color-border); padding: 8px; }
-.foh-audit-popover label { display: grid; gap: 5px; font-size: 13px; }
+  inline-size: var(--foh-calendar-width);
+  max-block-size: calc(100dvh - var(--foh-calendar-top, 16px) - 8px);
+  overflow: auto;
+  position-try-fallbacks: flip-block;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-card);
+  color: var(--color-card-foreground);
+  box-shadow: 0 6px 24px #0002;
+  padding: 0;
+}
+.foh-audit-popover:popover-open { display: grid; grid-template-columns: max-content minmax(0, 1fr); }
+.foh-audit-shortcuts { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 12px; background: var(--color-muted); }
+.foh-audit-popover button { min-inline-size: 0; min-block-size: 40px; border-radius: 12px; }
+.foh-audit-shortcuts button { padding-inline: 14px; white-space: nowrap; }
+.foh-audit-popover button:hover:not(:disabled),
+.foh-audit-popover button[aria-pressed="true"] { background: var(--color-accent); color: var(--color-primary); }
+.foh-audit-popover .pc-audit-months { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.foh-audit-popover .pc-audit-month { padding: 12px clamp(8px, 2vw, 24px) 16px; }
+.foh-audit-popover .pc-audit-month + .pc-audit-month { border-inline-start: 1px solid var(--color-border); }
+.foh-audit-popover .pc-audit-month header { display: grid; grid-template-columns: 1fr 1fr max-content 1fr 1fr; gap: 4px; align-items: center; text-align: center; margin-block-end: 14px; }
+.foh-audit-popover .pc-audit-month strong { font-weight: 500; }
+.foh-audit-popover .pc-audit-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.foh-audit-popover .pc-audit-days span { color: var(--color-muted-foreground); padding-block: 8px; border-bottom: 1px solid var(--color-border); }
+.foh-audit-popover button[aria-current="date"] { color: var(--color-primary); background: var(--color-muted); }
+.foh-audit-popover .pc-audit-days button[disabled] { opacity: .25; }
+.foh-audit-calendar footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--color-border); }
+.foh-audit-calendar footer button { padding-inline: 14px; color: var(--color-primary); }
+.foh-audit-calendar footer .primary { background: var(--color-primary); color: var(--color-primary-foreground); }
+.foh-audit-calendar footer .primary:disabled { background: var(--color-muted); color: var(--color-muted-foreground); opacity: .55; }
+@media (max-width: 680px) {
+  .foh-audit-popover:popover-open { grid-template-columns: minmax(0, 1fr); }
+  .foh-audit-shortcuts { flex-direction: row; flex-wrap: wrap; }
+  .foh-audit-popover .pc-audit-months { grid-template-columns: minmax(0, 1fr); }
+  .foh-audit-popover .pc-audit-month + .pc-audit-month { border-inline-start: 0; border-block-start: 1px solid var(--color-border); }
+}
 .foh-audit-scroll { container-type: inline-size; flex: 1; min-height: 0; overflow: auto; }
 .foh-audit-table { width: 100%; text-align: left; border-collapse: separate; border-spacing: 0; font-size: 14px; }
 .foh-audit-table th { position: sticky; top: 0; z-index: 1; background: var(--color-card); font-weight: 500; }

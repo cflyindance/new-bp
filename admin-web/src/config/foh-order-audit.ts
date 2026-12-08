@@ -1,3 +1,4 @@
+import { auditDayKey, renderAuditCalendar } from "../permissions/permission-audit-calendar";
 import "./foh-order-audit.css";
 import { DEMO_LOGIN_ACCOUNT, getAuthenticatedEmail } from "../auth/login";
 import { getScopedFilterOptions } from "../auth/session-scope";
@@ -157,7 +158,7 @@ export function renderFohOrderAudit(): string {
     '<label class="foh-audit-search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input name="query" type="search" placeholder="搜索操作人、对象或操作" aria-label="搜索操作人、对象或操作"></label>',
     filter("category", "变更类型", categoryLabels.map((label, i) => option(String(i), label)).join("")),
     '<button type="button" class="foh-audit-filter" popovertarget="foh-audit-dates" aria-label="筛选时间范围">▦　<span data-date-label>开始时间 → 结束时间</span></button>',
-    '<div id="foh-audit-dates" class="foh-audit-popover" popover><label>开始时间<input type="date" name="from"></label><label>结束时间<input type="date" name="to"></label><button type="submit">确定</button></div>',
+    '<div id="foh-audit-dates" class="foh-audit-popover" aria-label="选择日期范围" popover></div>',
     filter("action", "操作类型", actions.map((label) => option(label, label)).join("")),
     filter("store", "影响门店", Array.from(stores, ([value, label]) => option(value, label)).join("")),
     '<button type="reset" class="foh-audit-reset">↻　重置</button>',
@@ -185,6 +186,30 @@ export function bindFohOrderAudit(): void {
   const scroll = root.querySelector<HTMLElement>(".foh-audit-scroll")!;
   const datePanel = root.querySelector<HTMLElement>("#foh-audit-dates")!;
   let filters = new FormData(form);
+  let dateFrom = "";
+  let dateTo = "";
+  let rangeStart = "";
+  let rangeEnd = "";
+  let calendarMonth = new Date();
+
+  const shortcuts = [
+    { label: "今天", start: 0, end: 0 },
+    { label: "昨天", start: -1, end: -1 },
+    { label: "过去一周", start: -6, end: 0 },
+    { label: "上周同日", start: -7, end: -7 },
+  ];
+  function relativeDay(offset: number): Date {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+  }
+  function renderCalendar() {
+    datePanel.innerHTML = '<div class="foh-audit-shortcuts" aria-label="快捷日期">'
+      + shortcuts.map(({ label, start, end }, index) => {
+        const active = rangeStart === auditDayKey(relativeDay(start)) && rangeEnd === auditDayKey(relativeDay(end));
+        return '<button type="button" data-shortcut="' + index + '" aria-pressed="' + active + '">' + label + '</button>';
+      }).join("")
+      + '</div><div class="foh-audit-calendar">' + renderAuditCalendar(calendarMonth, rangeStart, rangeEnd) + '</div>';
+  }
   let page = 0;
   let rows: RecordRow[] = [];
   const timeFormat = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeStyle: "medium" });
@@ -192,8 +217,8 @@ export function bindFohOrderAudit(): void {
     return new Intl.DateTimeFormat("sv-SE", { dateStyle: "short" }).format(new Date(at));
   }
   function render() {
-    const from = String(filters.get("from") || "");
-    const to = String(filters.get("to") || "");
+    const from = dateFrom;
+    const to = dateTo;
     const category = String(filters.get("category") || "");
     const action = String(filters.get("action") || "");
     const store = String(filters.get("store") || "");
@@ -226,43 +251,64 @@ export function bindFohOrderAudit(): void {
     next.disabled = page + 1 >= pageCount;
     scroll.scrollTop = 0;
   }
-  function applyFilters(applyDates = false) {
-    const updated = new FormData(form);
-    if (!applyDates) {
-      updated.set("from", filters.get("from") ?? "");
-      updated.set("to", filters.get("to") ?? "");
-    }
-    filters = updated;
+  function applyFilters() {
+    filters = new FormData(form);
     page = 0;
     render();
   }
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (datePanel.matches(":popover-open")) {
-      const dates = new FormData(form);
-      if (dates.get("from") && dates.get("to") && String(dates.get("from")) > String(dates.get("to"))) {
-        const end = form.querySelector<HTMLInputElement>("[name=to]")!;
-        end.setCustomValidity("结束时间须等于或晚于开始时间");
-        end.reportValidity();
-        return;
-      }
+    applyFilters();
+  });
+  form.addEventListener("input", applyFilters);
+  datePanel.addEventListener("beforetoggle", (event) => {
+    if ((event as ToggleEvent).newState !== "open") return;
+    const dateTrigger = form.querySelector<HTMLButtonElement>('[popovertarget="foh-audit-dates"]')!;
+    const panelTop = dateTrigger.getBoundingClientRect().bottom + 8;
+    datePanel.style.setProperty("--foh-calendar-top", panelTop + "px");
+    rangeStart = dateFrom;
+    rangeEnd = dateTo;
+    calendarMonth = dateFrom ? new Date(dateFrom + "T00:00:00") : new Date();
+    renderCalendar();
+  });
+  datePanel.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button");
+    if (!button || button.disabled) return;
+    const { shortcut, auditDay, auditMove, do: command } = button.dataset;
+    if (shortcut !== undefined) {
+      const { start, end } = shortcuts[Number(shortcut)];
+      calendarMonth = relativeDay(start);
+      rangeStart = auditDayKey(calendarMonth);
+      rangeEnd = auditDayKey(relativeDay(end));
+    } else if (auditDay) {
+      if (rangeStart && !rangeEnd) [rangeStart, rangeEnd] = [rangeStart, auditDay].sort();
+      else [rangeStart, rangeEnd] = [auditDay, ""];
+    } else if (auditMove) {
+      calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + Number(auditMove), 1);
+    } else if (command === "audit-today") {
+      calendarMonth = new Date();
+    } else if (command === "apply-audit-range") {
+      dateFrom = rangeStart;
+      dateTo = rangeEnd;
       datePanel.hidePopover();
-      applyFilters(true);
-    } else applyFilters();
-  });
-  form.addEventListener("input", (event) => {
-    if (event.target instanceof HTMLInputElement && event.target.type === "date") {
-      form.querySelector<HTMLInputElement>("[name=to]")!.setCustomValidity("");
-    } else applyFilters();
-  });
-  datePanel.addEventListener("toggle", () => {
-    if (!datePanel.matches(":popover-open")) {
-      form.querySelector<HTMLInputElement>("[name=from]")!.value = String(filters.get("from") ?? "");
-      form.querySelector<HTMLInputElement>("[name=to]")!.value = String(filters.get("to") ?? "");
-      form.querySelector<HTMLInputElement>("[name=to]")!.setCustomValidity("");
+      applyFilters();
+      return;
     }
+    const selector = Object.entries({ "data-shortcut": shortcut, "data-audit-day": auditDay, "data-audit-move": auditMove, "data-do": command })
+      .filter(([, value]) => value !== undefined)
+      .map(([key, value]) => "[" + key + '="' + value + '"]')
+      .join("");
+    const monthIndex = Array.from(datePanel.querySelectorAll(".pc-audit-month")).indexOf(button.closest(".pc-audit-month")!);
+    renderCalendar();
+    const focusScope = monthIndex >= 0 ? datePanel.querySelectorAll(".pc-audit-month")[monthIndex] : datePanel;
+    if (selector) focusScope.querySelector<HTMLElement>(selector)?.focus();
   });
-  form.addEventListener("reset", () => requestAnimationFrame(() => applyFilters(true)));
+  form.addEventListener("reset", () => {
+    dateFrom = "";
+    dateTo = "";
+    if (datePanel.matches(":popover-open")) datePanel.hidePopover();
+    requestAnimationFrame(applyFilters);
+  });
   previous.addEventListener("click", () => { page--; render(); });
   next.addEventListener("click", () => { page++; render(); });
   size.addEventListener("change", () => { page = 0; render(); });
