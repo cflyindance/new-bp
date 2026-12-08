@@ -1,4 +1,4 @@
-import { imageBlurPercentOfWidth, type ImageOutputSpec, type ImageFit, type ImageState } from './product-images-domain';
+import { defaultImageOrientation, imageBlurPercentOfWidth, orientedImageSize, type ImageOutputSpec, type ImageFit, type ImageState } from './product-images-domain';
 
 const emptyState = (): ImageState => ({ assignments: {}, assets: {}, tasks: [] });
 
@@ -49,42 +49,54 @@ export async function updateImageState(brandId: string, update: (state: ImageSta
 
 export async function renderImageVariant(file: Blob, output: ImageOutputSpec, fit: ImageFit): Promise<Blob> {
   const { width, height, maxBytes } = output;
-  if (!width && (!maxBytes || file.size <= maxBytes)) return file;
+  const orientation = fit.orientation ?? defaultImageOrientation;
+  const transformed = Boolean(orientation.turns || orientation.mirrored);
+  const needsCompression = Boolean(maxBytes && file.size > maxBytes);
+  if (!width && !transformed && !needsCompression) return file;
   const source = await createImageBitmap(file);
   try {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
     if (!context) throw Error('当前浏览器无法生成渠道图片');
-    const ratioWidth = width || source.width;
-    const ratioHeight = height || source.height;
+    const oriented = orientedImageSize(source.width, source.height, orientation);
+    const ratioWidth = width || oriented.width;
+    const ratioHeight = height || oriented.height;
+    function drawOriented(scale: number, centerX: number, centerY: number) {
+      const drawnWidth = source.width * scale;
+      const drawnHeight = source.height * scale;
+      context!.save();
+      context!.translate(centerX, centerY);
+      context!.rotate(orientation.turns * Math.PI / 2);
+      if (orientation.mirrored) context!.scale(-1, 1);
+      context!.drawImage(source, -drawnWidth / 2, -drawnHeight / 2, drawnWidth, drawnHeight);
+      context!.restore();
+    }
     const cover = fit.mode === 'cover';
     let units = width ? Math.max(1, Math.floor(Math.min(1000 / width, 1600 / height))) : 1;
-    let originalScale = width ? 1 : Math.min(1, 1600 / Math.max(source.width, source.height));
+    let originalScale = !width && needsCompression ? Math.min(1, 1600 / Math.max(source.width, source.height)) : 1;
     const encode = (quality: number) => new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(blob => blob ? resolve(blob) : reject(Error('无法生成渠道图片')), 'image/webp', quality);
     });
     while (true) {
       canvas.width = Math.max(1, Math.round(ratioWidth * units * originalScale));
       canvas.height = Math.max(1, Math.round(ratioHeight * units * originalScale));
-      const scale = Math[cover ? 'max' : 'min'](canvas.width / source.width, canvas.height / source.height) * (cover ? fit.zoom ?? 1 : 1);
-      const drawnWidth = source.width * scale;
-      const drawnHeight = source.height * scale;
+      const scale = Math[cover ? 'max' : 'min'](canvas.width / oriented.width, canvas.height / oriented.height) * (width && cover ? fit.zoom ?? 1 : 1);
+      const drawnWidth = oriented.width * scale;
+      const drawnHeight = oriented.height * scale;
       if (fit.background?.mode === 'solid') {
         context.fillStyle = fit.background.color;
         context.fillRect(0, 0, canvas.width, canvas.height);
       } else if (fit.background?.mode === 'blur') {
         const blurRadius = canvas.width * imageBlurPercentOfWidth(fit.background.strength) / 100;
         const padding = 8 * blurRadius;
-        const backScale = Math.max((canvas.width + padding) / source.width, (canvas.height + padding) / source.height);
-        const backWidth = source.width * backScale;
-        const backHeight = source.height * backScale;
+        const backScale = Math.max((canvas.width + padding) / oriented.width, (canvas.height + padding) / oriented.height);
         context.save();
         context.filter = `blur(${blurRadius}px)`;
-        context.drawImage(source, (canvas.width - backWidth) / 2, (canvas.height - backHeight) / 2, backWidth, backHeight);
+        drawOriented(backScale, canvas.width / 2, canvas.height / 2);
         context.restore();
       }
-      context.drawImage(source, (canvas.width - drawnWidth) * (cover ? fit.x / 100 : .5),
-        (canvas.height - drawnHeight) * (cover ? fit.y / 100 : .5), drawnWidth, drawnHeight);
+      drawOriented(scale, (canvas.width - drawnWidth) * (width && cover ? fit.x / 100 : .5) + drawnWidth / 2,
+        (canvas.height - drawnHeight) * (width && cover ? fit.y / 100 : .5) + drawnHeight / 2);
       for (const quality of [.9, .75, .55, .35, .2]) {
         const blob = await encode(quality);
         if (!maxBytes || blob.size <= maxBytes) return blob;

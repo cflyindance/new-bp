@@ -10,7 +10,7 @@ import { getMerchantStores, getEnterpriseMerchantSnapshot } from './enterprise-m
 import { resolveFlowStorePage } from '../marketing-display/flow-views';
 import { buildDemoScenarioCatalog } from '../demo-scenario/demo-scenario-catalog';
 import type { MenuDishType } from '../demo-scenario/demo-scenario-types';
-import { defaultFit, defaultImageOutput, kioskImageMaxBytes, imageChannels, imageChannelGroups, imageCsv, planImages, productImageName, type ImageAsset, type ImageChannel,
+import { defaultFit, defaultImageOrientation, orientedImageSize, defaultImageOutput, kioskImageMaxBytes, imageChannels, imageChannelGroups, imageCsv, planImages, productImageName, type ImageAsset, type ImageChannel,
   DEFAULT_IMAGE_BLUR_STRENGTH, imageBlurPercentOfWidth, type ImageFit, type ImageOutputSpec, type ImageResult, type ImageScope, type ImageSource, type ImageState, type ImageTarget, type ImageTask } from './product-images-domain';
 import { readImageState, renderImageVariant, updateImageState } from './product-images-storage';
 import './product-images.css';
@@ -580,11 +580,17 @@ export function bindProductImages(root: HTMLElement): void {
           <button type="button" data-single-mode="contain" aria-pressed="${fit.mode === 'contain'}">完整显示</button>
         </div>` : ''}</div>
         <div class="mpi-single-preview-frame">
-          <div class="mpi-fit-image ${output.width ? 'mpi-single-viewport' : 'mpi-fit-original'}" ${output.width ? `style="aspect-ratio:${output.width}/${output.height};max-width:min(100%,${Math.min(360, 280 * output.width / output.height)}px)"` : ''}>
+          <div class="mpi-fit-image ${output.width ? 'mpi-single-viewport' : 'mpi-single-raw'}" ${output.width ? `style="aspect-ratio:${output.width}/${output.height};max-width:min(100%,${Math.min(360, 280 * output.width / output.height)}px)"` : ''}>
             ${output.width ? `<div class="mpi-single-backdrop" data-single-backdrop hidden><img src="${draftUrl(source.original!)}" alt="" draggable="false"></div>` : ''}
             <img src="${draftUrl(source.original!)}" alt="新图片预览" data-single-image draggable="false">
             ${output.width ? `<span class="mpi-output-region" aria-hidden="true">${output.width}∶${output.height} 输出区域</span>` : ''}
           </div>
+        </div>
+        <div class="mpi-single-orient" role="group" aria-label="图片方向">
+          <button type="button" class="ba-btn" data-orient="left">左转 90°</button>
+          <button type="button" class="ba-btn" data-orient="right">右转 90°</button>
+          <button type="button" class="ba-btn" data-orient="horizontal">水平翻转</button>
+          <button type="button" class="ba-btn" data-orient="vertical">垂直翻转</button>
         </div>
         ${output.width ? `<div class="mpi-single-zoom" data-single-zoom ${fit.mode === 'cover' ? '' : 'hidden'}>
           <span>拖动图片调整裁切范围</span>
@@ -603,15 +609,60 @@ export function bindProductImages(root: HTMLElement): void {
           </label>
         </div>` : ''}`;
 
-      if (!output.width) return;
       const image = fitHost.querySelector<HTMLImageElement>('[data-single-image]')!;
+      const viewport = image.parentElement!;
+      const orientedSize = (next: ImageFit) => orientedImageSize(
+        image.naturalWidth || output.width || 1, image.naturalHeight || output.height || 1,
+        next.orientation ?? defaultImageOrientation,
+      );
+      // Fit the oriented bounds, then size the original element around the same center.
+      function positionImage(layer: HTMLImageElement, next: ImageFit, frameRatio: number,
+        widthScale: number, heightScale: number, x: number, y: number) {
+        const orientation = next.orientation ?? defaultImageOrientation;
+        const swapped = orientation.turns % 2;
+        const width = swapped ? heightScale / frameRatio : widthScale;
+        const height = swapped ? widthScale * frameRatio : heightScale;
+        layer.style.width = `${width * 100}%`;
+        layer.style.height = `${height * 100}%`;
+        layer.style.left = `${(1 - widthScale) * x + (widthScale - width) * 50}%`;
+        layer.style.top = `${(1 - heightScale) * y + (heightScale - height) * 50}%`;
+        layer.style.transform = `rotate(${orientation.turns * 90}deg) scaleX(${orientation.mirrored ? -1 : 1})`;
+      }
+      function update(changes: Partial<ImageFit>) {
+        const next = { ...getFit(target.channel), ...changes };
+        singleFit = next;
+        render(next);
+      }
+      for (const button of fitHost.querySelectorAll<HTMLButtonElement>('[data-orient]')) {
+        button.onclick = () => {
+          const current = getFit(target.channel);
+          const { turns, mirrored } = current.orientation ?? defaultImageOrientation;
+          const { x, y } = current;
+          const action = button.dataset.orient;
+          if (action === 'left') update({ orientation: { turns: (turns + 3) % 4, mirrored }, x: y, y: 100 - x });
+          if (action === 'right') update({ orientation: { turns: (turns + 1) % 4, mirrored }, x: 100 - y, y: x });
+          if (action === 'horizontal') update({ orientation: { turns: (4 - turns) % 4, mirrored: !mirrored }, x: 100 - x });
+          if (action === 'vertical') update({ orientation: { turns: (6 - turns) % 4, mirrored: !mirrored }, y: 100 - y });
+        };
+      }
+      let render = (next: ImageFit) => {
+        const oriented = orientedSize(next);
+        const ratio = oriented.width / oriented.height;
+        viewport.style.aspectRatio = String(ratio);
+        viewport.style.maxWidth = `min(100%, ${Math.min(360, 280 * ratio)}px)`;
+        positionImage(image, next, ratio, 1, 1, 50, 50);
+      };
+      image.onload = () => render(getFit(target.channel));
+      if (!output.width) {
+        render(fit);
+        return;
+      }
       const backdrop = fitHost.querySelector<HTMLElement>('[data-single-backdrop]')!;
       const background = fitHost.querySelector<HTMLSelectElement>('[data-output-background]')!;
       const backgroundColor = fitHost.querySelector<HTMLInputElement>('[data-background-color]')!;
       const blurControls = fitHost.querySelector<HTMLElement>('[data-blur-controls]')!;
       const blurInput = blurControls.querySelector<HTMLInputElement>('input')!;
       const blurValue = blurControls.querySelector<HTMLOutputElement>('output')!;
-      const viewport = fitHost.querySelector<HTMLElement>('.mpi-single-viewport')!;
       const modeButtons = fitHost.querySelectorAll<HTMLButtonElement>('[data-single-mode]');
       const controls = fitHost.querySelector<HTMLElement>('[data-single-zoom]')!;
       const zoomOut = controls.querySelector<HTMLButtonElement>('[data-zoom-out]')!;
@@ -628,13 +679,11 @@ export function bindProductImages(root: HTMLElement): void {
         const x = cover ? next.x : 50;
         const y = cover ? next.y : 50;
         const frameRatio = output.width / output.height;
-        const imageRatio = image.naturalHeight ? image.naturalWidth / image.naturalHeight : frameRatio;
+        const size = orientedSize(next);
+        const imageRatio = size.width / size.height;
         const heightScale = (cover ? Math.max(1, frameRatio / imageRatio) : Math.min(1, frameRatio / imageRatio)) * zoom;
         const widthScale = heightScale * imageRatio / frameRatio;
-        image.style.width = `${widthScale * 100}%`;
-        image.style.height = `${heightScale * 100}%`;
-        image.style.left = `${(1 - widthScale) * x}%`;
-        image.style.top = `${(1 - heightScale) * y}%`;
+        positionImage(image, next, frameRatio, widthScale, heightScale, x, y);
         viewport.classList.toggle('is-cropping', cover);
         viewport.tabIndex = cover ? 0 : -1;
         const ratio = `${output.width}∶${output.height} 输出区域`;
@@ -651,7 +700,11 @@ export function bindProductImages(root: HTMLElement): void {
           blurInput.value = String(strength);
           blurInput.setAttribute('aria-valuetext', `${strength}%`);
           blurValue.value = `${strength}%`;
-          backdrop.style.setProperty('--mpi-blur-radius', `${imageBlurPercentOfWidth(strength)}cqw`);
+          const radius = imageBlurPercentOfWidth(strength);
+          backdrop.style.setProperty('--mpi-blur-radius', `${radius}cqw`);
+          const padding = 8 * radius / 100;
+          const backdropHeight = Math.max(1 + padding * frameRatio, (1 + padding) * frameRatio / imageRatio);
+          positionImage(backdrop.querySelector('img')!, next, frameRatio, backdropHeight * imageRatio / frameRatio, backdropHeight, 50, 50);
         }
         backgroundColor.hidden = selectedBackground?.mode !== 'solid';
         viewport.style.backgroundColor = selectedBackground?.mode === 'solid' ? selectedBackground.color : '';
@@ -660,11 +713,6 @@ export function bindProductImages(root: HTMLElement): void {
         if (zoomInput.valueAsNumber !== percent) zoomInput.value = String(percent);
         zoomOut.disabled = zoom <= 0.5;
         zoomIn.disabled = zoom >= 3;
-      }
-      function update(changes: Partial<ImageFit>) {
-        const next = { ...getFit(target.channel), ...changes };
-        singleFit = next;
-        sync(next);
       }
       function changeZoom(delta: number) {
         const current = getFit(target.channel).zoom ?? 1;
@@ -676,17 +724,18 @@ export function bindProductImages(root: HTMLElement): void {
         if (current.mode !== 'cover') return;
         const width = viewport.clientWidth;
         const height = viewport.clientHeight;
-        const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight) * (current.zoom ?? 1);
-        const gapX = width - image.naturalWidth * scale;
-        const gapY = height - image.naturalHeight * scale;
+        const size = orientedSize(current);
+        const scale = Math.max(width / size.width, height / size.height) * (current.zoom ?? 1);
+        const gapX = width - size.width * scale;
+        const gapY = height - size.height * scale;
         update({
           x: Math.abs(gapX) > 0.5 ? clamp(current.x + deltaX * 100 / gapX) : current.x,
           y: Math.abs(gapY) > 0.5 ? clamp(current.y + deltaY * 100 / gapY) : current.y,
         });
       }
 
-      image.onload = () => sync(getFit(target.channel));
-      sync(fit);
+      render = sync;
+      render(fit);
       for (const button of modeButtons) {
         button.onclick = () => update({ mode: button.dataset.singleMode === 'contain' ? 'contain' : 'cover' });
       }

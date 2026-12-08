@@ -27,7 +27,14 @@ export function defaultImageOutput(channelId: ImageChannel): ImageOutputSpec {
     maxBytes: channelId === 'kiosk' ? kioskImageMaxBytes : 0,
   };
 }
-export interface ImageFit { mode: 'cover' | 'contain'; x: number; y: number; zoom?: number; background?: { mode: 'solid'; color: string } | { mode: 'blur'; strength: number } }
+export interface ImageFit { mode: 'cover' | 'contain'; x: number; y: number; zoom?: number; orientation?: ImageOrientation; background?: { mode: 'solid'; color: string } | { mode: 'blur'; strength: number } }
+export interface ImageOrientation { turns: number; mirrored: boolean }
+export const defaultImageOrientation: ImageOrientation = { turns: 0, mirrored: false };
+
+export function orientedImageSize(width: number, height: number, orientation: ImageOrientation) {
+  return orientation.turns % 2 ? { width: height, height: width } : { width, height };
+}
+
 export const DEFAULT_IMAGE_BLUR_STRENGTH = 50;
 export const imageBlurPercentOfWidth = (strength: number) => strength * 0.06;
 export const defaultFit: ImageFit = { mode: 'cover', x: 50, y: 50 };
