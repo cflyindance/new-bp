@@ -626,6 +626,7 @@ header.standalone-page-header.bd-suite-flow-header[data-standalone-page-header] 
 .bd-suite-preview-pair > section {display:flex;flex-direction:column;min-width:0;min-height:0}
 .bd-suite-preview-pair .bd-suite-frame {display:flex;flex-direction:column;padding:clamp(12px,1.5vw,20px)}
 .bd-suite-preview-pair .bd-suite-frame iframe {flex:1;min-height:0;height:auto}
+.bd-suite-preview-pair .bd-suite-frame > :is(iframe,.bd-suite-style-empty,.bd-suite-style-image) {background:var(--muted,#f5f6f8)}
 .bd-suite-style-content [hidden] {display:none}
 .bd-suite-preview-tools {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .bd-suite-preview-tools button {min-height:40px}
