@@ -53,6 +53,7 @@ import {
   readScopeFilters,
   shouldShowBrandScopeFilter,
   getBrandViewSwitchOptions,
+  getBrandViewStoreCounts,
   switchBrandView,
   shouldShowHeaderStoreScopeFilter,
   isViewSwitchRestricted,
@@ -4959,23 +4960,32 @@ const MERCHANT_SIDEBAR_LOGO = `<span class="mb-nav-logo" aria-hidden="true">
 </span>`;
 
 function renderBrandViewSidebarIdentity(): string {
-  const scopedBrands = getScopedFilterOptions().brands;
+  const { brands: scopedBrands, stores: scopedStores } = getScopedFilterOptions();
   const choices = getBrandViewSwitchOptions();
+  const storeCounts = getBrandViewStoreCounts(choices);
   const current = resolveDefaultAnchorBrandId() ?? readScopeFilters().brand;
   const active = choices.find((brand) => brand.merchantId === current)
     ?? scopedBrands.find((brand) => brand.value === current) ?? scopedBrands[0];
   const title = active ? ("name" in active ? active.name : active.labelZh) : t("shell.appName");
+  const formatStoreCount = (count: number) => getUiLocale() === "en"
+    ? `${count} ${count === 1 ? "store" : "stores"}`
+    : `${count} 家门店`;
+  const activeStoreCount = active
+    ? formatStoreCount(storeCounts.get(current) ?? new Set(scopedStores.map(({ value }) => value).filter(Boolean)).size)
+    : "";
+  const brandLabel = escapeHtml(t("header.scopeBrand"));
   const caret = choices.length > 1
     ? '<svg class="merchant-sidebar-brand-caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
     : "";
   const identity = `${MERCHANT_SIDEBAR_LOGO}<span class="min-w-0 flex-1">
     <span class="flex items-center justify-between gap-2">
       <span class="merchant-sidebar-brand-title">
-        <span class="merchant-sidebar-brand-label" data-sidebar-brand-label>${escapeHtml(t("header.scopeBrand"))}</span>
+        <span class="merchant-sidebar-brand-label" data-sidebar-brand-label>${brandLabel}</span>
         <span class="min-w-0 truncate text-sm font-semibold tracking-tight ${SBR_TITLE}" data-sidebar-active-brand title="${escapeHtml(title)}">${escapeHtml(title)}</span>
       </span>
       ${caret}
     </span>
+    ${activeStoreCount ? `<span class="merchant-sidebar-brand-count block">${escapeHtml(activeStoreCount)}</span>` : ""}
   </span>`;
   if (choices.length < 2) {
     return `<div class="merchant-sidebar-identity flex items-center gap-2 ${SBR_DIVIDER_B}">${identity}</div>`;
@@ -4987,8 +4997,16 @@ function renderBrandViewSidebarIdentity(): string {
     const selected = brand.merchantId === current;
     const code = (nameCounts.get(brand.name) ?? 0) > 1 ? brand.bid || brand.code : "";
     return `<button type="button" data-sidebar-brand-option="${escapeHtml(brand.merchantId)}" aria-pressed="${selected}">
-      <span class="min-w-0"><span class="block truncate">${escapeHtml(brand.name)}</span>
-      ${code ? `<span class="merchant-sidebar-brand-code">${escapeHtml(code)}</span>` : ""}</span>
+      <span class="min-w-0 flex-1">
+        <span class="merchant-sidebar-brand-title">
+          <span class="merchant-sidebar-brand-label">${brandLabel}</span>
+          <span class="min-w-0 truncate" title="${escapeHtml(brand.name)}">${escapeHtml(brand.name)}</span>
+        </span>
+        <span class="merchant-sidebar-brand-meta">
+          <span class="merchant-sidebar-brand-count">${escapeHtml(formatStoreCount(storeCounts.get(brand.merchantId) ?? 0))}</span>
+      ${code ? `<span class="merchant-sidebar-brand-code">${escapeHtml(code)}</span>` : ""}
+        </span>
+      </span>
       ${selected ? '<span class="merchant-sidebar-brand-check" aria-hidden="true">✓</span>' : ""}
     </button>`;
   }).join("");
@@ -4996,7 +5014,7 @@ function renderBrandViewSidebarIdentity(): string {
   return `<div class="merchant-sidebar-identity merchant-sidebar-brand-switch ${SBR_DIVIDER_B}"
       data-sidebar-brand-popup data-sidebar-utility-popup>
     <button type="button" class="merchant-sidebar-brand-trigger" data-sidebar-brand-toggle data-sidebar-popup-toggle
-        aria-expanded="false" aria-controls="merchant-sidebar-brand-options" aria-label="${label} · ${escapeHtml(title)}">
+        aria-expanded="false" aria-controls="merchant-sidebar-brand-options" aria-label="${label} · ${escapeHtml(title)} · ${escapeHtml(activeStoreCount)}">
       ${identity}
     </button>
     <div class="merchant-sidebar-brand-menu hidden" id="merchant-sidebar-brand-options"

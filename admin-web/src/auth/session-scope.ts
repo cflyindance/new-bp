@@ -255,6 +255,15 @@ export function getBrandViewSwitchOptions(): ChainBrandView[] {
   return brands.filter(({ merchantId }) => allowed.has(merchantId));
 }
 
+export function getBrandViewStoreCounts(brands: readonly ChainBrandView[]): Map<string, number> {
+  const access = getUserSessionContext()?.storeAccess;
+  const allowed = access ? new Set(getAllowedStoreIds(access)) : null;
+  return new Map(brands.map(({ merchantId, stores }) => [
+    merchantId,
+    new Set(stores.filter(({ storeId }) => storeId && (!allowed || allowed.has(storeId))).map(({ storeId }) => storeId)).size,
+  ]));
+}
+
 export function switchBrandView(brandId: string): boolean {
   const brand = getBrandViewSwitchOptions().find((option) => option.merchantId === brandId);
   if (!brand || brandId === resolveDefaultAnchorBrandId()) return false;

@@ -129,6 +129,20 @@
   color: var(--color-sidebar-active);
   font-weight: 600;
 }
+.merchant-sidebar-brand-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+.merchant-sidebar-brand-count {
+  flex: none;
+  color: color-mix(in srgb, var(--color-sidebar-foreground) 70%, var(--color-sidebar));
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 16px;
+  white-space: nowrap;
+}
 .merchant-sidebar-brand-code {
   display: block;
   color: color-mix(in srgb, var(--color-sidebar-foreground) 66%, var(--color-sidebar));
