@@ -109,6 +109,7 @@
 .mpi-lines { display:flex; flex-wrap:wrap; gap:4px 24px; margin-top:10px }
 .mpi-lines label { display:inline-flex; align-items:center; gap:8px; min-height:36px; cursor:pointer }
 .mpi-lines label[data-disabled] { opacity:.6; cursor:default }
+.mpi-line-select-all { font-weight:600 }
 .mpi-lines input { margin:0; accent-color:var(--brand-blue,var(--color-primary)) }
 .mpi-batch-upload .mpi-image-step { grid-template-columns:minmax(0,1fr) }
 .mpi-scope-summary { color:var(--color-muted-foreground); font-size:14px }

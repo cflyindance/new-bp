@@ -10,7 +10,7 @@ import { getMerchantStores, getEnterpriseMerchantSnapshot } from './enterprise-m
 import { resolveFlowStorePage } from '../marketing-display/flow-views';
 import { buildDemoScenarioCatalog } from '../demo-scenario/demo-scenario-catalog';
 import type { MenuDishType } from '../demo-scenario/demo-scenario-types';
-import { defaultFit, defaultImageOrientation, orientedImageSize, defaultImageOutput, kioskImageMaxBytes, imageChannels, imageChannelGroups, imageCsv, planImages, productImageName, type ImageAsset, type ImageChannel,
+import { defaultFit, defaultImageOrientation, orientedImageSize, defaultImageOutput, kioskImageMaxBytes, imageChannels, imageChannelGroups, imageCsv, planImages, type ImageAsset, type ImageChannel,
   DEFAULT_IMAGE_BLUR_STRENGTH, imageBlurPercentOfWidth, type ImageFit, type ImageOutputSpec, type ImageResult, type ImageScope, type ImageSource, type ImageState, type ImageTarget, type ImageTask, type ImageUpdatePlan } from './product-images-domain';
 import { readImageState, renderImageVariant, updateImageState } from './product-images-storage';
 import { currentImageJob, imageJobsEvent, imageOutputRuleKey as outputRuleKey, keepImageTaskHistory, startImageJobs, type ImageJobsChange } from './product-image-jobs';
@@ -119,7 +119,6 @@ export function bindProductImages(root: HTMLElement): void {
         ${edit() ? '<button type="button" class="ba-btn ba-btn-primary" data-mpi-batch>批量上传</button>' : ''}
       </div>
     </div>
-    <p role="status" class="mpi-notice" data-mpi-delete-hint hidden></p>
     <div class="mpi-job-toast" data-mpi-job-toast hidden>
       <span role="status">已提交图片更新任务</span>
       <button type="button" class="mpi-link" data-mpi-toast-jobs>查看任务</button>
@@ -132,7 +131,6 @@ export function bindProductImages(root: HTMLElement): void {
   const notice = root.querySelector<HTMLElement>('[data-mpi-status]')!;
   const captionNode = notice.querySelector<HTMLElement>('[data-mpi-caption]')!;
   const latestButton = notice.querySelector<HTMLButtonElement>('[data-mpi-latest]')!;
-  const deleteHint = root.querySelector<HTMLElement>('[data-mpi-delete-hint]')!;
   let page = 0;
   const pageSize = 20;
 
@@ -161,7 +159,6 @@ export function bindProductImages(root: HTMLElement): void {
     const valid = new Set(filtered.map(row => row.id));
     for (const id of selected) if (!valid.has(id)) selected.delete(id);
     const selectedImages = deletable.filter(row => selected.has(row.id)).length;
-    if (selectedImages) deleteHint.hidden = true;
     page = Math.max(0, Math.min(page, Math.ceil(filtered.length / pageSize) - 1));
     const shown = filtered.slice(page * pageSize, (page + 1) * pageSize);
     const selectionColumn = edit() ? `<th scope="col"><div class="mpi-selection-controls">
@@ -310,7 +307,6 @@ export function bindProductImages(root: HTMLElement): void {
     const isUpdate = task.operation === 'update';
     const actions = failures.length ? `<div class="mpi-tools mpi-result-actions">
       <button type="button" class="ba-btn" data-mpi-errors>导出失败明细</button>
-      ${isUpdate && edit() ? '<button type="button" class="ba-btn ba-btn-primary" data-mpi-retry>重试失败项</button>' : ''}
     </div>` : '';
     const buckets = [
       { value: 'all', label: '全部' }, { value: 'saved', label: '已更新' },
@@ -374,10 +370,7 @@ export function bindProductImages(root: HTMLElement): void {
       done.onclick = () => dialog.close();
     }
     dialog.querySelector('[data-mpi-errors]')?.addEventListener('click', () => download('商品图片失败明细', csvResults(failures)));
-    dialog.querySelector('[data-mpi-retry]')?.addEventListener('click', () => {
-      dialog.close();
-      openUpload(undefined, failures);
-    });
+
   }
 
   function resultTable(results: ImageResult[], fileLabel = '文件', updateResult = false) {
@@ -440,12 +433,10 @@ export function bindProductImages(root: HTMLElement): void {
     if (!rows.length) {
       const hasImages = currentTargets().some(row => state.assignments[row.id]);
       if (!hasImages) {
-        deleteHint.hidden = true;
         showAppToast('当前筛选结果没有可删除的商品图片。');
         return;
       }
-      deleteHint.textContent = '请勾选要删除图片的商品。';
-      deleteHint.hidden = false;
+      showAppToast('请勾选要删除图片的商品。');
       list.querySelector<HTMLInputElement>('[data-mpi-row]')?.focus();
       return;
     }
@@ -522,15 +513,13 @@ export function bindProductImages(root: HTMLElement): void {
     });
   }
 
-  function openUpload(single?: ImageTarget, retry?: ImageResult[]) {
+  function openUpload(single?: ImageTarget) {
     if (!edit() || !scopes.length) return;
-    const options = (single ? [single] : scopes).filter(scope =>
-      !retry || retry.some(row => !row.storeId || row.storeId === scope.storeId && row.channel === scope.channel));
+    const options = single ? [single] : scopes;
     const replacingSingle = Boolean(single && state.assignments[single.id]);
-    const dialog = openDialog(single ? replacingSingle ? '更换图片' : '上传图片' : retry ? '重试失败项' : '批量上传商品图片', `
+    const dialog = openDialog(single ? replacingSingle ? '更换图片' : '上传图片' : '批量上传商品图片', `
       ${single ? `<div class="mpi-single-target">${replacingSingle ? thumbnail(single.id) : ''}
         <div><strong>${esc(single.name)}</strong><p>${esc(single.store)} · ${channelName(single.channel)}</p></div></div>` : ''}
-      ${retry ? `<p>请重新选择失败的原图。已保存项不会参与本次重试。</p>${resultTable(retry)}` : ''}
       ${single ? '' : '<div class="mpi-batch-progress" role="progressbar" aria-label="批量上传进度" aria-valuemin="0" aria-valuemax="4" aria-valuenow="1"></div>'}
       <div class="mpi-store-step display-reference-store-layout" data-store-step ${single ? 'hidden' : ''}>
         <section class="display-reference-store-card"><h2>门店列表</h2>
@@ -543,7 +532,7 @@ export function bindProductImages(root: HTMLElement): void {
             <th scope="col"><input type="checkbox" data-store-all aria-label="全选当前页" title="全选当前页"></th>
             <th scope="col">门店名称</th><th scope="col">MID</th><th scope="col">地址</th><th scope="col">邮编</th>
           </tr></thead><tbody>${stores.filter(store => options.some(scope => scope.storeId === store.storeId)).map(store =>
-            `<tr data-picker-store><td><input type="checkbox" data-pick-store="${esc(store.storeId)}" aria-label="选择 ${esc(store.name)}" ${retry || single ? 'checked' : ''}></td>
+            `<tr data-picker-store><td><input type="checkbox" data-pick-store="${esc(store.storeId)}" aria-label="选择 ${esc(store.name)}" ${single ? 'checked' : ''}></td>
               <td>${esc(store.name)}</td><td>${esc(store.storeId)}</td><td class="display-store-muted">${esc(store.address?.trim() || '—')}</td>
               <td class="display-store-muted">${esc(store.postalCode?.trim() || '—')}</td></tr>`).join('')}
             <tr data-picker-empty hidden><td colspan="5" class="display-store-no-match">无匹配门店，请调整门店名称或 MID</td></tr>
@@ -559,11 +548,13 @@ export function bindProductImages(root: HTMLElement): void {
       <div class="mpi-line-layout" data-lines-step hidden>
         <section class="mpi-line-step" aria-label="产线与渠道选项">
         ${imageChannelGroups.map(group => `<fieldset class="mpi-channel-group"><legend>${group.name}</legend>
-          <div class="mpi-lines">${group.channels.map(channel => `<label><input type="checkbox" data-pick-line="${channel.id}">
+          <div class="mpi-lines"><label class="mpi-line-select-all">
+            <input type="checkbox" data-pick-line-group aria-label="全选${group.name}">全选
+          </label>${group.channels.map(channel => `<label><input type="checkbox" data-pick-line="${channel.id}">
             ${channel.name}</label>`).join('')}</div></fieldset>`).join('')}
         <div hidden>
           ${options.map(scope => `<input type="checkbox" name="scope" data-store-id="${esc(scope.storeId)}" data-channel="${scope.channel}"
-            value="${esc(scopeKey(scope))}" ${retry || single ? 'checked' : ''}>`).join('')}
+            value="${esc(scopeKey(scope))}" ${single ? 'checked' : ''}>`).join('')}
         </div>
         </section>
       </div>
@@ -610,7 +601,7 @@ export function bindProductImages(root: HTMLElement): void {
     const linesStep = dialog.querySelector<HTMLElement>('[data-lines-step]')!;
     const uploadStep = 4;
     let step = single ? uploadStep : 1;
-    const selectedStores = new Set(options.filter(() => single || retry).map(scope => scope.storeId));
+    const selectedStores = new Set(single ? [single.storeId] : []);
     const back = dialog.querySelector<HTMLButtonElement>('[data-close]')!;
     const heading = dialog.querySelector<HTMLElement>('header h3')!;
     const progress = dialog.querySelector<HTMLElement>('.mpi-batch-progress');
@@ -738,35 +729,9 @@ export function bindProductImages(root: HTMLElement): void {
     const rowKey = (source: ImageSource, result: ImageResult) => JSON.stringify([source.id, result.targetId]);
     const getFit = (channel: ImageChannel): ImageFit =>
       singleFit ?? { ...defaultFit, mode: outputFor(channel).mode ?? defaultFit.mode };
-    const retryMatches = (source: ImageSource, result: ImageResult) => !retry || retry.some(row =>
-      (row.filename === source.filename || row.name === productImageName(source.filename))
-      && (!row.storeId || !result.storeId || row.storeId === result.storeId && row.channel === result.channel)
-      && (!row.targetId || !result.targetId || row.targetId === result.targetId));
     function getRows() {
       const replace = Boolean(single) || Boolean(dialog.querySelector<HTMLInputElement>('[data-replace]')?.checked);
-      const retryTargets = retry?.filter(row => row.targetId);
-      const candidates = targets.filter(target => !retryTargets?.length || retry?.some(row => !row.targetId
-        && (!row.storeId || row.storeId === target.storeId && row.channel === target.channel) && row.name === target.name)
-        || retryTargets.some(row => row.targetId === target.id));
-      const activeScopes = activeImageScopes();
-      if (!activeScopes.length) return [];
-      if (retry) {
-        const normalRows = planImages(sources, activeScopes, candidates, state.assignments, replace, undefined, resolutions);
-        return sources.flatMap(source => {
-          const explicit = retry.filter(row => row.targetId && (source.filename === row.filename || productImageName(source.filename) === row.name));
-          const duplicate = sources.some(other => other.id !== source.id && productImageName(other.filename) === productImageName(source.filename));
-          const input = duplicate ? { ...source, error: '存在同名图片，请保留一张' } : source;
-          const exact = explicit.flatMap(row => candidates.filter(target => target.id === row.targetId)
-            .flatMap(target => planImages([input], activeScopes.filter(scope => scopeKey(scope) === scopeKey(target)),
-              candidates, state.assignments, false, target.id, resolutions).map(plan => ({ ...plan, source }))));
-          const named = normalRows
-            .filter(row => row.source.id === source.id && retry.some(failure => !failure.targetId && retryMatches(source, row.result)
-              && (failure.filename === source.filename || failure.name === row.result.name)
-              && (!failure.storeId || !row.result.storeId || failure.storeId === row.result.storeId && failure.channel === row.result.channel)));
-          return [...exact, ...named];
-        });
-      }
-      return planImages(sources, activeScopes, candidates, state.assignments, replace, single?.id, resolutions);
+      return planImages(sources, activeImageScopes(), targets, state.assignments, replace, single?.id, resolutions);
     }
     function renderFiles() {
       if (!single) return;
@@ -1262,6 +1227,10 @@ export function bindProductImages(root: HTMLElement): void {
     const pickerRows = Array.from(dialog.querySelectorAll<HTMLElement>('[data-picker-store]'));
     const storeAll = dialog.querySelector<HTMLInputElement>('[data-store-all]')!;
     const lineInputs = Array.from(dialog.querySelectorAll<HTMLInputElement>('[data-pick-line]'));
+    const lineGroups = Array.from(dialog.querySelectorAll<HTMLInputElement>('[data-pick-line-group]'), input => ({
+      input,
+      lines: Array.from(input.closest('fieldset')!.querySelectorAll<HTMLInputElement>('[data-pick-line]')),
+    }));
     const visibleStoreInputs = () => pickerRows.filter(row => !row.hidden).map(row => row.querySelector('input')!);
     const activeInputs = () => scopeInputs.filter(input => selectedStores.has(input.dataset.storeId!));
     const missingStores = () => {
@@ -1269,6 +1238,13 @@ export function bindProductImages(root: HTMLElement): void {
       return stores.filter(store => selectedStores.has(store.storeId) && !covered.has(store.storeId));
     };
     const availableFor = (line: HTMLInputElement) => activeInputs().filter(input => input.dataset.channel === line.dataset.pickLine);
+    function syncScopeCheckbox(input: HTMLInputElement, eligible: HTMLInputElement[]) {
+      const selectedCount = eligible.filter(scope => scope.checked).length;
+      input.disabled = eligible.length === 0;
+      input.checked = selectedCount > 0 && selectedCount === eligible.length;
+      input.indeterminate = selectedCount > 0 && !input.checked;
+      input.closest('label')!.toggleAttribute('data-disabled', input.disabled);
+    }
     function renderScope() {
       const visible = visibleStoreInputs();
       storeAll.disabled = !visible.length;
@@ -1288,15 +1264,8 @@ export function bindProductImages(root: HTMLElement): void {
         selectedList.querySelector<HTMLButtonElement>('button')?.focus();
         if (!selectedList.querySelector('button')) (step === 2 ? picker : back).focus();
       });
-      for (const line of lineInputs) {
-        const eligible = availableFor(line);
-        const count = eligible.filter(input => input.checked).length;
-        line.disabled = !eligible.length;
-        line.checked = count > 0 && count === eligible.length;
-        line.indeterminate = count > 0 && !line.checked;
-        line.closest('label')!.toggleAttribute('data-disabled', line.disabled);
-
-      }
+      for (const line of lineInputs) syncScopeCheckbox(line, availableFor(line));
+      for (const group of lineGroups) syncScopeCheckbox(group.input, group.lines.flatMap(availableFor));
     }
     function updateStore(input: HTMLInputElement) {
       const id = input.dataset.pickStore!;
@@ -1348,6 +1317,12 @@ export function bindProductImages(root: HTMLElement): void {
       for (const input of availableFor(line)) input.checked = line.checked;
       onScopeChange();
     });
+    for (const group of lineGroups) {
+      group.input.onchange = () => {
+        for (const scope of group.lines.flatMap(availableFor)) scope.checked = group.input.checked;
+        onScopeChange();
+      };
+    }
     renderPickerPage();
 
     const refreshOpenUpload = (event: Event) => {
@@ -1466,7 +1441,6 @@ export function bindProductImages(root: HTMLElement): void {
     const reset = filter.querySelector<HTMLButtonElement>('[data-mpi-reset]')!;
     root.querySelector('[data-mpi-delete]')?.addEventListener('click', openDelete);
     const refresh = () => {
-      deleteHint.hidden = true;
       reset.hidden = !search.value && !Array.from(new FormData(filter).values()).some(Boolean);
       page = 0;
       renderList();

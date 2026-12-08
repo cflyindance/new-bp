@@ -50,7 +50,7 @@ export const M_MODULES: MModule[] = [
       action('impersonate', '进入商家后台', '[data-merchant-impersonate],[data-merchant-lifecycle="impersonate"]', false),
       action('lifecycle', '变更品牌状态', '[data-merchant-lifecycle]'),
       action('sync', '同步 CRM', '[data-merchant-crm-sync]'),
-      action('product-images', '维护商品图片', '[data-mpi-batch],[data-mpi-change],[data-mpi-delete],[data-mpi-retry]'),
+      action('product-images', '维护商品图片', '[data-mpi-batch],[data-mpi-change],[data-mpi-delete]'),
       action('capability-sync', '同步品牌能力', '[data-merchant-capability-sync]'),
     ]),
     page('stores', '门店管理', `${merchants}/stores`, true, [action('impersonate','进入门店后台','[data-store-impersonate]',false), action('status', '变更门店状态', '[data-merchant-store-status]')]),
