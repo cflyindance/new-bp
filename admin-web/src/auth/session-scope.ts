@@ -714,7 +714,7 @@ function restrictBrandsToStores(
 }
 
 /** 解析当前有效数据范围（供业务页过滤与聚合） */
-export function resolveEffectiveScope(overrides: Partial<Pick<ScopeFilterState, "store">> = {}): EffectiveScope {
+export function resolveEffectiveScope(overrides: Partial<Pick<ScopeFilterState, "store" | "region">> = {}): EffectiveScope {
   const perspective = resolveChainDataPerspective();
   const filters = normalizeScopeFilters({ ...readScopeFilters(), ...overrides });
   const principal=currentBrandPrincipal();

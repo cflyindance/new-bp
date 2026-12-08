@@ -14,7 +14,10 @@ import { isPathAllowedBySubscription } from './subscription-service-runtime';
 const menuImageGrant = 'menu-management:menu-images';
 
 export function merchantMenuImageScope() {
-  const scope = resolveEffectiveScope();
+  const currentScope = resolveEffectiveScope();
+  const scope = currentScope.perspective === 'brand'
+    ? resolveEffectiveScope({ store: '', region: '' })
+    : currentScope;
   const brands = [...new Set(scope.brandIds.map(migrateLegacyBrandId))];
   const anchor = resolveDefaultAnchorBrandId();
   const preferred = anchor && migrateLegacyBrandId(anchor);
