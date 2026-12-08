@@ -127,12 +127,20 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
     function editor(row: SuiteRow) {
         const old = row.draft ?? row.active;
         let cover = old?.cover, loading = false, importing = false;
+        const coverInput = '<input name="cover" type="file" accept="image/png,image/jpeg,image/webp">';
         const node = dialog(old ? '编辑套件' : '新增套件', '<form>' +
+            (old ? '' : '<ol class="bd-suite-steps" aria-label="新增套件步骤"><li data-suite-step="basics">基本信息</li>' +
+                '<li aria-hidden="true">→</li><li data-suite-step="layout">页面布局</li></ol>') +
             '<div class="bd-suite-basics"><label>套件名称<input name="name" maxlength="40" required value="' + esc(old?.name ?? '') +
             '"></label><label>产线' + (old ? '<input readonly value="' + (row.channel === 'kiosk' ? 'Kiosk' : 'eMenu') + '">' :
             '<select name="line" required><option value="">请选择产线</option>' +
             opt('kiosk','Kiosk') + opt('emenu','eMenu') + '</select>') + '</label><label>业态<select name="industry">' + industries.map(id => opt(id,industryName(id),old?.industry)).join('') +
-            '</select></label><label>封面<input name="cover" type="file" accept="image/png,image/jpeg,image/webp"></label></div>' +
+            '</select></label>' + (old ? '<label>封面' + coverInput + '</label>' :
+                '<fieldset class="bd-suite-cover"><legend>封面 <small>选填</small></legend><div>' +
+                '<img data-suite-cover-preview alt="套件封面" hidden><label class="bd-link bd-suite-cover-picker">' +
+                '<span data-suite-cover-action>上传封面</span>' + coverInput + '</label></div>' +
+                '<small>PNG、JPEG、WebP，最大 300 KB</small></fieldset>' +
+                '<div class="bd-suite-basics-actions"><button type="button" class="bd-primary" data-suite-next>下一步：页面布局</button></div>') + '</div>' +
             '<p role="alert"></p><div class="bd-suite-workspace">' +
             '<aside><label>默认布局<select name="preset"></select></label><div data-pages class="bd-suite-page-scroll" aria-label="装修页面"></div></aside>' +
             '<section class="bd-suite-editor-preview"><div class="bd-preview-toolbar"><strong>效果预览</strong><fieldset class="bd-preview-direction" aria-label="预览方向"><div>' +
@@ -147,7 +155,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         back.textContent = '←';
         back.setAttribute('aria-label', '返回套件列表');
         node.querySelector('header')!.prepend(back);
-        node.querySelector('header')!.insertAdjacentHTML('beforeend', '<div class="bd-toolbar"><button type="button" class="bd-primary" data-suite-next>下一步：页面布局</button><label class="bd-link bd-suite-import">导入配置<input form="bd-suite-editor-form" name="suite-file" type="file" accept=".json,application/json"></label>' +
+        node.querySelector('header')!.insertAdjacentHTML('beforeend', '<div class="bd-toolbar"><label class="bd-link bd-suite-import">导入配置<input form="bd-suite-editor-form" name="suite-file" type="file" accept=".json,application/json"></label>' +
             '<button class="bd-link" type="button" data-suite-config-example>下载配置示例</button><button form="bd-suite-editor-form" class="bd-primary">保存草稿</button></div>');
         const form = node.querySelector('form')!;
         form.id = 'bd-suite-editor-form';
@@ -229,16 +237,20 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         }, { signal: lifetime.signal });
         node.addEventListener('close', () => lifetime.abort(), { once: true });
         layoutFields(true);
-        const next = node.querySelector<HTMLButtonElement>('[data-suite-next]')!;
+        const next = node.querySelector<HTMLButtonElement>('[data-suite-next]');
         const setStep = (step: 'basics' | 'layout') => {
             node.dataset.step = step;
+            node.querySelectorAll<HTMLElement>('[data-suite-step]').forEach(item => {
+                if (item.dataset.suiteStep === step) item.setAttribute('aria-current', 'step');
+                else item.removeAttribute('aria-current');
+            });
             back.setAttribute('aria-label', step === 'layout' && !old ? '返回基本信息' : '返回套件列表');
         };
         setStep(old ? 'layout' : 'basics');
-        next.onclick = () => {
+        if (next) next.onclick = () => {
             const line = field('line');
             if (!field('name').reportValidity() || !line.reportValidity()) return;
-            if (!field('name').value.trim()) { error(Error('请输入套件名称')); return; }
+            if (!field('name').value.trim()) { error(Error('请输入套件名称')); field('name').focus(); return; }
             if (loading) { error(Error('文件正在读取')); return; }
             if (line.value !== 'kiosk' && line.value !== 'emenu') return;
             if (line.value !== row.channel) {
@@ -306,14 +318,20 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 return;
             }
             const image = input.name === 'cover' && input.files?.[0];
-            if (!image) return;
-            if (!['image/png','image/jpeg','image/webp'].includes(image.type) || image.size > 300 * 1024) { error(Error('请选择不超过 300 KB 的 PNG、JPEG 或 WebP 图片')); return; }
+            if (!image || loading) return;
+            if (!['image/png','image/jpeg','image/webp'].includes(image.type) || image.size > 300 * 1024) { error(Error('请选择不超过 300 KB 的 PNG、JPEG 或 WebP 图片')); input.value = ''; return; }
             loading = true;
             try {
                 const uri = await new Promise<string>((resolve,reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(image); });
                 const imageElement = new Image(); imageElement.src = uri; await imageElement.decode(); cover = uri;
+                const preview = form.querySelector<HTMLImageElement>('[data-suite-cover-preview]');
+                if (preview) {
+                    preview.src = uri;
+                    preview.hidden = false;
+                    form.querySelector('[data-suite-cover-action]')!.textContent = '更换封面';
+                }
                 form.querySelector('p')!.textContent = '';
-            } catch { error(Error('无法读取封面图片')); } finally { loading = false; }
+            } catch { error(Error('无法读取封面图片')); } finally { loading = false; input.value = ''; }
         };
         const draft = (): CatalogPageSuite => {
             if (loading || importing) throw Error('文件正在读取');
@@ -323,7 +341,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 version: (row.active?.version ?? 0) + 1,
                 layouts: layouts(), layoutOverrides: Object.keys(overrides) };
         };
-        form.onsubmit = event => { event.preventDefault(); if (node.dataset.step === "basics") { next.click(); return; } try { save({ ...row, draft:draft() }); channel = row.channel; node.close(); draw(); } catch (failure) { error(failure); } };
+        form.onsubmit = event => { event.preventDefault(); if (node.dataset.step === "basics") { next?.click(); return; } try { save({ ...row, draft:draft() }); channel = row.channel; node.close(); draw(); } catch (failure) { error(failure); } };
         node.querySelector<HTMLInputElement>('[name="suite-file"]')!.onchange = form.onchange;
         const heading = node.querySelector('header button') as HTMLButtonElement;
         const original = JSON.stringify(draftState());
