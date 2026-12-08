@@ -25,12 +25,17 @@ export function merchantMenuImageScope() {
   return { brandId, storeIds: scope.storeIds, perspective: scope.perspective };
 }
 
-export function merchantMayReadImages(brandId: string, storeId?: string): boolean {
-  if (readAppShellMode() !== 'merchant' || !isBrandPathAllowed(MENU_IMAGES_PATH) || !isPathAllowedBySubscription(MENU_IMAGES_PATH)) return false;
+export function merchantReadableMenuImageScope(brandId: string) {
+  if (readAppShellMode() !== 'merchant' || !isBrandPathAllowed(MENU_IMAGES_PATH) || !isPathAllowedBySubscription(MENU_IMAGES_PATH)) return;
   const grant = getUserSessionContext()?.permissionSnapshot[menuImageGrant];
-  if (grant ? !grant.enabled || grant.display === false : !isMerchantDemoAccount()) return false;
+  if (grant ? !grant.enabled || grant.display === false : !isMerchantDemoAccount()) return;
   const scope = merchantMenuImageScope();
-  return scope.brandId === brandId && (!storeId || scope.storeIds.includes(storeId));
+  if (scope.brandId === brandId) return scope;
+}
+
+export function merchantMayReadImages(brandId: string, storeId?: string): boolean {
+  const scope = merchantReadableMenuImageScope(brandId);
+  return Boolean(scope && (!storeId || scope.storeIds.includes(storeId)));
 }
 
 export function merchantMayEditImages(brandId: string): boolean {

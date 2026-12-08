@@ -372,8 +372,10 @@
 .mpi-review-views input { padding:8px 12px; border:1px solid var(--color-border); border-radius:8px; background:var(--color-card) }
 .mpi-review-file { display:flex; align-items:center; gap:10px; overflow-wrap:anywhere }
 .mpi-review-file img { width:48px; height:36px; object-fit:contain; flex:none }
-.mpi-review-detail:not([hidden]) { padding:12px 16px; background:var(--color-card); border:1px solid var(--color-border); border-radius:8px }
-.mpi-review-detail h4 { display:inline-block; margin:0 12px 0 0; overflow-wrap:anywhere }
-.mpi-review-detail details { margin-top:8px }
-.mpi-review-detail ul { padding:8px 0; max-height:220px; overflow:auto }
+.mpi-image-detail-dialog { width:min(1200px,calc(100% - 32px)) }
+.mpi-image-detail-dialog .mpi-dialog-body { grid-template-columns:minmax(0,1fr) }
+.mpi-image-detail-dialog .mpi-review-detail-name { font-weight:600; overflow-wrap:anywhere }
+.mpi-image-detail-dialog [data-image-detail-issues]:empty,
+.mpi-image-detail-dialog [data-image-detail-matches]:empty { display:none }
+.mpi-image-detail-dialog details ul { padding-inline-start:20px; max-height:220px; overflow:auto }
 .mpi-review-row-note { display:block; color:var(--color-muted-foreground); font-size:12px }
