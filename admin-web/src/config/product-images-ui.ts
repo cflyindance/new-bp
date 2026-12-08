@@ -432,21 +432,16 @@ export function bindProductImages(root: HTMLElement): void {
         </section>
       </div>
       <div class="mpi-upload-setup mpi-image-step" data-upload-setup ${single ? '' : 'hidden'}>
-        ${single ? '' : `<div class="mpi-upload-panel mpi-batch-context mpi-batch-actions" role="group" aria-label="图片更新设置">
-          <label class="mpi-field">已有图片
-            <select data-replace><option value="false">仅补充无图商品</option><option value="true">覆盖已有图片</option></select>
-          </label><button type="button" class="ba-btn" data-open-channel-rules>渠道规则</button>
-        </div>`}
         <section class="mpi-upload-inputs" aria-label="图片文件">
-          <label class="mpi-upload">
-            ${single ? '' : '<b data-drop-title>拖拽图片到此处</b>'}
-            <strong>选择图片</strong><input type="file" accept="${accept}" ${single ? '' : 'multiple'} data-mpi-files aria-label="选择图片">
-            <span>${single ? 'JPG、PNG、WebP' : '文件名须与商品名称一致。支持 JPG、PNG、WebP。'}</span>
-          </label>
-          <div class="mpi-files" data-files-list></div>
-          ${single ? '' : `<div class="mpi-batch-toolbar" data-batch-toolbar hidden>
-            <p class="mpi-batch-loading" data-batch-loading role="status" hidden>正在读取图片…</p>
-            <div class="mpi-batch-actions" data-batch-actions>
+          ${single ? '' : `<div class="mpi-batch-toolbar" data-batch-toolbar>
+            <div class="mpi-batch-actions" role="group" aria-label="图片更新设置">
+              <label class="mpi-field">已有图片
+                <select data-replace><option value="false">仅补充无图商品</option><option value="true">覆盖已有图片</option></select>
+              </label>
+              <button type="button" class="ba-btn" data-open-channel-rules>渠道规则</button>
+            </div>
+            <div class="mpi-batch-actions" data-batch-actions role="group" aria-label="文件操作" hidden>
+              <p class="mpi-batch-loading" data-batch-loading role="status" hidden>正在读取图片…</p>
               <button type="button" class="ba-btn" data-remove-batch disabled>批量移除</button>
               <details class="mpi-export-menu mpi-batch-export" data-batch-export hidden>
                 <summary class="ba-btn">导出 <span aria-hidden="true">▾</span></summary>
@@ -456,7 +451,14 @@ export function bindProductImages(root: HTMLElement): void {
                 </div>
               </details>
             </div>
-          </div><div data-upload-preview></div>`}
+          </div>`}
+          <label class="mpi-upload">
+            ${single ? '' : '<b data-drop-title>拖拽图片到此处</b>'}
+            <strong>选择图片</strong><input type="file" accept="${accept}" ${single ? '' : 'multiple'} data-mpi-files aria-label="选择图片">
+            <span>${single ? 'JPG、PNG、WebP' : '文件名须与商品名称一致。支持 JPG、PNG、WebP。'}</span>
+          </label>
+          <div class="mpi-files" data-files-list></div>
+          ${single ? '' : '<div data-upload-preview></div>'}
         </section>
       </div>
       ${single ? '<div class="mpi-upload-review"><section class="mpi-upload-panel" data-images-fit></section></div>' : ''}`, single ? '确认更新' : '下一步');
@@ -826,7 +828,8 @@ export function bindProductImages(root: HTMLElement): void {
       removeBatch.onclick = () => removeFiles(new Set(selectedSources));
       const exportUnmatched = exportMenu.querySelector<HTMLButtonElement>('[data-export-unmatched]')!;
       const exportFailed = exportMenu.querySelector<HTMLButtonElement>('[data-preview-export]')!;
-      toolbar.hidden = !sources.length && !reading;
+      const actions = toolbar.querySelector<HTMLElement>('[data-batch-actions]')!;
+      actions.hidden = !sources.length && !reading;
       loading.hidden = !reading;
       exportMenu.onkeydown = event => {
         if (event.key === 'Escape' && exportMenu.open) {
@@ -854,9 +857,8 @@ export function bindProductImages(root: HTMLElement): void {
       files.disabled = reading || saving;
       const dropZone = files.closest('.mpi-upload')!;
       dropZone.classList.toggle('mpi-upload-compact', sources.length > 0);
-      const actions = toolbar.querySelector('[data-batch-actions]')!;
       if (sources.length && dropZone.parentElement !== actions) actions.prepend(dropZone);
-      else if (!sources.length && dropZone.parentElement === actions) toolbar.before(dropZone);
+      else if (!sources.length && dropZone.parentElement === actions) toolbar.after(dropZone);
       dropZone.querySelector<HTMLElement>('strong')!.textContent = sources.length ? '继续添加' : '选择图片';
       files.setAttribute('aria-label', sources.length ? '继续添加' : '选择图片');
       if (!sources.length) {

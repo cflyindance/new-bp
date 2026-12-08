@@ -234,10 +234,10 @@
 }
 .mpi-batch-upload .mpi-image-step .mpi-upload-compact { min-height:0; padding:0; border:0; background:none; justify-self:end }
 .mpi-upload-compact [data-drop-title],.mpi-upload-compact span { display:none }
-.mpi-batch-context { min-width:0; justify-content:flex-end; padding-block:10px }
 .mpi-batch-toolbar { min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px }
-.mpi-batch-toolbar .mpi-batch-actions { margin-inline-start:auto }
-.mpi-batch-toolbar[hidden],.mpi-batch-export[hidden],.mpi-batch-export [hidden] { display:none }
+.mpi-batch-toolbar [data-batch-actions] { margin-inline-start:auto }
+.mpi-batch-toolbar select { min-height:40px }
+.mpi-batch-toolbar [data-batch-actions][hidden],.mpi-batch-export[hidden],.mpi-batch-export [hidden] { display:none }
 .mpi details.mpi-batch-export { position:relative; margin:0; padding:0; border:0 }
 .mpi-batch-export > summary { list-style:none; display:flex; align-items:center; gap:6px }
 .mpi-channel-rules select { min-width:100px; min-height:36px }
