@@ -49,9 +49,18 @@ export interface ImageResult {
   filename: string; name: string; storeId?: string; store?: string; channel?: ImageChannel;
   targetId?: string; status: 'ready' | 'saved' | 'deleted' | 'skipped' | 'failed'; reason: string;
 }
+export interface ImageUpdatePlan {
+  originals: Record<string, Blob>;
+  items: {
+    resultIndex: number; sourceId: string; target: ImageTarget;
+    output: ImageOutputSpec; fit: ImageFit; version?: string;
+  }[];
+}
 export interface ImageTask {
   id: string; time: string; operation: 'update' | 'delete';
   results: ImageResult[];
+  batch?: boolean;
+  pending?: ImageUpdatePlan;
 }
 export interface ImageState {
   sampleImagesSeeded?: boolean;

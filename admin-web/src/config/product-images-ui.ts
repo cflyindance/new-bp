@@ -11,14 +11,13 @@ import { resolveFlowStorePage } from '../marketing-display/flow-views';
 import { buildDemoScenarioCatalog } from '../demo-scenario/demo-scenario-catalog';
 import type { MenuDishType } from '../demo-scenario/demo-scenario-types';
 import { defaultFit, defaultImageOrientation, orientedImageSize, defaultImageOutput, kioskImageMaxBytes, imageChannels, imageChannelGroups, imageCsv, planImages, productImageName, type ImageAsset, type ImageChannel,
-  DEFAULT_IMAGE_BLUR_STRENGTH, imageBlurPercentOfWidth, type ImageFit, type ImageOutputSpec, type ImageResult, type ImageScope, type ImageSource, type ImageState, type ImageTarget, type ImageTask } from './product-images-domain';
+  DEFAULT_IMAGE_BLUR_STRENGTH, imageBlurPercentOfWidth, type ImageFit, type ImageOutputSpec, type ImageResult, type ImageScope, type ImageSource, type ImageState, type ImageTarget, type ImageTask, type ImageUpdatePlan } from './product-images-domain';
 import { readImageState, renderImageVariant, updateImageState } from './product-images-storage';
+import { currentImageJob, imageJobsEvent, imageOutputRuleKey as outputRuleKey, keepImageTaskHistory, startImageJobs, type ImageJobsChange } from './product-image-jobs';
 import './product-images.css';
 
 const esc = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 const channelName = (id?: ImageChannel) => imageChannels.find(channel => channel.id === id)?.name ?? '';
-const outputRuleKey = (rule: ImageOutputSpec) =>
-  JSON.stringify([rule.width, rule.height, rule.maxBytes, rule.mode ?? defaultFit.mode]);
 const scopeKey = (scope: ImageScope) => JSON.stringify([scope.storeId, scope.channel]);
 const statusLabel = { ready: '待更新', saved: '已保存', deleted: '已删除', skipped: '已跳过', failed: '未完成' };
 const dishTypeLabel: Record<MenuDishType, string> = { regular: '普通菜', 'combo-main': '套餐主菜', 'combo-child': '套餐子菜' };
@@ -96,6 +95,7 @@ export function bindProductImages(root: HTMLElement): void {
     if (!root.isConnected || location.hash !== route) {
       clearUrls();
       window.removeEventListener('hashchange', release);
+      window.removeEventListener(imageJobsEvent, onImageJobsChange);
     }
   };
   window.addEventListener('hashchange', release);
@@ -113,6 +113,7 @@ export function bindProductImages(root: HTMLElement): void {
         <button type="button" class="mpi-reset" data-mpi-reset hidden>重置</button>
       </form>
       <div class="mpi-tools mpi-toolbar-actions">
+        <button type="button" class="ba-btn" data-mpi-jobs>更新任务<span data-mpi-job-count hidden></span></button>
         ${edit() ? '<button type="button" class="ba-btn mpi-danger" data-mpi-delete>批量删除图片</button>' : ''}
         <details class="mpi-export-menu" data-mpi-export-menu>
           <summary class="ba-btn">导出 <span class="admin-filter-chevron" aria-hidden="true"></span></summary>
@@ -125,6 +126,10 @@ export function bindProductImages(root: HTMLElement): void {
       </div>
     </div>
     <p role="status" class="mpi-notice" data-mpi-delete-hint hidden></p>
+    <div class="mpi-job-toast" data-mpi-job-toast hidden>
+      <span role="status">已提交图片更新任务</span>
+      <button type="button" class="mpi-link" data-mpi-toast-jobs>查看任务</button>
+    </div>
     <div data-mpi-list aria-live="polite">正在加载…</div>`;
   const filter = root.querySelector('form')!;
   const syncFilters = bindFilterCapsules(filter);
@@ -230,6 +235,79 @@ export function bindProductImages(root: HTMLElement): void {
     list.querySelector<HTMLButtonElement>('[data-mpi-next]')!.onclick = () => { page++; renderList(); };
   }
 
+  const jobsButton = root.querySelector<HTMLButtonElement>('[data-mpi-jobs]')!;
+  const jobsCount = jobsButton.querySelector<HTMLElement>('[data-mpi-job-count]')!;
+  const jobToast = root.querySelector<HTMLElement>('[data-mpi-job-toast]')!;
+  let jobToastTimer: number | undefined;
+  let jobsDrawer: HTMLDialogElement | undefined;
+
+  function renderJobs() {
+    const tasks = state.tasks.filter(task => task.batch && task.results.some(row => row.storeId && allowed(row.storeId)));
+    const queued = tasks.filter(task => task.pending).length;
+    jobsCount.hidden = queued === 0;
+    jobsCount.textContent = queued ? `（${queued}）` : '';
+    if (!jobsDrawer?.open) return;
+    const cards = jobsDrawer.querySelector<HTMLElement>('[data-mpi-job-cards]')!;
+    const focused = document.activeElement instanceof HTMLElement && cards.contains(document.activeElement)
+      ? document.activeElement.dataset.jobDetails : undefined;
+    const progress = currentImageJob(brandId);
+    cards.innerHTML = tasks.map(task => {
+      const rows = task.results.filter(row => !row.storeId || allowed(row.storeId));
+      const saved = rows.filter(row => row.status === 'saved').length;
+      const failed = rows.filter(row => row.status === 'failed').length;
+      const skipped = rows.filter(row => row.status === 'skipped').length;
+      const stores = new Set(rows.flatMap(row => row.storeId ? [row.storeId] : []));
+      const channels = new Set(rows.flatMap(row => row.channel ? [row.channel] : []));
+      const running = task.pending && progress?.id === task.id ? progress : undefined;
+      const status = running ? '处理中' : task.pending ? '待处理' : failed ? saved ? '部分失败' : '失败' : '已完成';
+      return `<article class="mpi-job-card"><div class="mpi-job-card-heading">
+        <strong>批量更新商品图片</strong><span class="mpi-job-status" data-status="${task.pending ? 'pending' : failed ? 'failed' : 'complete'}">${status}</span>
+        </div><time datetime="${esc(task.time)}">${esc(new Date(task.time).toLocaleString('zh-CN'))}</time>
+        <p>${stores.size} 家门店 · ${channels.size} 个产线/渠道</p>
+        ${running ? `<progress value="${running.completed}" max="${running.total}" aria-label="图片处理进度"></progress><span>${running.completed} / ${running.total} 项</span>` : ''}
+        ${!task.pending ? `<div class="mpi-job-card-footer"><span>成功 ${saved} · 跳过 ${skipped} · 失败 ${failed}</span>
+          <button type="button" class="mpi-link" data-job-details="${task.id}">查看结果</button></div>` : ''}
+        </article>`;
+    }).join('') || '<p>暂无更新任务</p>';
+    if (focused) Array.from(cards.querySelectorAll<HTMLButtonElement>('[data-job-details]'))
+      .find(button => button.dataset.jobDetails === focused)?.focus({ preventScroll: true });
+  }
+
+  async function showJobs() {
+    if (jobsDrawer?.open) return;
+    try { state = await readImageState(brandId); }
+    catch (error) { showAppToast(message(error), { variant: 'error' }); return; }
+    if (!root.isConnected || jobsDrawer?.open) return;
+    jobsDrawer = openDialog('更新任务', '<div class="mpi-job-cards" data-mpi-job-cards></div>', '');
+    jobsDrawer.classList.add('mpi-jobs-drawer');
+    jobsDrawer.querySelector('[data-confirm]')?.remove();
+    jobsDrawer.addEventListener('click', event => {
+      const id = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-job-details]')?.dataset.jobDetails;
+      const task = state.tasks.find(item => item.id === id);
+      if (task) showLatestResult(task);
+    });
+    renderJobs();
+    if (edit()) startImageJobs(brandId, assertWrite);
+  }
+
+  function onImageJobsChange(event: Event) {
+    const detail = (event as CustomEvent<ImageJobsChange>).detail;
+    if (detail.brandId !== brandId || !root.isConnected) return;
+    if (detail.state) {
+      state = detail.state;
+      clearUrls();
+      renderList();
+    }
+    if (detail.error) showAppToast(detail.error, { variant: 'error' });
+    renderJobs();
+  }
+
+  function showJobSubmitted() {
+    jobToast.hidden = false;
+    window.clearTimeout(jobToastTimer);
+    jobToastTimer = window.setTimeout(() => { jobToast.hidden = true; }, 5000);
+  }
+
   function showLatestResult(task: ImageTask) {
     const rows = task.results.filter(row => !row.storeId || allowed(row.storeId));
     const failures = rows.filter(row => row.status === 'failed');
@@ -272,7 +350,7 @@ export function bindProductImages(root: HTMLElement): void {
       store.storeId === storeId && store.status !== 'archived' && store.status !== 'terminated')) throw Error('门店权限或组织范围已变更，请重新打开页面');
   }
   function addTask(draft: ImageState, operation: ImageTask['operation'], results: ImageResult[]) {
-    draft.tasks = [{ id: crypto.randomUUID(), time: new Date().toISOString(), operation, results }, ...draft.tasks].slice(0, 30);
+    draft.tasks = keepImageTaskHistory([{ id: crypto.randomUUID(), time: new Date().toISOString(), operation, results }, ...draft.tasks]);
   }
   function saved(next: ImageState, caption?: string) {
     state = next;
@@ -1208,14 +1286,50 @@ export function bindProductImages(root: HTMLElement): void {
     });
     renderPickerPage();
 
+    const refreshOpenUpload = (event: Event) => {
+      const change = (event as CustomEvent<ImageJobsChange>).detail;
+      if (change.brandId === brandId && change.state && dialog.open && !saving) renderPreview();
+    };
+    window.addEventListener(imageJobsEvent, refreshOpenUpload);
+    dialog.addEventListener('close', () => window.removeEventListener(imageJobsEvent, refreshOpenUpload), { once: true });
     dialog.querySelector('[data-batch-settings]')?.addEventListener('change', renderPreview);
     dialog.querySelector('[data-open-channel-rules]')?.addEventListener('click', () => openChannelRules(renderPreview));
     guard(dialog, async () => {
       if (step < uploadStep) { changeStep(step + 1); return; }
       const rows = getRows();
       if (reading || !rows.some(row => row.result.status === 'ready' && !excluded.has(rowKey(row.source, row.result)))) return;
+      if (!single) {
+        const pending: ImageUpdatePlan = { originals: {}, items: [] };
+        const results = rows.map(({ result, source, target }, resultIndex) => {
+          if (result.status !== 'ready' || !target || !source.original) return result;
+          if (excluded.has(rowKey(source, result))) return { ...result, status: 'skipped' as const, reason: '已排除' };
+          pending.originals[source.id] = source.original;
+          pending.items.push({
+            resultIndex, sourceId: source.id, target, output: outputFor(target.channel), fit: getFit(target.channel),
+            version: state.assignments[target.id]?.version,
+          });
+          return result;
+        });
+        if (!pending.items.length) return;
+        saving = true;
+        confirm.textContent = '正在提交…';
+        try {
+          state = await updateImageState(brandId, draft => {
+            for (const item of pending.items) assertWrite(item.target.storeId);
+            const task: ImageTask = { id: crypto.randomUUID(), time: new Date().toISOString(), operation: 'update', results, batch: true, pending };
+            draft.tasks = keepImageTaskHistory([task, ...draft.tasks]);
+          });
+          dialog.close();
+          renderJobs();
+          showJobSubmitted();
+          startImageJobs(brandId, assertWrite);
+        } finally {
+          saving = false;
+          if (dialog.open) renderPreview();
+        }
+        return;
+      }
       saving = true;
-      if (!single) confirm.textContent = '正在更新…';
       const body = dialog.querySelector<HTMLElement>('.mpi-dialog-body')!;
       body.inert = true;
       try {
@@ -1260,7 +1374,6 @@ export function bindProductImages(root: HTMLElement): void {
         });
         dialog.close();
         saved(next);
-        if (!single) showLatestResult(next.tasks[0]);
       } finally {
         saving = false;
         body.inert = false;
@@ -1276,6 +1389,11 @@ export function bindProductImages(root: HTMLElement): void {
   }).then(value => {
     if (!root.isConnected) return;
     state = value;
+    jobsButton.onclick = () => { void showJobs(); };
+    jobToast.querySelector<HTMLButtonElement>('[data-mpi-toast-jobs]')!.onclick = () => { void showJobs(); };
+    window.addEventListener(imageJobsEvent, onImageJobsChange);
+    renderJobs();
+    if (edit()) startImageJobs(brandId, assertWrite);
     const reset = filter.querySelector<HTMLButtonElement>('[data-mpi-reset]')!;
     root.querySelector('[data-mpi-delete]')?.addEventListener('click', openDelete);
     const refresh = () => {

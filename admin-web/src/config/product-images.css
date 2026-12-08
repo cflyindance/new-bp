@@ -280,3 +280,16 @@
 .mpi-source-info { padding:10px 12px; min-width:0 }
 .mpi-source-name { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .mpi-source-info .mpi-source-error { margin-top:4px; color:var(--color-destructive); overflow-wrap:anywhere }
+
+.mpi-job-toast { position:fixed; z-index:1050; inset:auto 24px 72px auto; display:flex; gap:12px; align-items:center; padding:12px 16px; border:1px solid var(--color-border); border-radius:8px; background:var(--color-card); box-shadow:0 4px 16px rgb(15 23 42 / 12%) }
+.mpi-job-toast[hidden] { display:none }
+.mpi-jobs-drawer { position:fixed; inset:0 0 0 auto; width:min(480px,100%); height:100dvh; margin:0; max-height:none; border-radius:0 }
+.mpi-jobs-drawer .mpi-dialog-body { max-height:calc(100dvh - 74px) }
+.mpi-job-cards { display:grid; gap:12px }
+.mpi-job-card { display:grid; gap:8px; padding:14px; border:1px solid var(--color-border); border-radius:10px }
+.mpi-job-card-heading,.mpi-job-card-footer { display:flex; justify-content:space-between; gap:8px; align-items:center }
+.mpi-job-card time,.mpi-job-card-footer span { color:var(--color-muted-foreground) }
+.mpi-job-status { padding:3px 8px; border-radius:5px; background:var(--color-muted) }
+.mpi-job-status[data-status="failed"] { color:var(--color-destructive) }
+.mpi-job-status[data-status="pending"] { color:var(--brand-blue,var(--color-primary)) }
+.mpi-job-card progress { width:100%; accent-color:var(--brand-blue,var(--color-primary)) }
