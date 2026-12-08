@@ -165,7 +165,12 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             '<section class="bd-suite-editor-preview"><div class="bd-preview-toolbar"><strong>效果预览</strong><fieldset class="bd-preview-direction" aria-label="预览方向"><div>' +
             '<label><input type="radio" name="orientation" value="portrait" checked><span>竖版</span></label>' +
             '<label><input type="radio" name="orientation" value="landscape"><span>横版</span></label></div></fieldset></div>' +
-            '<div class="bd-suite-frame" data-orientation="portrait"><iframe title="套件效果预览" sandbox="allow-scripts allow-same-origin"></iframe></div></section>' +
+            (platform ? '<div class="bd-suite-preview-pair"><section aria-label="系统默认样式"><h3>系统默认样式</h3>' +
+                '<div class="bd-suite-frame" data-orientation="portrait"><iframe title="系统默认样式" data-suite-system-frame sandbox="allow-scripts allow-same-origin"></iframe></div></section>' +
+                '<section aria-label="套件样式"><h3>套件样式</h3><div class="bd-suite-frame" data-orientation="portrait">' :
+                '<div class="bd-suite-frame" data-orientation="portrait">') +
+            '<iframe title="套件样式" data-suite-style-frame sandbox="allow-scripts allow-same-origin"></iframe></div>' +
+            (platform ? '</section></div>' : '') + '</section>' +
             '<aside data-current-layout></aside></div></form>');
         node.classList.add('bd-suite-editor');
         const nextAction = '<button type="button" class="bd-primary" data-suite-next>下一步：页面布局</button>';
@@ -201,16 +206,23 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         let page = 'home', orientation = 'portrait';
         const overrides: CatalogPageSuite['layouts'] = Object.create(null);
         const template = () => templates().find(item => item.preset === field('preset').value)!;
-        const frame = node.querySelector('iframe')!;
+        const frame = node.querySelector<HTMLIFrameElement>('[data-suite-style-frame]')!;
+        const systemFrame = node.querySelector<HTMLIFrameElement>('[data-suite-system-frame]');
+        const frames = systemFrame ? [systemFrame, frame] : [frame];
         const layouts = () => ({ ...template().layouts, ...overrides });
-        const show = () => {
+        const showPreview = (target: HTMLIFrameElement) => {
             const selected = template();
             const name = field('name').value.trim() || selected.name;
             const sample = newScheme(row.channel, name, brandName);
-            applyPageSuite(sample, { ...selected, name, layouts: layouts(), kioskHome: homeConfig() }, true);
-            frame.parentElement!.dataset.orientation = orientation;
-            frame.contentWindow?.postMessage({ type:'bd-render', scheme:sample, page, orientation, wheelPageNavigation: true }, location.origin);
+            if (target === frame) {
+                applyPageSuite(sample, { ...selected, name, layouts: layouts(), kioskHome: homeConfig() }, true);
+            } else if (row.channel === 'emenu') {
+                applyPageSuite(sample, pageSuites('emenu')[0], true);
+            }
+            target.parentElement!.dataset.orientation = orientation;
+            target.contentWindow?.postMessage({ type:'bd-render', scheme:sample, page, orientation, wheelPageNavigation: true }, location.origin);
         };
+        const show = () => frames.forEach(showPreview);
         const homeControls = () => {
             if (!platform || row.channel !== 'kiosk' || page !== 'home') return '';
             return '<section class="bd-suite-home-assets"><h3>首页素材</h3><p class="bd-help">PNG、JPEG、WebP，每张最大 300 KB</p>' +
@@ -273,14 +285,16 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             drawPages();
             form.querySelector<HTMLButtonElement>('[data-suite-editor-page][aria-pressed=true]')?.focus({ preventScroll:true });
         });
-        frame.onload = show;
-        frame.src = import.meta.env.BASE_URL + 'brand-decoration-preview/index.html';
+        frames.forEach(target => {
+            target.onload = () => showPreview(target);
+            target.src = import.meta.env.BASE_URL + 'brand-decoration-preview/index.html';
+        });
         activePreview?.abort();
         const lifetime = activePreview = new AbortController();
         const pageList = form.querySelector<HTMLElement>('[data-pages]')!;
         let lastWheel = -Infinity;
         window.addEventListener('message', event => {
-            if (event.origin !== location.origin || event.source !== frame.contentWindow || !node.open ||
+            if (event.origin !== location.origin || !frames.some(target => event.source === target.contentWindow) || !node.open ||
                 event.data?.type !== 'bd-preview-wheel' || event.data.page !== page) return;
             const direction = event.data.direction;
             if ((direction !== 1 && direction !== -1) || performance.now() - lastWheel < 220) return;
