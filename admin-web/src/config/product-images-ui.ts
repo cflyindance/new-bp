@@ -434,6 +434,10 @@ export function bindProductImages(root: HTMLElement): void {
       <div class="mpi-upload-setup mpi-image-step" data-upload-setup ${single ? '' : 'hidden'}>
         <section class="mpi-upload-inputs" aria-label="图片文件">
           ${single ? '' : `<div class="mpi-batch-toolbar" data-batch-toolbar>
+            <div class="mpi-source-selection" data-source-selection hidden>
+              <label><input type="checkbox" data-select-all-files aria-label="全选本批图片">全选</label>
+              <span data-selected-file-count role="status"></span>
+            </div>
             <div class="mpi-batch-actions mpi-batch-settings" data-batch-settings role="group" aria-label="图片更新设置">
               <div class="mpi-image-policy" role="radiogroup" aria-labelledby="mpi-image-policy-label">
                 <span id="mpi-image-policy-label">已有图片</span>
@@ -655,7 +659,8 @@ export function bindProductImages(root: HTMLElement): void {
       }
       sources = remaining;
       renderPreview();
-      (preview?.querySelector<HTMLInputElement>('[data-select-all-files]') ?? files).focus();
+      const focus = sources.length ? dialog.querySelector<HTMLInputElement>('[data-select-all-files]') : files;
+      focus?.focus();
     }
     function renderSingleFit(target: ImageTarget, source: ImageSource) {
       const output = outputFor(target.channel);
@@ -995,6 +1000,8 @@ export function bindProductImages(root: HTMLElement): void {
       dropZone.querySelector<HTMLElement>('strong')!.textContent = sources.length ? '继续添加' : '选择图片';
       files.setAttribute('aria-label', sources.length ? '继续添加' : '选择图片');
       const isReview = step === uploadStep;
+      const selectionBar = toolbar.querySelector<HTMLElement>('[data-source-selection]')!;
+      selectionBar.hidden = isReview || !sources.length;
       exportButton.hidden = !isReview;
       const resultFilter = matchFilters!.elements.namedItem('match-result') as HTMLSelectElement;
       matchFilters!.hidden = !isReview;
@@ -1012,23 +1019,27 @@ export function bindProductImages(root: HTMLElement): void {
         return;
       }
 
-      preview.innerHTML = `<div class="mpi-batch-results mpi-table"><table aria-label="已选图片">
-        <thead><tr><th scope="col"><input type="checkbox" data-select-all-files aria-label="全选本批图片"></th>
-          <th scope="col">图片文件</th><th scope="col">文件状态</th><th scope="col">操作</th></tr></thead>
-        <tbody>${sources.map(source => `<tr class="mpi-selected-file">
-          <td><input type="checkbox" data-select-file="${source.id}" aria-label="选择图片 ${esc(source.filename)}"></td>
-          <td><div class="mpi-batch-file-name">
-            ${source.original ? `<img class="mpi-batch-thumb" src="${draftUrl(source.original)}" alt="">` : '<span class="mpi-batch-thumb" aria-hidden="true">—</span>'}
-            <span>${esc(source.filename)}</span>
-          </div></td>
-          <td>${esc(source.error || '可核对')}</td>
-          <td><button type="button" class="mpi-link" data-remove="${source.id}" aria-label="移除 ${esc(source.filename)}">移除</button></td>
-        </tr>`).join('')}</tbody>
-      </table></div>`;
-      const selectAll = preview.querySelector<HTMLInputElement>('[data-select-all-files]')!;
+      preview.innerHTML = `<ul class="mpi-source-grid" aria-label="已选图片">
+        ${sources.map(source => `<li class="mpi-source-card">
+          <div class="mpi-source-media">
+            ${source.original ? `<img src="${draftUrl(source.original)}" alt="" loading="lazy">` : ''}
+            <label class="mpi-source-check">
+              <input type="checkbox" data-select-file="${source.id}" aria-label="选择图片 ${esc(source.filename)}">
+            </label>
+            <button type="button" class="ba-btn mpi-source-remove" data-remove="${source.id}" aria-label="移除 ${esc(source.filename)}" title="移除">×</button>
+          </div>
+          <div class="mpi-source-info">
+            <span class="mpi-source-name" title="${esc(source.filename)}">${esc(source.filename)}</span>
+            ${source.error ? `<p class="mpi-source-error">${esc(source.error)}</p>` : ''}
+          </div>
+        </li>`).join('')}
+      </ul>`;
+      const selectAll = selectionBar.querySelector<HTMLInputElement>('[data-select-all-files]')!;
+      const selectionCount = selectionBar.querySelector<HTMLElement>('[data-selected-file-count]')!;
       const fileChecks = Array.from(preview.querySelectorAll<HTMLInputElement>('[data-select-file]'));
       function syncFileSelection() {
         const count = selectedSources.size;
+        selectionCount.textContent = count ? `已选 ${count} 张` : '';
         selectAll.checked = count === sources.length;
         selectAll.indeterminate = count > 0 && count < sources.length;
         selectAll.disabled = reading || saving;
@@ -1036,6 +1047,7 @@ export function bindProductImages(root: HTMLElement): void {
         removeBatch.onclick = () => removeFiles(new Set(selectedSources));
         for (const check of fileChecks) {
           check.checked = selectedSources.has(check.dataset.selectFile!);
+          check.closest('.mpi-source-card')?.toggleAttribute('data-selected', check.checked);
           check.disabled = reading || saving;
         }
       }

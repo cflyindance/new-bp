@@ -250,23 +250,11 @@
 .mpi-batch-results { border:1px solid var(--color-border); border-radius:8px; background:var(--color-card) }
 .mpi-batch-results > table { min-width:740px }
 .mpi-batch-results > table > thead { background:var(--color-muted) }
-[data-upload-preview] .mpi-batch-results > table > thead > tr > th:first-child { width:40px }
-[data-upload-preview] .mpi-batch-results > table > thead > tr > th:nth-child(2) { width:25% }
-[data-upload-preview] .mpi-batch-results > table > thead > tr > th:nth-child(3) { width:16% }
-[data-upload-preview] .mpi-batch-results > table > thead > tr > th:nth-child(4) { width:20% }
-[data-upload-preview] .mpi-batch-results > table > thead > tr > th:last-child { width:64px }
-.mpi-batch-result > tr > td,.mpi-batch-results > table > thead > tr > th { vertical-align:top }
-.mpi-batch-result > tr > td:first-child,[data-upload-preview] .mpi-batch-results > table > thead > tr > th:first-child { text-align:center }
 .mpi-batch-result:last-child > tr:last-child > td { border-bottom:0 }
-.mpi-batch-file-name { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:10px }
-.mpi-batch-file-name button { justify-self:start; max-width:100%; text-align:start; overflow-wrap:anywhere; font-weight:600 }
-.mpi-batch-file-name button:hover,.mpi-batch-file-name button:focus-visible { text-decoration:underline }
-.mpi-batch-status,.mpi-batch-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.mpi-batch-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
 .mpi-unmatched-scope { list-style:none; padding:0; margin:0; font-size:13px; color:var(--color-muted-foreground) }
 .mpi-unmatched-scope li { display:flex; flex-wrap:wrap; gap:2px 8px; padding-block:2px }
 .mpi-unmatched-scope strong { color:var(--color-card-foreground); font-weight:500 }
-.mpi-batch-status span { font-size:12px; background:var(--color-muted); padding:4px 6px; border-radius:4px }
-.mpi-batch-thumb { width:44px; height:44px; object-fit:cover; display:grid; place-items:center; border-radius:6px; background:var(--color-muted) }
 .mpi-batch-details[hidden],.mpi-batch-loading[hidden] { display:none }
 .mpi-batch-details > td { background:var(--color-muted); padding:12px 16px }
 .mpi-batch-actions [data-remove-batch][hidden] { display:none }
@@ -277,8 +265,23 @@
 .mpi-batch-upload[data-flow-step="1"] [data-batch-settings] { display:none }
 .mpi-batch-upload [data-match-filters][hidden],
 [data-product-matches][hidden], [data-upload-preview][hidden] { display:none }
-.mpi-selected-file > td:first-child { text-align:center }
 [data-product-matches] .mpi-review-pagination { margin-top:12px }
 [data-product-matches] table { min-width:760px }
 [data-product-matches] th:first-child { min-width:130px; width:18% }
 [data-product-matches] th:last-child { width:80px }
+
+.mpi-source-selection,.mpi-source-selection label { display:flex; align-items:center; gap:8px }
+.mpi-source-selection[hidden] { display:none }
+.mpi-source-selection label { cursor:pointer; min-height:36px }
+.mpi-source-selection input,.mpi-source-check input { margin:0; accent-color:var(--brand-blue,var(--color-primary)) }
+.mpi-source-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,176px),1fr)); gap:16px; margin:0; padding:0; list-style:none }
+.mpi-source-card { display:flex; flex-direction:column; min-width:0; width:100%; max-width:204px; overflow:hidden; background:var(--color-card); border:1px solid var(--color-border); border-radius:8px }
+.mpi-source-card[data-selected] { border-color:var(--brand-blue,var(--color-primary)); box-shadow:inset 0 0 0 1px var(--brand-blue,var(--color-primary)) }
+.mpi-source-media { position:relative; display:grid; place-items:center; aspect-ratio:4/3; background:var(--color-muted) }
+.mpi-source-media img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+.mpi-source-check,.mpi-source-remove { position:absolute; top:8px; width:28px; height:28px; display:grid; place-items:center; border:1px solid var(--color-border); border-radius:6px; background:var(--color-card) }
+.mpi-source-check { inset-inline-start:8px; cursor:pointer }
+.mpi-source-remove.ba-btn { inset-inline-end:8px; min-height:0; padding:0; line-height:1; font-size:16px }
+.mpi-source-info { padding:10px 12px; min-width:0 }
+.mpi-source-name { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.mpi-source-info .mpi-source-error { margin-top:4px; color:var(--color-destructive); overflow-wrap:anywhere }
