@@ -46,10 +46,9 @@
 .mpi-toolbar { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:12px }
 .mpi-toolbar .mpi-filters { flex:1 1 690px; min-width:0 }
 .mpi-toolbar-actions { margin-inline-start:auto }
+.mpi-toolbar-actions [data-mpi-export] { min-height:48px }
 .mpi-reset { color:var(--color-muted-foreground); padding:8px }
 .mpi-reset:hover { color:var(--brand-blue,var(--color-primary)) }
-.mpi-toolbar .mpi-export-menu { position:relative; margin:0; padding:0; border:0 }
-.mpi-toolbar .mpi-export-menu > summary { display:flex; gap:8px; align-items:center; min-height:48px; margin:0; list-style:none }
 .mpi-export-menu > summary::-webkit-details-marker { display:none }
 .mpi-selection-controls { display:flex; align-items:center; gap:4px }
 .mpi .mpi-selection-menu { position:relative; margin:0; padding:0; border:0 }
@@ -232,8 +231,7 @@
 .mpi-batch-toolbar { min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px }
 .mpi-batch-toolbar [data-batch-actions] { margin-inline-start:auto }
 .mpi-batch-upload .mpi-upload-inputs { padding:0; border:0; border-radius:0; background:transparent }
-.mpi-image-policy { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px }
-.mpi-image-policy label { display:inline-flex; align-items:center; gap:6px; min-height:36px; white-space:nowrap; cursor:pointer }
+.mpi-image-policy { display:inline-flex; align-items:center; gap:6px; min-height:36px; white-space:nowrap; cursor:pointer }
 .mpi-image-policy input { margin:0; accent-color:var(--brand-blue,var(--color-primary)) }
 .mpi-batch-settings .mpi-rules-trigger { border-color:transparent; background:transparent; color:var(--brand-blue,var(--color-primary)) }
 .mpi-batch-settings .mpi-rules-trigger:hover { background:var(--color-muted) }

@@ -115,13 +115,7 @@ export function bindProductImages(root: HTMLElement): void {
       <div class="mpi-tools mpi-toolbar-actions">
         <button type="button" class="ba-btn" data-mpi-jobs>更新任务<span data-mpi-job-count hidden></span></button>
         ${edit() ? '<button type="button" class="ba-btn mpi-danger" data-mpi-delete>批量删除图片</button>' : ''}
-        <details class="mpi-export-menu" data-mpi-export-menu>
-          <summary class="ba-btn">导出 <span class="admin-filter-chevron" aria-hidden="true"></span></summary>
-          <div class="mpi-export-options">
-            <button type="button" class="ba-btn" data-mpi-export>导出商品名称</button>
-            <button type="button" class="ba-btn" data-mpi-export-detail>导出范围明细</button>
-          </div>
-        </details>
+        <button type="button" class="ba-btn" data-mpi-export>导出商品名称</button>
         ${edit() ? '<button type="button" class="ba-btn ba-btn-primary" data-mpi-batch>批量上传</button>' : ''}
       </div>
     </div>
@@ -517,11 +511,7 @@ export function bindProductImages(root: HTMLElement): void {
               <span data-selected-file-count role="status"></span>
             </div>
             <div class="mpi-batch-actions mpi-batch-settings" data-batch-settings role="group" aria-label="图片更新设置">
-              <div class="mpi-image-policy" role="radiogroup" aria-labelledby="mpi-image-policy-label">
-                <span id="mpi-image-policy-label">已有图片</span>
-                <label><input type="radio" name="mpi-image-policy" value="false" checked>仅补充无图商品</label>
-                <label><input type="radio" name="mpi-image-policy" value="true" data-replace>覆盖已有图片</label>
-              </div>
+              <label class="mpi-image-policy"><input type="checkbox" data-replace>覆盖已有图片</label>
               <button type="button" class="ba-btn mpi-rules-trigger" data-open-channel-rules>渠道规则</button>
             </div>
             <div class="mpi-batch-actions" data-batch-actions role="group" aria-label="文件操作" hidden>
@@ -1406,32 +1396,12 @@ export function bindProductImages(root: HTMLElement): void {
     filter.addEventListener('submit', event => event.preventDefault());
     search.addEventListener('input', refresh);
     reset.onclick = () => { filter.reset(); syncFilters(); refresh(); search.focus(); };
-    const exportMenu = root.querySelector<HTMLDetailsElement>('[data-mpi-export-menu]')!;
-    const exportSummary = exportMenu.querySelector('summary')!;
-    exportMenu.addEventListener('focusout', event => {
-      if (!exportMenu.contains(event.relatedTarget as Node | null)) exportMenu.open = false;
-    });
-    exportMenu.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && exportMenu.open) {
-        exportMenu.open = false;
-        exportSummary.focus();
-        event.stopPropagation();
-      }
-    });
-    exportMenu.addEventListener('click', event => {
-      if ((event.target as HTMLElement).closest('button')) {
-        exportMenu.open = false;
-        exportSummary.focus();
-      }
-    });
     root.querySelector('[data-mpi-batch]')?.addEventListener('click', () => openUpload());
-    const exportRows = () => currentTargets().filter(row => !selected.size || selected.has(row.id));
-    root.querySelector('[data-mpi-export]')?.addEventListener('click', () =>
-      download('商品名称', [['商品名称'], ...[...new Set(exportRows().map(row => row.name))].map(name => [name])]));
-    root.querySelector('[data-mpi-export-detail]')?.addEventListener('click', () => download('商品名称明细', [
-      ['商品名称', '菜品类型', '门店', '渠道', '商品编码'],
-      ...exportRows().map(row => [row.name, dishTypeLabel[row.dishType], row.store, channelName(row.channel), row.productId]),
-    ]));
+    root.querySelector('[data-mpi-export]')?.addEventListener('click', () => {
+      const rows = currentTargets().filter(row => !selected.size || selected.has(row.id));
+      const names = new Set(rows.map(row => row.name));
+      download('商品名称', [['商品名称'], ...Array.from(names, name => [name])]);
+    });
     renderList();
 
   }).catch(error => { list.textContent = message(error); });
