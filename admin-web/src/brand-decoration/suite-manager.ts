@@ -1,4 +1,4 @@
-import { exampleKioskSuitePackage, readKioskSuitePackage, type KioskSuitePackage } from './kiosk-suite-package';
+import { exampleKioskSuitePackage, mergeKioskSuitePage, readKioskSuitePackage, supportsKioskSuitePage, type KioskSuitePackage } from './kiosk-suite-package';
 import { advanceOrderTrial, startOrderTrial, type OrderTrial } from './order-trial';
 import { resolveMotionDurations, resolvePageMotion } from './motion';
 import { renderStandalonePageHeader } from '../ui/standalone-page-header';
@@ -173,11 +173,12 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             (platform ? '<div class="bd-suite-preview-pair"><section aria-label="系统默认样式"><h3>系统默认样式</h3>' +
                 '<div class="bd-suite-frame" data-orientation="portrait"><iframe title="系统默认样式" data-suite-system-frame sandbox="allow-scripts allow-same-origin"></iframe></div></section>' +
                 '<section aria-labelledby="bd-suite-page-style-title"><div class="bd-suite-style-heading"><h3 id="bd-suite-page-style-title">套件页面样式</h3>' +
-                '<div class="bd-suite-style-actions" data-suite-style-actions hidden><label class="bd-link bd-suite-cover-picker"><span>更换</span>' +
+                '<div class="bd-suite-style-controls"><div class="bd-suite-style-actions" data-suite-style-actions hidden><label class="bd-link bd-suite-cover-picker"><span>更换</span>' +
                 '<input aria-label="更换整页图" type="file" data-page-style-upload accept="image/png,image/jpeg,image/webp"></label>' +
-                '<button type="button" class="bd-link" data-page-style-remove aria-label="删除整页图">删除</button></div></div>' +
+                '<button type="button" class="bd-link" data-page-style-remove aria-label="删除整页图">删除</button></div>' +
+                '<label class="bd-link bd-suite-import bd-suite-page-zip" data-suite-page-zip hidden><span>导入当前页面包</span><input aria-label="导入当前页面包" type="file" accept=".zip,application/zip"></label></div></div>' +
                 '<div class="bd-suite-frame bd-suite-style-content"><iframe title="可交互套件页面" data-suite-package-frame hidden sandbox="allow-scripts allow-same-origin"></iframe><div class="bd-suite-style-empty" data-suite-style-empty>' +
-                '<p class="bd-help" data-suite-zip-hint hidden>请导入 Kiosk ZIP 套件包，预览可交互页面。</p>' +
+                '<p class="bd-help" data-suite-zip-hint hidden>当前方向暂无套件页面样式。</p>' +
                 '<label class="bd-link bd-suite-cover-picker" data-suite-legacy-art><span>上传整页图</span><input aria-label="上传整页图" type="file" data-page-style-upload accept="image/png,image/jpeg,image/webp"></label>' +
                 '<p class="bd-help" data-suite-legacy-art>整页图须包含左侧系统默认样式中的字段和操作入口。PNG、JPEG、WebP，最大 300 KB</p></div>' +
                 '<img class="bd-suite-style-image" data-suite-style-image alt="当前页面的套件样式图" hidden></div></section></div>' :
@@ -233,10 +234,13 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         const styleActions = node.querySelector<HTMLElement>('[data-suite-style-actions]');
         const packageFrame = node.querySelector<HTMLIFrameElement>('[data-suite-package-frame]');
         const zipHint = node.querySelector<HTMLElement>('[data-suite-zip-hint]');
+        const pageZipControl = node.querySelector<HTMLLabelElement>('[data-suite-page-zip]');
+        const pageZipInput = pageZipControl?.querySelector('input');
         const zipControls = node.querySelectorAll<HTMLElement>('[data-suite-zip-action]');
         const clearZip = node.querySelector<HTMLButtonElement>('[data-suite-zip-clear]');
         let orderTrial: OrderTrial | undefined;
         let trialStep = 0;
+        let followingTrial = false;
         const settings = node.querySelector<HTMLDialogElement>('.bd-suite-page-settings');
         const settingsOpen = node.querySelector<HTMLButtonElement>('[data-suite-settings-open]');
         if (settings && settingsOpen) {
@@ -245,8 +249,12 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         }
         const currentImage = () => pageStyleImages[page]?.[orientation];
         const canImportPackage = () => platform && row.channel === 'kiosk';
-        const showLegacyArt = () => !canImportPackage() || (!!old?.pageStyleImages && !kioskPackage);
-        const visibleImageInput = () => showLegacyArt()
+        const showLegacyArt = () => !canImportPackage() || (!!old?.pageStyleImages && !hasPackagePage());
+        const canImportPage = () => canImportPackage() && supportsKioskSuitePage(page);
+        const hasPackagePage = () => supportsKioskSuitePage(page) &&
+            !!kioskPackage?.pages[`${page}.${orientation}` as keyof KioskSuitePackage['pages']];
+        const canShowPackage = () => hasPackagePage() || (!!kioskPackage && followingTrial);
+        const visibleImageInput = () => canImportPage() ? pageZipInput : showLegacyArt()
             ? (currentImage() ? styleActions : styleEmpty)?.querySelector<HTMLInputElement>('[data-page-style-upload]')
             : node.querySelector<HTMLInputElement>('[name="suite-zip"]');
         const layouts = () => ({ ...template().layouts, ...overrides });
@@ -268,7 +276,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             return false;
         };
         const showPackage = () => {
-            if (!packageFrame || !kioskPackage || node.dataset.step !== 'layout' || !initializeFrame(packageFrame)) return;
+            if (!packageFrame || !canShowPackage() || node.dataset.step !== 'layout' || !initializeFrame(packageFrame)) return;
             if (!orderTrial || orderTrial.page !== page) {
                 orderTrial = startOrderTrial(page);
                 trialStep++;
@@ -285,18 +293,27 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             if (node.dataset.step !== 'layout') return;
             zipControls.forEach(control => { control.hidden = !canImportPackage(); });
             if (clearZip) clearZip.hidden = !kioskPackage;
+            if (pageZipControl) {
+                pageZipControl.hidden = !canImportPage();
+                pageZipControl.querySelector('span')!.textContent = hasPackagePage() ? '更换当前页面包' : '导入当前页面包';
+                pageZipInput?.setAttribute('aria-label', pageZipControl.querySelector('span')!.textContent!);
+            }
+            const hasStyle = canShowPackage();
             if (styleImage && styleEmpty && styleActions) {
-                const image = showLegacyArt() ? currentImage() : undefined;
+                const image = showLegacyArt() && !hasStyle ? currentImage() : undefined;
                 if (image) styleImage.src = image;
                 else styleImage.removeAttribute('src');
                 styleImage.hidden = !image;
-                styleEmpty.hidden = !!image || !!kioskPackage;
+                styleEmpty.hidden = !!image || hasStyle;
                 styleActions.hidden = !image;
                 styleImage.parentElement!.dataset.orientation = orientation;
                 styleEmpty.querySelectorAll<HTMLElement>('[data-suite-legacy-art]').forEach(item => { item.hidden = !showLegacyArt(); });
-                if (zipHint) zipHint.hidden = showLegacyArt();
+                if (zipHint) {
+                    zipHint.hidden = showLegacyArt();
+                    zipHint.textContent = canImportPage() ? '当前方向暂无套件页面样式。' : '此页面暂不支持导入套件包。';
+                }
             }
-            if (packageFrame) packageFrame.hidden = !kioskPackage;
+            if (packageFrame) packageFrame.hidden = !hasStyle;
             showPackage();
             if (!initializeFrame(frame)) return;
             frame.contentWindow?.postMessage({ type:'bd-render', scheme:buildSample(!systemFrame), page, orientation, wheelPageNavigation: true }, location.origin);
@@ -366,6 +383,8 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             }
             const card = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-suite-editor-page]');
             if (!card) return;
+            followingTrial = false;
+            orderTrial = undefined;
             page = card.dataset.value!;
             drawPages();
             form.querySelector<HTMLButtonElement>('[data-suite-editor-page][aria-pressed=true]')?.focus({ preventScroll:true });
@@ -382,6 +401,8 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             const index = cards.findIndex(card => card.dataset.value === page);
             if (index < 0 || cards.length < 2) return;
             lastWheel = performance.now();
+            followingTrial = false;
+            orderTrial = undefined;
             page = cards[(index + direction + cards.length) % cards.length].dataset.value!;
             drawPages();
             revealPageCard(pageList.querySelector<HTMLButtonElement>('[aria-pressed=true]')!, pageList);
@@ -392,6 +413,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 event.data?.type === 'bd-motion-action' && event.data.page === orderTrial.page && event.data.step === trialStep) {
                 const nextOrder = advanceOrderTrial(orderTrial, 'kiosk', event.data.action, event.data);
                 if (!nextOrder) return;
+                followingTrial = true;
                 orderTrial = nextOrder;
                 if (page !== nextOrder.page) {
                     page = nextOrder.page;
@@ -426,7 +448,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             const line = field('line');
             if (!field('name').reportValidity() || !line.reportValidity()) return;
             if (!field('name').value.trim()) { error(Error('请输入套件名称')); field('name').focus(); return; }
-            if (loading) { error(Error('文件正在读取')); return; }
+            if (loading || importing) { error(Error('文件正在读取')); return; }
             if (line.value !== 'kiosk' && line.value !== 'emenu') return;
             if (line.value !== row.channel) {
                 row.channel = line.value;
@@ -457,15 +479,21 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         };
         const zipInput = node.querySelector<HTMLInputElement>('[name="suite-zip"]');
-        if (zipInput) zipInput.onchange = async () => {
-            const file = zipInput.files?.[0];
+        const importZip = async (input: HTMLInputElement, targetPage?: string) => {
+            const file = input.files?.[0];
             if (!file || !canImportPackage() || importing || loading) return;
             importing = true;
-            zipInput.disabled = true;
+            if (zipInput) zipInput.disabled = true;
+            if (pageZipInput) pageZipInput.disabled = true;
             try {
                 const imported = await readKioskSuitePackage(file);
-                kioskPackage = imported;
+                kioskPackage = targetPage ? mergeKioskSuitePage(kioskPackage, imported, targetPage) : imported;
+                followingTrial = false;
                 orderTrial = undefined;
+                if (targetPage && page !== targetPage) {
+                    drawPages();
+                    return;
+                }
                 const initial = Object.values(imported.pages).find(entry => entry.page === page && entry.orientation === orientation)
                     ?? Object.values(imported.pages)[0];
                 page = initial.page;
@@ -477,9 +505,14 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 error(failure);
             } finally {
                 importing = false;
-                zipInput.disabled = false;
-                zipInput.value = '';
+                if (zipInput) zipInput.disabled = false;
+                if (pageZipInput) pageZipInput.disabled = false;
+                input.value = '';
             }
+        };
+        if (zipInput) zipInput.onchange = () => void importZip(zipInput);
+        if (pageZipInput) pageZipInput.onchange = () => {
+            if (canImportPage()) void importZip(pageZipInput, page);
         };
         const exampleZip = node.querySelector<HTMLButtonElement>('[data-suite-zip-example]');
         if (exampleZip) exampleZip.onclick = async () => {
@@ -495,6 +528,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         if (clearZip) clearZip.onclick = () => {
             if (importing) return;
             kioskPackage = undefined;
+            followingTrial = false;
             orderTrial = undefined;
             drawPages();
             zipInput?.focus();

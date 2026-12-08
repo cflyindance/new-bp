@@ -682,3 +682,7 @@ header.standalone-page-header.bd-suite-flow-header[data-standalone-page-header] 
 .bd-suite-editor [data-suite-zip-clear][hidden],
 .bd-suite-style-empty [data-suite-legacy-art][hidden],
 .bd-suite-style-content iframe[hidden] {display:none}
+
+.bd-suite-style-controls {grid-column:3;display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:4px}
+.bd-suite-style-heading .bd-suite-page-zip {white-space:nowrap}
+.bd-suite-style-heading .bd-suite-page-zip[hidden] {display:none}

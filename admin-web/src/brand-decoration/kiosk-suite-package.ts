@@ -36,6 +36,36 @@ export interface KioskSuitePackage {
     assets: Record<string, string>;
 }
 
+export function supportsKioskSuitePage(page: string): page is PageId {
+    return Object.prototype.hasOwnProperty.call(contract, page);
+}
+
+export function mergeKioskSuitePage(current: KioskSuitePackage | undefined, imported: KioskSuitePackage, page: string) {
+    const incoming = Object.entries(imported.pages);
+    if (incoming.some(([, entry]) => entry.page !== page)) throw Error('页面包须只包含当前选中的页面');
+    const assets = { ...current?.assets };
+    const pages: KioskSuitePackage['pages'] = { ...current?.pages };
+    const remappedAssets = new Map<string, string>();
+    for (const [path, data] of Object.entries(imported.assets)) {
+        let key = path;
+        let counter = 1;
+        while (assets[key] && assets[key] !== data) key = 'assets/' + counter++ + '-' + path.slice('assets/'.length);
+        assets[key] = data;
+        remappedAssets.set(path, key);
+    }
+    for (const [key, entry] of incoming) {
+        const components = Object.fromEntries(Object.entries(entry.components).map(([slot, component]) => [slot,
+            component.asset ? { ...component, asset: remappedAssets.get(component.asset) } : component,
+        ]));
+        pages[key as keyof typeof pages] = { ...entry, components };
+    }
+    const referencedAssets = new Set(Object.values(pages).flatMap(entry =>
+        Object.values(entry.components).flatMap(component => component.asset ? [component.asset] : [])));
+    return { ...imported, name: current?.name ?? imported.name, pages, assets: Object.fromEntries(
+        Object.entries(assets).filter(([path]) => referencedAssets.has(path)),
+    ) };
+}
+
 function record(value: unknown, label: string): Record<string, unknown> {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(label + '须为 JSON 对象');
     return value as Record<string, unknown>;
