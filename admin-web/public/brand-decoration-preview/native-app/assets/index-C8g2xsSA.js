@@ -1032,7 +1032,7 @@ var Boundary = class extends import_react.Component {
 	}
 };
 async function start() {
-	await native_i18n_default.changeLanguage("zh_cn");
+	await native_i18n_default.changeLanguage(window.KioskNativeFixtures.locale());
 	let Page = (await loaders[page]()).default;
 	const visited = /* @__PURE__ */ new Set();
 	while (Page?.WrappedComponent && !visited.has(Page)) {

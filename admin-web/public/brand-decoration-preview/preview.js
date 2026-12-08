@@ -335,10 +335,70 @@ function preserveNativeMenu(page, orientation, trial) {
   frame.setAttribute('aria-hidden', 'true');
 }
 
-function renderNative(page, landscape, palette, headerPalette, elements, reportDefaults, postPaymentScene, selection, motionContext) {
+// Render approved design properties on the original terminal controls, which retain their listeners.
+const suiteNativeSelectors = {
+  home: {
+    brand: '[class*="mainName___"]', language: '[class*="languageBtn___"]', start: '[class*="orderingBtn___"]',
+    logo: '[class*="logo___"] img', hero: '[class*="mainBg___"]'
+  },
+  menu: {
+    category: '[class*="categoryBtn___"]', product: '[class*="itemName___"]', photo: '.itemCard___w7w8x img', price: '[class*="itemPrice___"]',
+    availability: '[class*="soldOut"]', add: '[class*="addCart___"], [class*="addBtn___"]',
+    cart: '[class*="footBtn___"], [class*="cartBtn___"], [class*="orderView___"], [data-trial-action="review"]'
+  }
+};
+
+function applyNativeSuite(doc, page, landscape, template, assets) {
+  const id = 'bd-kiosk-suite-style';
+  let sheet = doc.getElementById(id);
+  if (!template) {
+    sheet?.remove();
+    return;
+  }
+  const color = value => typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value);
+  const limit = (value, min, max, fallback) => Number.isInteger(value)
+    ? Math.max(min, Math.min(max, value)) : fallback;
+  const { layout, components } = template;
+  const root = page === 'home' ? '[class*="mainPageContainer___"]' : '[class*="orderPageBody___"]';
+  const css = [root + '{box-sizing:border-box;padding:' + limit(layout?.padding, 0, 48, 0) +
+    'px !important;gap:' + limit(layout?.gap, 0, 32, 0) + 'px !important}'];
+  if (page === 'home' && layout?.heroPercent !== undefined) {
+    const dimension = landscape ? 'width' : 'height';
+    css.push('[class*="mainBg___"]{flex:none !important;' + dimension + ':' + limit(layout.heroPercent, 38, 78, 60) + '% !important}',
+      '[class*="mainBox___"]{flex:1 !important;min-' + dimension + ':0 !important;' + dimension + ':auto !important}');
+  }
+  for (const [key, selector] of Object.entries(suiteNativeSelectors[page] || {})) {
+    const component = components?.[key];
+    if (!component) continue;
+    const style = component.style || {};
+    const declarations = [];
+    if (color(style.color)) declarations.push('color:' + style.color);
+    if (color(style.backgroundColor)) declarations.push('background-color:' + style.backgroundColor);
+    if (Number.isInteger(style.fontSize)) declarations.push('font-size:' + limit(style.fontSize, 12, 64, 16) + 'px');
+    if (Number.isInteger(style.radius)) declarations.push('border-radius:' + limit(style.radius, 0, 48, 0) + 'px');
+    const value = assets?.[component.asset];
+    if (typeof value === 'string' && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(value)) {
+      if (key === 'hero') declarations.push('background-image:url("' + value + '")');
+      if (key === 'logo') declarations.push('content:url("' + value + '")', 'object-fit:contain');
+    }
+    if (declarations.length) css.push(selector + '{' + declarations.join(' !important;') + ' !important}');
+  }
+  if (!sheet) {
+    sheet = doc.createElement('style');
+    sheet.id = id;
+    doc.head.append(sheet);
+  }
+  sheet.textContent = css.join('');
+}
+
+function renderNative(page, landscape, palette, headerPalette, elements, reportDefaults, postPaymentScene, selection, motionContext, suite, brandName) {
   const direction = landscape ? 'landscape' : 'portrait';
   const device = landscape ? 'android-14-1' : 'android-24-1';
   const params = new URLSearchParams({ page, orientation: direction, device });
+  if (suite) {
+    params.set('suitePreview', '1');
+    if (typeof brandName === 'string' && brandName) params.set('suiteBrand', brandName.slice(0, 20));
+  }
   if (page === 'afterCreditCardPay') params.set('postPaymentScene', postPaymentScene);
   const order = motionContext.motion?.order;
   if (order) {
@@ -378,6 +438,7 @@ function renderNative(page, landscape, palette, headerPalette, elements, reportD
     applyNativePalette(frame, palette);
     const doc = frame.contentDocument;
     if (!doc?.head) return;
+    applyNativeSuite(doc, page, landscape, suite?.pages?.[page + '.' + direction], suite?.assets);
     if (!motionContext.motion?.trial) BdOrderControls.clear(doc);
     if (wheelPreviewPage && !wheelDocuments.has(doc)) {
       wheelDocuments.add(doc);
@@ -444,6 +505,8 @@ function renderPreview(data) {
 const {scheme:s,palette,page,orientation}=data;
 const style=s?.styles?.[page];
 if(!style)return;
+const nativeSuite = s.channel === 'kiosk' && style.fromSuite ? s.pageSuite?.kioskPackage : undefined;
+const nativeMode = s.channel === 'kiosk' && (style.mode === 'default' || !!nativeSuite);
 const motionContext = BdMotionPreview.begin(screen, page, s.channel, data.motion, () => renderPreview(data));
 preserveNativeMenu(page, orientation, data.motion?.trial);
 screen.toggleAttribute('data-trial-active', !!data.motion?.trial);
@@ -471,7 +534,7 @@ const roleColors=palette?{
 }:undefined;
 if(s.channel==='emenu'){const landscape=orientation==='landscape';width=landscape?844:390;height=landscape?390:844;replaceScreen(style.mode==='default'?'<div class="em-empty"><div><strong>项目默认页面</strong>eMenu 原生默认效果尚未接入。<br>切换自定义装修可查看移动端样式。</div></div>':mobile(s,page,palette,landscape,data.motion?.order));}
 else{const landscape=orientation==='landscape';width=landscape?960:540;height=landscape?540:960;
-if(style.mode==='default'){renderNative(page,landscape,s.paletteId==='system'?undefined:palette,headerPalette,elements,reportDefaults,postPaymentScene,data.selection,motionContext);}
+if(nativeMode){renderNative(page,landscape,s.paletteId==='system'?undefined:palette,headerPalette,elements,reportDefaults,postPaymentScene,data.selection,motionContext,nativeSuite,s.brandName);}
 else{const config=KioskPremium.demoConfig(style.theme);config.name=s.brandName;
 const home = page === 'home' && style.fromSuite ? s.pageSuite?.kioskHome : undefined;
 if (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(home?.logo ?? '')) config.logo = home.logo;const rgb=s.primary.match(/[a-f0-9]{2}/gi).map(x=>parseInt(x,16));const on=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000>150?'#17221d':'#ffffff';config.templateBrandOverrides={...config.templateBrandOverrides,primary:s.primary,onPrimary:on};const session = KioskPremium.demoSession(page);
@@ -485,15 +548,15 @@ if (order) {
 replaceScreen(KioskPremium.render(config,session,{orientation,postPaymentScene}));
 if(palette){const item=activeScreen();const tokens={paper:palette.background,surface:palette.surface,ink:palette.ink,muted:palette.muted,line:palette.line,accent:palette.accent,primary:palette.primary,on:palette.onPrimary};
 for(const [name,color] of Object.entries(tokens))item.style.setProperty('--pt-'+name,color);}}}
-if (style.mode === 'custom' && style.preset && activeScreen()) {
+if (!nativeMode && style.mode === 'custom' && style.preset && activeScreen()) {
   activeScreen().dataset.layoutPreset = style.preset;
   if (style.industry) applyIndustryPreview(activeScreen(), style.industry, data.industryDesign, data.usingTemplateColors ? palette?.primary : undefined);
 }
-if(roleColors && style.mode==='custom' && activeScreen()){
+if(!nativeMode && roleColors && style.mode==='custom' && activeScreen()){
   activeScreen().classList.add('has-scheme-palette');
   for(const [role,color] of Object.entries(roleColors))activeScreen().style.setProperty('--bd-role-'+role,color);
 }
-if (style.mode === 'custom' && activeScreen()) {
+if (!nativeMode && style.mode === 'custom' && activeScreen()) {
   const layout = data.referenceLayout ?? data.homeLayout;
   if (layout) {
     const root = activeScreen();
@@ -531,7 +594,7 @@ screen.style.pointerEvents = data.selection || wheelPreviewPage || data.motion?.
 markSelectableContent(elements, style.mode === 'custom' ? data.selection : undefined);
 if (style.mode === 'custom' && data.selection?.motion) markMotionContent(screen, data.motion.targets, data.selection);
 fit();
-if (style.mode !== 'default' || s.channel === 'emenu') BdMotionPreview.attach(screen, motionContext);
+if (!nativeMode) BdMotionPreview.attach(screen, motionContext);
 }
 window.addEventListener('message', event => {
   if (event.origin === location.origin && event.source === parent && event.data?.type === 'bd-render') renderPreview(event.data);

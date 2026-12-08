@@ -1382,7 +1382,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
         const selecting = !trial && !comparison && !previewRoute && workbenchMode === 'page' &&
             scheme()?.id === s.id && (selectingMotion || !!root.querySelector('[data-bd-field=content-region]'));
         const region = selecting && !selectingMotion ? currentContentRegion(s) : undefined;
-        const custom = previewStyle.mode === 'custom';
+        const custom = previewStyle.mode === 'custom' && !(previewStyle.fromSuite && previewScheme.pageSuite?.kioskPackage);
         const surface = pageMotionSurface(s.channel, pageId, custom);
         const targets = comparison ? [] : motionTargets(s.channel, pageId, custom);
         const settings = resolvePageMotion(replay?.scheme ? {
@@ -1402,7 +1402,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
             usingTemplateColors: !!templatePalette,
             headerPalette: sharedHeaderLayout(s.sharedHeader) === 'custom' ? { ...headerColors, divider: header?.divider } : undefined,
             elements: pageElements(s.channel, pageId).flatMap(field => {
-                const selector = previewStyle.mode === 'custom' ? field.custom : field.native;
+                const selector = custom ? field.custom : field.native;
                 return selector ? [{ id: field.id, kind: field.kind, group: pageContentGroup(field, previewStyle.mode === 'default'), selector,
                     hitArea: field.previewHitArea, attribute: field.attribute, original: field.nativeOriginal, value: s.pageContent?.[pageId]?.[field.id] }] : [];
             }),

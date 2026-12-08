@@ -1,3 +1,6 @@
+import { exampleKioskSuitePackage, readKioskSuitePackage, type KioskSuitePackage } from './kiosk-suite-package';
+import { advanceOrderTrial, startOrderTrial, type OrderTrial } from './order-trial';
+import { resolveMotionDurations, resolvePageMotion } from './motion';
 import { renderStandalonePageHeader } from '../ui/standalone-page-header';
 import { suitePrices, suitePriceLabel, validateSuitePrices, type SuitePrice } from './suite-pricing';
 import { PAGE_STAGES, pageCard, revealPageCard } from './preview-page-cards';
@@ -147,6 +150,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         const stepTitles = ['基本信息', '页面布局'];
         let cover = old?.cover, loading = false, importing = false;
         let kioskHome: KioskSuiteHome = { ...old?.kioskHome };
+        let kioskPackage = old?.kioskPackage;
         let pageStyleImages: SuitePageStyleImages = structuredClone(old?.pageStyleImages ?? {});
         const homeConfig = () => row.channel === 'kiosk' && Object.keys(kioskHome).length ? kioskHome : undefined;
         const coverInput = '<input name="cover" type="file" accept="image/png,image/jpeg,image/webp">';
@@ -172,9 +176,10 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 '<div class="bd-suite-style-actions" data-suite-style-actions hidden><label class="bd-link bd-suite-cover-picker"><span>更换</span>' +
                 '<input aria-label="更换整页图" type="file" data-page-style-upload accept="image/png,image/jpeg,image/webp"></label>' +
                 '<button type="button" class="bd-link" data-page-style-remove aria-label="删除整页图">删除</button></div></div>' +
-                '<div class="bd-suite-frame bd-suite-style-content"><div class="bd-suite-style-empty" data-suite-style-empty>' +
-                '<label class="bd-link bd-suite-cover-picker"><span>上传整页图</span><input aria-label="上传整页图" type="file" data-page-style-upload accept="image/png,image/jpeg,image/webp"></label>' +
-                '<p class="bd-help">整页图须包含左侧系统默认样式中的字段和操作入口。</p><p class="bd-help">PNG、JPEG、WebP，最大 300 KB</p></div>' +
+                '<div class="bd-suite-frame bd-suite-style-content"><iframe title="可交互套件页面" data-suite-package-frame hidden sandbox="allow-scripts allow-same-origin"></iframe><div class="bd-suite-style-empty" data-suite-style-empty>' +
+                '<p class="bd-help" data-suite-zip-hint hidden>请导入 Kiosk ZIP 套件包，预览可交互页面。</p>' +
+                '<label class="bd-link bd-suite-cover-picker" data-suite-legacy-art><span>上传整页图</span><input aria-label="上传整页图" type="file" data-page-style-upload accept="image/png,image/jpeg,image/webp"></label>' +
+                '<p class="bd-help" data-suite-legacy-art>整页图须包含左侧系统默认样式中的字段和操作入口。PNG、JPEG、WebP，最大 300 KB</p></div>' +
                 '<img class="bd-suite-style-image" data-suite-style-image alt="当前页面的套件样式图" hidden></div></section></div>' :
                 '<div class="bd-suite-frame" data-orientation="portrait"><iframe title="套件页面样式" data-suite-style-frame sandbox="allow-scripts allow-same-origin"></iframe></div>') +
             '</section>' +
@@ -186,6 +191,10 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         const nextAction = '<button type="button" class="bd-primary" data-suite-next>下一步：页面布局</button>';
         const layoutActions = '<label class="bd-link bd-suite-import">导入配置<input form="bd-suite-editor-form" name="suite-file" type="file" accept=".json,application/json"></label>' +
             '<button class="bd-link" type="button" data-suite-config-example>下载配置示例</button><button form="bd-suite-editor-form" class="bd-primary">保存草稿</button>';
+        const packageActions = platform ?
+            '<label class="bd-link bd-suite-import" data-suite-zip-action>导入套件包<input form="bd-suite-editor-form" name="suite-zip" aria-label="导入套件包" type="file" accept=".zip,application/zip"></label>' +
+            '<button type="button" class="bd-link" data-suite-zip-action data-suite-zip-example>下载示例套件包</button>' +
+            '<button type="button" class="bd-link" data-suite-zip-clear hidden>移除套件包</button>' : '';
         const heading = node.querySelector('header')!;
         if (platformFlow) {
             heading.outerHTML = renderStandalonePageHeader({
@@ -194,13 +203,13 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 backHtml: '<button type="button">返回套件列表</button>',
                 className: 'bd-flow-header bd-suite-flow-header',
                 progressHtml: '<div class="bd-flow-meter" aria-hidden="true"><i data-suite-progress></i></div>',
-                actionsHtml: nextAction + layoutActions,
+                actionsHtml: nextAction + packageActions + layoutActions,
             });
         } else {
             const button = heading.querySelector('button')!;
             button.textContent = '←';
             heading.prepend(button);
-            heading.insertAdjacentHTML('beforeend', '<div class="bd-toolbar">' + (old ? '' : nextAction) + layoutActions + '</div>');
+            heading.insertAdjacentHTML('beforeend', '<div class="bd-toolbar">' + (old ? '' : nextAction) + packageActions + layoutActions + '</div>');
         }
         node.setAttribute('aria-labelledby', 'bd-suite-editor-title');
         const title = node.querySelector('h2')!;
@@ -222,6 +231,12 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         const styleImage = node.querySelector<HTMLImageElement>('[data-suite-style-image]');
         const styleEmpty = node.querySelector<HTMLElement>('[data-suite-style-empty]');
         const styleActions = node.querySelector<HTMLElement>('[data-suite-style-actions]');
+        const packageFrame = node.querySelector<HTMLIFrameElement>('[data-suite-package-frame]');
+        const zipHint = node.querySelector<HTMLElement>('[data-suite-zip-hint]');
+        const zipControls = node.querySelectorAll<HTMLElement>('[data-suite-zip-action]');
+        const clearZip = node.querySelector<HTMLButtonElement>('[data-suite-zip-clear]');
+        let orderTrial: OrderTrial | undefined;
+        let trialStep = 0;
         const settings = node.querySelector<HTMLDialogElement>('.bd-suite-page-settings');
         const settingsOpen = node.querySelector<HTMLButtonElement>('[data-suite-settings-open]');
         if (settings && settingsOpen) {
@@ -229,34 +244,62 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             settings.querySelector<HTMLButtonElement>('[data-suite-settings-close]')!.onclick = () => settings.close();
         }
         const currentImage = () => pageStyleImages[page]?.[orientation];
-        const visibleImageInput = () => (currentImage() ? styleActions : styleEmpty)?.querySelector<HTMLInputElement>('[data-page-style-upload]');
+        const canImportPackage = () => platform && row.channel === 'kiosk';
+        const showLegacyArt = () => !canImportPackage() || (!!old?.pageStyleImages && !kioskPackage);
+        const visibleImageInput = () => showLegacyArt()
+            ? (currentImage() ? styleActions : styleEmpty)?.querySelector<HTMLInputElement>('[data-page-style-upload]')
+            : node.querySelector<HTMLInputElement>('[name="suite-zip"]');
         const layouts = () => ({ ...template().layouts, ...overrides });
-        const show = () => {
-            // The native preview reads its viewport at startup to choose the layout and poster.
-            if (node.dataset.step !== 'layout') return;
-            frame.parentElement!.dataset.orientation = orientation;
-            if (styleImage && styleEmpty && styleActions) {
-                const image = currentImage();
-                if (image) styleImage.src = image;
-                else styleImage.removeAttribute('src');
-                styleImage.hidden = !image;
-                styleEmpty.hidden = !!image;
-                styleActions.hidden = !image;
-                styleImage.parentElement!.dataset.orientation = orientation;
-            }
-            if (!frame.hasAttribute('src')) {
-                frame.src = import.meta.env.BASE_URL + 'brand-decoration-preview/index.html';
-                return;
-            }
+        const buildSample = (useSuite: boolean) => {
             const selected = template();
             const name = field('name').value.trim() || selected.name;
             const sample = newScheme(row.channel, name, brandName);
-            if (!systemFrame) {
-                applyPageSuite(sample, { ...selected, name, layouts: layouts(), kioskHome: homeConfig() }, true);
+            if (useSuite) {
+                applyPageSuite(sample, { ...selected, name, layouts: layouts(), kioskHome: homeConfig(), kioskPackage }, true);
             } else if (row.channel === 'emenu') {
                 applyPageSuite(sample, pageSuites('emenu')[0], true);
             }
-            frame.contentWindow?.postMessage({ type:'bd-render', scheme:sample, page, orientation, wheelPageNavigation: true }, location.origin);
+            return sample;
+        };
+        const initializeFrame = (target: HTMLIFrameElement) => {
+            target.parentElement!.dataset.orientation = orientation;
+            if (target.hasAttribute('src')) return true;
+            target.src = import.meta.env.BASE_URL + 'brand-decoration-preview/index.html';
+            return false;
+        };
+        const showPackage = () => {
+            if (!packageFrame || !kioskPackage || node.dataset.step !== 'layout' || !initializeFrame(packageFrame)) return;
+            if (!orderTrial || orderTrial.page !== page) {
+                orderTrial = startOrderTrial(page);
+                trialStep++;
+            }
+            const settings = resolvePageMotion(undefined, page);
+            packageFrame.contentWindow?.postMessage({
+                type: 'bd-render', scheme: buildSample(true), page, orientation,
+                motion: { trial: true, step: trialStep, order: orderTrial, targets: [],
+                    settings: { ...settings, durationMs: resolveMotionDurations(settings) } },
+            }, location.origin);
+        };
+        const show = () => {
+            // Start the native frames only when the active step has a visible viewport.
+            if (node.dataset.step !== 'layout') return;
+            zipControls.forEach(control => { control.hidden = !canImportPackage(); });
+            if (clearZip) clearZip.hidden = !kioskPackage;
+            if (styleImage && styleEmpty && styleActions) {
+                const image = showLegacyArt() ? currentImage() : undefined;
+                if (image) styleImage.src = image;
+                else styleImage.removeAttribute('src');
+                styleImage.hidden = !image;
+                styleEmpty.hidden = !!image || !!kioskPackage;
+                styleActions.hidden = !image;
+                styleImage.parentElement!.dataset.orientation = orientation;
+                styleEmpty.querySelectorAll<HTMLElement>('[data-suite-legacy-art]').forEach(item => { item.hidden = !showLegacyArt(); });
+                if (zipHint) zipHint.hidden = showLegacyArt();
+            }
+            if (packageFrame) packageFrame.hidden = !kioskPackage;
+            showPackage();
+            if (!initializeFrame(frame)) return;
+            frame.contentWindow?.postMessage({ type:'bd-render', scheme:buildSample(!systemFrame), page, orientation, wheelPageNavigation: true }, location.origin);
         };
         const homeControls = () => {
             if (!platform || row.channel !== 'kiosk' || page !== 'home') return '';
@@ -328,6 +371,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             form.querySelector<HTMLButtonElement>('[data-suite-editor-page][aria-pressed=true]')?.focus({ preventScroll:true });
         });
         frame.onload = show;
+        if (packageFrame) packageFrame.onload = showPackage;
         activePreview?.abort();
         const lifetime = activePreview = new AbortController();
         const pageList = form.querySelector<HTMLElement>('[data-pages]')!;
@@ -343,12 +387,25 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             revealPageCard(pageList.querySelector<HTMLButtonElement>('[aria-pressed=true]')!, pageList);
         };
         window.addEventListener('message', event => {
-            if (event.origin !== location.origin || event.source !== frame.contentWindow || !node.open ||
-                event.data?.type !== 'bd-preview-wheel' || event.data.page !== page) return;
-            stepPreviewPage(event.data.direction);
+            if (event.origin !== location.origin || !node.open || node.dataset.step !== 'layout') return;
+            if (packageFrame && event.source === packageFrame.contentWindow && kioskPackage && orderTrial &&
+                event.data?.type === 'bd-motion-action' && event.data.page === orderTrial.page && event.data.step === trialStep) {
+                const nextOrder = advanceOrderTrial(orderTrial, 'kiosk', event.data.action, event.data);
+                if (!nextOrder) return;
+                orderTrial = nextOrder;
+                if (page !== nextOrder.page) {
+                    page = nextOrder.page;
+                    trialStep++;
+                    drawPages();
+                    revealPageCard(pageList.querySelector<HTMLButtonElement>('[aria-pressed=true]')!, pageList);
+                } else showPackage();
+                return;
+            }
+            if (event.source === frame.contentWindow && event.data?.type === 'bd-preview-wheel' && event.data.page === page)
+                stepPreviewPage(event.data.direction);
         }, { signal: lifetime.signal });
         styleImage?.parentElement?.addEventListener('wheel', event => {
-            if (event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+            if (kioskPackage || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
             event.preventDefault();
             stepPreviewPage(Math.sign(event.deltaY));
         }, { passive: false });
@@ -376,6 +433,8 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 catalog = pages(row.channel);
                 page = 'home';
                 kioskHome = {};
+                kioskPackage = undefined;
+                orderTrial = undefined;
                 pageStyleImages = {};
                 importedLayout = false;
                 for (const id of Object.keys(overrides)) delete overrides[id];
@@ -396,6 +455,49 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             link.download = row.channel + '-suite.json';
             link.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
+        };
+        const zipInput = node.querySelector<HTMLInputElement>('[name="suite-zip"]');
+        if (zipInput) zipInput.onchange = async () => {
+            const file = zipInput.files?.[0];
+            if (!file || !canImportPackage() || importing || loading) return;
+            importing = true;
+            zipInput.disabled = true;
+            try {
+                const imported = await readKioskSuitePackage(file);
+                kioskPackage = imported;
+                orderTrial = undefined;
+                const initial = Object.values(imported.pages).find(entry => entry.page === page && entry.orientation === orientation)
+                    ?? Object.values(imported.pages)[0];
+                page = initial.page;
+                orientation = initial.orientation;
+                form.querySelector<HTMLInputElement>('[name="orientation"][value="' + orientation + '"]')!.checked = true;
+                form.querySelector('p')!.textContent = '';
+                drawPages();
+            } catch (failure) {
+                error(failure);
+            } finally {
+                importing = false;
+                zipInput.disabled = false;
+                zipInput.value = '';
+            }
+        };
+        const exampleZip = node.querySelector<HTMLButtonElement>('[data-suite-zip-example]');
+        if (exampleZip) exampleZip.onclick = async () => {
+            try {
+                const url = URL.createObjectURL(await exampleKioskSuitePackage());
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'kiosk-suite-v1.zip';
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            } catch (failure) { error(failure); }
+        };
+        if (clearZip) clearZip.onclick = () => {
+            if (importing) return;
+            kioskPackage = undefined;
+            orderTrial = undefined;
+            drawPages();
+            zipInput?.focus();
         };
         form.onchange = async event => {
             const input = event.target as HTMLInputElement;
@@ -491,13 +593,13 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             const template = templates().find(item => item.preset === field('preset').value)!;
             return { ...template, id: row.id, name: field('name').value.trim(), cover, priceUsdCents: platform ? old?.priceUsdCents : undefined, pricing: platform ? old?.pricing : undefined,
                 version: (row.active?.version ?? 0) + 1,
-                layouts: layouts(), layoutOverrides: Object.keys(overrides), kioskHome: homeConfig(),
+                layouts: layouts(), layoutOverrides: Object.keys(overrides), kioskHome: homeConfig(), kioskPackage,
                 pageStyleImages: Object.keys(pageStyleImages).length ? pageStyleImages : undefined };
         };
         form.onsubmit = event => { event.preventDefault(); if (node.dataset.step === "basics") { next?.click(); return; } try { save({ ...row, draft:draft() }); channel = row.channel; node.close(); draw(); } catch (failure) { error(failure); } };
         node.querySelector<HTMLInputElement>('[name="suite-file"]')!.onchange = form.onchange;
         const original = JSON.stringify(draftState());
-        function draftState() { return [field('name').value,field('industry').value,field('preset').value, form.elements.namedItem('line') && field('line').value, cover, overrides, kioskHome, pageStyleImages]; }
+        function draftState() { return [field('name').value,field('industry').value,field('preset').value, form.elements.namedItem('line') && field('line').value, cover, overrides, kioskHome, pageStyleImages, kioskPackage]; }
         const leave = () => !loading && !importing && (original === JSON.stringify(draftState()) || confirm('放弃未保存的套件修改？'));
         back.onclick = () => {
             if (!old && node.dataset.step === 'layout') {

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>导出 Kiosk 套件</title>
+<style>
+body{margin:16px;font:14px/1.5 system-ui;color:var(--figma-color-text,#17212b);background:var(--figma-color-bg,#fff)}
+form,label{display:grid;gap:8px}p{margin:0 0 12px}input,button{font:inherit;padding:8px;border-radius:6px;border:1px solid var(--figma-color-border,#d5dbe2)}
+button{background:var(--figma-color-bg-brand,#1677ff);color:#fff;cursor:pointer}button:disabled{opacity:.6}output{display:block;margin-top:8px}
+</style>
+<form>
+    <p>选择已标记业务组件的 Kiosk 首页或菜单页 Frame。</p>
+    <label>套件名称<input name="name" maxlength="40" required></label>
+    <button type="submit">导出 ZIP</button>
+</form>
+<output role="status"></output>
+<script>/* JSZIP */</script>
+<script>
+const form = document.querySelector('form');
+const button = form.querySelector('button');
+const status = document.querySelector('output');
+form.onsubmit = event => {
+    event.preventDefault();
+    button.disabled = true;
+    status.textContent = '正在导出套件';
+    parent.postMessage({ pluginMessage: { type: 'export', name: form.elements.name.value } }, '*');
+};
+addEventListener('message', async event => {
+    if (event.source !== parent || !event.data?.pluginMessage) return;
+    const message = event.data.pluginMessage;
+    try {
+        if (message.type === 'error') throw Error(message.message);
+        if (message.type !== 'package') return;
+        const zip = new JSZip();
+        for (const file of message.files) zip.file(file.path, file.text ?? new Uint8Array(file.bytes));
+        const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+        if (blob.size > 512 * 1024) throw Error('套件包超过 512 KB，请压缩素材');
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'kiosk-suite-v1.zip';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        status.textContent = '已导出套件包';
+    } catch (failure) {
+        status.textContent = failure.message;
+    } finally {
+        button.disabled = false;
+    }
+});
+</script>

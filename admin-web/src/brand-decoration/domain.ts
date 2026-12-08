@@ -1,3 +1,4 @@
+import type { KioskSuitePackage } from './kiosk-suite-package';
 import { suiteExpiresAt, suitePriceKey, suitePrices, type SuitePrice } from './suite-pricing';
 import { readSuites } from './suite-registry';
 import { INDUSTRY_DESIGNS, SUITE_INDUSTRIES, type SuiteIndustry } from './industry-suites';
@@ -120,6 +121,7 @@ export interface PageSuite {
     industry?: SuiteIndustry;
     layouts: Record<string, Theme>;
     kioskHome?: KioskSuiteHome;
+    kioskPackage?: KioskSuitePackage;
 }
 
 export type SuitePageStyleImages = Record<string, Partial<Record<'portrait' | 'landscape', string>>>;
@@ -245,7 +247,8 @@ export function suitePageStyle(s: Scheme, page: string): Style {
 
 export function applyPageSuite(s: Scheme, suite: PageSuite | undefined, resetOverrides: boolean) {
     const previous = s.pageSuite;
-    if (suite) s.pageSuite = copy({ id: suite.id, name: suite.name, version: suite.version, preset: suite.preset, industry: suite.industry, layouts: suite.layouts, ...(s.channel === 'kiosk' && suite.kioskHome ? { kioskHome: suite.kioskHome } : {}) });
+    if (suite) s.pageSuite = copy({ id: suite.id, name: suite.name, version: suite.version, preset: suite.preset, industry: suite.industry, layouts: suite.layouts, ...(s.channel === 'kiosk' && suite.kioskHome ? { kioskHome: suite.kioskHome } : {}),
+        ...(s.channel === 'kiosk' && suite.kioskPackage ? { kioskPackage: suite.kioskPackage } : {}) });
     else delete s.pageSuite;
 
     for (const [page] of pages(s.channel)) {
@@ -330,7 +333,8 @@ export function validateScheme(s: Scheme): void {
     const suite = s.pageSuite;
     if (suite !== undefined && (!suite || typeof suite.id !== 'string' || typeof suite.name !== 'string' ||
         !validPresetIndustry(suite.preset, suite.industry, true) || !Number.isInteger(suite.version) || suite.version < 1 || !suite.layouts ||
-        Object.keys(suite.layouts).length !== pages(s.channel).length))
+        Object.keys(suite.layouts).length !== pages(s.channel).length ||
+        (suite.kioskPackage !== undefined && (s.channel !== 'kiosk' || suite.kioskPackage?.schemaVersion !== 1))))
         throw Error('页面套件无效');
     for (const [id] of pages(s.channel)) {
         const style = s.styles[id];

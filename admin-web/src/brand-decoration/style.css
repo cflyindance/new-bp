@@ -677,3 +677,8 @@ header.standalone-page-header.bd-suite-flow-header[data-standalone-page-header] 
 .bd-suite-home-asset > div {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .bd-suite-home-asset img {width:64px;height:44px;object-fit:contain;background:var(--muted);border-radius:6px}
 .bd .bd-suite-home-asset input[type=color] {width:56px;min-height:36px;padding:4px;cursor:pointer}
+
+.bd-suite-editor [data-suite-zip-action][hidden],
+.bd-suite-editor [data-suite-zip-clear][hidden],
+.bd-suite-style-empty [data-suite-legacy-art][hidden],
+.bd-suite-style-content iframe[hidden] {display:none}

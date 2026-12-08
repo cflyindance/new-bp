@@ -1,0 +1,25 @@
+{
+  "home": {
+    "required": {
+      "brand": "store.name",
+      "language": "locale.open",
+      "start": "order.start"
+    },
+    "optional": {
+      "logo": "store.logo",
+      "hero": "design.hero"
+    }
+  },
+  "menu": {
+    "required": {
+      "category": "catalog.filter",
+      "product": "catalog.product",
+      "photo": "catalog.image",
+      "price": "catalog.price",
+      "availability": "catalog.availability",
+      "add": "cart.add",
+      "cart": "cart.open"
+    },
+    "optional": {}
+  }
+}

@@ -33,6 +33,45 @@ function addMenuSamples(state, goods) {
   state.currentSaleItems = menu.menuCategories.flatMap(category => category.saleItems);
 }
 
+const previewParams = new URLSearchParams(location.search);
+const suitePreview = previewParams.get('suitePreview') === '1';
+const suiteLocaleKey = 'bd-kiosk-suite-preview-locale';
+const suiteLanguages = [['zh_cn', '简体中文'], ['en', 'English']];
+function suiteLocale() {
+  const remembered = suitePreview ? sessionStorage.getItem(suiteLocaleKey) : undefined;
+  return suiteLanguages.some(([id]) => id === remembered) ? remembered : 'zh_cn';
+}
+if (suitePreview) {
+  // The isolated native page mounts the home component without the application shell's language modal.
+  document.addEventListener('click', event => {
+    if (!event.target.closest?.('[class*="languageBtn___"]')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (document.querySelector('[data-suite-language-picker]')) return;
+    const dialog = document.createElement('dialog');
+    dialog.dataset.suiteLanguagePicker = '';
+    dialog.setAttribute('aria-label', '选择语言');
+    dialog.style.cssText = 'margin:auto;max-width:90%;padding:24px;border:0;border-radius:12px;color:#162032;background:white;box-shadow:0 12px 38px #0004';
+    const title = document.createElement('h2');
+    title.textContent = '选择语言';
+    dialog.append(title);
+    for (const [id, label] of suiteLanguages) {
+      const choice = document.createElement('button');
+      choice.type = 'button';
+      choice.textContent = label;
+      choice.style.cssText = 'padding:12px;margin:4px;font:inherit;cursor:pointer';
+      choice.onclick = () => {
+        sessionStorage.setItem(suiteLocaleKey, id);
+        location.reload();
+      };
+      dialog.append(choice);
+    }
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    document.body.append(dialog);
+    dialog.showModal();
+  }, { capture: true });
+}
+
 const trialParam = new URLSearchParams(location.search).get('trial');
 let trial;
 if (trialParam && trialParam !== '1') {
@@ -45,6 +84,7 @@ function trialItem(sample, item, id) {
 }
 
 window.KioskNativeFixtures = {
+  locale: suiteLocale,
   prepare(state, page, goods) {
     if (page === 'menu') {
       addMenuSamples(state, goods);
@@ -55,7 +95,19 @@ window.KioskNativeFixtures = {
         state.currentSaleItems.push(combo);
       }
     }
+    if (suitePreview) {
+      const brand = previewParams.get('suiteBrand')?.trim().slice(0, 20);
+      if (brand && state.merchantProfile) state.merchantProfile.name = brand;
+      if (state.language) state.language.currentLanguage = suiteLocale();
+    }
     const cfg = state.selfConfig;
+    if (suitePreview && page === 'menu') {
+      const unavailable = state.menuGroup[0].menuCategories[0].saleItems[1];
+      if (unavailable) {
+        unavailable.outOfStock = true;
+        cfg.soldOut = [...(cfg.soldOut ?? []), unavailable.id];
+      }
+    }
     const set = (id, value) => { cfg.configList.find(c => c.id === id).value = value; cfg.configMap['id_' + id] = value; };
     set(4, [0, 1]); set(8, 1); state.menuGroup.forEach(group => group.menuCategories.forEach(category => { category.groupId = group.id; }));
     if (page === 'afterCreditCardPay') {
