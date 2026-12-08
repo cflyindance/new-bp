@@ -176,9 +176,9 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 '<div class="bd-suite-style-controls"><div class="bd-suite-style-actions" data-suite-style-actions hidden><label class="bd-link bd-suite-cover-picker"><span>更换</span>' +
                 '<input aria-label="更换整页图" type="file" data-page-style-upload accept="image/png,image/jpeg,image/webp"></label>' +
                 '<button type="button" class="bd-link" data-page-style-remove aria-label="删除整页图">删除</button></div>' +
-                '<label class="bd-link bd-suite-import bd-suite-page-zip" data-suite-page-zip hidden><span>导入当前页面包</span><input aria-label="导入当前页面包" type="file" accept=".zip,application/zip"></label></div></div>' +
+                '<label class="bd-link bd-suite-import bd-suite-page-zip" data-suite-page-zip hidden><span>导入页面套件包</span><input aria-label="导入页面套件包" type="file" accept=".zip,application/zip"></label></div></div>' +
                 '<div class="bd-suite-frame bd-suite-style-content"><iframe title="可交互套件页面" data-suite-package-frame hidden sandbox="allow-scripts allow-same-origin"></iframe><div class="bd-suite-style-empty" data-suite-style-empty>' +
-                '<p class="bd-help" data-suite-zip-hint hidden>当前方向暂无套件页面样式。</p>' +
+                '<p class="bd-help" data-suite-zip-hint hidden>此页面暂不支持导入套件包。</p>' +
                 '<label class="bd-link bd-suite-cover-picker" data-suite-legacy-art><span>上传整页图</span><input aria-label="上传整页图" type="file" data-page-style-upload accept="image/png,image/jpeg,image/webp"></label>' +
                 '<p class="bd-help" data-suite-legacy-art>整页图须包含左侧系统默认样式中的字段和操作入口。PNG、JPEG、WebP，最大 300 KB</p></div>' +
                 '<img class="bd-suite-style-image" data-suite-style-image alt="当前页面的套件样式图" hidden></div></section></div>' :
@@ -236,6 +236,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         const zipHint = node.querySelector<HTMLElement>('[data-suite-zip-hint]');
         const pageZipControl = node.querySelector<HTMLLabelElement>('[data-suite-page-zip]');
         const pageZipInput = pageZipControl?.querySelector('input');
+        const pageZipHeader = pageZipControl?.parentElement;
         const zipControls = node.querySelectorAll<HTMLElement>('[data-suite-zip-action]');
         const clearZip = node.querySelector<HTMLButtonElement>('[data-suite-zip-clear]');
         let orderTrial: OrderTrial | undefined;
@@ -293,11 +294,6 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             if (node.dataset.step !== 'layout') return;
             zipControls.forEach(control => { control.hidden = !canImportPackage(); });
             if (clearZip) clearZip.hidden = !kioskPackage;
-            if (pageZipControl) {
-                pageZipControl.hidden = !canImportPage();
-                pageZipControl.querySelector('span')!.textContent = hasPackagePage() ? '更换当前页面包' : '导入当前页面包';
-                pageZipInput?.setAttribute('aria-label', pageZipControl.querySelector('span')!.textContent!);
-            }
             const hasStyle = canShowPackage();
             if (styleImage && styleEmpty && styleActions) {
                 const image = showLegacyArt() && !hasStyle ? currentImage() : undefined;
@@ -306,12 +302,21 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 styleImage.hidden = !image;
                 styleEmpty.hidden = !!image || hasStyle;
                 styleActions.hidden = !image;
+                if (pageZipControl && pageZipHeader) {
+                    const centered = !styleEmpty.hidden && canImportPage();
+                    const container = centered ? styleEmpty : pageZipHeader;
+                    if (pageZipControl.parentElement !== container) container.append(pageZipControl);
+                    const label = hasPackagePage() ? '更换当前页面包' : '导入页面套件包';
+                    pageZipControl.querySelector('span')!.textContent = label;
+                    pageZipControl.classList.toggle('bd-link', !centered);
+                    pageZipControl.classList.toggle('bd-button', centered);
+                    pageZipControl.classList.toggle('bd-primary', centered);
+                    pageZipControl.hidden = !canImportPage();
+                    pageZipInput?.setAttribute('aria-label', label);
+                }
                 styleImage.parentElement!.dataset.orientation = orientation;
                 styleEmpty.querySelectorAll<HTMLElement>('[data-suite-legacy-art]').forEach(item => { item.hidden = !showLegacyArt(); });
-                if (zipHint) {
-                    zipHint.hidden = showLegacyArt();
-                    zipHint.textContent = canImportPage() ? '当前方向暂无套件页面样式。' : '此页面暂不支持导入套件包。';
-                }
+                if (zipHint) zipHint.hidden = showLegacyArt() || canImportPage();
             }
             if (packageFrame) packageFrame.hidden = !hasStyle;
             showPackage();
