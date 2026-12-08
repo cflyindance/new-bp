@@ -1146,7 +1146,9 @@
       return clone(updated.rules.concat(updated.drafts));
     },
     saveRules: function (records) {
-      return mutateEnvelope(null, function (next) {
+      var before;
+      var saved = mutateEnvelope(null, function (next) {
+        before = clone(next.rules);
         var previousActive = next.rules.filter(function (rule) { return rule && rule.status === "active"; });
         next.rules = records.filter(function (rule) { return rule && rule.status !== "draft"; }).map(function (rule) {
           // 活跃/禁用规则保存两份明确用途的数据：完整作者草稿用于再次编辑，裁剪发布态只用于冲突和运行快照。
@@ -1170,6 +1172,9 @@
         }
         return next;
       });
+      var rules = saved.rules;
+      window.parent.dispatchEvent(new CustomEvent("foh-order-rule-saved", { detail: { category: 0, before: before, after: rules } }));
+      return saved;
     }
   };
 

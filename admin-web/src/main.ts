@@ -1,3 +1,4 @@
+import { FOH_ORDER_AUDIT_PATH, renderFohOrderAudit, bindFohOrderAudit } from "./config/foh-order-audit";
 import { renderPageStoreFilter } from "./ui/page-store-filter";
 import { renderStoreInformationPage, bindStoreInformationSections } from "./config/store-information-ui";
 import {isBrandDecorationPath,renderBrandDecorationPage,bindBrandDecorationPage} from "./brand-decoration/ui";
@@ -2047,6 +2048,7 @@ function renderAssetCenterMaterialsIframePanel(): string {
 /** 前厅管理中心 · 菜单下单限制（数量设计器 + 每轮互斥/组合） */
 function renderFohMenuOrderLimitsPagePanel(): string {
   const path = readAppHashPath();
+  if (path === FOH_ORDER_AUDIT_PATH) return renderFohOrderAudit();
   return renderFohMenuOrderLimitsPanel(FOH_MENU_ORDER_LIMIT_IFRAME_SRC, path);
 }
 
@@ -3589,6 +3591,7 @@ function renderInventorySecondarySheet(hash: string, open: boolean): string {
 }
 
 function findTitle(path: string): { title: string; module?: string } {
+  if (path === FOH_ORDER_AUDIT_PATH) return { title: "操作记录", module: "前厅管理中心" };
   if (isMerchantServiceCenterPath(path)) return { title: '服务与订阅' };
   if (isTeamPayrollReportPath(path)) {
     const payroll = NAV_MODULES.find(m => m.id === 'team')?.children.find(c => c.id === 'team-tax-payroll');
@@ -13275,6 +13278,7 @@ function mountInitializedPage(): void {
   bindTipOutScopeStoreBridge();
   bindIframeSaveDeployBridge();
   bindFohMenuOrderLimitsUi();
+  bindFohOrderAudit();
   bindFohBuffetRulesUi();
   bindDeviceManagementPaymentHardware();
   bindDeviceManagementFiscalHardware();

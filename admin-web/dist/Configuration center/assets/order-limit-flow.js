@@ -429,7 +429,9 @@
       moduleProfile.repository.saveRules(rules);
       return;
     }
+    var before = JSON.parse(localStorage.getItem(RULES_KEY) || "[]");
     localStorage.setItem(RULES_KEY, JSON.stringify(rules));
+    window.parent.dispatchEvent(new CustomEvent("foh-order-rule-saved", { detail: { category: 1, before: before, after: rules } }));
   }
 
   function nextRuleId(rules) {

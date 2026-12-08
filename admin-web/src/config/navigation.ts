@@ -474,6 +474,7 @@ export const NAV_MODULES: NavModule[] = [
         children: [
           { id: "qc-dish-round", title: "菜品搭配", titleEn: "Dish pairing", path: "/operations/queue-call/menu-order-limits/dish-round" },
           { id: "qc-order-other", title: "下单设置", titleEn: "Order settings", path: "/operations/queue-call/menu-order-limits/other" },
+          { id: "qc-order-audit", title: "操作记录", titleEn: "Operation log", path: "/operations/queue-call/menu-order-limits/operation-log" },
         ],
       },
       {

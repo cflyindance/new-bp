@@ -2974,7 +2974,11 @@
           return initialRules();
         }
       }
-      function saveRules(rules) { localStorage.setItem(STORAGE_KEY, JSON.stringify(rules)); }
+      function saveRules(rules) {
+        var before = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(rules));
+        window.parent.dispatchEvent(new CustomEvent("foh-order-rule-saved", { detail: { category: 1, before: before, after: rules } }));
+      }
       function nextRuleId(rules) { return rules.reduce(function (m, r) { return Math.max(m, r.id); }, 0) + 1; }
       function esc(s) {
         return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
