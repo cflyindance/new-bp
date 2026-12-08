@@ -165,10 +165,17 @@ export function bindProductImages(root: HTMLElement): void {
     if (selectedImages) deleteHint.hidden = true;
     page = Math.max(0, Math.min(page, Math.ceil(filtered.length / pageSize) - 1));
     const shown = filtered.slice(page * pageSize, (page + 1) * pageSize);
-    list.innerHTML = `${edit() && selected.size ? `<div class="mpi-selected">已选 ${selected.size} 项${selected.size !== selectedImages ? ` · ${selectedImages} 项有图` : ""}
-      ${deletable.length > selectedImages ? `<button type="button" class="mpi-link" data-mpi-select-filtered>选择筛选结果中的全部有图商品（${deletable.length}）</button>` : ''}
-      <button type="button" class="mpi-link" data-mpi-clear-selection>取消选择</button></div>` : ''}
-      <div class="mpi-table"><table><thead><tr>${edit() ? '<th><input type="checkbox" data-mpi-all aria-label="选择本页商品"></th>' : ''}
+    const selectionColumn = edit() ? `<th scope="col"><div class="mpi-selection-controls">
+      <input type="checkbox" data-mpi-all aria-label="选择本页商品">
+      <details class="mpi-selection-menu mpi-export-menu" ${selected.size ? '' : 'data-inactive inert'}>
+        <summary class="ba-btn" aria-label="选择操作" title="选择操作"><span class="admin-filter-chevron" aria-hidden="true"></span></summary>
+        <div class="mpi-export-options">
+          ${deletable.length > selectedImages ? '<button type="button" class="ba-btn" data-mpi-select-filtered>全选筛选结果中的有图商品</button>' : ''}
+          <button type="button" class="ba-btn" data-mpi-clear-selection>清除勾选</button>
+        </div>
+      </details>
+    </div></th>` : '';
+    list.innerHTML = `<div class="mpi-table"><table><thead><tr>${selectionColumn}
         <th>图片</th><th>图片类型</th><th>商品名称</th><th>菜品类型</th><th>门店</th><th>渠道</th>${edit() ? '<th>操作</th>' : ''}</tr></thead>
       <tbody>${shown.map((row, index) => `<tr>${edit() ? `<td><input type="checkbox" data-mpi-row="${index}" aria-label="选择 ${esc(row.name)}"
         ${selected.has(row.id) ? 'checked' : ''}></td>` : ''}
@@ -197,6 +204,18 @@ export function bindProductImages(root: HTMLElement): void {
     list.querySelectorAll<HTMLButtonElement>('[data-mpi-change]').forEach(button =>
       button.onclick = () => openUpload(shown[Number(button.dataset.mpiChange)]));
 
+    const selectionMenu = list.querySelector<HTMLDetailsElement>('.mpi-selection-menu');
+    selectionMenu?.addEventListener('focusout', event => {
+      if (!selectionMenu.contains(event.relatedTarget as Node | null)) selectionMenu.open = false;
+    });
+    selectionMenu?.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && selectionMenu.open) {
+        event.preventDefault();
+        event.stopPropagation();
+        selectionMenu.open = false;
+        selectionMenu.querySelector('summary')!.focus();
+      }
+    });
     list.querySelector('[data-mpi-select-filtered]')?.addEventListener('click', () => {
       for (const row of deletable) selected.add(row.id);
       renderList();
@@ -255,14 +274,14 @@ export function bindProductImages(root: HTMLElement): void {
   function addTask(draft: ImageState, operation: ImageTask['operation'], results: ImageResult[]) {
     draft.tasks = [{ id: crypto.randomUUID(), time: new Date().toISOString(), operation, results }, ...draft.tasks].slice(0, 30);
   }
-  function saved(next: ImageState, caption: string) {
+  function saved(next: ImageState, caption?: string) {
     state = next;
     selected.clear();
     clearUrls();
     renderList();
-    captionNode.textContent = caption;
-    latestButton.onclick = () => showLatestResult(next.tasks[0]);
-    notice.hidden = false;
+    captionNode.textContent = caption ?? '';
+    latestButton.onclick = caption ? () => showLatestResult(next.tasks[0]) : null;
+    notice.hidden = !caption;
   }
   function guard(dialog: HTMLDialogElement, run: () => Promise<void>) {
     const confirm = dialog.querySelector<HTMLButtonElement>('[data-confirm]')!;
@@ -426,7 +445,7 @@ export function bindProductImages(root: HTMLElement): void {
           </label>
           <div class="mpi-files" data-files-list></div>
           ${single ? '' : `<div class="mpi-batch-toolbar" data-batch-toolbar hidden>
-            <p class="mpi-batch-count" data-batch-count aria-live="polite"></p>
+            <p class="mpi-batch-loading" data-batch-loading role="status" hidden>正在读取图片…</p>
             <div class="mpi-batch-actions" data-batch-actions>
               <details class="mpi-export-menu mpi-batch-export" data-batch-export hidden>
                 <summary class="ba-btn">导出 <span aria-hidden="true">▾</span></summary>
@@ -789,22 +808,13 @@ export function bindProductImages(root: HTMLElement): void {
       if (step < 3 || !preview) return;
       const failed = rows.filter(row => row.result.status === 'failed');
       const unmatched = failed.filter(row => row.candidates?.length === 0);
-      const skipped = rows.length - ready.length - failed.length;
       const toolbar = setup.querySelector<HTMLElement>('[data-batch-toolbar]')!;
-      const updating = toolbar.querySelector<HTMLElement>('[data-batch-count]')!;
+      const loading = toolbar.querySelector<HTMLElement>('[data-batch-loading]')!;
       const exportMenu = toolbar.querySelector<HTMLDetailsElement>('[data-batch-export]')!;
       const exportUnmatched = exportMenu.querySelector<HTMLButtonElement>('[data-export-unmatched]')!;
       const exportFailed = exportMenu.querySelector<HTMLButtonElement>('[data-preview-export]')!;
-      const replacing = ready.filter(row => row.target && state.assignments[row.target.id]).length;
-      const unmatchedFiles = new Set(unmatched.map(row => row.source.id)).size;
-      const otherIssueFiles = new Set(failed.filter(row => row.candidates?.length !== 0).map(row => row.source.id)).size;
       toolbar.hidden = !sources.length && !reading;
-      updating.textContent = reading ? '正在读取图片…' : [
-        `${sources.length} 张图片`, unmatchedFiles ? `${unmatchedFiles} 张含未匹配项` : '',
-        `${ready.length} 项可更新`,
-        ready.length ? `新增 ${ready.length - replacing} 项 · 覆盖 ${replacing} 项` : '',
-        skipped ? `跳过 ${skipped} 项` : '', otherIssueFiles ? `${otherIssueFiles} 张含其他问题` : '',
-      ].filter(Boolean).join(' · ');
+      loading.hidden = !reading;
       exportMenu.onkeydown = event => {
         if (event.key === 'Escape' && exportMenu.open) {
           event.preventDefault();
@@ -858,26 +868,40 @@ export function bindProductImages(root: HTMLElement): void {
         ? (['resolve', 'include'] as const).find(key => focused.dataset[key] !== undefined) : undefined;
       const restoreIndex = restore ? (focused as HTMLElement).dataset[restore] : undefined;
 
-      preview.innerHTML = `        <div class="mpi-batch-results">${sources.map(source => {
+      preview.innerHTML = `<div class="mpi-batch-results">${sources.map(source => {
           const entries = bySource.get(source.id) ?? [];
           const totals = new Map<string, number>();
+          const missingStores = new Map<string, { name: string; channels: Set<string> }>();
           for (const { row } of entries) {
             const label = status(row);
             totals.set(label, (totals.get(label) ?? 0) + 1);
+            const { storeId, store, channel } = row.result;
+            if (row.result.status === 'failed' && row.candidates?.length === 0 && storeId && channel) {
+              const group = missingStores.get(storeId) ?? { name: store || storeId, channels: new Set<string>() };
+              group.channels.add(channelName(channel));
+              missingStores.set(storeId, group);
+            }
           }
           const name = entries.find(({ row }) => row.target)?.row.target?.name;
           return `<article class="mpi-batch-result">
             <div class="mpi-batch-result-row">
               ${source.original ? `<img class="mpi-batch-thumb" src="${draftUrl(source.original)}" alt="">` : '<span class="mpi-batch-thumb" aria-hidden="true">—</span>'}
-              <div class="mpi-batch-file-name"><strong>${esc(source.filename)}</strong>
+              <div class="mpi-batch-file-name">
+                ${entries.length ? `<button type="button" class="mpi-link" data-file-details="${source.id}" aria-expanded="${openedSources.has(source.id)}"
+                  aria-controls="mpi-source-${source.id}">${esc(source.filename)}</button>` : `<strong>${esc(source.filename)}</strong>`}
                 ${name ? `<small>${esc(name)}</small>` : ''}</div>
-              <div class="mpi-batch-status">${totals.size === 1 && totals.has('未匹配') ? '<span>未找到同名商品</span>'
-                : [...totals].map(([label, count]) => `<span>${label} ${count} 项</span>`).join('') || '无匹配明细'}</div>
+              <div class="mpi-batch-outcome">
+                <div class="mpi-batch-status">${totals.size === 1 && totals.has('未匹配') ? '<span>未找到同名商品</span>'
+                  : [...totals].map(([label, count]) => `<span>${label} ${count} 项</span>`).join('') || '无匹配明细'}</div>
+                ${missingStores.size ? `<ul class="mpi-unmatched-scope" aria-label="未匹配门店与渠道" data-unmatched-scope>
+                  ${[...missingStores.values()].map(group => `<li><strong>${esc(group.name)}</strong><span>${[...group.channels].join('、')}</span></li>`).join('')}
+                </ul>` : ''}
+              </div>
               <div class="mpi-batch-actions">
                 <button type="button" class="mpi-link" data-remove="${source.id}" aria-label="移除 ${esc(source.filename)}">移除</button>
               </div>
             </div>
-            ${entries.length ? `<details data-source-details="${source.id}" ${openedSources.has(source.id) ? 'open' : ''}><summary>查看明细</summary>
+            ${entries.length ? `<div class="mpi-batch-details" id="mpi-source-${source.id}" ${openedSources.has(source.id) ? '' : 'hidden'}>
               <div class="mpi-table"><table><thead><tr><th>门店</th><th>渠道</th><th>菜品类型</th><th>旧图</th><th>结果</th><th>纳入更新</th></tr></thead><tbody>
               ${entries.map(({ row, index }) => `<tr><td>${esc(row.result.store || '—')}</td>
                 <td>${channelName(row.result.channel) || '—'}</td><td>${row.target ? dishTypeLabel[row.target.dishType] : '—'}</td>
@@ -885,15 +909,16 @@ export function bindProductImages(root: HTMLElement): void {
                 <td>${esc(row.result.reason)}${row.candidates && row.candidates.length > 1 ? ` <select data-resolve="${index}" aria-label="选择同名商品"><option value="">请选择</option>
                   ${row.candidates.map(item => `<option value="${esc(item.id)}" ${item.id === row.target?.id ? 'selected' : ''}>${esc(item.name)} · ${dishTypeLabel[item.dishType]} · ${esc(item.category)} · ${esc(item.productId)}</option>`).join('')}</select>` : ''}</td>
                 <td>${row.result.status === 'ready' ? `<input type="checkbox" data-include="${index}" aria-label="纳入更新" ${readyRows.has(row) ? 'checked' : ''}>` : '—'}</td></tr>`).join('')}
-              </tbody></table></div></details>` : ''}
+              </tbody></table></div></div>` : ''}
           </article>`;
         }).join('')}</div>`;
-      preview.querySelectorAll<HTMLDetailsElement>('[data-source-details]').forEach(details => {
-        details.querySelector('summary')!.onclick = () => {
-          const id = details.dataset.sourceDetails!;
-          if (details.open) openedSources.delete(id);
-          else openedSources.add(id);
-        };
+      preview.querySelectorAll<HTMLButtonElement>('[data-file-details]').forEach(button => button.onclick = () => {
+        const id = button.dataset.fileDetails!;
+        const panel = preview.querySelector<HTMLElement>(`#mpi-source-${id}`)!;
+        panel.hidden = !panel.hidden;
+        button.setAttribute('aria-expanded', String(!panel.hidden));
+        if (panel.hidden) openedSources.delete(id);
+        else openedSources.add(id);
       });
       preview.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach(button => button.onclick = () => {
         const source = sources.find(item => item.id === button.dataset.remove);
@@ -1108,8 +1133,7 @@ export function bindProductImages(root: HTMLElement): void {
           addTask(draft, 'update', rows.map(row => row.result));
         });
         dialog.close();
-        const results = next.tasks[0].results;
-        saved(next, `已保存 ${results.filter(row => row.status === 'saved').length} 项，跳过 ${results.filter(row => row.status === 'skipped').length} 项，未完成 ${results.filter(row => row.status === 'failed').length} 项`);
+        saved(next);
         if (!single) showLatestResult(next.tasks[0]);
       } finally {
         saving = false;
