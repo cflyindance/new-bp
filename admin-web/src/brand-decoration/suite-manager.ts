@@ -136,11 +136,10 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             '<select name="line" required><option value="">请选择产线</option>' +
             opt('kiosk','Kiosk') + opt('emenu','eMenu') + '</select>') + '</label><label>业态<select name="industry">' + industries.map(id => opt(id,industryName(id),old?.industry)).join('') +
             '</select></label>' + (old ? '<label>封面' + coverInput + '</label>' :
-                '<fieldset class="bd-suite-cover"><legend>封面 <small>选填</small></legend><div>' +
+                '<fieldset class="bd-suite-cover-field"><legend>封面 <small>选填</small></legend><div>' +
                 '<img data-suite-cover-preview alt="套件封面" hidden><label class="bd-link bd-suite-cover-picker">' +
                 '<span data-suite-cover-action>上传封面</span>' + coverInput + '</label></div>' +
-                '<small>PNG、JPEG、WebP，最大 300 KB</small></fieldset>' +
-                '<div class="bd-suite-basics-actions"><button type="button" class="bd-primary" data-suite-next>下一步：页面布局</button></div>') + '</div>' +
+                '<small>PNG、JPEG、WebP，最大 300 KB</small></fieldset>') + '</div>' +
             '<p role="alert"></p><div class="bd-suite-workspace">' +
             '<aside><label>默认布局<select name="preset"></select></label><div data-pages class="bd-suite-page-scroll" aria-label="装修页面"></div></aside>' +
             '<section class="bd-suite-editor-preview"><div class="bd-preview-toolbar"><strong>效果预览</strong><fieldset class="bd-preview-direction" aria-label="预览方向"><div>' +
@@ -155,7 +154,9 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         back.textContent = '←';
         back.setAttribute('aria-label', '返回套件列表');
         node.querySelector('header')!.prepend(back);
-        node.querySelector('header')!.insertAdjacentHTML('beforeend', '<div class="bd-toolbar"><label class="bd-link bd-suite-import">导入配置<input form="bd-suite-editor-form" name="suite-file" type="file" accept=".json,application/json"></label>' +
+        node.querySelector('header')!.insertAdjacentHTML('beforeend', '<div class="bd-toolbar">' +
+            (old ? '' : '<button type="button" class="bd-primary" data-suite-next>下一步：页面布局</button>') +
+            '<label class="bd-link bd-suite-import">导入配置<input form="bd-suite-editor-form" name="suite-file" type="file" accept=".json,application/json"></label>' +
             '<button class="bd-link" type="button" data-suite-config-example>下载配置示例</button><button form="bd-suite-editor-form" class="bd-primary">保存草稿</button></div>');
         const form = node.querySelector('form')!;
         form.id = 'bd-suite-editor-form';

@@ -575,28 +575,34 @@ header.standalone-page-header.bd-flow-header[data-standalone-page-header]{
 .bd-suite-editor form > p {margin:0;color:var(--destructive)}
 .bd-suite-editor form > p:empty {display:none}
 .bd-suite-editor[data-step="basics"] .bd-suite-workspace,
-.bd-suite-editor[data-step="basics"] header .bd-toolbar,
+.bd-suite-editor[data-step="basics"] header .bd-toolbar > :not([data-suite-next]),
+.bd-suite-editor[data-step="layout"] [data-suite-next],
 .bd-suite-editor[data-step="layout"]:has([name="line"]) .bd-suite-basics {display:none}
-.bd-suite-editor[data-step="basics"] form {overflow:auto;padding-block:clamp(24px,5vh,48px)}
+.bd-suite-editor[data-step="basics"] form {overflow:auto;padding-block:clamp(28px,6vh,56px);background:var(--card,#fff)}
 .bd-suite-steps {width:min(100%,720px);margin:0 auto 8px;padding:0;display:flex;gap:12px;align-items:center;list-style:none;color:var(--muted-foreground)}
 .bd-suite-steps [aria-current="step"] {color:var(--primary);font-weight:600}
-.bd-suite-editor[data-step="basics"] .bd-suite-basics {width:min(100%,720px);margin-inline:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding:24px;border:1px solid var(--bd-border)}
-.bd-suite-editor[data-step="basics"] .bd-suite-basics > :is(:first-child,fieldset,div) {grid-column:1/-1}
+.bd-suite-editor[data-step="basics"] .bd-suite-basics {width:min(100%,720px);margin-inline:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding:0;background:transparent}
+.bd-suite-editor[data-step="basics"] .bd-suite-basics > :is(:first-child,fieldset) {grid-column:1/-1}
 .bd-suite-editor[data-step="basics"] form > p {width:min(100%,720px);margin-inline:auto}
-.bd-suite-cover {min-width:0;border:0;padding:0;margin:0;display:grid;gap:8px}
-.bd-suite-cover legend {margin-bottom:8px}
-.bd-suite-cover small {color:var(--muted-foreground)}
-.bd-suite-cover > div {display:flex;align-items:center;gap:12px}
-.bd-suite-cover img {width:88px;height:64px;object-fit:contain;border:1px solid var(--bd-border);border-radius:8px}
-.bd-suite-cover-picker {position:relative;width:fit-content}
+.bd-suite-cover-field {min-width:0;border:0;padding:0;margin:0;width:100%;display:grid;gap:8px}
+.bd-suite-cover-field legend {margin-bottom:8px}
+.bd-suite-cover-field legend small {margin-inline-start:4px}
+.bd-suite-cover-field small {color:var(--muted-foreground)}
+.bd-suite-cover-field > div {display:flex;align-items:center;gap:12px}
+.bd-suite-cover-field img {width:88px;height:64px;object-fit:contain;background:#f4f6f8;border-radius:8px}
+.bd .bd-suite-cover-picker {position:relative;display:inline-flex;flex-direction:row;width:max-content;max-width:100%;white-space:nowrap;background:#eff6ff;border-radius:8px}
 .bd-suite-cover-picker input {position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
 .bd-suite-cover-picker:focus-within {outline:2px solid var(--primary)}
-.bd-suite-basics-actions {display:flex;justify-content:flex-end}
+.bd-suite-editor[data-step="basics"] > header {align-items:center}
+.bd-suite-editor[data-step="basics"] > header :is(h2,.bd-toolbar) {margin:0}
+.bd-suite-editor [data-suite-next] {white-space:nowrap}
+.bd-suite-editor[data-step="basics"] header > button:first-child {border-color:transparent;background:#f4f6f8}
+.bd-suite-editor[data-step="basics"] .bd-suite-basics > label > :is(input,select) {width:100%;min-width:0;background:#f4f6f8;border-color:transparent}
+.bd-suite-editor[data-step="basics"] .bd-suite-basics > label > :is(input,select):hover {background:#eef1f5}
 .bd-suite-editor[data-step="layout"] .bd-suite-steps {width:100%}
 @media(max-width:560px) {
-  .bd-suite-editor[data-step="basics"] .bd-suite-basics {grid-template-columns:minmax(0,1fr);padding:16px}
+  .bd-suite-editor[data-step="basics"] .bd-suite-basics {grid-template-columns:minmax(0,1fr)}
 }
-.bd-suite-basics {display:none}
 .bd-suite-basics {display:grid;grid-template-columns:2fr 1fr 1fr 2fr;gap:16px;padding:12px 16px;background:var(--card);border-radius:12px}
 .bd-suite-basics label,.bd-suite-workspace aside label {display:grid;gap:6px}
 .bd-suite-workspace {min-height:0;flex:1;display:grid;grid-template-columns:minmax(190px,260px) minmax(0,1fr) minmax(185px,250px);gap:16px}
