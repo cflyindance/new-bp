@@ -441,7 +441,7 @@ export function bindProductImages(root: HTMLElement): void {
           <button type="button" class="mpi-reset" data-review-reset>重置</button>
         </form>
         <div class="mpi-table"><table aria-label="商品清单">
-          <thead><tr><th>商品名称</th><th>菜品类型</th><th>门店</th><th>产线/渠道</th><th>图片状态</th></tr></thead>
+          <thead><tr><th class="mpi-review-image">图片</th><th>商品名称</th><th>菜品类型</th><th>门店</th><th>产线/渠道</th><th>图片状态</th></tr></thead>
           <tbody></tbody>
         </table></div>
         <div class="mpi-tools mpi-review-pagination">
@@ -584,9 +584,9 @@ export function bindProductImages(root: HTMLElement): void {
       reviewPage = Math.min(reviewPage, pageCount - 1);
       const offset = reviewPage * reviewPageSize;
       reviewStep.querySelector('tbody')!.innerHTML = rows.slice(offset, offset + reviewPageSize).map(row => `<tr>
-        <td>${esc(row.name)}</td><td>${dishTypeLabel[row.dishType]}</td><td>${esc(row.store)}</td>
+        <td>${thumbnail(row.id)}</td><td>${esc(row.name)}</td><td>${dishTypeLabel[row.dishType]}</td><td>${esc(row.store)}</td>
         <td>${channelName(row.channel)}</td><td>${state.assignments[row.id] ? '有图' : '无图'}</td>
-      </tr>`).join('') || '<tr><td colspan="5">没有符合条件的商品</td></tr>';
+      </tr>`).join('') || '<tr><td colspan="6">没有符合条件的商品</td></tr>';
       reviewStep.querySelector('[data-review-count]')!.textContent = `共 ${rows.length} 项 · 第 ${reviewPage + 1}/${pageCount} 页`;
       reviewStep.querySelector<HTMLButtonElement>('[data-review-prev]')!.disabled = reviewPage === 0;
       reviewStep.querySelector<HTMLButtonElement>('[data-review-next]')!.disabled = reviewPage + 1 >= pageCount;

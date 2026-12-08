@@ -277,3 +277,5 @@
 .mpi-product-review .mpi-table { min-width:0 }
 .mpi-product-review table { min-width:560px }
 .mpi-review-pagination [data-review-count] { margin-inline-end:auto }
+
+.mpi-review-image { width:88px }
