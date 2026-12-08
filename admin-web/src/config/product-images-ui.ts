@@ -395,7 +395,7 @@ export function bindProductImages(root: HTMLElement): void {
       ${single ? `<div class="mpi-single-target">${replacingSingle ? thumbnail(single.id) : ''}
         <div><strong>${esc(single.name)}</strong><p>${esc(single.store)} · ${channelName(single.channel)}</p></div></div>` : ''}
       ${retry ? `<p>请重新选择失败的原图。已保存项不会参与本次重试。</p>${resultTable(retry)}` : ''}
-      ${single ? '' : '<div class="mpi-batch-progress" role="progressbar" aria-label="批量上传进度" aria-valuemin="0" aria-valuemax="3" aria-valuenow="1"></div>'}
+      ${single ? '' : '<div class="mpi-batch-progress" role="progressbar" aria-label="批量上传进度" aria-valuemin="0" aria-valuemax="4" aria-valuenow="1"></div>'}
       <div class="mpi-store-step display-reference-store-layout" data-store-step ${single ? 'hidden' : ''}>
         <section class="display-reference-store-card"><h2>门店列表</h2>
           <div class="display-reference-store-search">
@@ -431,6 +431,25 @@ export function bindProductImages(root: HTMLElement): void {
         </div>
         </section>
       </div>
+      ${single ? '' : `<section class="mpi-upload-inputs mpi-product-review" data-product-review hidden>
+        <form class="mpi-filters" role="search">
+          <input type="search" data-review-search placeholder="搜索商品名称" aria-label="搜索商品名称">
+          ${renderFilterCapsule('review-store', '门店', [['', '全部门店']])}
+          ${renderFilterCapsule('review-channel', '产线/渠道', [['', '全部产线/渠道']])}
+          ${renderFilterCapsule('review-dish', '菜品类型', [['', '全部菜品类型'], ...Object.entries(dishTypeLabel)])}
+          ${renderFilterCapsule('review-image', '图片状态', [['', '全部状态'], ['yes', '有图'], ['no', '无图']])}
+          <button type="button" class="mpi-reset" data-review-reset>重置</button>
+        </form>
+        <div class="mpi-table"><table aria-label="商品清单">
+          <thead><tr><th>商品名称</th><th>菜品类型</th><th>门店</th><th>产线/渠道</th><th>图片状态</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+        <div class="mpi-tools mpi-review-pagination">
+          <span data-review-count role="status"></span>
+          <button type="button" class="ba-btn" data-review-prev>上一页</button>
+          <button type="button" class="ba-btn" data-review-next>下一页</button>
+        </div>
+      </section>`}
       <div class="mpi-upload-setup mpi-image-step" data-upload-setup ${single ? '' : 'hidden'}>
         <section class="mpi-upload-inputs" aria-label="图片文件">
           ${single ? '' : `<div class="mpi-batch-toolbar" data-batch-toolbar>
@@ -465,11 +484,13 @@ export function bindProductImages(root: HTMLElement): void {
       </div>
       ${single ? '<div class="mpi-upload-review"><section class="mpi-upload-panel" data-images-fit></section></div>' : ''}`, single ? '确认更新' : '下一步');
     dialog.classList.add(single ? 'mpi-single-upload' : 'mpi-batch-upload');
+    const reviewStep = dialog.querySelector<HTMLElement>('[data-product-review]');
     const setup = dialog.querySelector<HTMLElement>('[data-upload-setup]')!;
     const confirm = dialog.querySelector<HTMLButtonElement>('[data-confirm]')!;
     const storeStep = dialog.querySelector<HTMLElement>('[data-store-step]')!;
     const linesStep = dialog.querySelector<HTMLElement>('[data-lines-step]')!;
-    let step = single ? 3 : 1;
+    const uploadStep = 4;
+    let step = single ? uploadStep : 1;
     const selectedStores = new Set(options.filter(() => single || retry).map(scope => scope.storeId));
     const back = dialog.querySelector<HTMLButtonElement>('[data-close]')!;
     const heading = dialog.querySelector<HTMLElement>('header h3')!;
@@ -482,27 +503,30 @@ export function bindProductImages(root: HTMLElement): void {
     }
     function syncHeader() {
       if (single) return;
-      const label = ['选择门店', '选择产线/渠道', '上传与核对'][step - 1];
+      const label = ['选择门店', '选择产线/渠道', '核对商品', '上传与核对'][step - 1];
       heading.textContent = label;
       dialog.setAttribute('aria-label', label);
       dialog.dataset.flowStep = String(step);
       back.setAttribute('aria-label', step === 1 ? '关闭' : '上一步');
       progress!.setAttribute('aria-valuenow', String(step));
-      progress!.style.setProperty('--mpi-progress', `${step / 3 * 100}%`);
+      progress!.style.setProperty('--mpi-progress', `${step / uploadStep * 100}%`);
     }
     function changeStep(next: number) {
       step = next;
       storeStep.hidden = next !== 1;
       linesStep.hidden = next !== 2;
-      setup.hidden = next !== 3;
+      setup.hidden = next !== uploadStep;
+      if (reviewStep) reviewStep.hidden = next !== 3;
       if (next < 3) (next === 1 ? storeStep : linesStep).append(selectedRail);
       syncHeader();
       dialog.querySelector<HTMLElement>('.mpi-dialog-body')!.scrollTop = 0;
       renderScope();
-      if (next === 3) renderFit();
+      if (next === 3) updateProductReview();
+      if (next === uploadStep) renderFit();
       renderPreview();
       if (next === 1) dialog.querySelector<HTMLInputElement>('[data-store-picker-search]')?.focus();
-      else if (next === 3) files.focus();
+      else if (next === 3) reviewStep?.querySelector<HTMLInputElement>('[data-review-search]')?.focus();
+      else if (next === uploadStep) files.focus();
       else back.focus();
     }
     back.onclick = () => {
@@ -532,6 +556,75 @@ export function bindProductImages(root: HTMLElement): void {
     };
     dialog.addEventListener('close', () => { for (const url of draftUrls.values()) URL.revokeObjectURL(url); });
     const selection = () => new Set(Array.from(dialog.querySelectorAll<HTMLInputElement>('input[name=scope]:checked'), input => selectedStores.has(input.dataset.storeId!) ? input.value : '').filter(Boolean));
+    const activeImageScopes = () => {
+      const selectedScopes = selection();
+      return options.filter(scope => selectedScopes.has(scopeKey(scope)) && allowed(scope.storeId));
+    };
+    const reviewFilters = reviewStep?.querySelector('form');
+    const syncReviewFilters = reviewFilters && bindFilterCapsules(reviewFilters);
+    let reviewPage = 0;
+    const reviewPageSize = 20;
+
+    function renderProductReview() {
+      if (!reviewStep || !reviewFilters) return;
+      const values = new FormData(reviewFilters);
+      const term = reviewFilters.querySelector<HTMLInputElement>('[data-review-search]')!.value.trim().toLowerCase();
+      const store = values.get('review-store');
+      const channel = values.get('review-channel');
+      const dish = values.get('review-dish');
+      const image = values.get('review-image');
+      const scopeKeys = new Set(activeImageScopes().map(scopeKey));
+      const rows = targets.filter(row => scopeKeys.has(scopeKey(row))
+        && row.name.toLowerCase().includes(term)
+        && (!store || row.storeId === store)
+        && (!channel || row.channel === channel)
+        && (!dish || row.dishType === dish)
+        && (!image || Boolean(state.assignments[row.id]) === (image === 'yes')));
+      const pageCount = Math.max(1, Math.ceil(rows.length / reviewPageSize));
+      reviewPage = Math.min(reviewPage, pageCount - 1);
+      const offset = reviewPage * reviewPageSize;
+      reviewStep.querySelector('tbody')!.innerHTML = rows.slice(offset, offset + reviewPageSize).map(row => `<tr>
+        <td>${esc(row.name)}</td><td>${dishTypeLabel[row.dishType]}</td><td>${esc(row.store)}</td>
+        <td>${channelName(row.channel)}</td><td>${state.assignments[row.id] ? '有图' : '无图'}</td>
+      </tr>`).join('') || '<tr><td colspan="5">没有符合条件的商品</td></tr>';
+      reviewStep.querySelector('[data-review-count]')!.textContent = `共 ${rows.length} 项 · 第 ${reviewPage + 1}/${pageCount} 页`;
+      reviewStep.querySelector<HTMLButtonElement>('[data-review-prev]')!.disabled = reviewPage === 0;
+      reviewStep.querySelector<HTMLButtonElement>('[data-review-next]')!.disabled = reviewPage + 1 >= pageCount;
+    }
+
+    function updateProductReview() {
+      if (!reviewFilters) return;
+      const activeScopes = activeImageScopes();
+      const stores = new Map(activeScopes.map(scope => [scope.storeId, scope.store]));
+      const channels = new Set(activeScopes.map(scope => scope.channel));
+      const store = reviewFilters.elements.namedItem('review-store') as HTMLSelectElement;
+      const channel = reviewFilters.elements.namedItem('review-channel') as HTMLSelectElement;
+      store.replaceChildren(new Option('全部门店', ''), ...Array.from(stores, ([id, name]) => new Option(name, id)));
+      channel.replaceChildren(new Option('全部产线/渠道', ''), ...Array.from(channels, id => new Option(channelName(id), id)));
+      resetProductReview();
+    }
+
+    function resetReviewPage() {
+      reviewPage = 0;
+      renderProductReview();
+    }
+    reviewFilters?.addEventListener('submit', event => event.preventDefault());
+    reviewFilters?.addEventListener('input', resetReviewPage);
+    reviewFilters?.addEventListener('change', resetReviewPage);
+    function resetProductReview() {
+      reviewFilters?.reset();
+      syncReviewFilters?.();
+      resetReviewPage();
+    }
+    reviewStep?.querySelector('[data-review-reset]')?.addEventListener('click', resetProductReview);
+    reviewStep?.querySelector('[data-review-prev]')?.addEventListener('click', () => {
+      reviewPage -= 1;
+      renderProductReview();
+    });
+    reviewStep?.querySelector('[data-review-next]')?.addEventListener('click', () => {
+      reviewPage += 1;
+      renderProductReview();
+    });
     const rowKey = (source: ImageSource, result: ImageResult) => JSON.stringify([source.id, result.targetId]);
     const getFit = (channel: ImageChannel): ImageFit =>
       singleFit ?? { ...defaultFit, mode: outputFor(channel).mode ?? defaultFit.mode };
@@ -540,13 +633,12 @@ export function bindProductImages(root: HTMLElement): void {
       && (!row.storeId || !result.storeId || row.storeId === result.storeId && row.channel === result.channel)
       && (!row.targetId || !result.targetId || row.targetId === result.targetId));
     function getRows() {
-      const selectedScopes = selection();
       const replace = Boolean(single) || Boolean(dialog.querySelector<HTMLInputElement>('[data-replace]')?.checked);
       const retryTargets = retry?.filter(row => row.targetId);
       const candidates = targets.filter(target => !retryTargets?.length || retry?.some(row => !row.targetId
         && (!row.storeId || row.storeId === target.storeId && row.channel === target.channel) && row.name === target.name)
         || retryTargets.some(row => row.targetId === target.id));
-      const activeScopes = options.filter(scope => selectedScopes.has(scopeKey(scope)) && allowed(scope.storeId));
+      const activeScopes = activeImageScopes();
       if (!activeScopes.length) return [];
       if (retry) {
         const normalRows = planImages(sources, activeScopes, candidates, state.assignments, replace, undefined, resolutions);
@@ -812,13 +904,13 @@ export function bindProductImages(root: HTMLElement): void {
       else fitHost.replaceChildren();
     }
     function renderPreview() {
-      const rows = step === 3 ? getRows() : [];
+      const rows = step === uploadStep ? getRows() : [];
       const ready = rows.filter(row => row.result.status === 'ready' && !excluded.has(rowKey(row.source, row.result)));
-      const blocked = saving || reading || (step === 1 ? !selectedStores.size : step === 2 ? !selectedStores.size || missingStores().length > 0 : !ready.length);
+      const blocked = saving || reading || (step === 1 ? !selectedStores.size : step === 2 ? !selectedStores.size || missingStores().length > 0 : step === uploadStep && !ready.length);
       confirm.disabled = blocked;
       confirm.dataset.blocked = String(blocked);
-      confirm.textContent = single ? '保存图片' : step < 3 ? '下一步' : ready.length ? `确认更新 ${ready.length} 项` : '确认更新';
-      if (step < 3 || !preview) return;
+      confirm.textContent = single ? '保存图片' : step < uploadStep ? '下一步' : ready.length ? `确认更新 ${ready.length} 项` : '确认更新';
+      if (step < uploadStep || !preview) return;
       const failed = rows.filter(row => row.result.status === 'failed');
       const unmatched = failed.filter(row => row.candidates?.length === 0);
       const toolbar = setup.querySelector<HTMLElement>('[data-batch-toolbar]')!;
@@ -1130,7 +1222,7 @@ export function bindProductImages(root: HTMLElement): void {
     dialog.querySelector('[data-batch-settings]')?.addEventListener('change', renderPreview);
     dialog.querySelector('[data-open-channel-rules]')?.addEventListener('click', () => openChannelRules(renderPreview));
     guard(dialog, async () => {
-      if (step < 3) { changeStep(step + 1); return; }
+      if (step < uploadStep) { changeStep(step + 1); return; }
       const rows = getRows();
       if (reading || !rows.some(row => row.result.status === 'ready' && !excluded.has(rowKey(row.source, row.result)))) return;
       saving = true;

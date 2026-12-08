@@ -272,3 +272,8 @@
 .mpi-batch-details[hidden],.mpi-batch-loading[hidden] { display:none }
 .mpi-batch-details > td { background:var(--color-muted); padding:12px 16px }
 .mpi-batch-actions [data-remove-batch][hidden] { display:none }
+
+.mpi-batch-upload .mpi-product-review:not([hidden]) { display:grid; min-width:0; gap:12px; padding:16px; border:1px solid var(--color-border); border-radius:12px; background:var(--color-card) }
+.mpi-product-review .mpi-table { min-width:0 }
+.mpi-product-review table { min-width:560px }
+.mpi-review-pagination [data-review-count] { margin-inline-end:auto }
