@@ -284,13 +284,3 @@
 [data-product-matches] table { min-width:760px }
 [data-product-matches] th:first-child { min-width:130px; width:18% }
 [data-product-matches] th:last-child { width:80px }
-.mpi-match-more { position:relative }
-.mpi-match-more > summary { list-style:none; display:inline-flex; align-items:center }
-.mpi-match-more > summary::-webkit-details-marker { display:none }
-.mpi-match-more > .mpi-filters {
-  position:absolute; z-index:2; inset-inline-end:0; top:100%; width:max-content; max-width:min(90vw,480px);
-  padding:12px; border:1px solid var(--color-border); border-radius:10px; background:var(--color-card);
-}
-@media (max-width:760px) {
-  .mpi-match-more > .mpi-filters { position:static; width:auto }
-}

@@ -462,16 +462,11 @@ export function bindProductImages(root: HTMLElement): void {
           <div class="mpi-files" data-files-list></div>
           ${single ? '' : `<form class="mpi-filters" data-match-filters role="search" hidden>
             <input type="search" name="match-name" placeholder="搜索商品" aria-label="搜索商品">
-            ${renderFilterCapsule('match-result', '匹配结果', [['', '全部'], ['attention', '待核查'], ['ready', '可更新'], ['skipped', '已跳过'], ['missing', '未匹配到图片']])}
-            <details class="mpi-match-more">
-              <summary class="ba-btn">更多筛选</summary>
-              <div class="mpi-filters">
-                ${renderFilterCapsule('match-store', '门店', [['', '全部门店']])}
-                ${renderFilterCapsule('match-channel', '渠道', [['', '全部渠道']])}
-                ${renderFilterCapsule('match-dish', '菜品类型', [['', '全部菜品类型'], ...Object.entries(dishTypeLabel)])}
-                ${renderFilterCapsule('match-image', '现用图', [['', '全部'], ['yes', '有图'], ['no', '无图']])}
-              </div>
-            </details>
+            ${renderFilterCapsule('match-result', '匹配状态', [['', '全部'], ['matched', '已匹配'], ['unmatched', '未匹配']])}
+            ${renderFilterCapsule('match-store', '门店', [['', '全部门店']])}
+            ${renderFilterCapsule('match-channel', '渠道', [['', '全部渠道']])}
+            ${renderFilterCapsule('match-dish', '菜品类型', [['', '全部菜品类型'], ...Object.entries(dishTypeLabel)])}
+            ${renderFilterCapsule('match-image', '现用图', [['', '全部'], ['yes', '有图'], ['no', '无图']])}
           </form>
           <div data-product-matches hidden></div><div data-upload-preview></div>`}
         </section>
@@ -904,7 +899,7 @@ export function bindProductImages(root: HTMLElement): void {
         const index = targetRows.get(target.id) ?? issueRows.get(nameKey(target, target.name));
         const row = index === undefined ? undefined : rows[index];
         const isIncluded = Boolean(row?.result.status === 'ready' && !excluded.has(rowKey(row.source, row.result)));
-        const status = !row ? 'missing' : row.result.status === 'failed' ? 'attention' : isIncluded ? 'ready' : 'skipped';
+        const status = row?.target?.id === target.id ? 'matched' : 'unmatched';
         return { target, index, row, isIncluded, status };
       });
       const values = new FormData(matchFilters!);
@@ -929,13 +924,12 @@ export function bindProductImages(root: HTMLElement): void {
         ? focused.dataset.productInclude ?? focused.dataset.productResolve : undefined;
 
       productMatches.innerHTML = `<div class="mpi-table mpi-batch-results"><table aria-label="商品匹配结果">
-        <thead><tr><th>商品名称</th><th>门店</th><th>产线/渠道</th><th>现用图</th><th>匹配新图</th><th>匹配结果</th><th>纳入更新</th></tr></thead>
+        <thead><tr><th>商品名称</th><th>门店</th><th>产线/渠道</th><th>现用图</th><th>匹配新图</th><th>匹配状态</th><th>纳入更新</th></tr></thead>
         <tbody>${filtered.slice(matchPage * limit, (matchPage + 1) * limit).map(({ target, index, row, isIncluded, status }) => `<tr>
           <td>${esc(target.name)}</td><td>${esc(target.store)}</td><td>${channelName(target.channel)}</td>
           <td>${thumbnail(target.id)}</td>
           <td>${isIncluded ? `<span data-review-variant="${index}" title="${esc(row!.source.filename)}">生成预览…</span>` : '—'}</td>
-          <td>${status === 'missing' ? '未匹配到图片' : status === 'ready' ? state.assignments[target.id] ? '可覆盖' : '可新增'
-            : row?.result.status === 'ready' ? '已排除' : esc(row?.result.reason ?? '')}
+          <td><span title="${esc(row?.result.reason ?? '未匹配到图片')}">${status === 'matched' ? '已匹配' : '未匹配'}</span>
             ${row?.candidates && row.candidates.length > 1 ? `<select data-product-resolve="${index}" aria-label="选择同名商品">
               <option value="">请选择</option>${row.candidates.map(item => `<option value="${esc(item.id)}" ${item.id === row.target?.id ? 'selected' : ''}>${esc(item.name)} · ${dishTypeLabel[item.dishType]} · ${esc(item.category)} · ${esc(item.productId)}</option>`).join('')}
             </select>` : ''}</td>
