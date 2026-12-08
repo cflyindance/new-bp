@@ -315,7 +315,7 @@ export function bindProductImages(root: HTMLElement): void {
       ${failures.length ? '<div class="mpi-tools"><button type="button" class="ba-btn" data-mpi-errors>导出失败明细</button>'
       + (task.operation === 'update' && edit() ? '<button type="button" class="ba-btn" data-mpi-retry>重试失败项</button>' : '') + '</div>' : ''}
       ${task.operation === 'update' ? `<p>已更新 ${rows.filter(row => row.status === 'saved').length} 项 · 跳过 ${rows.filter(row => row.status === 'skipped').length} 项 · 失败 ${failures.length} 项</p>` : ''}
-      ${resultTable(rows)}`, '完成');
+      ${resultTable(rows, task.operation === 'update' ? '图片名称' : '文件')}`, '完成');
     dialog.querySelector<HTMLButtonElement>('[data-confirm]')!.onclick = () => dialog.close();
     dialog.querySelector('[data-mpi-errors]')?.addEventListener('click', () => download('商品图片失败明细', csvResults(failures)));
     dialog.querySelector('[data-mpi-retry]')?.addEventListener('click', () => {
@@ -324,8 +324,8 @@ export function bindProductImages(root: HTMLElement): void {
     });
   }
 
-  function resultTable(results: ImageResult[]) {
-    return `<div class="mpi-table"><table><thead><tr><th>文件</th><th>商品</th><th>门店</th><th>渠道</th><th>状态</th><th>说明</th></tr></thead>
+  function resultTable(results: ImageResult[], fileLabel = '文件') {
+    return `<div class="mpi-table"><table><thead><tr><th>${esc(fileLabel)}</th><th>商品</th><th>门店</th><th>渠道</th><th>状态</th><th>说明</th></tr></thead>
       <tbody>${results.map(row => `<tr><td>${esc(row.filename || '—')}</td><td>${esc(row.name)}</td><td>${esc(row.store || '—')}</td>
        <td>${channelName(row.channel) || '—'}</td><td>${statusLabel[row.status]}</td><td>${esc(row.reason)}</td></tr>`).join('')}</tbody></table></div>`;
   }
