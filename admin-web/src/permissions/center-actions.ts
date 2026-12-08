@@ -1,9 +1,14 @@
 /** Explicit controls audited against the existing screens. Not a generated CRUD template. */
+import { MENU_IMAGES_PATH } from '../config/menu-images-route';
 import { applyActionGroups } from './center-action-groups';
 export interface ActionRegistration { id: string; title: string; source: string; control: string; help?: string; relatedControls?: string[]; relatedSources?: {source:string;control:string}[] }
 type Entry = [id:string,title:string,control:string];
 const from = (source:string, entries:Entry[]):ActionRegistration[] => entries.map(([id,title,control])=>({id,title,source,control}));
 export const sourcePageActions:Record<string,ActionRegistration[]> = {
+  [MENU_IMAGES_PATH]: [{
+    id: 'manage-images', title: '维护菜单图片', source: 'src/config/product-images-ui.ts',
+    control: 'data-mpi-batch', relatedControls: ['data-mpi-change', 'data-mpi-delete', 'data-open-channel-rules'],
+  }],
   '/brand-products/seasoning-mgmt/seasoning':[
     ...from('src/emenu-local/seasoning/seasoning-page.ts',[
       ['create-option','新增 Option','data-seasoning-add-option'],['manage-category','分类管理','data-seasoning-manage-option-categories'],['batch-config','批量配置','data-seasoning-open-batch'],

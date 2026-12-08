@@ -9,7 +9,7 @@ type ImageJobProgress = { id: string; completed: number; total: number };
 export type ImageJobsChange = { brandId: string; state?: ImageState; progress?: ImageJobProgress; error?: string };
 
 const active = new Set<string>();
-const requested = new Set<string>();
+const requested = new Map<string, () => void>();
 const progressByBrand = new Map<string, ImageJobProgress>();
 export const currentImageJob = (brandId: string) => progressByBrand.get(brandId);
 export const imageOutputRuleKey = (rule: ImageOutputSpec) =>
@@ -24,13 +24,16 @@ function announce(change: ImageJobsChange) {
   window.dispatchEvent(new CustomEvent(imageJobsEvent, { detail: change }));
 }
 
-export function startImageJobs(brandId: string, assertWrite: (storeId: string) => void) {
-  if (active.has(brandId)) { requested.add(brandId); return; }
+export function startImageJobs(brandId: string, assertWrite: (storeId: string) => void, canWrite?: (storeId: string) => boolean) {
+  if (active.has(brandId)) {
+    requested.set(brandId, () => startImageJobs(brandId, assertWrite, canWrite));
+    return;
+  }
   active.add(brandId);
   const drain = async () => {
     while (true) {
       const state = await readImageState(brandId);
-      const task = state.tasks.filter(item => item.pending).at(-1);
+      const task = state.tasks.filter(item => item.pending && (!canWrite || item.pending.items.every(row => canWrite(row.target.storeId)))).at(-1);
       if (!task?.pending) return;
       const plan = task.pending;
       const report = (completed: number) => {
@@ -91,6 +94,8 @@ export function startImageJobs(brandId: string, assertWrite: (storeId: string) =
     announce({ brandId, error: error instanceof Error ? error.message : '图片任务处理失败' });
   }).finally(() => {
     active.delete(brandId);
-    if (requested.delete(brandId)) startImageJobs(brandId, assertWrite);
+    const retry = requested.get(brandId);
+    requested.delete(brandId);
+    retry?.();
   });
 }

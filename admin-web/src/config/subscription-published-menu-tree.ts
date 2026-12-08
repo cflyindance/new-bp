@@ -1,3 +1,4 @@
+import { MENU_IMAGES_PATH } from './menu-images-route';
 import { buildNavBlueprintGroupsForModule } from "./nav-blueprint-tree";
 import {
   DEFAULT_NAV_BLUEPRINT_ID,
@@ -161,10 +162,14 @@ export function flattenSubscriptionMenuTree(roots: SubscriptionMenuTreeNode[]): 
 
 export function getPublishedSubscriptionRouteCatalog(): Array<{ id: string; title: string; path: string; parentId?: string; level: number; paidMenu?: boolean; visibleToAllMerchants?: boolean; merchantOpeningClosed?: boolean }> {
   const tree = getPublishedSubscriptionMenuTree();
-  if (!tree) return [];
-  return flattenSubscriptionMenuTree(tree.roots)
+  const routes = (tree ? flattenSubscriptionMenuTree(tree.roots) : [])
     .filter((node) => node.selectable && node.path)
     .map((node) => ({ id: node.routeNodeId, title: node.title, path: node.path!, parentId: node.parentRouteNodeId, level: node.level, paidMenu: node.paidMenu, visibleToAllMerchants: node.visibleToAllMerchants, merchantOpeningClosed: node.merchantOpeningClosed }));
+  if (!routes.some(route => route.path === MENU_IMAGES_PATH)) {
+    routes.push({ id: 'menu-management:menu-images', title: '菜单图片', path: MENU_IMAGES_PATH, parentId: 'menu-management', level: 2,
+      paidMenu: false, visibleToAllMerchants: true, merchantOpeningClosed: false });
+  }
+  return routes;
 }
 
 export function filterSubscriptionMenuTree(roots: SubscriptionMenuTreeNode[], rawQuery: string): SubscriptionMenuTreeNode[] {

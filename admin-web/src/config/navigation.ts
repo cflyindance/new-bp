@@ -1,3 +1,4 @@
+import { MENU_IMAGES_PATH } from './menu-images-route';
 import { BREAKS_OVERTIME_NAV_GROUPS } from "./team-breaks-overtime-navigation";
 import { MEMBER_CENTER_NAV, flattenMemberNavigation } from "./member-center-navigation";
 /**
@@ -129,6 +130,11 @@ export const PRODUCT_CENTER_DEEP_NAV: NavItem[] = [
 ];
 
 export const NAV_MODULES: NavModule[] = [
+  {
+    id: "menu-management", title: "菜单管理", titleEn: "Menu management", icon: "brandMgmt",
+    path: "/menu-management", subNavPlacement: "sheet", defaultChildPath: MENU_IMAGES_PATH,
+    children: [{ id: "menu-images", title: "菜单图片", titleEn: "Menu images", path: MENU_IMAGES_PATH }],
+  },
   {
     id: "brand-decoration", title: "品牌装修", titleEn: "Brand decoration", icon: "brandMgmt",
     path: "/brand-decoration", subNavPlacement: "sheet", defaultChildPath: "/brand-decoration/pages",

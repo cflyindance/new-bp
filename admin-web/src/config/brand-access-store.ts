@@ -1,3 +1,4 @@
+import { MENU_IMAGES_PATH } from './menu-images-route';
 import { canCorrectBrandAdminInvitation, wasOpenedByEmail } from './brand-access-domain';
 import {currentProviderCanTarget as requireProviderBrandTarget} from '../permissions/provider-access-store';
 import {currentMAccount} from '../permissions/m-platform-store';
@@ -69,6 +70,11 @@ function platformOpenPageKeys(catalog: Catalog): Set<string> {
   for (const resource of catalog.resources.values()) {
     if (resource.type !== 'page' || resource.compatibilityOnly || !resource.path || !paths.has(resource.path)) continue;
     keys.add(resource.key);
+    if (resource.path === MENU_IMAGES_PATH) {
+      for (const action of catalog.resources.values()) {
+        if (action.type === 'action' && action.parent === resource.key) keys.add(action.key);
+      }
+    }
     const parent = resource.parent && catalog.resources.get(resource.parent);
     if (parent && parent.type === 'module') keys.add(parent.key);
   }

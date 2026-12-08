@@ -1,3 +1,4 @@
+import { merchantMayEditImageRules, merchantMayEditImages, merchantMayReadImages, merchantMenuImageScope } from './merchant-menu-images';
 import { showAppToast } from '../ui/app-toast';
 import { seedProductImageSamples } from './product-images-demo';
 import { providerTargetAllowed } from '../auth/provider-access-runtime';
@@ -26,10 +27,15 @@ const accept = [...imageTypes.keys()].join(',');
 const message = (error: unknown) => error instanceof Error ? error.message : '操作失败，请重试';
 type Choice = readonly [string, string];
 
-export function renderProductImages(brandId: string): string {
-  return `<section class="mpi" data-product-images="${esc(brandId)}">
+export function renderProductImages(brandId: string, merchant = false): string {
+  return `<section class="mpi" data-product-images="${esc(brandId)}" ${merchant ? 'data-merchant-images' : ''}>
     <p role="status">正在加载商品图片…</p>
   </section>`;
+}
+
+export function renderMerchantMenuImages(): string {
+  const { brandId } = merchantMenuImageScope();
+  return brandId ? `<div class="ba">${renderProductImages(brandId, true)}</div>` : '<p class="text-muted-foreground">请选择品牌后查看菜单图片。</p>';
 }
 
 function download(name: string, rows: string[][]) {
@@ -48,13 +54,22 @@ const csvResults = (results: ImageResult[]) => [
 
 export function bindProductImages(root: HTMLElement): void {
   const brandId = root.dataset.productImages!;
-  const allowed = (storeId?: string) => providerTargetAllowed(brandId, storeId)
+  if (root.dataset.imagesBound === 'true') return;
+  root.dataset.imagesBound = 'true';
+  const merchant = root.hasAttribute('data-merchant-images');
+  const allowed = (storeId?: string) => merchant ? merchantMayReadImages(brandId, storeId) : providerTargetAllowed(brandId, storeId)
     && currentMAccess(mPageKey('brands')) !== 'hidden';
   if (!allowed()) { root.textContent = '暂无品牌访问权限。'; return; }
   if (!isMerchantDemoAccount()) { root.textContent = '当前环境未连接门店商品和图片服务。'; return; }
 
-  const edit = () => currentMAccess(mPageKey('brands')) === 'edit'
+  const edit = () => merchant ? merchantMayEditImages(brandId) : currentMAccess(mPageKey('brands')) === 'edit'
     && currentMAccess(mActionKey('brands', 'product-images')) === 'edit';
+  const editRules = () => merchant ? merchantMayEditImageRules(brandId) : edit() && allowed();
+  const requireWrite = () => {
+    if (!merchant) requireMAction('brands', 'product-images');
+    if (!edit() || !allowed()) throw Error('品牌权限已变更');
+  };
+  const runJobs = () => startImageJobs(brandId, assertWrite, merchant ? storeId => edit() && allowed(storeId) : undefined);
   const stores = getMerchantStores(brandId).filter(store =>
     store.status !== 'archived' && store.status !== 'terminated' && allowed(store.storeId));
   // The project catalog has store-level products but no ordering-channel assignment feed.
@@ -278,7 +293,7 @@ export function bindProductImages(root: HTMLElement): void {
       if (task) showLatestResult(task);
     });
     renderJobs();
-    if (edit()) startImageJobs(brandId, assertWrite);
+    if (edit()) runJobs();
   }
 
   function onImageJobsChange(event: Event) {
@@ -396,8 +411,8 @@ export function bindProductImages(root: HTMLElement): void {
   }
 
   function assertWrite(storeId: string) {
-    requireMAction('brands', 'product-images');
-    if (!edit() || !allowed(storeId) || !getMerchantStores(brandId).some(store =>
+    requireWrite();
+    if (!allowed(storeId) || !getMerchantStores(brandId).some(store =>
       store.storeId === storeId && store.status !== 'archived' && store.status !== 'terminated')) throw Error('门店权限或组织范围已变更，请重新打开页面');
   }
   function addTask(draft: ImageState, operation: ImageTask['operation'], results: ImageResult[]) {
@@ -461,7 +476,7 @@ export function bindProductImages(root: HTMLElement): void {
   }
 
   function openChannelRules(onSaved: () => void) {
-    if (!edit() || !allowed()) return;
+    if (!editRules()) return;
     const baseline = new Map(imageChannels.map(channel => [channel.id, effectiveImageOutput(channel.id, state.outputSpecs?.[channel.id])]));
     const rules = openDialog('渠道规则', `<p>规则适用于当前品牌各门店，保存后用于后续图片更新。</p>
       <div class="mpi-table mpi-channel-rules"><table>
@@ -528,8 +543,8 @@ export function bindProductImages(root: HTMLElement): void {
       }
       if (!changes.size) { rules.close(); return; }
       state = await updateImageState(brandId, draft => {
-        requireMAction('brands', 'product-images');
-        if (!edit() || !allowed()) throw Error('品牌权限已变更');
+        requireWrite();
+        if (!editRules()) throw Error('需要全部门店的管理权限才能保存渠道规则');
         for (const [channel, spec] of changes) {
           const current = effectiveImageOutput(channel, draft.outputSpecs?.[channel]);
           if (outputRuleKey(current) !== outputRuleKey(baseline.get(channel)!)) throw Error('渠道规则已在其他窗口变更，请返回后重新打开页面');
@@ -601,7 +616,7 @@ export function bindProductImages(root: HTMLElement): void {
             </div>
             <div class="mpi-batch-actions mpi-batch-settings" data-batch-settings role="group" aria-label="图片更新设置">
               <label class="mpi-image-policy"><input type="checkbox" data-replace>覆盖已有图片</label>
-              <button type="button" class="ba-btn mpi-rules-trigger" data-open-channel-rules>渠道规则</button>
+              ${editRules() ? '<button type="button" class="ba-btn mpi-rules-trigger" data-open-channel-rules>渠道规则</button>' : ''}
             </div>
             <div class="mpi-batch-actions" data-batch-actions role="group" aria-label="文件操作" hidden>
               <p class="mpi-batch-loading" data-batch-loading role="status" hidden>正在读取图片…</p>
@@ -1390,8 +1405,7 @@ export function bindProductImages(root: HTMLElement): void {
         try {
           state = await updateImageState(brandId, draft => {
             for (const item of pending.items) assertWrite(item.target.storeId);
-            requireMAction('brands', 'product-images');
-            if (!edit() || !allowed()) throw Error('品牌权限已变更');
+            requireWrite();
             const task: ImageTask = {
               id: crypto.randomUUID(), time: new Date().toISOString(), operation: 'update', results, batch: true,
               pending: pending.items.length ? pending : undefined,
@@ -1401,7 +1415,7 @@ export function bindProductImages(root: HTMLElement): void {
           dialog.close();
           renderJobs();
           showJobSubmitted();
-          startImageJobs(brandId, assertWrite);
+          runJobs();
         } finally {
           saving = false;
           if (dialog.open) renderPreview();
@@ -1430,7 +1444,7 @@ export function bindProductImages(root: HTMLElement): void {
         }
         if (single && !updates.length) throw Error(rows[0]?.result.reason || '无法保存图片');
         const next = await updateImageState(brandId, draft => {
-          requireMAction('brands', 'product-images');
+          requireWrite();
           if (!edit() || !allowed()) throw Error('品牌权限已变更');
           for (const { target, assetId, variant, result } of updates) {
             assertWrite(target.storeId);
@@ -1472,7 +1486,7 @@ export function bindProductImages(root: HTMLElement): void {
     jobToast.querySelector<HTMLButtonElement>('[data-mpi-toast-jobs]')!.onclick = () => { void showJobs(); };
     window.addEventListener(imageJobsEvent, onImageJobsChange);
     renderJobs();
-    if (edit()) startImageJobs(brandId, assertWrite);
+    if (edit()) runJobs();
     const reset = filter.querySelector<HTMLButtonElement>('[data-mpi-reset]')!;
     root.querySelector('[data-mpi-delete]')?.addEventListener('click', openDelete);
     const refresh = () => {
@@ -1480,7 +1494,9 @@ export function bindProductImages(root: HTMLElement): void {
       page = 0;
       renderList();
     };
-    filter.addEventListener('change', refresh);
+    filter.addEventListener('change', event => {
+      if (event.target !== search) refresh();
+    });
     filter.addEventListener('submit', event => event.preventDefault());
     search.addEventListener('input', refresh);
     reset.onclick = () => { filter.reset(); syncFilters(); refresh(); search.focus(); };

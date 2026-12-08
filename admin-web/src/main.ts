@@ -1,6 +1,9 @@
 import { FOH_ORDER_AUDIT_PATH, renderFohOrderAudit, bindFohOrderAudit } from "./config/foh-order-audit";
 import { renderPageStoreFilter } from "./ui/page-store-filter";
 import { renderStoreInformationPage, bindStoreInformationSections } from "./config/store-information-ui";
+import { MENU_IMAGES_PATH } from './config/menu-images-route';
+
+import { bindProductImages, renderMerchantMenuImages } from './config/product-images-ui';
 import {isBrandDecorationPath,renderBrandDecorationPage,bindBrandDecorationPage} from "./brand-decoration/ui";
 import {renderServiceGate,renderServiceTrialNotice,bindServiceGate,canViewMerchantServiceCenter,renderMerchantServiceCenter} from './config/service-entitlement-ui';
 import {installServiceEntitlementRuntime} from './config/service-entitlement-runtime';
@@ -11709,6 +11712,8 @@ function renderMain(): string {
     ? "min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6 animate-fade-in"
     : isStoreInformationPage(path) ? "store-information-host min-h-0 flex-1 flex flex-col overflow-hidden p-4 md:p-6" : isBrandDecorationPath(path)
     ? "min-h-0 flex-1 overflow-y-auto p-0 animate-fade-in"
+    : path === MENU_IMAGES_PATH
+    ? "min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6 animate-fade-in"
     : isFullBleedEmbeddedIframe
     ? "min-h-0 flex-1 flex flex-col overflow-hidden p-0 animate-fade-in"
     : wideContentLayout
@@ -11717,7 +11722,7 @@ function renderMain(): string {
 
   const innerWrapperClass = isLoyalty
     ? "w-full min-w-0"
-    : isBrandDecorationPath(path)
+    : isBrandDecorationPath(path) || path === MENU_IMAGES_PATH
     ? "w-full min-w-0"
     : isFullBleedEmbeddedIframe
     ? "flex w-full min-h-0 min-w-0 flex-1 flex-col"
@@ -11750,7 +11755,7 @@ function renderMain(): string {
     : mainHeading;
 
   const commercialGate=renderServiceGate(path);
-  const merchantTabPanelBody = commercialGate ?? (isBrandDecorationPath(path) ? renderBrandDecorationPage(path) : null) ?? (path === PROMOTIONS_PATH ? renderPromotionPage() : null) ?? (path === CLOUD_PROMOTIONS_PATH ? renderCloudPromotions() : null) ?? (isMerchantServiceCenterPath(path) ? renderMerchantServiceCenter(path) : null) ?? (() => {
+  const merchantTabPanelBody = commercialGate ?? (path === MENU_IMAGES_PATH ? renderMerchantMenuImages() : null) ?? (isBrandDecorationPath(path) ? renderBrandDecorationPage(path) : null) ?? (path === PROMOTIONS_PATH ? renderPromotionPage() : null) ?? (path === CLOUD_PROMOTIONS_PATH ? renderCloudPromotions() : null) ?? (isMerchantServiceCenterPath(path) ? renderMerchantServiceCenter(path) : null) ?? (() => {
     if (hubSearchCtx) {
       const index = buildHubSearchIndex(hubSearchCtx.hubId);
       const hits = index ? queryHubSearchIndex(index, hubSearchCtx.q) : [];
@@ -12580,6 +12585,7 @@ function mountInitializedPage(): void {
   bindMarketingScreensaverFullscreenFlow(app);
   bindMarketingDisplayPage(app);
   bindBrandDecorationPage(app);
+  app.querySelectorAll<HTMLElement>('[data-product-images][data-merchant-images]').forEach(bindProductImages);
   bindTipOutRulesFullscreenFlow(app);
 
   const applySidebarNavScroll = (): void => {
