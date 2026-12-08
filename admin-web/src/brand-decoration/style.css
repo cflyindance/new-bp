@@ -636,3 +636,10 @@ header.standalone-page-header.bd-suite-flow-header[data-standalone-page-header] 
 .bd-suite-page-scroll section + section {margin-top:14px}
 .bd-suite-page-scroll .bd-page-cards {max-height:none;overflow:visible;margin:4px 0}
 .bd-suite-page-scroll h3,.bd-suite-workspace [data-current-layout] h3 {font-weight:600;margin:0 0 8px}
+
+.bd-suite-home-assets {display:grid;gap:12px;margin-top:24px}
+.bd-suite-home-assets h3,.bd-suite-home-assets p {margin:0}
+.bd-suite-home-asset {display:grid;gap:6px;min-width:0}
+.bd-suite-home-asset > div {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.bd-suite-home-asset img {width:64px;height:44px;object-fit:contain;background:var(--muted);border-radius:6px}
+.bd .bd-suite-home-asset input[type=color] {width:56px;min-height:36px;padding:4px;cursor:pointer}

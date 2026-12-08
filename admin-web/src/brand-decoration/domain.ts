@@ -105,6 +105,13 @@ export interface Style {
     referenceTemplate?: HomeTemplate;
     referenceLayout?: HomeLayout;
 }
+export interface KioskSuiteHome {
+    portrait?: string;
+    landscape?: string;
+    logo?: string;
+    actionColor?: string;
+}
+
 export interface PageSuite {
     id: string;
     name: string;
@@ -112,6 +119,7 @@ export interface PageSuite {
     preset?: LayoutPreset;
     industry?: SuiteIndustry;
     layouts: Record<string, Theme>;
+    kioskHome?: KioskSuiteHome;
 }
 
 export interface CatalogPageSuite extends PageSuite {
@@ -234,7 +242,7 @@ export function suitePageStyle(s: Scheme, page: string): Style {
 
 export function applyPageSuite(s: Scheme, suite: PageSuite | undefined, resetOverrides: boolean) {
     const previous = s.pageSuite;
-    if (suite) s.pageSuite = copy({ id: suite.id, name: suite.name, version: suite.version, preset: suite.preset, industry: suite.industry, layouts: suite.layouts });
+    if (suite) s.pageSuite = copy({ id: suite.id, name: suite.name, version: suite.version, preset: suite.preset, industry: suite.industry, layouts: suite.layouts, ...(s.channel === 'kiosk' && suite.kioskHome ? { kioskHome: suite.kioskHome } : {}) });
     else delete s.pageSuite;
 
     for (const [page] of pages(s.channel)) {
