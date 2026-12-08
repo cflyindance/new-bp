@@ -100,14 +100,13 @@
   position: absolute;
   inset-inline: 12px;
   inset-block-start: calc(100% + 4px);
-  max-block-size: min(280px, calc(100dvh - 140px));
+  max-block-size: min(360px, calc(100dvh - 140px));
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 6px;
-  border: 1px solid var(--mb-nav-line);
+  padding: 8px;
   border-radius: 12px;
   background: var(--color-sidebar);
-  box-shadow: 0 8px 18px rgb(0 0 0 / 10%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
 }
 .merchant-sidebar-brand-menu button {
   display: flex;
@@ -115,14 +114,22 @@
   justify-content: space-between;
   gap: 8px;
   inline-size: 100%;
-  min-block-size: 46px;
-  padding: 6px 10px;
+  min-block-size: 58px;
+  padding: 9px 10px;
   border-radius: 8px;
   text-align: start;
   font-size: 14px;
   line-height: 20px;
 }
-.merchant-sidebar-brand-menu button + button { margin-block-start: 2px; }
+.merchant-sidebar-brand-menu button + button { margin-block-start: 4px; }
+.merchant-sidebar-brand-option-content {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 8px;
+}
+.merchant-sidebar-brand-option-content .merchant-sidebar-brand-title { display: contents; }
+.merchant-sidebar-brand-option-content .merchant-sidebar-brand-meta { grid-column: 2; }
 .merchant-sidebar-brand-menu button:hover { background: var(--mb-nav-hover); }
 .merchant-sidebar-brand-menu button[aria-pressed="true"] {
   background: color-mix(in srgb, var(--color-sidebar-active) 11%, var(--color-sidebar));

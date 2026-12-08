@@ -4997,7 +4997,7 @@ function renderBrandViewSidebarIdentity(): string {
     const selected = brand.merchantId === current;
     const code = (nameCounts.get(brand.name) ?? 0) > 1 ? brand.bid || brand.code : "";
     return `<button type="button" data-sidebar-brand-option="${escapeHtml(brand.merchantId)}" aria-pressed="${selected}">
-      <span class="min-w-0 flex-1">
+      <span class="merchant-sidebar-brand-option-content min-w-0 flex-1">
         <span class="merchant-sidebar-brand-title">
           <span class="merchant-sidebar-brand-label">${brandLabel}</span>
           <span class="min-w-0 truncate" title="${escapeHtml(brand.name)}">${escapeHtml(brand.name)}</span>
