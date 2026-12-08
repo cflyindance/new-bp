@@ -360,3 +360,20 @@
 }
 
 .mpi-channel-rules .mpi-channel-rule-group th { background:var(--color-muted); font-weight:600 }
+
+.mpi-review-summary {
+  display:flex; flex-wrap:wrap; gap:12px 28px; padding:16px;
+  border:1px solid var(--color-border); border-radius:8px; background:var(--color-card);
+}
+.mpi-review-summary dt { color:var(--color-muted-foreground); font-size:12px }
+.mpi-review-summary dd { margin:4px 0 0; font-weight:600; font-variant-numeric:tabular-nums }
+.mpi-review-views { margin:12px 0; justify-content:space-between }
+.mpi-review-views .ba-btn[aria-pressed="true"] { color:var(--color-primary); border-color:currentColor }
+.mpi-review-views input { padding:8px 12px; border:1px solid var(--color-border); border-radius:8px; background:var(--color-card) }
+.mpi-review-file { display:flex; align-items:center; gap:10px; overflow-wrap:anywhere }
+.mpi-review-file img { width:48px; height:36px; object-fit:contain; flex:none }
+.mpi-review-detail:not([hidden]) { padding:12px 16px; background:var(--color-card); border:1px solid var(--color-border); border-radius:8px }
+.mpi-review-detail h4 { display:inline-block; margin:0 12px 0 0; overflow-wrap:anywhere }
+.mpi-review-detail details { margin-top:8px }
+.mpi-review-detail ul { padding:8px 0; max-height:220px; overflow:auto }
+.mpi-review-row-note { display:block; color:var(--color-muted-foreground); font-size:12px }
