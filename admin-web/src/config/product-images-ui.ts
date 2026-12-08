@@ -547,11 +547,16 @@ export function bindProductImages(root: HTMLElement): void {
       </div>
       <div class="mpi-line-layout" data-lines-step hidden>
         <section class="mpi-line-step" aria-label="产线与渠道选项">
-        ${imageChannelGroups.map(group => `<fieldset class="mpi-channel-group"><legend>${group.name}</legend>
-          <div class="mpi-lines"><label class="mpi-line-select-all">
-            <input type="checkbox" data-pick-line-group aria-label="全选${group.name}">全选
-          </label>${group.channels.map(channel => `<label><input type="checkbox" data-pick-line="${channel.id}">
-            ${channel.name}</label>`).join('')}</div></fieldset>`).join('')}
+        ${imageChannelGroups.map(group => `<section class="mpi-channel-group" role="group" aria-label="${group.name}">
+          <div class="mpi-channel-group-head">
+            <h4>${group.name}</h4>
+            <label class="mpi-line-select-all">
+              <input type="checkbox" data-pick-line-group aria-label="全选${group.name}">全选
+            </label>
+          </div>
+          <div class="mpi-lines">${group.channels.map(channel => `<label class="mpi-line-card">
+            <span>${channel.name}</span><input type="checkbox" data-pick-line="${channel.id}">
+          </label>`).join('')}</div></section>`).join('')}
         <div hidden>
           ${options.map(scope => `<input type="checkbox" name="scope" data-store-id="${esc(scope.storeId)}" data-channel="${scope.channel}"
             value="${esc(scopeKey(scope))}" ${single ? 'checked' : ''}>`).join('')}
@@ -576,9 +581,8 @@ export function bindProductImages(root: HTMLElement): void {
             </div>
           </div>`}
           <label class="mpi-upload">
-            ${single ? '' : '<b data-drop-title>拖拽图片到此处</b>'}
             <strong>选择图片</strong><input type="file" accept="${accept}" ${single ? '' : 'multiple'} data-mpi-files aria-label="选择图片">
-            <span>${single ? 'JPG、PNG、WebP' : '文件名须与商品名称一致。支持 JPG、PNG、WebP。'}</span>
+            <span>${single ? 'JPG、PNG、WebP' : '也可拖入 JPG、PNG、WebP，文件名须与商品名称一致。'}</span>
           </label>
           <div class="mpi-files" data-files-list></div>
           ${single ? '' : `<form class="mpi-filters" data-match-filters role="search" hidden>
@@ -1229,7 +1233,7 @@ export function bindProductImages(root: HTMLElement): void {
     const lineInputs = Array.from(dialog.querySelectorAll<HTMLInputElement>('[data-pick-line]'));
     const lineGroups = Array.from(dialog.querySelectorAll<HTMLInputElement>('[data-pick-line-group]'), input => ({
       input,
-      lines: Array.from(input.closest('fieldset')!.querySelectorAll<HTMLInputElement>('[data-pick-line]')),
+      lines: Array.from(input.closest('.mpi-channel-group')!.querySelectorAll<HTMLInputElement>('[data-pick-line]')),
     }));
     const visibleStoreInputs = () => pickerRows.filter(row => !row.hidden).map(row => row.querySelector('input')!);
     const activeInputs = () => scopeInputs.filter(input => selectedStores.has(input.dataset.storeId!));

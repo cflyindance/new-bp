@@ -106,11 +106,31 @@
 .mpi-store-list > label,.mpi-store-list > div { display:flex; align-items:center; gap:12px; padding:12px 8px; border-bottom:1px solid var(--color-border) }
 .mpi-store-list small { color:var(--color-muted-foreground); margin-inline-start:8px }
 .mpi-store-list > div { justify-content:space-between }
-.mpi-lines { display:flex; flex-wrap:wrap; gap:4px 24px; margin-top:10px }
-.mpi-lines label { display:inline-flex; align-items:center; gap:8px; min-height:36px; cursor:pointer }
-.mpi-lines label[data-disabled] { opacity:.6; cursor:default }
-.mpi-line-select-all { font-weight:600 }
-.mpi-lines input { margin:0; accent-color:var(--brand-blue,var(--color-primary)) }
+.mpi-lines {
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+  gap:12px;
+  max-width:1000px;
+}
+.mpi-line-card,.mpi-line-select-all { display:flex; align-items:center; gap:10px; cursor:pointer }
+.mpi-line-card {
+  justify-content:space-between;
+  min-height:66px;
+  padding:12px 16px;
+  border:1px solid var(--color-border);
+  border-radius:10px;
+  background:var(--color-card);
+  font-weight:600;
+}
+.mpi-line-card:not([data-disabled]):hover { background:var(--color-muted) }
+.mpi-line-card:has(input:checked):not([data-disabled]) {
+  border-color:var(--brand-blue,var(--color-primary));
+  background:color-mix(in srgb, var(--brand-blue,var(--color-primary)) 8%, var(--color-card));
+}
+.mpi-line-card:has(input:focus-visible) { outline:2px solid var(--brand-blue,var(--color-primary)); outline-offset:2px }
+.mpi-line-card[data-disabled],.mpi-line-select-all[data-disabled] { opacity:.6; cursor:default }
+.mpi-line-select-all { min-height:36px }
+.mpi-line-card input,.mpi-line-select-all input { flex:none; margin:0; accent-color:var(--brand-blue,var(--color-primary)) }
 .mpi-batch-upload .mpi-image-step { grid-template-columns:minmax(0,1fr) }
 .mpi-scope-summary { color:var(--color-muted-foreground); font-size:14px }
 .mpi-store-step[hidden],.mpi-line-step[hidden],.mpi-store-list > label[hidden] { display:none }
@@ -136,7 +156,7 @@
 .mpi-batch-progress::after { content:""; display:block; width:var(--mpi-progress); height:100%; background:var(--brand-blue,#1677ff) }
 .mpi-batch-upload[data-flow-step="2"] .mpi-dialog-body { display:flex; flex-direction:column }
 .mpi-batch-upload .mpi-line-layout[hidden] { display:none }
-.mpi-batch-upload .mpi-line-step { padding:20px; background:var(--color-card); border:1px solid var(--color-border); border-radius:12px }
+.mpi-batch-upload .mpi-line-step { max-width:1000px; margin-inline:auto }
 .mpi-batch-loading { color:var(--color-muted-foreground) }
 @media (max-width:900px) {
   .mpi-batch-upload .mpi-store-step { grid-template-columns:minmax(0,1fr) 260px }
@@ -154,9 +174,9 @@
 .mpi-batch-upload .display-reference-search-field > span { display:grid; place-items:center; width:18px; height:22px; pointer-events:none }
 .mpi-picker-empty { background:#fafafa; border-color:#dedede }
 .dark .mpi-picker-empty { background:#202e3c; border-color:#374151 }
-.mpi-line-step .mpi-channel-group { margin:0; padding:0; min-width:0; border:0 }
-.mpi-channel-group legend { padding:0; font-weight:600 }
-.mpi-line-step .mpi-channel-group + .mpi-channel-group { margin-top:20px }
+.mpi-channel-group-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px }
+.mpi-channel-group-head h4 { margin:0; font-size:16px; font-weight:600 }
+.mpi-line-step .mpi-channel-group + .mpi-channel-group { margin-top:24px }
 .mpi-notice[hidden] { display:none }
 
 .mpi-single-upload .mpi-dialog-body { background:var(--color-card); gap:14px }
@@ -223,12 +243,24 @@
 .mpi-blur-strength output { min-width:4ch; font-variant-numeric:tabular-nums }
 .mpi-background-tools input[type=color] { width:34px; height:30px; border:1px solid var(--color-border); border-radius:6px; background:var(--color-card); padding:2px }
 
-.mpi-batch-upload .mpi-image-step .mpi-upload { min-height:220px; place-content:center; justify-items:center; text-align:center }
+.mpi-batch-upload .mpi-image-step .mpi-upload:not(.mpi-upload-compact) {
+  width:min(100%, 520px);
+  box-sizing:border-box;
+  min-height:156px;
+  place-content:center;
+  justify-self:center;
+  justify-items:center;
+  text-align:center;
+  background:var(--color-card);
+}
+.mpi-batch-upload .mpi-image-step .mpi-upload:not(.mpi-upload-compact):hover {
+  border-color:var(--brand-blue,var(--color-primary));
+}
 .mpi-batch-upload .mpi-image-step .mpi-upload strong {
   background:var(--brand-blue,var(--color-primary)); color:white; border-color:transparent; padding:10px 18px;
 }
 .mpi-batch-upload .mpi-image-step .mpi-upload-compact { min-height:0; padding:0; border:0; background:none; justify-self:end }
-.mpi-upload-compact [data-drop-title],.mpi-upload-compact span { display:none }
+.mpi-upload-compact span { display:none }
 .mpi-batch-toolbar { min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px }
 .mpi-batch-toolbar [data-batch-actions] { margin-inline-start:auto }
 .mpi-batch-upload .mpi-upload-inputs { padding:0; border:0; border-radius:0; background:transparent }
