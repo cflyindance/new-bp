@@ -277,15 +277,9 @@
 
 
 .mpi-batch-upload[data-flow-step="1"] [data-batch-settings] { display:none }
-.mpi-batch-upload[data-flow-step="1"] [data-upload-preview] .mpi-batch-result > tr > td:nth-child(3),
-.mpi-batch-upload[data-flow-step="1"] [data-upload-preview] .mpi-batch-result > tr > td:nth-child(5),
-.mpi-batch-upload[data-flow-step="1"] [data-upload-preview] thead th:nth-child(3),
-.mpi-batch-upload[data-flow-step="1"] [data-upload-preview] thead th:nth-child(5),
-.mpi-batch-upload [data-match-filters][hidden] { display:none }
-
-.mpi-review-controls { display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px }
-.mpi-review-view[hidden], [data-product-matches][hidden], [data-upload-preview][hidden] { display:none }
-.mpi-review-view [aria-pressed="true"] { color:var(--brand-blue,var(--color-primary)); background:var(--color-muted) }
+.mpi-batch-upload [data-match-filters][hidden],
+[data-product-matches][hidden], [data-upload-preview][hidden] { display:none }
+.mpi-selected-file > td:first-child { text-align:center }
 [data-product-matches] .mpi-review-pagination { margin-top:12px }
 [data-product-matches] table { min-width:760px }
 [data-product-matches] th:first-child { min-width:130px; width:18% }
