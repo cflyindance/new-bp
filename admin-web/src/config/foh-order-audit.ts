@@ -21,7 +21,9 @@ function accessibleStores(): Map<string, string> {
   }
   return stores;
 }
-const categoryLabels = ["自助餐限购", "菜单下单限制", "菜品搭配", "下单设置"];
+// Keep persisted category IDs stable; historical ID 1 belongs to buffet limits.
+const categoryLabels: Record<number, string> = { 0: "自助餐限购", 2: "菜品搭配", 3: "下单设置" };
+function canonicalCategory(category: number): number { return category === 1 ? 0 : category; }
 
 type Field = { label: string; before: string; after: string };
 export type RecordRow = {
@@ -102,7 +104,7 @@ window.addEventListener("foh-order-rule-saved", (event) => {
       old.status !== current.status && current.status === "active" ? "启用" :
       old.status === "active" && current.status !== "active" ? "停用" : "编辑";
     rows.push({
-      id: crypto.randomUUID(), at: new Date().toISOString(), category, action, actor: actorName(), prototype: stores.some((id) => prototypeStoreNames.has(id)),
+      id: crypto.randomUUID(), at: new Date().toISOString(), category: canonicalCategory(category), action, actor: actorName(), prototype: stores.some((id) => prototypeStoreNames.has(id)),
       name: current?.name || current?.title || old?.name || old?.title || id, stores, fields,
     });
   }
@@ -135,7 +137,7 @@ function rowsForStores(allowed: Set<string>): RecordRow[] {
   });
   const isDemoAccount = getAuthenticatedEmail() === DEMO_LOGIN_ACCOUNT;
   const demoRows = isDemoAccount ? buildFohOrderAuditDemoRows(allowed, prototypeStoreNames) : [];
-  return [...storedRows(), ...deployed, ...demoRows].filter((row) =>
+  return [...storedRows(), ...deployed, ...demoRows].map((row) => ({ ...row, category: canonicalCategory(row.category) })).filter((row) =>
     (!row.prototype || isDemoAccount)
       && row.stores.length > 0 && row.stores.every((store) => allowed.has(store)),
   ).sort((a, b) => b.at.localeCompare(a.at));
@@ -159,7 +161,7 @@ export function renderFohOrderAudit(): string {
     '<section data-foh-order-audit>',
     '<form class="foh-audit-toolbar" aria-label="操作记录筛选">',
     '<label class="foh-audit-search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input name="query" type="search" placeholder="搜索操作人、对象或操作" aria-label="搜索操作人、对象或操作"></label>',
-    filter("category", "变更类型", categoryLabels.map((label, i) => option(String(i), label)).join("")),
+    filter("category", "变更类型", Object.entries(categoryLabels).map(([id, label]) => option(id, label)).join("")),
     '<button type="button" class="foh-audit-filter" popovertarget="foh-audit-dates" aria-label="筛选时间范围">▦　<span data-date-label>开始时间 → 结束时间</span></button>',
     '<div id="foh-audit-dates" class="foh-audit-popover" aria-label="选择日期范围" popover></div>',
     filter("action", "操作类型", actions.map((label) => option(label, label)).join("")),
