@@ -1,5 +1,5 @@
 import { suiteExpiresAt, suitePriceKey, suitePriceLabel, suitePrices, type SuitePrice } from './suite-pricing';
-import { pageCard, revealPageCard } from './preview-page-cards';
+import { PAGE_STAGES, pageCard, revealPageCard } from './preview-page-cards';
 import { bindMerchantSuiteManager } from './suite-manager';
 import { INDUSTRY_DESIGNS, SUITE_INDUSTRIES, type SuiteIndustry } from './industry-suites';
 import { renderPageStoreFilter } from "../ui/page-store-filter";
@@ -22,12 +22,6 @@ import { MOTION_PRESETS, MOTION_ACTIONS, MOTION_SCENES, MOTION_EFFECTS, MOTION_S
     MOTION_DURATION_LIMITS, motionDurationMs, resolveMotionDurations, validMotionDuration, type MotionAction, type MotionEvent, type PageMotion } from './motion';
 import { advanceOrderTrial, startOrderTrial, type OrderTrial } from './order-trial';
 const ROOT = '/brand-decoration';
-const PAGE_STAGES = [
-    { id: 'start', label: '点餐前', pages: ['screensaver', 'home', 'orderType', 'waitList', 'phoneInput', 'enterName', 'partySizeSelection', 'login'] },
-    { id: 'browse', label: '浏览与选购', pages: ['menu', 'detail', 'combo', 'reward'] },
-    { id: 'checkout', label: '订单与支付', pages: ['review', 'payment', 'tippingPanel', 'cardPayment', 'afterCreditCardPay', 'signature', 'connectionError'] },
-    { id: 'service', label: '完成与服务', pages: ['finish', 'tableService', 'togoOption', 'chooseTable', 'paymentMember'] },
-] as const;
 const PREVIEW_WHEEL_INTERVAL = 220;
 
 

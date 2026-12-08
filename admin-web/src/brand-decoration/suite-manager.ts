@@ -1,5 +1,5 @@
 import { suitePrices, suitePriceLabel, validateSuitePrices, type SuitePrice } from './suite-pricing';
-import { pageCard, revealPageCard } from './preview-page-cards';
+import { PAGE_STAGES, pageCard, revealPageCard } from './preview-page-cards';
 
 import { applyPageSuite, newScheme, pages, pageSuites, LAYOUT_PRESETS, type Channel, type CatalogPageSuite, type DecorationData } from './domain';
 import { SUITE_INDUSTRIES } from './industry-suites';
@@ -127,23 +127,90 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
     function editor(row: SuiteRow) {
         const old = row.draft ?? row.active;
         let cover = old?.cover, loading = false, importing = false;
-        const node = dialog(old ? '编辑套件' : '新增套件', '<form><p role="alert"></p><label>导入套件配置（JSON）<input name="suite-file" type="file" accept=".json,application/json"></label><button class="bd-link" type="button" data-suite-config-example>下载配置示例</button><label>套件名称<input name="name" maxlength="40" required value="' + esc(old?.name ?? '') +
+        const node = dialog(old ? '编辑套件' : '新增套件', '<form>' +
+            '<div class="bd-suite-basics"><label>套件名称<input name="name" maxlength="40" required value="' + esc(old?.name ?? '') +
+            '"></label><label>渠道<input readonly value="' + (row.channel === 'kiosk' ? 'Kiosk' : 'eMenu') +
             '"></label><label>业态<select name="industry">' + industries.map(id => opt(id,industryName(id),old?.industry)).join('') +
-            '</select></label><label>套件布局<select name="preset"></select></label><label>封面<input name="cover" type="file" accept="image/png,image/jpeg,image/webp"></label>' +
-            '<div data-pages class="bd-suite-pages-form"></div><footer class="bd-toolbar"><button type="button" data-preview>预览</button><button class="bd-primary">保存草稿</button></footer></form>');
+            '</select></label><label>封面<input name="cover" type="file" accept="image/png,image/jpeg,image/webp"></label></div>' +
+            '<p role="alert"></p><div class="bd-suite-workspace">' +
+            '<aside><label>默认布局<select name="preset"></select></label><div data-pages class="bd-suite-page-scroll" aria-label="装修页面"></div></aside>' +
+            '<section class="bd-suite-editor-preview"><div class="bd-preview-toolbar"><strong>效果预览</strong><fieldset class="bd-preview-direction" aria-label="预览方向"><div>' +
+            '<label><input type="radio" name="orientation" value="portrait" checked><span>竖版</span></label>' +
+            '<label><input type="radio" name="orientation" value="landscape"><span>横版</span></label></div></fieldset></div>' +
+            '<div class="bd-suite-frame" data-orientation="portrait"><iframe title="套件效果预览" sandbox="allow-scripts allow-same-origin"></iframe></div></section>' +
+            '<aside data-current-layout></aside></div></form>');
+        node.classList.add('bd-suite-editor');
+        node.setAttribute('aria-labelledby', 'bd-suite-editor-title');
+        node.querySelector('h2')!.id = 'bd-suite-editor-title';
+        const back = node.querySelector<HTMLButtonElement>('header button')!;
+        back.textContent = '←';
+        back.setAttribute('aria-label', '返回套件列表');
+        node.querySelector('header')!.prepend(back);
+        node.querySelector('header')!.insertAdjacentHTML('beforeend', '<div class="bd-toolbar"><label class="bd-link bd-suite-import">导入配置<input form="bd-suite-editor-form" name="suite-file" type="file" accept=".json,application/json"></label>' +
+            '<button class="bd-link" type="button" data-suite-config-example>下载配置示例</button><button form="bd-suite-editor-form" class="bd-primary">保存草稿</button></div>');
         const form = node.querySelector('form')!;
+        form.id = 'bd-suite-editor-form';
         const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
         const error = (failure: unknown) => { form.querySelector('p')!.textContent = (failure as Error).message; };
         const templates = () => pageSuites(row.channel, (field('industry').value || undefined) as CatalogPageSuite['industry']);
+        const catalog = pages(row.channel);
+        let page = 'home', orientation = 'portrait';
+        const overrides: CatalogPageSuite['layouts'] = Object.create(null);
+        const template = () => templates().find(item => item.preset === field('preset').value)!;
+        const frame = node.querySelector('iframe')!;
+        const layouts = () => ({ ...template().layouts, ...overrides });
+        const show = () => {
+            const selected = template();
+            const name = field('name').value.trim() || selected.name;
+            const sample = newScheme(row.channel, name, brandName);
+            applyPageSuite(sample, { ...selected, name, layouts: layouts() }, true);
+            frame.parentElement!.dataset.orientation = orientation;
+            frame.contentWindow?.postMessage({ type:'bd-render', scheme:sample, page, orientation }, location.origin);
+        };
+        const drawPages = () => {
+            const list = form.querySelector<HTMLElement>('[data-pages]')!;
+            const top = list.scrollTop;
+            const cardsFor = (entries: typeof catalog) => entries.map(([id,name]) =>
+                pageCard(id, name + (Object.hasOwn(overrides,id) ? ' · 已自定义' : ''), page, 'data-suite-editor-page')).join('');
+            const grouped = new Set<string>(PAGE_STAGES.flatMap(stage => [...stage.pages]));
+            list.innerHTML = PAGE_STAGES.map(stage => {
+                const entries = catalog.filter(([id]) => (stage.pages as readonly string[]).includes(id));
+                return entries.length ? '<section><h3>' + stage.label + '</h3><div class="bd-page-cards">' + cardsFor(entries) + '</div></section>' : '';
+            }).join('');
+            const remaining = catalog.filter(([id]) => !grouped.has(id));
+            if (remaining.length) list.insertAdjacentHTML('beforeend', '<section><h3>其他页面</h3><div class="bd-page-cards">' + cardsFor(remaining) + '</div></section>');
+            list.scrollTop = top;
+            const panel = form.querySelector('[data-current-layout]')!;
+            const custom = Object.hasOwn(overrides,page);
+            panel.innerHTML = '<h3>' + esc(catalog.find(([id]) => id === page)![1]) + '布局</h3>' +
+                '<label>页面布局<select data-layout-mode>' + opt('default','跟随套件',custom ? 'custom' : 'default') +
+                opt('custom','自定义布局',custom ? 'custom' : 'default') + '</select></label>' +
+                (custom ? '<label>布局样式<select data-page-layout>' + Object.entries(themes)
+                    .map(([id,name]) => opt(id,name,overrides[page])).join('') + '</select></label>' : '');
+            show();
+        };
         const layoutFields = (initial = false) => {
             const selected = initial ? old?.preset : field('preset').value;
             field('preset').innerHTML = templates().map(item => opt(item.preset!, LAYOUT_PRESETS[item.preset!].name, selected)).join('');
-            const base = templates().find(item => item.preset === field('preset').value)!;
-            form.querySelector('[data-pages]')!.innerHTML = pages(row.channel).map(([id,name]) => '<label>' + esc(name) + '<select data-layout="' + id + '">' +
-                Object.entries(themes).map(([value, title]) => opt(value,title,(initial ? old?.layouts[id] : undefined) ?? base.layouts[id])).join('') + '</select></label>').join('');
+            if (initial && old) {
+                for (const [id] of catalog) {
+                    const saved = old.layouts[id];
+                    if (saved && (old.layoutOverrides?.includes(id) ?? saved !== template().layouts[id])) overrides[id] = saved;
+                }
+            }
+            drawPages();
         };
+        form.addEventListener('click', event => {
+            const card = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-suite-editor-page]');
+            if (!card) return;
+            page = card.dataset.value!;
+            drawPages();
+            form.querySelector<HTMLButtonElement>('[data-suite-editor-page][aria-pressed=true]')?.focus({ preventScroll:true });
+        });
+        frame.onload = show;
+        frame.src = import.meta.env.BASE_URL + 'brand-decoration-preview/index.html';
         layoutFields(true);
-        form.querySelector<HTMLButtonElement>('[data-suite-config-example]')!.onclick = () => {
+        node.querySelector<HTMLButtonElement>('[data-suite-config-example]')!.onclick = () => {
             const template = templates().find(item => item.preset === field('preset').value)!;
             const example = { channel: row.channel, name: template.name, industry: template.industry, preset: template.preset, layouts: template.layouts };
             const url = URL.createObjectURL(new Blob([JSON.stringify(example, null, 2)], { type: 'application/json' }));
@@ -156,6 +223,15 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         form.onchange = async event => {
             const input = event.target as HTMLInputElement;
             if (input.name === 'industry' || input.name === 'preset') layoutFields();
+            if (input.matches('[data-layout-mode]')) {
+                if (input.value === 'custom') overrides[page] = template().layouts[page];
+                else delete overrides[page];
+                drawPages();
+                form.querySelector<HTMLSelectElement>('[data-layout-mode]')?.focus();
+            }
+            if (input.matches('[data-page-layout]')) { overrides[page] = input.value as keyof typeof themes; show(); }
+            if (input.name === 'orientation') { orientation = input.value; show(); }
+            if (input.name === 'name') show();
             const config = input.name === 'suite-file' && input.files?.[0];
             if (config) {
                 importing = true;
@@ -175,9 +251,11 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                     layoutFields();
                     field('preset').value = value.preset;
                     layoutFields();
-                    form.querySelectorAll<HTMLSelectElement>('[data-layout]').forEach(select => {
-                        select.value = value.layouts[select.dataset.layout!];
-                    });
+                    for (const [id] of catalog) {
+                        delete overrides[id];
+                        if (value.layouts[id] !== template().layouts[id]) overrides[id] = value.layouts[id];
+                    }
+                    drawPages();
                     form.querySelector('p')!.textContent = '';
                 } catch (failure) {
                     error(failure instanceof SyntaxError ? Error('无法读取 JSON 套件配置') : failure);
@@ -200,10 +278,16 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             const template = templates().find(item => item.preset === field('preset').value)!;
             return { ...template, id: row.id, name: field('name').value.trim(), cover, priceUsdCents: platform ? old?.priceUsdCents : undefined, pricing: platform ? old?.pricing : undefined,
                 version: (row.active?.version ?? 0) + 1,
-                layouts: Object.fromEntries([...form.querySelectorAll<HTMLSelectElement>('[data-layout]')].map(input => [input.dataset.layout!, input.value as keyof typeof themes])) };
+                layouts: layouts(), layoutOverrides: Object.keys(overrides) };
         };
         form.onsubmit = event => { event.preventDefault(); try { save({ ...row, draft:draft() }); node.close(); draw(); } catch (failure) { error(failure); } };
-        form.querySelector<HTMLButtonElement>('[data-preview]')!.onclick = () => { try { preview(draft(), row.channel); } catch (failure) { error(failure); } };
+        node.querySelector<HTMLInputElement>('[name="suite-file"]')!.onchange = form.onchange;
+        const heading = node.querySelector('header button') as HTMLButtonElement;
+        const original = JSON.stringify(draftState());
+        function draftState() { return [field('name').value,field('industry').value,field('preset').value,cover,overrides]; }
+        const leave = () => !loading && !importing && (original === JSON.stringify(draftState()) || confirm('放弃未保存的套件修改？'));
+        heading.onclick = () => { if (leave()) node.close(); };
+        node.addEventListener('cancel', event => { if (!leave()) event.preventDefault(); });
     }
     const priceSummary = (value: CatalogPageSuite) => suitePrices(value).filter(item => item.enabled).map(suitePriceLabel).join('、');
     function pricing(row: SuiteRow) {

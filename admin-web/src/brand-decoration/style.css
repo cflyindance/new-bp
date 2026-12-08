@@ -567,3 +567,34 @@ header.standalone-page-header.bd-flow-header[data-standalone-page-header]{
 .bd-suite-term-row {display:grid;grid-template-columns:74px minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr) auto;gap:10px;align-items:end;padding:8px 0}
 .bd-suite-term-row [data-remove-term] {min-height:48px}
 @media(max-width:640px) {.bd-suite-term-row {grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.bd .bd-suite-editor {width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:0;overflow:hidden}
+.bd-suite-editor[open] {display:flex;flex-direction:column}
+.bd-suite-editor header {flex:none;display:grid;grid-template-columns:auto 1fr auto;gap:12px;padding:12px 24px;margin:0;border-bottom:1px solid var(--bd-border)}
+.bd-suite-editor form {min-height:0;flex:1;display:flex;flex-direction:column;gap:12px;padding:16px 24px;background:var(--muted)}
+.bd-suite-editor form > p {margin:0;color:var(--destructive)}
+.bd-suite-editor form > p:empty {display:none}
+.bd-suite-basics {display:grid;grid-template-columns:2fr 1fr 1fr 2fr;gap:16px;padding:12px 16px;background:var(--card);border-radius:12px}
+.bd-suite-basics label,.bd-suite-workspace aside label {display:grid;gap:6px}
+.bd-suite-workspace {min-height:0;flex:1;display:grid;grid-template-columns:minmax(190px,260px) minmax(0,1fr) minmax(185px,250px);gap:16px}
+.bd-suite-workspace aside,.bd-suite-editor-preview {min-height:0;min-width:0;background:var(--card);border:1px solid var(--bd-border);border-radius:12px;overflow:auto;padding:16px}
+.bd-suite-workspace aside label + label,.bd-suite-workspace .bd-page-cards {margin-top:12px}
+.bd-suite-editor-preview {display:flex;flex-direction:column;padding:0;overflow:hidden}
+.bd-suite-editor-preview .bd-suite-frame {flex:1;height:auto;min-height:0}
+.bd-suite-import {position:relative;cursor:pointer}
+.bd-suite-import input {position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.bd-suite-import:focus-within {outline:2px solid var(--primary)}
+@media(max-width:800px) {
+  .bd-suite-basics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bd-suite-editor form {overflow:auto}
+  .bd-suite-workspace {grid-template-columns:1fr 1fr;min-height:620px}
+  .bd-suite-editor-preview {grid-column:1/-1;grid-row:2;min-height:340px}
+  .bd-suite-editor header {padding:8px 12px}
+}
+
+.bd-suite-editor header > button:first-child {width:44px;min-height:44px;padding:0}
+.bd-suite-editor .bd-suite-workspace > aside:first-child {display:flex;flex-direction:column;overflow:hidden}
+.bd-suite-page-scroll {min-height:0;flex:1;overflow:auto;margin-top:12px}
+.bd-suite-page-scroll section + section {margin-top:14px}
+.bd-suite-page-scroll .bd-page-cards {max-height:none;overflow:visible;margin:4px 0}
+.bd-suite-page-scroll h3,.bd-suite-workspace [data-current-layout] h3 {font-weight:600;margin:0 0 8px}

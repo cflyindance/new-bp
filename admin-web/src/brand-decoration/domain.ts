@@ -115,6 +115,7 @@ export interface PageSuite {
 }
 
 export interface CatalogPageSuite extends PageSuite {
+    layoutOverrides?: string[];
     source?: 'merchant';
     cover?: string;
     priceUsdCents?: number;
