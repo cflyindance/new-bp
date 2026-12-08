@@ -10,7 +10,7 @@ import { getMerchantStores, getEnterpriseMerchantSnapshot } from './enterprise-m
 import { resolveFlowStorePage } from '../marketing-display/flow-views';
 import { buildDemoScenarioCatalog } from '../demo-scenario/demo-scenario-catalog';
 import type { MenuDishType } from '../demo-scenario/demo-scenario-types';
-import { defaultFit, defaultImageOrientation, orientedImageSize, defaultImageOutput, kioskImageMaxBytes, imageChannels, imageChannelGroups, imageCsv, planImages, type ImageAsset, type ImageChannel,
+import { defaultFit, defaultImageOrientation, orientedImageSize, effectiveImageOutput, imageChannels, imageChannelGroups, imageCsv, planImages, type ImageAsset, type ImageChannel,
   DEFAULT_IMAGE_BLUR_STRENGTH, imageBlurPercentOfWidth, type ImageFit, type ImageOutputSpec, type ImageResult, type ImageScope, type ImageSource, type ImageState, type ImageTarget, type ImageTask, type ImageUpdatePlan } from './product-images-domain';
 import { readImageState, renderImageVariant, updateImageState } from './product-images-storage';
 import { currentImageJob, imageJobsEvent, imageOutputRuleKey as outputRuleKey, keepImageTaskHistory, startImageJobs, type ImageJobsChange } from './product-image-jobs';
@@ -462,21 +462,14 @@ export function bindProductImages(root: HTMLElement): void {
 
   function openChannelRules(onSaved: () => void) {
     if (!edit() || !allowed()) return;
-    const ratios = ['0:0', '5:3', '5:4', '1:1', '4:3', '3:2', '16:9', '3:4', '9:16'];
-    const sizes = [0, 100_000, 250_000, 500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000];
-    const baseline = new Map(imageChannels.map(channel => [channel.id, state.outputSpecs?.[channel.id] ?? defaultImageOutput(channel.id)]));
+    const baseline = new Map(imageChannels.map(channel => [channel.id, effectiveImageOutput(channel.id, state.outputSpecs?.[channel.id])]));
     const rules = openDialog('渠道规则', `<p>规则适用于当前品牌各门店，保存后用于后续图片更新。</p>
       <div class="mpi-table mpi-channel-rules"><table>
-        <thead><tr><th scope="col">产线/渠道</th><th scope="col">输出比例</th><th scope="col">大小上限</th><th scope="col">显示方式</th></tr></thead>
+        <thead><tr><th scope="col">产线/渠道</th><th scope="col">输出比例</th><th scope="col">显示方式</th></tr></thead>
         <tbody>${imageChannels.map(channel => {
           const spec = baseline.get(channel.id)!;
-          const availableSizes = channel.id === 'kiosk' ? sizes.filter(bytes => bytes > 0 && bytes <= kioskImageMaxBytes) : sizes;
-          const availableRatios = [...new Set([...ratios, `${spec.width}:${spec.height}`])];
           return `<tr data-channel-rule="${channel.id}"><th scope="row">${channel.name}</th>
-            <td><select data-output-ratio aria-label="${channel.name} 输出比例">${availableRatios.map(ratio =>
-              `<option value="${ratio}" ${ratio === `${spec.width}:${spec.height}` ? 'selected' : ''}>${ratio === '0:0' ? '原图比例' : ratio.replace(':', '∶')}</option>`).join('')}</select></td>
-            <td><select data-output-max aria-label="${channel.name} 大小上限">${availableSizes.map(bytes =>
-              `<option value="${bytes}" ${bytes === spec.maxBytes ? 'selected' : ''}>${bytes ? `${bytes / 1_000_000} MB` : '不限'}</option>`).join('')}</select></td>
+            <td>${spec.width ? `${spec.width}∶${spec.height}` : '原图比例'}</td>
             <td><select data-output-mode aria-label="${channel.name} 显示方式" ${spec.width ? '' : 'disabled'}>
               <option value="cover" ${spec.mode !== 'contain' ? 'selected' : ''}>自动裁切</option>
               <option value="contain" ${spec.mode === 'contain' ? 'selected' : ''}>完整显示</option>
@@ -484,17 +477,13 @@ export function bindProductImages(root: HTMLElement): void {
         }).join('')}</tbody></table></div>`, '保存规则');
     const fields = Array.from(rules.querySelectorAll<HTMLTableRowElement>('[data-channel-rule]'), row => {
       const channel = row.dataset.channelRule as ImageChannel;
-      const ratio = row.querySelector<HTMLSelectElement>('[data-output-ratio]')!;
-      const size = row.querySelector<HTMLSelectElement>('[data-output-max]')!;
       const mode = row.querySelector<HTMLSelectElement>('[data-output-mode]')!;
-      ratio.onchange = () => { mode.disabled = ratio.value === '0:0'; };
-      return { channel, ratio, size, mode };
+      return { channel, mode };
     });
     guard(rules, async () => {
       const changes = new Map<ImageChannel, ImageOutputSpec>();
-      for (const { channel, ratio, size, mode } of fields) {
-        const [width, height] = ratio.value.split(':').map(Number);
-        const spec: ImageOutputSpec = { width, height, maxBytes: Number(size.value), mode: mode.value === 'contain' ? 'contain' : 'cover' };
+      for (const { channel, mode } of fields) {
+        const spec: ImageOutputSpec = { ...baseline.get(channel)!, mode: mode.value === 'contain' ? 'contain' : 'cover' };
         if (outputRuleKey(spec) !== outputRuleKey(baseline.get(channel)!)) changes.set(channel, spec);
       }
       if (!changes.size) { rules.close(); return; }
@@ -502,7 +491,7 @@ export function bindProductImages(root: HTMLElement): void {
         requireMAction('brands', 'product-images');
         if (!edit() || !allowed()) throw Error('品牌权限已变更');
         for (const [channel, spec] of changes) {
-          const current = draft.outputSpecs?.[channel] ?? defaultImageOutput(channel);
+          const current = effectiveImageOutput(channel, draft.outputSpecs?.[channel]);
           if (outputRuleKey(current) !== outputRuleKey(baseline.get(channel)!)) throw Error('渠道规则已在其他窗口变更，请返回后重新打开页面');
           (draft.outputSpecs ??= {})[channel] = spec;
         }
@@ -702,7 +691,7 @@ export function bindProductImages(root: HTMLElement): void {
     const error = dialog.querySelector<HTMLElement>('[data-dialog-error]')!;
     let sources: ImageSource[] = [];
     let singleFit: ImageFit | undefined;
-    const outputFor = (channel: ImageChannel) => state.outputSpecs?.[channel] ?? defaultImageOutput(channel);
+    const outputFor = (channel: ImageChannel) => effectiveImageOutput(channel, state.outputSpecs?.[channel]);
     const resolutions: Record<string, string> = {};
     const excluded = new Set<string>();
     let reading = false;
@@ -1403,7 +1392,7 @@ export function bindProductImages(root: HTMLElement): void {
           if (!edit() || !allowed()) throw Error('品牌权限已变更');
           for (const { target, assetId, variant, result } of updates) {
             assertWrite(target.storeId);
-            const currentRule = draft.outputSpecs?.[target.channel] ?? defaultImageOutput(target.channel);
+            const currentRule = effectiveImageOutput(target.channel, draft.outputSpecs?.[target.channel]);
             if (outputRuleKey(currentRule) !== outputRuleKey(outputFor(target.channel))) {
               throw Error('渠道规则已在其他窗口变更，请重新打开页面后更新图片');
             }

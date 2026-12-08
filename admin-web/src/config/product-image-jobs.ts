@@ -1,5 +1,5 @@
 import {
-  defaultFit, defaultImageOutput, type ImageOutputSpec, type ImageAsset, type ImageState, type ImageTask,
+  defaultFit, effectiveImageOutput, type ImageOutputSpec, type ImageAsset, type ImageState, type ImageTask,
 } from './product-images-domain';
 import { readImageState, renderImageVariant, updateImageState } from './product-images-storage';
 
@@ -65,7 +65,7 @@ export function startImageJobs(brandId: string, assertWrite: (storeId: string) =
           try {
             if (!ready) throw Error(failures.get(resultIndex) ?? '无法生成渠道图片');
             assertWrite(target.storeId);
-            const rule = draft.outputSpecs?.[target.channel] ?? defaultImageOutput(target.channel);
+            const rule = effectiveImageOutput(target.channel, draft.outputSpecs?.[target.channel]);
             if (imageOutputRuleKey(rule) !== imageOutputRuleKey(output)) throw Error('渠道规则已变更，请重新核对');
             if (draft.assignments[target.id]?.version !== version) throw Error('图片已在其他任务中变更，请重新核对');
             draft.assets[sourceId] = ready.asset;

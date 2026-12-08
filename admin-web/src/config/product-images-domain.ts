@@ -20,14 +20,18 @@ export const imageChannelGroups = [
 export const imageChannels = [...firstPartyChannels, ...thirdPartyChannels] as const;
 export type ImageChannel = typeof imageChannels[number]['id'];
 export interface ImageOutputSpec { width: number; height: number; maxBytes: number; mode?: ImageFit['mode'] }
-export const kioskImageMaxBytes = 1_000_000;
 export function defaultImageOutput(channelId: ImageChannel): ImageOutputSpec {
   const channel = imageChannels.find(item => item.id === channelId)!;
   return {
     width: 'width' in channel ? channel.width : 0,
     height: 'height' in channel ? channel.height : 0,
-    maxBytes: channelId === 'kiosk' ? kioskImageMaxBytes : 0,
+    maxBytes: 1_000_000,
   };
+}
+export function effectiveImageOutput(channel: ImageChannel, saved?: ImageOutputSpec): ImageOutputSpec {
+  const spec = defaultImageOutput(channel);
+  if (spec.width && saved?.mode === 'contain') spec.mode = 'contain';
+  return spec;
 }
 export interface ImageFit { mode: 'cover' | 'contain'; x: number; y: number; zoom?: number; orientation?: ImageOrientation; background?: { mode: 'solid'; color: string } | { mode: 'blur'; strength: number } }
 export interface ImageOrientation { turns: number; mirrored: boolean }
