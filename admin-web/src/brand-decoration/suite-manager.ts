@@ -1,3 +1,5 @@
+import { renderStandalonePageHeader } from '../ui/standalone-page-header';
+import { renderDecorationFlowProgress } from './flow-progress';
 import { suitePrices, suitePriceLabel, validateSuitePrices, type SuitePrice } from './suite-pricing';
 import { PAGE_STAGES, pageCard, revealPageCard } from './preview-page-cards';
 
@@ -126,6 +128,8 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
     }
     function editor(row: SuiteRow) {
         const old = row.draft ?? row.active;
+        const platformFlow = platform && !old;
+        const stepTitles = ['基本信息', '页面布局'];
         let cover = old?.cover, loading = false, importing = false;
         const coverInput = '<input name="cover" type="file" accept="image/png,image/jpeg,image/webp">';
         const node = dialog(old ? '编辑套件' : '基本信息', '<form>' +
@@ -146,17 +150,30 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             '<div class="bd-suite-frame" data-orientation="portrait"><iframe title="套件效果预览" sandbox="allow-scripts allow-same-origin"></iframe></div></section>' +
             '<aside data-current-layout></aside></div></form>');
         node.classList.add('bd-suite-editor');
+        const nextAction = '<button type="button" class="bd-primary" data-suite-next>下一步：页面布局</button>';
+        const layoutActions = '<label class="bd-link bd-suite-import">导入配置<input form="bd-suite-editor-form" name="suite-file" type="file" accept=".json,application/json"></label>' +
+            '<button class="bd-link" type="button" data-suite-config-example>下载配置示例</button><button form="bd-suite-editor-form" class="bd-primary">保存草稿</button>';
+        const heading = node.querySelector('header')!;
+        if (platformFlow) {
+            heading.outerHTML = renderStandalonePageHeader({
+                level: 2,
+                titleHtml: stepTitles[0],
+                backHtml: '<button type="button">返回套件列表</button>',
+                className: 'bd-flow-header bd-suite-flow-header',
+                progressHtml: '<div data-suite-progress></div>',
+                actionsHtml: nextAction + '<button type="button" data-suite-previous>上一步：基本信息</button>' + layoutActions,
+            });
+        } else {
+            const button = heading.querySelector('button')!;
+            button.textContent = '←';
+            heading.prepend(button);
+            heading.insertAdjacentHTML('beforeend', '<div class="bd-toolbar">' + (old ? '' : nextAction) + layoutActions + '</div>');
+        }
         node.setAttribute('aria-labelledby', 'bd-suite-editor-title');
         const title = node.querySelector('h2')!;
         title.id = 'bd-suite-editor-title';
         const back = node.querySelector<HTMLButtonElement>('header button')!;
-        back.textContent = '←';
-        back.setAttribute('aria-label', '返回套件列表');
-        node.querySelector('header')!.prepend(back);
-        node.querySelector('header')!.insertAdjacentHTML('beforeend', '<div class="bd-toolbar">' +
-            (old ? '' : '<button type="button" class="bd-primary" data-suite-next>下一步：页面布局</button>') +
-            '<label class="bd-link bd-suite-import">导入配置<input form="bd-suite-editor-form" name="suite-file" type="file" accept=".json,application/json"></label>' +
-            '<button class="bd-link" type="button" data-suite-config-example>下载配置示例</button><button form="bd-suite-editor-form" class="bd-primary">保存草稿</button></div>');
+        const progress = node.querySelector<HTMLElement>('[data-suite-progress]');
         const form = node.querySelector('form')!;
         form.id = 'bd-suite-editor-form';
         const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
@@ -240,8 +257,10 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         const next = node.querySelector<HTMLButtonElement>('[data-suite-next]');
         const setStep = (step: 'basics' | 'layout') => {
             node.dataset.step = step;
-            if (!old) title.textContent = step === 'basics' ? '基本信息' : '页面布局';
-            back.setAttribute('aria-label', step === 'layout' && !old ? '返回基本信息' : '返回套件列表');
+            const index = step === 'basics' ? 0 : 1;
+            if (!old) title.textContent = stepTitles[index];
+            if (progress) progress.innerHTML = renderDecorationFlowProgress(index + 1, stepTitles, '新增套件进度');
+            back.setAttribute('aria-label', step === 'layout' && !old && !platformFlow ? '返回基本信息' : '返回套件列表');
         };
         setStep(old ? 'layout' : 'basics');
         if (next) next.onclick = () => {
@@ -340,19 +359,20 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         };
         form.onsubmit = event => { event.preventDefault(); if (node.dataset.step === "basics") { next?.click(); return; } try { save({ ...row, draft:draft() }); channel = row.channel; node.close(); draw(); } catch (failure) { error(failure); } };
         node.querySelector<HTMLInputElement>('[name="suite-file"]')!.onchange = form.onchange;
-        const heading = node.querySelector('header button') as HTMLButtonElement;
         const original = JSON.stringify(draftState());
         function draftState() { return [field('name').value,field('industry').value,field('preset').value, form.elements.namedItem('line') && field('line').value, cover, overrides]; }
         const leave = () => !loading && !importing && (original === JSON.stringify(draftState()) || confirm('放弃未保存的套件修改？'));
-        heading.onclick = () => {
-            if (!old && node.dataset.step === 'layout') {
-                if (importing) return;
-                setStep('basics');
-                field('name').focus();
-                return;
-            }
+        const previous = () => {
+            if (importing) return;
+            setStep('basics');
+            field('name').focus();
+        };
+        back.onclick = () => {
+            if (!platformFlow && !old && node.dataset.step === 'layout') { previous(); return; }
             if (leave()) node.close();
         };
+        const previousAction = node.querySelector<HTMLButtonElement>('[data-suite-previous]');
+        if (previousAction) previousAction.onclick = previous;
         node.addEventListener('cancel', event => { if (!leave()) event.preventDefault(); });
     }
     const priceSummary = (value: CatalogPageSuite) => suitePrices(value).filter(item => item.enabled).map(suitePriceLabel).join('、');

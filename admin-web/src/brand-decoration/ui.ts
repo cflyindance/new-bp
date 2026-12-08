@@ -1,3 +1,4 @@
+import { renderDecorationFlowProgress } from './flow-progress';
 import { suiteExpiresAt, suitePriceKey, suitePriceLabel, suitePrices, type SuitePrice } from './suite-pricing';
 import { PAGE_STAGES, pageCard, revealPageCard } from './preview-page-cards';
 import { bindMerchantSuiteManager } from './suite-manager';
@@ -233,11 +234,7 @@ export function bindBrandDecorationPage(app: HTMLElement): void {
     };
     const flowProgress = (step: number, activity: boolean) => {
         const titles = ['方案信息', '装修页面', '选择门店', ...(activity ? ['活动有效期'] : []), '核对并保存'];
-        return `<nav class="bd-flow-progress" aria-label="创建装修方案进度">
-            <ol class="bd-flow-steps" style="--bd-step-count:${titles.length}">${titles.map((title, index) =>
-                `<li ${step === index + 1 ? 'aria-current="step"' : ''}><span class="bd-step-number" aria-hidden="true">${index + 1}</span>${title}</li>`).join('')}</ol>
-            <p class="bd-flow-progress-compact" aria-current="step">第 ${step} 步 / 共 ${titles.length} 步 · ${titles[step - 1]}</p>
-        </nav><div class="bd-flow-meter" aria-hidden="true"><i style="width:${step / titles.length * 100}%"></i></div>`;
+        return renderDecorationFlowProgress(step, titles, '创建装修方案进度');
     };
     const flowHeader = (step: number, options: Parameters<typeof renderStandalonePageHeader>[0]) =>
         renderStandalonePageHeader({ ...options, className: 'bd-flow-header',
