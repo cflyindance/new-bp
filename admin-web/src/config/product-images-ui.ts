@@ -445,13 +445,7 @@ export function bindProductImages(root: HTMLElement): void {
             <div class="mpi-batch-actions" data-batch-actions role="group" aria-label="文件操作" hidden>
               <p class="mpi-batch-loading" data-batch-loading role="status" hidden>正在读取图片…</p>
               <button type="button" class="ba-btn" data-remove-batch disabled>批量移除</button>
-              <details class="mpi-export-menu mpi-batch-export" data-batch-export hidden>
-                <summary class="ba-btn">导出 <span aria-hidden="true">▾</span></summary>
-                <div class="mpi-export-options">
-                  <button type="button" class="ba-btn" data-export-unmatched>未匹配文件名</button>
-                  <button type="button" class="ba-btn" data-preview-export>待处理明细</button>
-                </div>
-              </details>
+              <button type="button" class="ba-btn" data-export-unmatched-products hidden>导出未匹配商品</button>
             </div>
           </div>`}
           <label class="mpi-upload">
@@ -902,6 +896,14 @@ export function bindProductImages(root: HTMLElement): void {
         const status = row?.target?.id === target.id ? 'matched' : 'unmatched';
         return { target, index, row, isIncluded, status };
       });
+      const unmatched = entries.filter(entry => entry.status === 'unmatched');
+      const exportButton = setup.querySelector<HTMLButtonElement>('[data-export-unmatched-products]')!;
+      exportButton.disabled = !unmatched.length || reading || saving;
+      exportButton.onclick = () => download('未匹配商品', [
+        ['商品名称', '门店', '产线/渠道'],
+        ...unmatched.map(({ target }) => [target.name, target.store, channelName(target.channel)]),
+      ]);
+
       const values = new FormData(matchFilters!);
       const term = String(values.get('match-name') ?? '').trim().toLowerCase();
       const store = values.get('match-store');
@@ -975,41 +977,15 @@ export function bindProductImages(root: HTMLElement): void {
       confirm.dataset.blocked = String(blocked);
       confirm.textContent = single ? '保存图片' : step < uploadStep ? '下一步' : ready.length ? `确认更新 ${ready.length} 项` : '确认更新';
       if ((step !== 1 && step !== uploadStep) || !preview) return;
-      const failed = rows.filter(row => row.result.status === 'failed');
-      const unmatched = failed.filter(row => row.candidates?.length === 0);
       const toolbar = setup.querySelector<HTMLElement>('[data-batch-toolbar]')!;
       const loading = toolbar.querySelector<HTMLElement>('[data-batch-loading]')!;
-      const exportMenu = toolbar.querySelector<HTMLDetailsElement>('[data-batch-export]')!;
+      const exportButton = toolbar.querySelector<HTMLButtonElement>('[data-export-unmatched-products]')!;
       const removeBatch = toolbar.querySelector<HTMLButtonElement>('[data-remove-batch]')!;
       removeBatch.hidden = !sources.length;
       removeBatch.disabled = true;
-      const exportUnmatched = exportMenu.querySelector<HTMLButtonElement>('[data-export-unmatched]')!;
-      const exportFailed = exportMenu.querySelector<HTMLButtonElement>('[data-preview-export]')!;
       const actions = toolbar.querySelector<HTMLElement>('[data-batch-actions]')!;
       actions.hidden = !sources.length && !reading;
       loading.hidden = !reading;
-      exportMenu.onkeydown = event => {
-        if (event.key === 'Escape' && exportMenu.open) {
-          event.preventDefault();
-          event.stopPropagation();
-          exportMenu.open = false;
-          exportMenu.querySelector('summary')!.focus();
-        }
-      };
-      exportMenu.hidden = !failed.length;
-      if (!failed.length) exportMenu.open = false;
-      exportUnmatched.hidden = !unmatched.length;
-      exportUnmatched.onclick = () => {
-        const filenames = [...new Set(unmatched.map(row => row.source.filename))];
-        download('未匹配图片文件名', [['文件名'], ...filenames.map(filename => [filename])]);
-        exportMenu.open = false;
-        exportMenu.querySelector('summary')!.focus();
-      };
-      exportFailed.onclick = () => {
-        download('商品图片待处理明细', csvResults(failed.map(row => row.result)));
-        exportMenu.open = false;
-        exportMenu.querySelector('summary')!.focus();
-      };
       back.disabled = reading || saving;
       files.disabled = reading || saving;
       const dropZone = files.closest('.mpi-upload')!;
@@ -1019,6 +995,7 @@ export function bindProductImages(root: HTMLElement): void {
       dropZone.querySelector<HTMLElement>('strong')!.textContent = sources.length ? '继续添加' : '选择图片';
       files.setAttribute('aria-label', sources.length ? '继续添加' : '选择图片');
       const isReview = step === uploadStep;
+      exportButton.hidden = !isReview;
       const resultFilter = matchFilters!.elements.namedItem('match-result') as HTMLSelectElement;
       matchFilters!.hidden = !isReview;
       productMatches!.hidden = !isReview;
@@ -1223,10 +1200,6 @@ export function bindProductImages(root: HTMLElement): void {
     });
     renderPickerPage();
 
-    const exports = dialog.querySelector<HTMLDetailsElement>('[data-batch-export]');
-    exports?.addEventListener('focusout', event => {
-      if (!exports.contains(event.relatedTarget as Node | null)) exports.open = false;
-    });
     dialog.querySelector('[data-batch-settings]')?.addEventListener('change', renderPreview);
     dialog.querySelector('[data-open-channel-rules]')?.addEventListener('click', () => openChannelRules(renderPreview));
     guard(dialog, async () => {

@@ -242,9 +242,7 @@
 .mpi-image-policy input { margin:0; accent-color:var(--brand-blue,var(--color-primary)) }
 .mpi-batch-settings .mpi-rules-trigger { border-color:transparent; background:transparent; color:var(--brand-blue,var(--color-primary)) }
 .mpi-batch-settings .mpi-rules-trigger:hover { background:var(--color-muted) }
-.mpi-batch-toolbar [data-batch-actions][hidden],.mpi-batch-export[hidden],.mpi-batch-export [hidden] { display:none }
-.mpi details.mpi-batch-export { position:relative; margin:0; padding:0; border:0 }
-.mpi-batch-export > summary { list-style:none; display:flex; align-items:center; gap:6px }
+.mpi-batch-toolbar [data-batch-actions][hidden],.mpi-batch-toolbar [data-export-unmatched-products][hidden] { display:none }
 .mpi-channel-rules select { min-width:100px; min-height:36px }
 .mpi-channel-rules select:disabled { opacity:.55; background:var(--color-muted) }
 .mpi-channel-rules td { height:54px }
