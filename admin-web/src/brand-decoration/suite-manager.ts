@@ -144,6 +144,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
     function editor(row: SuiteRow) {
         const old = row.draft ?? row.active;
         const platformFlow = platform && !old;
+        let importedLayout = false;
         const stepTitles = ['基本信息', '页面布局'];
         let cover = old?.cover, loading = false, importing = false;
         let kioskHome: KioskSuiteHome = { ...old?.kioskHome };
@@ -160,7 +161,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 '<span data-suite-cover-action>上传封面</span>' + coverInput + '</label></div>' +
                 '<small>PNG、JPEG、WebP，最大 300 KB</small></fieldset>') + '</div>' +
             '<p role="alert"></p><div class="bd-suite-workspace">' +
-            '<aside><label>默认布局<select name="preset"></select></label><div data-pages class="bd-suite-page-scroll" aria-label="装修页面"></div></aside>' +
+            '<aside>' + (platformFlow ? '<select name="preset" hidden></select>' : '<label>默认布局<select name="preset"></select></label>') + '<div data-pages class="bd-suite-page-scroll" aria-label="装修页面"></div></aside>' +
             '<section class="bd-suite-editor-preview"><div class="bd-preview-toolbar"><strong>效果预览</strong><fieldset class="bd-preview-direction" aria-label="预览方向"><div>' +
             '<label><input type="radio" name="orientation" value="portrait" checked><span>竖版</span></label>' +
             '<label><input type="radio" name="orientation" value="landscape"><span>横版</span></label></div></fieldset></div>' +
@@ -242,7 +243,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             const panel = form.querySelector('[data-current-layout]')!;
             const custom = Object.hasOwn(overrides,page);
             panel.innerHTML = '<h3>' + esc(catalog.find(([id]) => id === page)![1]) + '布局</h3>' +
-                '<label>页面布局<select data-layout-mode>' + opt('default','跟随套件',custom ? 'custom' : 'default') +
+                '<label>页面布局<select data-layout-mode>' + opt('default', platformFlow ? (importedLayout ? '使用导入布局' : '使用系统布局') : '跟随套件', custom ? 'custom' : 'default') +
                 opt('custom','自定义布局',custom ? 'custom' : 'default') + '</select></label>' +
                 (custom ? '<label>布局样式<select data-page-layout>' + Object.entries(themes)
                     .map(([id,name]) => opt(id,name,overrides[page])).join('') + '</select></label>' : '') + homeControls();
@@ -315,13 +316,15 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 catalog = pages(row.channel);
                 page = 'home';
                 kioskHome = {};
+                importedLayout = false;
                 for (const id of Object.keys(overrides)) delete overrides[id];
                 field('preset').value = '';
             }
             form.querySelector('p')!.textContent = '';
             setStep('layout');
             layoutFields();
-            field('preset').focus();
+            if (platformFlow) form.querySelector<HTMLSelectElement>('[data-layout-mode]')?.focus();
+            else field('preset').focus();
         };
         node.querySelector<HTMLButtonElement>('[data-suite-config-example]')!.onclick = () => {
             const template = templates().find(item => item.preset === field('preset').value)!;
@@ -368,6 +371,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                         delete overrides[id];
                         if (value.layouts[id] !== template().layouts[id]) overrides[id] = value.layouts[id];
                     }
+                    importedLayout = true;
                     drawPages();
                     form.querySelector('p')!.textContent = '';
                 } catch (failure) {
