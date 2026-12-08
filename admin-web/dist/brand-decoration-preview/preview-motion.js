@@ -326,7 +326,7 @@
     if (!ctx?.motion?.trial) return;
     const { page, motion } = ctx;
     const target = event.target;
-    if (!target.closest || target.closest('[data-bd-motion-example], .special_items_drawer')) return;
+    if (!target.closest || target.closest('[data-bd-motion-example], [data-suite-language-picker], .special_items_drawer')) return;
     const doc = target.ownerDocument;
     const root = doc === document ? ctx.screen : doc;
     const nativeChoice = page === 'menu' && target.closest(nativeCategory);
@@ -348,6 +348,8 @@
       }
       const card = target.closest(cards);
       if (card) {
+        if (root.nodeType === 9 && new URLSearchParams(doc.location.search).has('suitePreview') &&
+            card.querySelector('[class*="soldOut___"]')) return;
         const add = target.closest('.pt-add, .em-add, [data-k=add]');
         animate(add || card, motion.settings.feedback, motion.settings.durationMs.feedback);
         if (add) {
