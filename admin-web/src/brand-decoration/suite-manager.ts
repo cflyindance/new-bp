@@ -129,8 +129,9 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         let cover = old?.cover, loading = false, importing = false;
         const node = dialog(old ? '编辑套件' : '新增套件', '<form>' +
             '<div class="bd-suite-basics"><label>套件名称<input name="name" maxlength="40" required value="' + esc(old?.name ?? '') +
-            '"></label><label>渠道<input readonly value="' + (row.channel === 'kiosk' ? 'Kiosk' : 'eMenu') +
-            '"></label><label>业态<select name="industry">' + industries.map(id => opt(id,industryName(id),old?.industry)).join('') +
+            '"></label><label>产线' + (old ? '<input readonly value="' + (row.channel === 'kiosk' ? 'Kiosk' : 'eMenu') + '">' :
+            '<select name="line" required><option value="">请选择产线</option>' +
+            opt('kiosk','Kiosk') + opt('emenu','eMenu') + '</select>') + '</label><label>业态<select name="industry">' + industries.map(id => opt(id,industryName(id),old?.industry)).join('') +
             '</select></label><label>封面<input name="cover" type="file" accept="image/png,image/jpeg,image/webp"></label></div>' +
             '<p role="alert"></p><div class="bd-suite-workspace">' +
             '<aside><label>默认布局<select name="preset"></select></label><div data-pages class="bd-suite-page-scroll" aria-label="装修页面"></div></aside>' +
@@ -146,14 +147,14 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         back.textContent = '←';
         back.setAttribute('aria-label', '返回套件列表');
         node.querySelector('header')!.prepend(back);
-        node.querySelector('header')!.insertAdjacentHTML('beforeend', '<div class="bd-toolbar"><label class="bd-link bd-suite-import">导入配置<input form="bd-suite-editor-form" name="suite-file" type="file" accept=".json,application/json"></label>' +
+        node.querySelector('header')!.insertAdjacentHTML('beforeend', '<div class="bd-toolbar"><button type="button" class="bd-primary" data-suite-next>下一步：页面布局</button><label class="bd-link bd-suite-import">导入配置<input form="bd-suite-editor-form" name="suite-file" type="file" accept=".json,application/json"></label>' +
             '<button class="bd-link" type="button" data-suite-config-example>下载配置示例</button><button form="bd-suite-editor-form" class="bd-primary">保存草稿</button></div>');
         const form = node.querySelector('form')!;
         form.id = 'bd-suite-editor-form';
         const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
         const error = (failure: unknown) => { form.querySelector('p')!.textContent = (failure as Error).message; };
         const templates = () => pageSuites(row.channel, (field('industry').value || undefined) as CatalogPageSuite['industry']);
-        const catalog = pages(row.channel);
+        let catalog = pages(row.channel);
         let page = 'home', orientation = 'portrait';
         const overrides: CatalogPageSuite['layouts'] = Object.create(null);
         const template = () => templates().find(item => item.preset === field('preset').value)!;
@@ -165,7 +166,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             const sample = newScheme(row.channel, name, brandName);
             applyPageSuite(sample, { ...selected, name, layouts: layouts() }, true);
             frame.parentElement!.dataset.orientation = orientation;
-            frame.contentWindow?.postMessage({ type:'bd-render', scheme:sample, page, orientation }, location.origin);
+            frame.contentWindow?.postMessage({ type:'bd-render', scheme:sample, page, orientation, wheelPageNavigation: true }, location.origin);
         };
         const drawPages = () => {
             const list = form.querySelector<HTMLElement>('[data-pages]')!;
@@ -209,7 +210,49 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         });
         frame.onload = show;
         frame.src = import.meta.env.BASE_URL + 'brand-decoration-preview/index.html';
+        activePreview?.abort();
+        const lifetime = activePreview = new AbortController();
+        const pageList = form.querySelector<HTMLElement>('[data-pages]')!;
+        let lastWheel = -Infinity;
+        window.addEventListener('message', event => {
+            if (event.origin !== location.origin || event.source !== frame.contentWindow || !node.open ||
+                event.data?.type !== 'bd-preview-wheel' || event.data.page !== page) return;
+            const direction = event.data.direction;
+            if ((direction !== 1 && direction !== -1) || performance.now() - lastWheel < 220) return;
+            const cards = Array.from(pageList.querySelectorAll<HTMLButtonElement>('[data-suite-editor-page]'));
+            const index = cards.findIndex(card => card.dataset.value === page);
+            if (index < 0 || cards.length < 2) return;
+            lastWheel = performance.now();
+            page = cards[(index + direction + cards.length) % cards.length].dataset.value!;
+            drawPages();
+            revealPageCard(pageList.querySelector<HTMLButtonElement>('[aria-pressed=true]')!, pageList);
+        }, { signal: lifetime.signal });
+        node.addEventListener('close', () => lifetime.abort(), { once: true });
         layoutFields(true);
+        const next = node.querySelector<HTMLButtonElement>('[data-suite-next]')!;
+        const setStep = (step: 'basics' | 'layout') => {
+            node.dataset.step = step;
+            back.setAttribute('aria-label', step === 'layout' && !old ? '返回基本信息' : '返回套件列表');
+        };
+        setStep(old ? 'layout' : 'basics');
+        next.onclick = () => {
+            const line = field('line');
+            if (!field('name').reportValidity() || !line.reportValidity()) return;
+            if (!field('name').value.trim()) { error(Error('请输入套件名称')); return; }
+            if (loading) { error(Error('文件正在读取')); return; }
+            if (line.value !== 'kiosk' && line.value !== 'emenu') return;
+            if (line.value !== row.channel) {
+                row.channel = line.value;
+                catalog = pages(row.channel);
+                page = 'home';
+                for (const id of Object.keys(overrides)) delete overrides[id];
+                field('preset').value = '';
+            }
+            form.querySelector('p')!.textContent = '';
+            setStep('layout');
+            layoutFields();
+            field('preset').focus();
+        };
         node.querySelector<HTMLButtonElement>('[data-suite-config-example]')!.onclick = () => {
             const template = templates().find(item => item.preset === field('preset').value)!;
             const example = { channel: row.channel, name: template.name, industry: template.industry, preset: template.preset, layouts: template.layouts };
@@ -280,13 +323,21 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 version: (row.active?.version ?? 0) + 1,
                 layouts: layouts(), layoutOverrides: Object.keys(overrides) };
         };
-        form.onsubmit = event => { event.preventDefault(); try { save({ ...row, draft:draft() }); node.close(); draw(); } catch (failure) { error(failure); } };
+        form.onsubmit = event => { event.preventDefault(); if (node.dataset.step === "basics") { next.click(); return; } try { save({ ...row, draft:draft() }); channel = row.channel; node.close(); draw(); } catch (failure) { error(failure); } };
         node.querySelector<HTMLInputElement>('[name="suite-file"]')!.onchange = form.onchange;
         const heading = node.querySelector('header button') as HTMLButtonElement;
         const original = JSON.stringify(draftState());
-        function draftState() { return [field('name').value,field('industry').value,field('preset').value,cover,overrides]; }
+        function draftState() { return [field('name').value,field('industry').value,field('preset').value, form.elements.namedItem('line') && field('line').value, cover, overrides]; }
         const leave = () => !loading && !importing && (original === JSON.stringify(draftState()) || confirm('放弃未保存的套件修改？'));
-        heading.onclick = () => { if (leave()) node.close(); };
+        heading.onclick = () => {
+            if (!old && node.dataset.step === 'layout') {
+                if (importing) return;
+                setStep('basics');
+                field('name').focus();
+                return;
+            }
+            if (leave()) node.close();
+        };
         node.addEventListener('cancel', event => { if (!leave()) event.preventDefault(); });
     }
     const priceSummary = (value: CatalogPageSuite) => suitePrices(value).filter(item => item.enabled).map(suitePriceLabel).join('、');
