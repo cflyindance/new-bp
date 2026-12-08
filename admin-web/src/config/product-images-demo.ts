@@ -1,14 +1,15 @@
-import { defaultFit, defaultImageOutput, imageChannelGroups, type ImageAsset, type ImageState, type ImageTarget } from './product-images-domain';
+import { defaultFit, defaultImageOutput, type ImageAsset, type ImageState, type ImageTarget } from './product-images-domain';
 import { renderImageVariant, updateImageState } from './product-images-storage';
 
+const sampleChannels = ['kiosk', 'online', 'emenu'] as const;
 const sampleFormats = ['image/jpeg', 'image/png', 'image/webp'];
 const sampleTiles = [[3, 1], [2, 2], [3, 3]];
 
 export async function seedProductImageSamples(brandId: string, targets: ImageTarget[], state: ImageState): Promise<ImageState> {
   if (state.sampleImagesSeeded || !targets.length) return state;
   const storeIds = [...new Set(targets.map(target => target.storeId))].slice(0, 2);
-  const examples = storeIds.flatMap(storeId => imageChannelGroups[0].channels.flatMap((channel, index) => {
-    const matches = targets.filter(target => target.storeId === storeId && target.channel === channel.id);
+  const examples = storeIds.flatMap(storeId => sampleChannels.flatMap((channel, index) => {
+    const matches = targets.filter(target => target.storeId === storeId && target.channel === channel);
     const preferred = ['combo-main', 'combo-child', 'regular'][index];
     const target = matches.find(item => item.dishType === preferred && item.productId.includes(':image-sample:'))
       ?? matches.find(item => item.dishType === preferred) ?? matches[index % matches.length];

@@ -19,11 +19,6 @@ const esc = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;'
 const channelName = (id?: ImageChannel) => imageChannels.find(channel => channel.id === id)?.name ?? '';
 const outputRuleKey = (rule: ImageOutputSpec) =>
   JSON.stringify([rule.width, rule.height, rule.maxBytes, rule.mode ?? defaultFit.mode]);
-const outputRuleSummary = (rule: ImageOutputSpec) => [
-  rule.width ? `${rule.width}∶${rule.height}` : '原图比例',
-  rule.maxBytes ? `≤ ${rule.maxBytes / 1_000_000} MB` : '不限大小',
-  rule.width ? (rule.mode === 'contain' ? '完整显示' : '自动裁切') : '',
-].filter(Boolean).join(' · ');
 const scopeKey = (scope: ImageScope) => JSON.stringify([scope.storeId, scope.channel]);
 const statusLabel = { ready: '待更新', saved: '已保存', deleted: '已删除', skipped: '已跳过', failed: '未完成' };
 const dishTypeLabel: Record<MenuDishType, string> = { regular: '普通菜', 'combo-main': '套餐主菜', 'combo-child': '套餐子菜' };
@@ -418,16 +413,11 @@ export function bindProductImages(root: HTMLElement): void {
         </section>
       </div>
       <div class="mpi-upload-setup mpi-image-step" data-upload-setup ${single ? '' : 'hidden'}>
-        ${single ? '' : `<section class="mpi-upload-panel mpi-batch-context" aria-label="更新范围与规则">
-          <div class="mpi-batch-context-top">
-            <strong data-active-scope>更新范围</strong>
-            <div class="mpi-batch-actions"><label class="mpi-field">已有图片
-              <select data-replace><option value="false">仅补充无图商品</option><option value="true">覆盖已有图片</option></select>
-            </label><button type="button" class="ba-btn" data-open-channel-rules>渠道规则</button></div>
-          </div>
-          <ul class="mpi-batch-coverage" data-channel-summary></ul>
-          <details><summary>查看门店明细</summary><ul class="mpi-batch-stores" data-scope-stores></ul></details>
-        </section>`}
+        ${single ? '' : `<div class="mpi-upload-panel mpi-batch-context mpi-batch-actions" role="group" aria-label="图片更新设置">
+          <label class="mpi-field">已有图片
+            <select data-replace><option value="false">仅补充无图商品</option><option value="true">覆盖已有图片</option></select>
+          </label><button type="button" class="ba-btn" data-open-channel-rules>渠道规则</button>
+        </div>`}
         <section class="mpi-upload-inputs" aria-label="图片文件">
           <label class="mpi-upload">
             ${single ? '' : '<b data-drop-title>拖拽图片到此处</b>'}
@@ -999,7 +989,6 @@ export function bindProductImages(root: HTMLElement): void {
         selectedList.querySelector<HTMLButtonElement>('button')?.focus();
         if (!selectedList.querySelector('button')) (step === 1 ? picker : back).focus();
       });
-      const summary: string[] = [];
       for (const line of lineInputs) {
         const eligible = availableFor(line);
         const count = eligible.filter(input => input.checked).length;
@@ -1010,20 +999,6 @@ export function bindProductImages(root: HTMLElement): void {
         const channel = line.dataset.pickLine as ImageChannel;
         dialog.querySelector(`[data-line-coverage="${channel}"]`)!.textContent = eligible.length
           ? `${eligible.length}/${selectedStores.size} 家门店可更新` : '所选门店暂无可用产线';
-        if (count) {
-          const output = outputFor(channel);
-          summary.push(`<li><strong>${channelName(channel)}</strong><span>${count} 家 · ${outputRuleSummary(output)}</span></li>`);
-        }
-      }
-      const scopeSummary = dialog.querySelector('[data-active-scope]');
-      if (scopeSummary) {
-        scopeSummary.textContent = `${selectedStores.size} 家门店 · ${summary.length} 个产线/渠道`;
-        dialog.querySelector('[data-channel-summary]')!.innerHTML = summary.join('');
-        const active = activeInputs().filter(input => input.checked);
-        dialog.querySelector('[data-scope-stores]')!.innerHTML = stores.filter(store => selectedStores.has(store.storeId)).map(store => {
-          const channels = active.filter(input => input.dataset.storeId === store.storeId).map(input => channelName(input.dataset.channel as ImageChannel));
-          return `<li><strong>${esc(store.name)}</strong><span>${channels.join('、')}</span></li>`;
-        }).join('');
       }
     }
     function updateStore(input: HTMLInputElement) {
@@ -1083,10 +1058,7 @@ export function bindProductImages(root: HTMLElement): void {
       if (!exports.contains(event.relatedTarget as Node | null)) exports.open = false;
     });
     dialog.querySelector<HTMLSelectElement>('[data-replace]')?.addEventListener('change', renderPreview);
-    dialog.querySelector('[data-open-channel-rules]')?.addEventListener('click', () => openChannelRules(() => {
-      renderScope();
-      renderPreview();
-    }));
+    dialog.querySelector('[data-open-channel-rules]')?.addEventListener('click', () => openChannelRules(renderPreview));
     guard(dialog, async () => {
       if (step < 3) { changeStep(step + 1); return; }
       const rows = getRows();

@@ -4,6 +4,8 @@ const firstPartyChannels = [
   { id: 'kiosk', name: 'Kiosk', width: 5, height: 3 },
   { id: 'online', name: 'Online Order', width: 1, height: 1 },
   { id: 'emenu', name: 'eMenu', width: 5, height: 4 },
+  { id: 'pos', name: 'POS' },
+  { id: 'sdi', name: 'SDI' },
 ] as const;
 const thirdPartyChannels = [
   { id: 'doordash', name: 'Doordash' },
