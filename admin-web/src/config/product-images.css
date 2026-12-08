@@ -273,7 +273,18 @@
 .mpi-batch-details > td { background:var(--color-muted); padding:12px 16px }
 .mpi-batch-actions [data-remove-batch][hidden] { display:none }
 
-.mpi-batch-upload .mpi-product-review:not([hidden]) { display:grid; min-width:0; gap:12px; padding:16px; border:1px solid var(--color-border); border-radius:12px; background:var(--color-card) }
+.mpi-product-review {
+  position:fixed; inset:0 0 0 auto; margin:0; padding:0; width:min(880px,100%);
+  height:100dvh; max-width:none; max-height:none; border:0;
+  background:var(--color-card); color:var(--color-card-foreground); box-shadow:0 0 24px rgb(15 23 42 / 16%);
+}
+.mpi-product-review[open] { display:flex; flex-direction:column }
+.mpi-product-review::backdrop { background:rgb(15 23 42 / 32%) }
+.mpi-product-review-header {
+  flex:none; display:flex; align-items:center; justify-content:space-between;
+  gap:12px; padding:16px 24px; border-bottom:1px solid var(--color-border);
+}
+.mpi-product-review-content { display:grid; align-content:start; gap:12px; min-height:0; overflow:auto; padding:16px 24px }
 .mpi-product-review .mpi-table { min-width:0 }
 .mpi-product-review table { min-width:560px }
 .mpi-review-pagination [data-review-count] { margin-inline-end:auto }

@@ -395,7 +395,7 @@ export function bindProductImages(root: HTMLElement): void {
       ${single ? `<div class="mpi-single-target">${replacingSingle ? thumbnail(single.id) : ''}
         <div><strong>${esc(single.name)}</strong><p>${esc(single.store)} · ${channelName(single.channel)}</p></div></div>` : ''}
       ${retry ? `<p>请重新选择失败的原图。已保存项不会参与本次重试。</p>${resultTable(retry)}` : ''}
-      ${single ? '' : '<div class="mpi-batch-progress" role="progressbar" aria-label="批量上传进度" aria-valuemin="0" aria-valuemax="4" aria-valuenow="1"></div>'}
+      ${single ? '' : '<div class="mpi-batch-progress" role="progressbar" aria-label="批量上传进度" aria-valuemin="0" aria-valuemax="3" aria-valuenow="1"></div>'}
       <div class="mpi-store-step display-reference-store-layout" data-store-step ${single ? 'hidden' : ''}>
         <section class="display-reference-store-card"><h2>门店列表</h2>
           <div class="display-reference-store-search">
@@ -431,7 +431,12 @@ export function bindProductImages(root: HTMLElement): void {
         </div>
         </section>
       </div>
-      ${single ? '' : `<section class="mpi-upload-inputs mpi-product-review" data-product-review hidden>
+      ${single ? '' : `<dialog class="mpi-product-review" data-product-review aria-label="适用商品">
+        <div class="mpi-product-review-header">
+          <h3>适用商品</h3>
+          <button type="button" class="ba-btn" data-close-product-review aria-label="关闭适用商品">×</button>
+        </div>
+        <div class="mpi-product-review-content">
         <form class="mpi-filters" role="search">
           <input type="search" data-review-search placeholder="搜索商品名称" aria-label="搜索商品名称">
           ${renderFilterCapsule('review-store', '门店', [['', '全部门店']])}
@@ -449,7 +454,8 @@ export function bindProductImages(root: HTMLElement): void {
           <button type="button" class="ba-btn" data-review-prev>上一页</button>
           <button type="button" class="ba-btn" data-review-next>下一页</button>
         </div>
-      </section>`}
+        </div>
+      </dialog>`}
       <div class="mpi-upload-setup mpi-image-step" data-upload-setup ${single ? '' : 'hidden'}>
         <section class="mpi-upload-inputs" aria-label="图片文件">
           ${single ? '' : `<div class="mpi-batch-toolbar" data-batch-toolbar>
@@ -460,6 +466,7 @@ export function bindProductImages(root: HTMLElement): void {
                 <label><input type="radio" name="mpi-image-policy" value="true" data-replace>覆盖已有图片</label>
               </div>
               <button type="button" class="ba-btn mpi-rules-trigger" data-open-channel-rules>渠道规则</button>
+              <button type="button" class="ba-btn mpi-rules-trigger" data-open-product-review aria-haspopup="dialog">查看适用商品</button>
             </div>
             <div class="mpi-batch-actions" data-batch-actions role="group" aria-label="文件操作" hidden>
               <p class="mpi-batch-loading" data-batch-loading role="status" hidden>正在读取图片…</p>
@@ -484,12 +491,12 @@ export function bindProductImages(root: HTMLElement): void {
       </div>
       ${single ? '<div class="mpi-upload-review"><section class="mpi-upload-panel" data-images-fit></section></div>' : ''}`, single ? '确认更新' : '下一步');
     dialog.classList.add(single ? 'mpi-single-upload' : 'mpi-batch-upload');
-    const reviewStep = dialog.querySelector<HTMLElement>('[data-product-review]');
+    const reviewStep = dialog.querySelector<HTMLDialogElement>('[data-product-review]');
     const setup = dialog.querySelector<HTMLElement>('[data-upload-setup]')!;
     const confirm = dialog.querySelector<HTMLButtonElement>('[data-confirm]')!;
     const storeStep = dialog.querySelector<HTMLElement>('[data-store-step]')!;
     const linesStep = dialog.querySelector<HTMLElement>('[data-lines-step]')!;
-    const uploadStep = 4;
+    const uploadStep = 3;
     let step = single ? uploadStep : 1;
     const selectedStores = new Set(options.filter(() => single || retry).map(scope => scope.storeId));
     const back = dialog.querySelector<HTMLButtonElement>('[data-close]')!;
@@ -503,7 +510,7 @@ export function bindProductImages(root: HTMLElement): void {
     }
     function syncHeader() {
       if (single) return;
-      const label = ['选择门店', '选择产线/渠道', '核对商品', '上传与核对'][step - 1];
+      const label = ['选择门店', '选择产线/渠道', '上传与核对'][step - 1];
       heading.textContent = label;
       dialog.setAttribute('aria-label', label);
       dialog.dataset.flowStep = String(step);
@@ -516,16 +523,16 @@ export function bindProductImages(root: HTMLElement): void {
       storeStep.hidden = next !== 1;
       linesStep.hidden = next !== 2;
       setup.hidden = next !== uploadStep;
-      if (reviewStep) reviewStep.hidden = next !== 3;
       if (next < 3) (next === 1 ? storeStep : linesStep).append(selectedRail);
       syncHeader();
       dialog.querySelector<HTMLElement>('.mpi-dialog-body')!.scrollTop = 0;
       renderScope();
-      if (next === 3) updateProductReview();
-      if (next === uploadStep) renderFit();
+      if (next === uploadStep) {
+        updateProductReview();
+        renderFit();
+      }
       renderPreview();
       if (next === 1) dialog.querySelector<HTMLInputElement>('[data-store-picker-search]')?.focus();
-      else if (next === 3) reviewStep?.querySelector<HTMLInputElement>('[data-review-search]')?.focus();
       else if (next === uploadStep) files.focus();
       else back.focus();
     }
@@ -616,6 +623,19 @@ export function bindProductImages(root: HTMLElement): void {
       syncReviewFilters?.();
       resetReviewPage();
     }
+    dialog.querySelector('[data-open-product-review]')?.addEventListener('click', () => {
+      if (!reviewStep) return;
+      renderProductReview();
+      reviewStep.showModal();
+      reviewStep.querySelector<HTMLInputElement>('[data-review-search]')?.focus();
+    });
+    reviewStep?.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      reviewStep.close();
+    });
+    reviewStep?.querySelector('[data-close-product-review]')?.addEventListener('click', () => reviewStep.close());
     reviewStep?.querySelector('[data-review-reset]')?.addEventListener('click', resetProductReview);
     reviewStep?.querySelector('[data-review-prev]')?.addEventListener('click', () => {
       reviewPage -= 1;
