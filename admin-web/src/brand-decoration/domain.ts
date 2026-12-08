@@ -122,7 +122,10 @@ export interface PageSuite {
     kioskHome?: KioskSuiteHome;
 }
 
+export type SuitePageStyleImages = Record<string, Partial<Record<'portrait' | 'landscape', string>>>;
+
 export interface CatalogPageSuite extends PageSuite {
+    pageStyleImages?: SuitePageStyleImages;
     layoutOverrides?: string[];
     source?: 'merchant';
     cover?: string;
