@@ -37,10 +37,6 @@
 .mpi-file { justify-content:space-between }
 .mpi-field { display:inline-flex; gap:8px; align-items:center; flex-wrap:wrap }
 .mpi-dialog select { border:1px solid var(--color-border); background:var(--color-card); border-radius:6px; padding:4px 8px }
-.mpi-fit-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:12px; margin-top:12px }
-.mpi-fit-grid article { display:grid; align-content:start; min-width:0; gap:8px; padding:10px; border:1px solid var(--color-border); border-radius:8px }
-.mpi-fit-grid label { display:flex; flex-wrap:wrap; gap:4px; align-items:center; justify-content:space-between }
-.mpi-fit-grid label[hidden] { display:none }
 .mpi-fit-image { width:100%; min-width:0; overflow:hidden; background:var(--color-muted) }
 .mpi-fit-image img { width:100%; height:100%; display:block }
 .mpi-dialog [data-dialog-error] { color:var(--color-destructive) }
@@ -83,7 +79,6 @@
 .mpi-file button { flex-shrink:0 }
 .mpi-upload-panel-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px }
 .mpi-upload-panel .mpi-match-counts { padding:8px 0; color:var(--color-muted-foreground); font-size:14px }
-.mpi-upload-panel .mpi-fit-grid { align-items:start }
 @media (max-width:760px) { .mpi-upload-setup { grid-template-columns:minmax(0,1fr) } .mpi-batch-upload .mpi-dialog-body { padding:16px } }
 
 .mpi-batch-upload { width:100%; height:100%; max-width:none; max-height:none; border:0; border-radius:0 }
@@ -232,26 +227,32 @@
 .mpi-blur-strength output { min-width:4ch; font-variant-numeric:tabular-nums }
 .mpi-background-tools input[type=color] { width:34px; height:30px; border:1px solid var(--color-border); border-radius:6px; background:var(--color-card); padding:2px }
 
-.mpi-batch-upload .mpi-image-step { grid-template-columns:minmax(0,1fr) minmax(260px,320px) }
 .mpi-batch-upload .mpi-image-step .mpi-upload { min-height:220px; place-content:center; justify-items:center; text-align:center }
 .mpi-batch-upload .mpi-image-step .mpi-upload strong {
   background:var(--brand-blue,var(--color-primary)); color:white; border-color:transparent; padding:10px 18px;
 }
 .mpi-batch-upload .mpi-image-step .mpi-upload-compact { min-height:0; padding:0; border:0; background:none; justify-self:end }
 .mpi-upload-compact [data-drop-title],.mpi-upload-compact span { display:none }
-.mpi-batch-sidebar,.mpi-batch-policy { display:grid; gap:12px }
-.mpi-batch-sidebar { position:sticky; top:0 }
-.mpi-batch-fit .mpi-fit-image { width:min(100%,280px); margin-inline:auto }
-.mpi-batch-policy select { width:100%; min-height:38px }
-.mpi-batch-sidebar .mpi-scope-summary { margin:8px 0 }
-.mpi-batch-coverage { list-style:none; padding:0; margin:0 0 10px }
-.mpi-batch-coverage li { display:grid; gap:4px; padding:8px 0; border-bottom:1px solid var(--color-border) }
-.mpi-batch-coverage li span,.mpi-batch-file-name small,.mpi-upload-panel-head h4 small { color:var(--color-muted-foreground) }
-.mpi-batch-sidebar summary,.mpi-batch-fit summary,.mpi-batch-result summary { cursor:pointer }
+.mpi-batch-context,.mpi-batch-context-top,.mpi-batch-toolbar { min-width:0 }
+.mpi-batch-context { display:grid; gap:10px }
+.mpi-batch-context-top,.mpi-batch-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px }
+.mpi-batch-context details { width:fit-content; max-width:100%; margin:0; padding:0; border:0 }
+.mpi-batch-context summary,.mpi-batch-result summary { color:var(--color-muted-foreground) }
+.mpi-batch-coverage,.mpi-batch-stores { list-style:none; padding:0; margin:0 }
+.mpi-batch-coverage { display:flex; flex-wrap:wrap; gap:6px 18px }
+.mpi-batch-coverage li,.mpi-batch-stores li { display:flex; flex-wrap:wrap; gap:4px 8px }
+.mpi-batch-stores li { padding-block:4px }
+.mpi-batch-coverage span,.mpi-batch-stores span,.mpi-batch-file-name small { color:var(--color-muted-foreground); font-size:13px }
+.mpi-batch-toolbar[hidden],.mpi-batch-export[hidden],.mpi-batch-export [hidden] { display:none }
+.mpi details.mpi-batch-export { position:relative; margin:0; padding:0; border:0 }
+.mpi-batch-export > summary { list-style:none; display:flex; align-items:center; gap:6px }
+.mpi-channel-rules select { min-width:100px; min-height:36px }
+.mpi-channel-rules select:disabled { opacity:.55; background:var(--color-muted) }
+.mpi-channel-rules td { height:54px }
 .mpi-batch-results { margin-top:12px; border:1px solid var(--color-border); border-radius:8px }
 .mpi-batch-result { padding:12px }
 .mpi-batch-result + .mpi-batch-result { border-top:1px solid var(--color-border) }
-.mpi-batch-result-row { display:grid; grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) 116px; align-items:center; gap:12px }
+.mpi-batch-result-row { display:grid; grid-template-columns:44px minmax(0,1.4fr) minmax(0,1fr) auto; align-items:center; gap:12px }
 .mpi-batch-file-name { display:grid; gap:2px; overflow-wrap:anywhere }
 .mpi-batch-status,.mpi-batch-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
 .mpi-batch-status span { font-size:12px; background:var(--color-muted); padding:4px 6px; border-radius:4px }
@@ -260,12 +261,6 @@
 .mpi-batch-result details { margin:6px 0 0 56px; padding:0; border:0 }
 .mpi-batch-result details summary { width:fit-content; font-size:13px; color:var(--color-muted-foreground) }
 .mpi-batch-result details .mpi-table { margin-top:8px }
-.mpi-batch-fit { padding-top:12px; border-top:1px solid var(--color-border) }
-.mpi-batch-fit > section { margin-top:12px }
-@media (max-width:850px) {
-  .mpi-batch-upload .mpi-image-step { grid-template-columns:minmax(0,1fr) }
-  .mpi-batch-sidebar { position:static }
-}
 @media (max-width:550px) {
   .mpi-batch-result-row { grid-template-columns:44px minmax(0,1fr) }
   .mpi-batch-status,.mpi-batch-result-row .mpi-batch-actions { grid-column:2 }

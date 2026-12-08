@@ -17,7 +17,7 @@ export const imageChannelGroups = [
 ] as const;
 export const imageChannels = [...firstPartyChannels, ...thirdPartyChannels] as const;
 export type ImageChannel = typeof imageChannels[number]['id'];
-export interface ImageOutputSpec { width: number; height: number; maxBytes: number }
+export interface ImageOutputSpec { width: number; height: number; maxBytes: number; mode?: ImageFit['mode'] }
 export const kioskImageMaxBytes = 1_000_000;
 export function defaultImageOutput(channelId: ImageChannel): ImageOutputSpec {
   const channel = imageChannels.find(item => item.id === channelId)!;

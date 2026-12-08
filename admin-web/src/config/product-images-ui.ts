@@ -17,6 +17,13 @@ import './product-images.css';
 
 const esc = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 const channelName = (id?: ImageChannel) => imageChannels.find(channel => channel.id === id)?.name ?? '';
+const outputRuleKey = (rule: ImageOutputSpec) =>
+  JSON.stringify([rule.width, rule.height, rule.maxBytes, rule.mode ?? defaultFit.mode]);
+const outputRuleSummary = (rule: ImageOutputSpec) => [
+  rule.width ? `${rule.width}∶${rule.height}` : '原图比例',
+  rule.maxBytes ? `≤ ${rule.maxBytes / 1_000_000} MB` : '不限大小',
+  rule.width ? (rule.mode === 'contain' ? '完整显示' : '自动裁切') : '',
+].filter(Boolean).join(' · ');
 const scopeKey = (scope: ImageScope) => JSON.stringify([scope.storeId, scope.channel]);
 const statusLabel = { ready: '待更新', saved: '已保存', deleted: '已删除', skipped: '已跳过', failed: '未完成' };
 const dishTypeLabel: Record<MenuDishType, string> = { regular: '普通菜', 'combo-main': '套餐主菜', 'combo-child': '套餐子菜' };
@@ -312,6 +319,59 @@ export function bindProductImages(root: HTMLElement): void {
     });
   }
 
+  function openChannelRules(onSaved: () => void) {
+    if (!edit() || !allowed()) return;
+    const ratios = ['0:0', '5:3', '5:4', '1:1', '4:3', '3:2', '16:9', '3:4', '9:16'];
+    const sizes = [0, 100_000, 250_000, 500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000];
+    const baseline = new Map(imageChannels.map(channel => [channel.id, state.outputSpecs?.[channel.id] ?? defaultImageOutput(channel.id)]));
+    const rules = openDialog('渠道规则', `<p>规则适用于当前品牌各门店，保存后用于后续图片更新。</p>
+      <div class="mpi-table mpi-channel-rules"><table>
+        <thead><tr><th scope="col">产线/渠道</th><th scope="col">输出比例</th><th scope="col">大小上限</th><th scope="col">显示方式</th></tr></thead>
+        <tbody>${imageChannels.map(channel => {
+          const spec = baseline.get(channel.id)!;
+          const availableSizes = channel.id === 'kiosk' ? sizes.filter(bytes => bytes > 0 && bytes <= kioskImageMaxBytes) : sizes;
+          const availableRatios = [...new Set([...ratios, `${spec.width}:${spec.height}`])];
+          return `<tr data-channel-rule="${channel.id}"><th scope="row">${channel.name}</th>
+            <td><select data-output-ratio aria-label="${channel.name} 输出比例">${availableRatios.map(ratio =>
+              `<option value="${ratio}" ${ratio === `${spec.width}:${spec.height}` ? 'selected' : ''}>${ratio === '0:0' ? '原图比例' : ratio.replace(':', '∶')}</option>`).join('')}</select></td>
+            <td><select data-output-max aria-label="${channel.name} 大小上限">${availableSizes.map(bytes =>
+              `<option value="${bytes}" ${bytes === spec.maxBytes ? 'selected' : ''}>${bytes ? `${bytes / 1_000_000} MB` : '不限'}</option>`).join('')}</select></td>
+            <td><select data-output-mode aria-label="${channel.name} 显示方式" ${spec.width ? '' : 'disabled'}>
+              <option value="cover" ${spec.mode !== 'contain' ? 'selected' : ''}>自动裁切</option>
+              <option value="contain" ${spec.mode === 'contain' ? 'selected' : ''}>完整显示</option>
+            </select></td></tr>`;
+        }).join('')}</tbody></table></div>`, '保存规则');
+    const fields = Array.from(rules.querySelectorAll<HTMLTableRowElement>('[data-channel-rule]'), row => {
+      const channel = row.dataset.channelRule as ImageChannel;
+      const ratio = row.querySelector<HTMLSelectElement>('[data-output-ratio]')!;
+      const size = row.querySelector<HTMLSelectElement>('[data-output-max]')!;
+      const mode = row.querySelector<HTMLSelectElement>('[data-output-mode]')!;
+      ratio.onchange = () => { mode.disabled = ratio.value === '0:0'; };
+      return { channel, ratio, size, mode };
+    });
+    guard(rules, async () => {
+      const changes = new Map<ImageChannel, ImageOutputSpec>();
+      for (const { channel, ratio, size, mode } of fields) {
+        const [width, height] = ratio.value.split(':').map(Number);
+        const spec: ImageOutputSpec = { width, height, maxBytes: Number(size.value), mode: mode.value === 'contain' ? 'contain' : 'cover' };
+        if (outputRuleKey(spec) !== outputRuleKey(baseline.get(channel)!)) changes.set(channel, spec);
+      }
+      if (!changes.size) { rules.close(); return; }
+      state = await updateImageState(brandId, draft => {
+        requireMAction('brands', 'product-images');
+        if (!edit() || !allowed()) throw Error('品牌权限已变更');
+        for (const [channel, spec] of changes) {
+          const current = draft.outputSpecs?.[channel] ?? defaultImageOutput(channel);
+          if (outputRuleKey(current) !== outputRuleKey(baseline.get(channel)!)) throw Error('渠道规则已在其他窗口变更，请返回后重新打开页面');
+          (draft.outputSpecs ??= {})[channel] = spec;
+        }
+      });
+      rules.close();
+      onSaved();
+      showAppToast('渠道规则已保存');
+    });
+  }
+
   function openUpload(single?: ImageTarget, retry?: ImageResult[]) {
     if (!edit() || !scopes.length) return;
     const options = (single ? [single] : scopes).filter(scope =>
@@ -358,6 +418,16 @@ export function bindProductImages(root: HTMLElement): void {
         </section>
       </div>
       <div class="mpi-upload-setup mpi-image-step" data-upload-setup ${single ? '' : 'hidden'}>
+        ${single ? '' : `<section class="mpi-upload-panel mpi-batch-context" aria-label="更新范围与规则">
+          <div class="mpi-batch-context-top">
+            <strong data-active-scope>更新范围</strong>
+            <div class="mpi-batch-actions"><label class="mpi-field">已有图片
+              <select data-replace><option value="false">仅补充无图商品</option><option value="true">覆盖已有图片</option></select>
+            </label><button type="button" class="ba-btn" data-open-channel-rules>渠道规则</button></div>
+          </div>
+          <ul class="mpi-batch-coverage" data-channel-summary></ul>
+          <details><summary>查看门店明细</summary><ul class="mpi-batch-stores" data-scope-stores></ul></details>
+        </section>`}
         <section class="mpi-upload-inputs" aria-label="图片文件">
           <label class="mpi-upload">
             ${single ? '' : '<b data-drop-title>拖拽图片到此处</b>'}
@@ -365,17 +435,19 @@ export function bindProductImages(root: HTMLElement): void {
             <span>${single ? 'JPG、PNG、WebP' : '文件名须与商品名称一致。支持 JPG、PNG、WebP。'}</span>
           </label>
           <div class="mpi-files" data-files-list></div>
-          ${single ? '' : '<p class="mpi-batch-count" data-batch-count aria-live="polite"></p><div data-upload-preview></div><details class="mpi-batch-fit" data-batch-fit hidden><summary>渠道图片预览与设置</summary><section data-images-fit></section></details>'}
+          ${single ? '' : `<div class="mpi-batch-toolbar" data-batch-toolbar hidden>
+            <p class="mpi-batch-count" data-batch-count aria-live="polite"></p>
+            <div class="mpi-batch-actions" data-batch-actions>
+              <details class="mpi-export-menu mpi-batch-export" data-batch-export hidden>
+                <summary class="ba-btn">导出 <span aria-hidden="true">▾</span></summary>
+                <div class="mpi-export-options">
+                  <button type="button" class="ba-btn" data-export-unmatched>导出未匹配文件名</button>
+                  <button type="button" class="ba-btn" data-preview-export>导出待处理明细</button>
+                </div>
+              </details>
+            </div>
+          </div><div data-upload-preview></div>`}
         </section>
-        ${single ? '' : `<aside class="mpi-batch-sidebar">
-          <section class="mpi-upload-panel"><h4>更新范围</h4><p class="mpi-scope-summary" data-active-scope></p>
-            <ul class="mpi-batch-coverage" data-channel-summary></ul>
-            <details><summary>查看门店明细</summary><ul class="mpi-batch-coverage" data-scope-stores></ul></details>
-          </section>
-          <section class="mpi-upload-panel"><label class="mpi-batch-policy"><strong>已有图片</strong>
-            <select data-replace><option value="false">仅补充无图商品</option><option value="true">覆盖已有图片</option></select>
-          </label></section>
-        </aside>`}
       </div>
       ${single ? '<div class="mpi-upload-review"><section class="mpi-upload-panel" data-images-fit></section></div>' : ''}`, single ? '确认更新' : '下一步');
     dialog.classList.add(single ? 'mpi-single-upload' : 'mpi-batch-upload');
@@ -385,7 +457,6 @@ export function bindProductImages(root: HTMLElement): void {
     const linesStep = dialog.querySelector<HTMLElement>('[data-lines-step]')!;
     let step = single ? 3 : 1;
     const selectedStores = new Set(options.filter(() => single || retry).map(scope => scope.storeId));
-    let activeSource = '';
     const back = dialog.querySelector<HTMLButtonElement>('[data-close]')!;
     const heading = dialog.querySelector<HTMLElement>('header h3')!;
     const progress = dialog.querySelector<HTMLElement>('.mpi-batch-progress');
@@ -430,20 +501,15 @@ export function bindProductImages(root: HTMLElement): void {
     const fileList = dialog.querySelector<HTMLElement>('[data-files-list]')!;
     const fitHost = dialog.querySelector<HTMLElement>('[data-images-fit]')!;
     const preview = dialog.querySelector<HTMLElement>('[data-upload-preview]');
-    const batchFit = dialog.querySelector<HTMLDetailsElement>('[data-batch-fit]');
     const openedSources = new Set<string>();
     const error = dialog.querySelector<HTMLElement>('[data-dialog-error]')!;
     let sources: ImageSource[] = [];
-    const fits = new Map<string, ImageFit>();
-    const outputChanges = new Map<ImageChannel, ImageOutputSpec>();
-    const outputFor = (channel: ImageChannel) => outputChanges.get(channel) ?? state.outputSpecs?.[channel] ?? defaultImageOutput(channel);
+    let singleFit: ImageFit | undefined;
+    const outputFor = (channel: ImageChannel) => state.outputSpecs?.[channel] ?? defaultImageOutput(channel);
     const resolutions: Record<string, string> = {};
     const excluded = new Set<string>();
     let reading = false;
     let saving = false;
-    const defaultMode = document.createElement('select');
-    defaultMode.innerHTML = '<option value="cover">自动裁切</option><option value="contain">完整显示</option>';
-    defaultMode.setAttribute('aria-label', '默认图片处理');
     const draftUrls = new Map<Blob, string>();
     const draftUrl = (blob: Blob) => {
       if (!draftUrls.has(blob)) draftUrls.set(blob, URL.createObjectURL(blob));
@@ -452,10 +518,8 @@ export function bindProductImages(root: HTMLElement): void {
     dialog.addEventListener('close', () => { for (const url of draftUrls.values()) URL.revokeObjectURL(url); });
     const selection = () => new Set(Array.from(dialog.querySelectorAll<HTMLInputElement>('input[name=scope]:checked'), input => selectedStores.has(input.dataset.storeId!) ? input.value : '').filter(Boolean));
     const rowKey = (source: ImageSource, result: ImageResult) => JSON.stringify([source.id, result.targetId]);
-    const getFit = (source: ImageSource, channel: ImageChannel): ImageFit => {
-      const channelFit = fits.get(channel);
-      return fits.get(JSON.stringify([source.id, channel])) ?? channelFit ?? { ...defaultFit, mode: defaultMode.value as ImageFit['mode'] };
-    };
+    const getFit = (channel: ImageChannel): ImageFit =>
+      singleFit ?? { ...defaultFit, mode: outputFor(channel).mode ?? defaultFit.mode };
     const retryMatches = (source: ImageSource, result: ImageResult) => !retry || retry.some(row =>
       (row.filename === source.filename || row.name === productImageName(source.filename))
       && (!row.storeId || !result.storeId || row.storeId === result.storeId && row.channel === result.channel)
@@ -502,15 +566,12 @@ export function bindProductImages(root: HTMLElement): void {
       }
       sources = sources.filter(item => item !== source);
       openedSources.delete(source.id);
-      if (activeSource === source.id) activeSource = '';
-      renderFit();
       renderPreview();
       files.focus();
     }
     function renderSingleFit(target: ImageTarget, source: ImageSource) {
       const output = outputFor(target.channel);
-      const fitKey = JSON.stringify([source.id, target.channel]);
-      const fit = getFit(source, target.channel);
+      const fit = getFit(target.channel);
       const specs = [output.width ? `${output.width}∶${output.height}` : '原图比例',
         output.maxBytes ? `≤ ${output.maxBytes / 1_000_000} MB` : ''].filter(Boolean).join(' · ');
       fitHost.innerHTML = `<div class="mpi-single-preview-head"><div><h4>新图预览</h4><span>${specs}</span></div>
@@ -601,17 +662,17 @@ export function bindProductImages(root: HTMLElement): void {
         zoomIn.disabled = zoom >= 3;
       }
       function update(changes: Partial<ImageFit>) {
-        const next = { ...getFit(source, target.channel), ...changes };
-        fits.set(fitKey, next);
+        const next = { ...getFit(target.channel), ...changes };
+        singleFit = next;
         sync(next);
       }
       function changeZoom(delta: number) {
-        const current = getFit(source, target.channel).zoom ?? 1;
+        const current = getFit(target.channel).zoom ?? 1;
         update({ zoom: Math.min(3, Math.max(0.5, Math.round((current + delta) * 100) / 100)) });
       }
       function move(deltaX: number, deltaY: number) {
         if (!image.naturalWidth || !image.naturalHeight) return;
-        const current = getFit(source, target.channel);
+        const current = getFit(target.channel);
         if (current.mode !== 'cover') return;
         const width = viewport.clientWidth;
         const height = viewport.clientHeight;
@@ -624,7 +685,7 @@ export function bindProductImages(root: HTMLElement): void {
         });
       }
 
-      image.onload = () => sync(getFit(source, target.channel));
+      image.onload = () => sync(getFit(target.channel));
       sync(fit);
       for (const button of modeButtons) {
         button.onclick = () => update({ mode: button.dataset.singleMode === 'contain' ? 'contain' : 'cover' });
@@ -641,7 +702,7 @@ export function bindProductImages(root: HTMLElement): void {
       };
       zoomInput.onblur = () => {
         const percent = zoomInput.valueAsNumber;
-        if (!Number.isFinite(percent)) { sync(getFit(source, target.channel)); return; }
+        if (!Number.isFinite(percent)) { sync(getFit(target.channel)); return; }
         update({ zoom: Math.min(300, Math.max(50, Math.round(percent))) / 100 });
       };
       zoomInput.onkeydown = event => {
@@ -654,7 +715,7 @@ export function bindProductImages(root: HTMLElement): void {
       controls.querySelector<HTMLButtonElement>('[data-zoom-reset]')!.onclick = () => update({ zoom: 1, x: 50, y: 50 });
       let drag: { id: number; x: number; y: number } | undefined;
       viewport.onpointerdown = event => {
-        if (event.button !== 0 || drag || getFit(source, target.channel).mode !== 'cover') return;
+        if (event.button !== 0 || drag || getFit(target.channel).mode !== 'cover') return;
         drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
         viewport.setPointerCapture(event.pointerId);
       };
@@ -674,77 +735,10 @@ export function bindProductImages(root: HTMLElement): void {
       };
     }
     function renderFit() {
-      const chosen = new Set(options.filter(scope => selection().has(scopeKey(scope))).map(scope => scope.channel));
-      const usable = sources.filter(source => source.original);
-      if (batchFit) batchFit.hidden = !usable.length || !chosen.size;
-      if (!usable.length || !chosen.size) { fitHost.replaceChildren(); return; }
-      if (single) { renderSingleFit(single, usable[0]); return; }
-      fitHost.innerHTML = `<div class="mpi-upload-panel-head"><h4>渠道图片预览</h4><div class="mpi-tools"><label class="mpi-field" data-default>默认图片处理 </label>
-        <label class="mpi-field">预览图片 <select data-source>${usable.map(source => `<option value="${source.id}">${esc(source.filename)}</option>`).join('')}</select></label></div></div>
-        <div class="mpi-fit-grid"></div>`;
-      fitHost.querySelector('[data-default]')!.append(defaultMode);
-      const dropdown = fitHost.querySelector<HTMLSelectElement>('[data-source]')!;
-      const grid = fitHost.querySelector<HTMLElement>('.mpi-fit-grid')!;
-      const show = () => {
-        const source = usable.find(row => row.id === dropdown.value)!;
-        grid.innerHTML = imageChannels.filter(channel => chosen.has(channel.id)).map(channel => {
-          const output = outputFor(channel.id);
-          const sizes = [100_000, 250_000, 500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000];
-          const availableSizes = channel.id === 'kiosk' ? sizes.filter(bytes => bytes <= kioskImageMaxBytes) : [0, ...sizes];
-          const ratios = ['0:0', '5:3', '5:4', '1:1', '4:3', '3:2', '16:9', '3:4', '9:16'];
-          const ratioOptions = ratios.map(ratio => `<option value="${ratio}" ${ratio === `${output.width}:${output.height}` ? 'selected' : ''}>${ratio === '0:0' ? '原图比例' : ratio.replace(':', '∶')}</option>`).join('');
-          const sizeOptions = availableSizes.map(bytes => `<option value="${bytes}" ${bytes === output.maxBytes ? 'selected' : ''}>${bytes ? `${bytes / 1_000_000} MB` : '不限'}</option>`).join('');
-          const settings = `<label>输出比例 <select data-output-ratio aria-label="${channel.name} 输出比例">${ratioOptions}</select></label>
-            <label>大小上限 <select data-output-max aria-label="${channel.name} 大小上限">${sizeOptions}</select></label>`;
-          if (!output.width) return `<article data-fit="${channel.id}"><strong>${channel.name} · 原图比例</strong>
-            <div class="mpi-fit-image mpi-fit-original"><img src="${draftUrl(source.original!)}" alt="${channel.name} 预览"></div>${settings}</article>`;
-          const fit = getFit(source, channel.id);
-          const key = JSON.stringify([source.id, channel.id]);
-          const card = (name: string, own: ImageFit | undefined) => `<label>${name} <select data-mode>
-            <option value="" ${!own ? 'selected' : ''}>继承</option>
-            <option value="cover" ${own?.mode === 'cover' ? 'selected' : ''}>自动裁切</option>
-            <option value="contain" ${own?.mode === 'contain' ? 'selected' : ''}>完整显示</option></select></label>`;
-          return `<article data-fit="${channel.id}"><strong>${channel.name} ${output.width}∶${output.height}</strong>
-            <div class="mpi-fit-image" style="aspect-ratio:${output.width}/${output.height}"><img src="${draftUrl(source.original!)}" alt="${channel.name} 预览"
-              style="object-fit:${fit.mode};object-position:${fit.x}% ${fit.y}%"></div>
-            ${settings}
-            ${card('渠道规则', fits.get(channel.id))}${card('本图例外', fits.get(key))}
-            <label ${fit.mode === 'cover' ? '' : 'hidden'}>水平位置 <input type="range" min="0" max="100" value="${fit.x}" data-axis="x"></label>
-            <label ${fit.mode === 'cover' ? '' : 'hidden'}>垂直位置 <input type="range" min="0" max="100" value="${fit.y}" data-axis="y"></label></article>`;
-        }).join('');
-        grid.querySelectorAll<HTMLElement>('[data-fit]').forEach(card => {
-          const channel = card.dataset.fit as ImageChannel;
-          const ratio = card.querySelector<HTMLSelectElement>('[data-output-ratio]')!;
-          const max = card.querySelector<HTMLSelectElement>('[data-output-max]')!;
-          const updateOutput = () => {
-            const [width, height] = ratio.value.split(':').map(Number);
-            outputChanges.set(channel, { width, height, maxBytes: Number(max.value) });
-            renderScope();
-          };
-          ratio.onchange = () => {
-            updateOutput();
-            show();
-            grid.querySelector<HTMLSelectElement>(`[data-fit="${channel}"] [data-output-ratio]`)?.focus();
-          };
-          max.onchange = updateOutput;
-          const key = JSON.stringify([source.id, channel]);
-          card.querySelectorAll<HTMLSelectElement>('[data-mode]').forEach((select, index) => select.onchange = () => {
-            const id = index === 0 ? channel : key;
-            if (select.value) fits.set(id, { ...defaultFit, mode: select.value as ImageFit['mode'] }); else fits.delete(id);
-            show();
-          });
-          card.querySelectorAll<HTMLInputElement>('[data-axis]').forEach(input => input.oninput = () => {
-            const fit = { ...getFit(source, channel), [input.dataset.axis!]: Number(input.value) };
-            fits.set(key, fit);
-            card.querySelector('img')!.style.objectPosition = `${fit.x}% ${fit.y}%`;
-            card.querySelectorAll<HTMLSelectElement>('[data-mode]')[1].value = 'cover';
-          });
-        });
-      };
-      if (usable.some(source => source.id === activeSource)) dropdown.value = activeSource;
-      defaultMode.onchange = show;
-      dropdown.onchange = () => { activeSource = dropdown.value; show(); };
-      show();
+      if (!single) return;
+      const source = sources[0];
+      if (source?.original) renderSingleFit(single, source);
+      else fitHost.replaceChildren();
     }
     function renderPreview() {
       const rows = step === 3 ? getRows() : [];
@@ -757,14 +751,50 @@ export function bindProductImages(root: HTMLElement): void {
       const failed = rows.filter(row => row.result.status === 'failed');
       const unmatched = failed.filter(row => row.candidates?.length === 0);
       const skipped = rows.length - ready.length - failed.length;
-      const updating = setup.querySelector<HTMLElement>('[data-batch-count]')!;
+      const toolbar = setup.querySelector<HTMLElement>('[data-batch-toolbar]')!;
+      const updating = toolbar.querySelector<HTMLElement>('[data-batch-count]')!;
+      const exportMenu = toolbar.querySelector<HTMLDetailsElement>('[data-batch-export]')!;
+      const exportUnmatched = exportMenu.querySelector<HTMLButtonElement>('[data-export-unmatched]')!;
+      const exportFailed = exportMenu.querySelector<HTMLButtonElement>('[data-preview-export]')!;
       const replacing = ready.filter(row => row.target && state.assignments[row.target.id]).length;
-      updating.textContent = reading ? '正在读取图片…' : sources.length
-        ? `新增 ${ready.length - replacing} 项 · 覆盖 ${replacing} 项 · 跳过 ${skipped} 项 · 待处理 ${failed.length} 项` : '';
+      const unmatchedFiles = new Set(unmatched.map(row => row.source.id)).size;
+      const otherIssueFiles = new Set(failed.filter(row => row.candidates?.length !== 0).map(row => row.source.id)).size;
+      toolbar.hidden = !sources.length && !reading;
+      updating.textContent = reading ? '正在读取图片…' : [
+        `${sources.length} 张图片`, unmatchedFiles ? `${unmatchedFiles} 张含未匹配项` : '',
+        `${ready.length} 项可更新`,
+        ready.length ? `新增 ${ready.length - replacing} 项 · 覆盖 ${replacing} 项` : '',
+        skipped ? `跳过 ${skipped} 项` : '', otherIssueFiles ? `${otherIssueFiles} 张含其他问题` : '',
+      ].filter(Boolean).join(' · ');
+      exportMenu.onkeydown = event => {
+        if (event.key === 'Escape' && exportMenu.open) {
+          event.preventDefault();
+          event.stopPropagation();
+          exportMenu.open = false;
+          exportMenu.querySelector('summary')!.focus();
+        }
+      };
+      exportMenu.hidden = !failed.length;
+      if (!failed.length) exportMenu.open = false;
+      exportUnmatched.hidden = !unmatched.length;
+      exportUnmatched.onclick = () => {
+        const filenames = [...new Set(unmatched.map(row => row.source.filename))];
+        download('未匹配图片文件名', [['文件名'], ...filenames.map(filename => [filename])]);
+        exportMenu.open = false;
+        exportMenu.querySelector('summary')!.focus();
+      };
+      exportFailed.onclick = () => {
+        download('商品图片待处理明细', csvResults(failed.map(row => row.result)));
+        exportMenu.open = false;
+        exportMenu.querySelector('summary')!.focus();
+      };
       back.disabled = reading || saving;
       files.disabled = reading || saving;
       const dropZone = files.closest('.mpi-upload')!;
       dropZone.classList.toggle('mpi-upload-compact', sources.length > 0);
+      const actions = toolbar.querySelector('[data-batch-actions]')!;
+      if (sources.length && dropZone.parentElement !== actions) actions.prepend(dropZone);
+      else if (!sources.length && dropZone.parentElement === actions) toolbar.before(dropZone);
       dropZone.querySelector<HTMLElement>('strong')!.textContent = sources.length ? '继续添加' : '选择图片';
       files.setAttribute('aria-label', sources.length ? '继续添加' : '选择图片');
       if (!sources.length) {
@@ -789,12 +819,7 @@ export function bindProductImages(root: HTMLElement): void {
         ? (['resolve', 'include'] as const).find(key => focused.dataset[key] !== undefined) : undefined;
       const restoreIndex = restore ? (focused as HTMLElement).dataset[restore] : undefined;
 
-      preview.innerHTML = `<div class="mpi-upload-panel-head"><h4>匹配结果 <small>${sources.length} 张图片</small></h4>
-        <div class="mpi-batch-actions">
-          ${unmatched.length ? '<button type="button" class="ba-btn" data-export-unmatched>导出未匹配文件名</button>' : ''}
-          ${failed.length ? '<button type="button" class="ba-btn" data-preview-export>导出待处理明细</button>' : ''}
-        </div></div>
-        <div class="mpi-batch-results">${sources.map(source => {
+      preview.innerHTML = `        <div class="mpi-batch-results">${sources.map(source => {
           const entries = bySource.get(source.id) ?? [];
           const totals = new Map<string, number>();
           for (const { row } of entries) {
@@ -807,9 +832,9 @@ export function bindProductImages(root: HTMLElement): void {
               ${source.original ? `<img class="mpi-batch-thumb" src="${draftUrl(source.original)}" alt="">` : '<span class="mpi-batch-thumb" aria-hidden="true">—</span>'}
               <div class="mpi-batch-file-name"><strong>${esc(source.filename)}</strong>
                 ${name ? `<small>${esc(name)}</small>` : ''}</div>
-              <div class="mpi-batch-status">${[...totals].map(([label, count]) => `<span>${label} ${count} 项</span>`).join('') || '无匹配明细'}</div>
+              <div class="mpi-batch-status">${totals.size === 1 && totals.has('未匹配') ? '<span>未找到同名商品</span>'
+                : [...totals].map(([label, count]) => `<span>${label} ${count} 项</span>`).join('') || '无匹配明细'}</div>
               <div class="mpi-batch-actions">
-                ${source.original && !batchFit?.hidden ? `<button type="button" class="mpi-link" data-mpi-source="${source.id}">渠道预览</button>` : ''}
                 <button type="button" class="mpi-link" data-remove="${source.id}" aria-label="移除 ${esc(source.filename)}">移除</button>
               </div>
             </div>
@@ -831,22 +856,10 @@ export function bindProductImages(root: HTMLElement): void {
           else openedSources.add(id);
         };
       });
-      preview.querySelectorAll<HTMLButtonElement>('[data-mpi-source]').forEach(button => button.onclick = () => {
-        activeSource = button.dataset.mpiSource!;
-        renderFit();
-        batchFit!.open = true;
-        batchFit!.scrollIntoView({ block: 'nearest' });
-        fitHost.querySelector<HTMLSelectElement>('[data-source]')?.focus({ preventScroll: true });
-      });
       preview.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach(button => button.onclick = () => {
         const source = sources.find(item => item.id === button.dataset.remove);
         if (source) removeFile(source);
       });
-      preview.querySelector('[data-export-unmatched]')?.addEventListener('click', () => {
-        const filenames = [...new Set(unmatched.map(row => row.source.filename))];
-        download('未匹配图片文件名', [['文件名'], ...filenames.map(filename => [filename])]);
-      });
-      preview.querySelector('[data-preview-export]')?.addEventListener('click', () => download('商品图片待处理明细', csvResults(failed.map(row => row.result))));
       preview.querySelectorAll<HTMLSelectElement>('[data-resolve]').forEach(select => select.onchange = () => {
         const row = rows[Number(select.dataset.resolve)];
         resolutions[JSON.stringify([row.result.storeId, row.result.channel, row.result.name])] = select.value;
@@ -891,7 +904,7 @@ export function bindProductImages(root: HTMLElement): void {
           if (single) {
             for (const url of draftUrls.values()) URL.revokeObjectURL(url);
             draftUrls.clear();
-            fits.clear();
+            singleFit = undefined;
             sources = decoded;
           } else sources = [...sources, ...decoded];
         }
@@ -950,9 +963,7 @@ export function bindProductImages(root: HTMLElement): void {
           ? `${eligible.length}/${selectedStores.size} 家门店可更新` : '所选门店暂无可用产线';
         if (count) {
           const output = outputFor(channel);
-          const specs = [output.width ? `${output.width}∶${output.height}` : '原图比例',
-            output.maxBytes ? `≤ ${output.maxBytes / 1_000_000} MB` : ''].filter(Boolean).join(' · ');
-          summary.push(`<li><strong>${channelName(channel)}</strong><span>${count} 家 · ${specs}</span></li>`);
+          summary.push(`<li><strong>${channelName(channel)}</strong><span>${count} 家 · ${outputRuleSummary(output)}</span></li>`);
         }
       }
       const scopeSummary = dialog.querySelector('[data-active-scope]');
@@ -1018,7 +1029,15 @@ export function bindProductImages(root: HTMLElement): void {
     });
     renderPickerPage();
 
+    const exports = dialog.querySelector<HTMLDetailsElement>('[data-batch-export]');
+    exports?.addEventListener('focusout', event => {
+      if (!exports.contains(event.relatedTarget as Node | null)) exports.open = false;
+    });
     dialog.querySelector<HTMLSelectElement>('[data-replace]')?.addEventListener('change', renderPreview);
+    dialog.querySelector('[data-open-channel-rules]')?.addEventListener('click', () => openChannelRules(() => {
+      renderScope();
+      renderPreview();
+    }));
     guard(dialog, async () => {
       if (step < 3) { changeStep(step + 1); return; }
       const rows = getRows();
@@ -1034,7 +1053,7 @@ export function bindProductImages(root: HTMLElement): void {
           const { target, result, source } = row;
           if (result.status !== 'ready' || !target || !source.original) continue;
           if (excluded.has(rowKey(source, result))) { result.status = 'skipped'; result.reason = '已排除'; continue; }
-          const fit = getFit(source, target.channel);
+          const fit = getFit(target.channel);
           const output = outputFor(target.channel);
           const variant = JSON.stringify([target.channel, output, fit]);
           const asset = assets.get(source.id) ?? { original: source.original, variants: {} };
@@ -1050,6 +1069,10 @@ export function bindProductImages(root: HTMLElement): void {
           if (!edit() || !allowed()) throw Error('品牌权限已变更');
           for (const { target, assetId, variant, result } of updates) {
             assertWrite(target.storeId);
+            const currentRule = draft.outputSpecs?.[target.channel] ?? defaultImageOutput(target.channel);
+            if (outputRuleKey(currentRule) !== outputRuleKey(outputFor(target.channel))) {
+              throw Error('渠道规则已在其他窗口变更，请重新打开页面后更新图片');
+            }
             if (draft.assignments[target.id]?.version !== state.assignments[target.id]?.version) {
               if (single) throw Error('图片已在其他窗口变更，请重新打开后重试');
               result.status = 'failed'; result.reason = '图片已在其他窗口变更，请重新预览';
@@ -1058,8 +1081,6 @@ export function bindProductImages(root: HTMLElement): void {
             draft.assets[assetId] = assets.get(assetId)!;
             draft.assignments[target.id] = { assetId, variant, version: crypto.randomUUID() };
             result.status = 'saved';
-            const changedOutput = outputChanges.get(target.channel);
-            if (changedOutput) (draft.outputSpecs ??= {})[target.channel] = changedOutput;
             const variantSize = draft.assets[assetId].variants[variant].size;
             result.reason = `图片已保存 · ${(variantSize / 1000).toFixed(1)} KB`;
           }
