@@ -178,7 +178,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 backHtml: '<button type="button">返回套件列表</button>',
                 className: 'bd-flow-header bd-suite-flow-header',
                 progressHtml: '<div data-suite-progress></div>',
-                actionsHtml: nextAction + '<button type="button" data-suite-previous>上一步：基本信息</button>' + layoutActions,
+                actionsHtml: nextAction + layoutActions,
             });
         } else {
             const button = heading.querySelector('button')!;
@@ -299,7 +299,9 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             const index = step === 'basics' ? 0 : 1;
             if (!old) title.textContent = stepTitles[index];
             if (progress) progress.innerHTML = renderDecorationFlowProgress(index + 1, stepTitles, '新增套件进度');
-            back.setAttribute('aria-label', step === 'layout' && !old && !platformFlow ? '返回基本信息' : '返回套件列表');
+            const backLabel = step === 'layout' && !old ? '返回基本信息' : '返回套件列表';
+            back.setAttribute('aria-label', backLabel);
+            back.title = backLabel;
         };
         setStep(old ? 'layout' : 'basics');
         if (next) next.onclick = () => {
@@ -420,17 +422,15 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         const original = JSON.stringify(draftState());
         function draftState() { return [field('name').value,field('industry').value,field('preset').value, form.elements.namedItem('line') && field('line').value, cover, overrides, kioskHome]; }
         const leave = () => !loading && !importing && (original === JSON.stringify(draftState()) || confirm('放弃未保存的套件修改？'));
-        const previous = () => {
-            if (importing) return;
-            setStep('basics');
-            field('name').focus();
-        };
         back.onclick = () => {
-            if (!platformFlow && !old && node.dataset.step === 'layout') { previous(); return; }
+            if (!old && node.dataset.step === 'layout') {
+                if (importing) return;
+                setStep('basics');
+                field('name').focus();
+                return;
+            }
             if (leave()) node.close();
         };
-        const previousAction = node.querySelector<HTMLButtonElement>('[data-suite-previous]');
-        if (previousAction) previousAction.onclick = previous;
         node.addEventListener('cancel', event => { if (!leave()) event.preventDefault(); });
     }
     const priceSummary = (value: CatalogPageSuite) => suitePrices(value).filter(item => item.enabled).map(suitePriceLabel).join('、');
