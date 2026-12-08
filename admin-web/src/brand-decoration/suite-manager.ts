@@ -128,9 +128,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         const old = row.draft ?? row.active;
         let cover = old?.cover, loading = false, importing = false;
         const coverInput = '<input name="cover" type="file" accept="image/png,image/jpeg,image/webp">';
-        const node = dialog(old ? '编辑套件' : '新增套件', '<form>' +
-            (old ? '' : '<ol class="bd-suite-steps" aria-label="新增套件步骤"><li data-suite-step="basics">基本信息</li>' +
-                '<li aria-hidden="true">→</li><li data-suite-step="layout">页面布局</li></ol>') +
+        const node = dialog(old ? '编辑套件' : '基本信息', '<form>' +
             '<div class="bd-suite-basics"><label>套件名称<input name="name" maxlength="40" required value="' + esc(old?.name ?? '') +
             '"></label><label>产线' + (old ? '<input readonly value="' + (row.channel === 'kiosk' ? 'Kiosk' : 'eMenu') + '">' :
             '<select name="line" required><option value="">请选择产线</option>' +
@@ -149,7 +147,8 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             '<aside data-current-layout></aside></div></form>');
         node.classList.add('bd-suite-editor');
         node.setAttribute('aria-labelledby', 'bd-suite-editor-title');
-        node.querySelector('h2')!.id = 'bd-suite-editor-title';
+        const title = node.querySelector('h2')!;
+        title.id = 'bd-suite-editor-title';
         const back = node.querySelector<HTMLButtonElement>('header button')!;
         back.textContent = '←';
         back.setAttribute('aria-label', '返回套件列表');
@@ -241,10 +240,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         const next = node.querySelector<HTMLButtonElement>('[data-suite-next]');
         const setStep = (step: 'basics' | 'layout') => {
             node.dataset.step = step;
-            node.querySelectorAll<HTMLElement>('[data-suite-step]').forEach(item => {
-                if (item.dataset.suiteStep === step) item.setAttribute('aria-current', 'step');
-                else item.removeAttribute('aria-current');
-            });
+            if (!old) title.textContent = step === 'basics' ? '基本信息' : '页面布局';
             back.setAttribute('aria-label', step === 'layout' && !old ? '返回基本信息' : '返回套件列表');
         };
         setStep(old ? 'layout' : 'basics');
