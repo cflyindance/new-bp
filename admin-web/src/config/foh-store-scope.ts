@@ -24,5 +24,6 @@ export const FOH_STORE_SCOPED_PATH_PREFIXES = [
 ] as const;
 
 export function isFohStoreScopedNavigationPath(path: string): boolean {
+  if (path === `${MENU_ORDER_LIMITS_BASE}/operation-log`) return false;
   return FOH_STORE_SCOPED_PATH_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
 }

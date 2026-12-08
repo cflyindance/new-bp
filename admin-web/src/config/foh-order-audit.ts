@@ -1,3 +1,4 @@
+import "./foh-order-audit.css";
 import { DEMO_LOGIN_ACCOUNT, getAuthenticatedEmail } from "../auth/login";
 import { getScopedFilterOptions } from "../auth/session-scope";
 import { getStaffLoginAccountByEmail } from "../permissions/staff-account-store";
@@ -142,29 +143,31 @@ function escape(value: string): string {
   );
 }
 
+const columnLabels = ["时间", "操作人", "对象名称", "变更类型", "操作", "影响门店", "变更摘要", "详情"];
 const actions = ["新增", "编辑", "启用", "停用", "删除"];
 const option = (value: string, label: string) => '<option value="' + escape(value) + '">' + escape(label) + '</option>';
 
 export function renderFohOrderAudit(): string {
   const stores = accessibleStores();
   const filter = (name: string, label: string, options: string) =>
-    '<select name="' + name + '" aria-label="' + label + '" class="h-9 rounded-full border border-border bg-card px-3"><option value="">' + label + '</option>' + options + '</select>';
+    '<select name="' + name + '" aria-label="' + label + '" class="foh-audit-filter"><option value="">' + label + '</option>' + options + '</select>';
   return [
-    '<section data-foh-order-audit class="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-4">',
-    '<form class="flex flex-wrap items-center gap-2">',
-    '<label class="flex h-9 items-center gap-2 rounded-full border border-border px-3">起始日期<input type="date" name="from" aria-label="起始日期"></label>',
-    '<label class="flex h-9 items-center gap-2 rounded-full border border-border px-3">结束日期<input type="date" name="to" aria-label="结束日期"></label>',
-    filter("category", "配置类型", categoryLabels.map((label, i) => option(String(i), label)).join("")),
+    '<section data-foh-order-audit>',
+    '<form class="foh-audit-toolbar" aria-label="操作记录筛选">',
+    '<label class="foh-audit-search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input name="query" type="search" placeholder="搜索操作人、对象或操作" aria-label="搜索操作人、对象或操作"></label>',
+    filter("category", "变更类型", categoryLabels.map((label, i) => option(String(i), label)).join("")),
+    '<button type="button" class="foh-audit-filter" popovertarget="foh-audit-dates" aria-label="筛选时间范围">▦　<span data-date-label>开始时间 → 结束时间</span></button>',
+    '<div id="foh-audit-dates" class="foh-audit-popover" popover><label>开始时间<input type="date" name="from"></label><label>结束时间<input type="date" name="to"></label><button type="submit">确定</button></div>',
+    '<button type="button" class="foh-audit-filter" popovertarget="foh-audit-more" data-more>更多筛选</button>',
+    '<div id="foh-audit-more" class="foh-audit-popover" popover>',
     filter("action", "操作类型", actions.map((label) => option(label, label)).join("")),
     filter("store", "影响门店", Array.from(stores, ([value, label]) => option(value, label)).join("")),
-    '<input class="h-9 rounded-lg border border-border px-3" name="query" type="search" placeholder="搜索配置对象或操作人" aria-label="搜索配置对象或操作人">',
-    '<button class="h-9 rounded-lg bg-primary px-4 text-primary-foreground">查询</button><button type="reset" class="px-2 text-sm text-muted-foreground">重置</button>',
-    '</form><div class="overflow-auto"><table class="w-full text-left text-sm">',
-    '<thead class="bg-muted/50"><tr>',
-    ...["操作时间", "操作人", "配置类型", "配置对象", "操作类型", "影响门店", "变更摘要", "操作"].map((label) => '<th class="whitespace-nowrap p-3 font-medium">' + label + '</th>'),
+    '</div><button type="reset" class="foh-audit-reset">↻　重置</button>',
+    '</form><div class="foh-audit-scroll"><table class="foh-audit-table"><thead><tr>',
+    ...columnLabels.map((label) => '<th scope="col">' + label + '</th>'),
     '</tr></thead><tbody></tbody></table></div>',
-    '<footer class="flex items-center justify-between text-sm"><span data-count></span><div class="flex gap-3"><button type="button" data-prev>上一页</button><button type="button" data-next>下一页</button></div></footer>',
-    '<dialog class="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-[min(720px,100vw)] max-w-none border-l border-border bg-card p-6 text-card-foreground backdrop:bg-black/30"><form method="dialog" class="flex justify-between"><h2 class="text-lg font-semibold">变更详情</h2><button aria-label="关闭详情">关闭</button></form><div data-details class="mt-4"></div></dialog>',
+    '<footer class="foh-audit-footer"><span data-count></span><div><button type="button" data-prev aria-label="上一页">‹</button><span data-pages></span><button type="button" data-next aria-label="下一页">›</button><select class="foh-audit-size" aria-label="每页条数"><option value="20">20 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option></select></div></footer>',
+    '<dialog class="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-full max-w-none sm:w-4/5 lg:w-3/5 border-l border-border bg-card p-6 text-card-foreground backdrop:bg-black/30"><form method="dialog" class="flex justify-between"><h2 class="text-lg font-semibold">变更详情</h2><button aria-label="关闭详情">关闭</button></form><div data-details class="mt-4"></div></dialog>',
     '</section>',
   ].join("");
 }
@@ -179,10 +182,14 @@ export function bindFohOrderAudit(): void {
   const previous = root.querySelector<HTMLButtonElement>("[data-prev]")!;
   const next = root.querySelector<HTMLButtonElement>("[data-next]")!;
   const storeNames = accessibleStores();
+  const size = root.querySelector<HTMLSelectElement>(".foh-audit-size")!;
+  const pages = root.querySelector<HTMLElement>("[data-pages]")!;
+  const scroll = root.querySelector<HTMLElement>(".foh-audit-scroll")!;
+  const datePanel = root.querySelector<HTMLElement>("#foh-audit-dates")!;
   let filters = new FormData(form);
   let page = 0;
   let rows: RecordRow[] = [];
-  const timeFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "short", timeStyle: "medium" });
+  const timeFormat = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeStyle: "medium" });
   function dateForFilter(at: string): string {
     return new Intl.DateTimeFormat("sv-SE", { dateStyle: "short" }).format(new Date(at));
   }
@@ -197,25 +204,75 @@ export function bindFohOrderAudit(): void {
       const day = dateForFilter(row.at);
       return (!from || day >= from) && (!to || day <= to)
         && (!category || String(row.category) === category) && (!action || row.action === action)
-        && (!store || row.stores.includes(store)) && (!query || [row.name, row.actor, ...row.fields.map((field) => field.label)].some((value) => value.toLowerCase().includes(query)));
+        && (!store || row.stores.includes(store)) && (!query || [row.name, row.actor, row.action, ...row.fields.map((field) => field.label)].some((value) => value.toLowerCase().includes(query)));
     });
-    body.innerHTML = rows.slice(page * 20, (page + 1) * 20).map((row) =>
-      '<tr class="border-b border-border">' + [
-        timeFormat.format(new Date(row.at)), row.actor, categoryLabels[row.category], row.name, row.action,
+    const pageSize = Number(size.value);
+    const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+    body.innerHTML = rows.slice(page * pageSize, (page + 1) * pageSize).map((row) =>
+      '<tr>' + [
+        timeFormat.format(new Date(row.at)), row.actor, row.name, categoryLabels[row.category], row.action,
         row.stores.map((id) => storeNames.get(id) ?? id).join("、"),
         row.fields.length === 1 && (row.fields[0].before + row.fields[0].after).length < 60
           ? row.fields[0].before + " → " + row.fields[0].after : row.fields.length + " 项变更",
-      ].map((value) => '<td class="p-3">' + escape(value) + '</td>').join("")
-      + '<td class="whitespace-nowrap p-3"><button type="button" class="text-primary" data-detail="' + escape(row.id) + '">查看详情</button></td></tr>',
-    ).join("") || '<tr><td colspan="8" class="p-12 text-center text-muted-foreground">暂无操作记录</td></tr>';
+      ].map((value, index) => '<td data-column-label="' + columnLabels[index] + '">' + (index === 3 ? '<span class="foh-audit-tag">' + escape(value) + '</span>' : escape(value)) + '</td>').join("")
+      + '<td><button type="button" class="foh-audit-detail" data-detail="' + escape(row.id) + '" aria-label="查看详情" title="查看详情"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8 9h8m-8 3h8m-8 3h5"/></svg></button></td></tr>',
+    ).join("") || '<tr><td colspan="8" class="foh-audit-empty">暂无操作记录</td></tr>';
     root!.querySelector("[data-count]")!.textContent = "共 " + rows.length + " 条";
+    root!.querySelector("[data-date-label]")!.textContent = (from || "开始时间") + " → " + (to || "结束时间");
+    root!.querySelector("[data-more]")!.textContent = action || store ? "更多筛选 · " + (Number(Boolean(action)) + Number(Boolean(store))) : "更多筛选";
+    const start = Math.max(0, Math.min(page - 2, pageCount - 5));
+    pages.innerHTML = Array.from({ length: Math.min(5, pageCount) }, (_, i) => {
+      const index = start + i;
+      return '<button type="button" data-page="' + index + '"' + (index === page ? ' aria-current="page"' : '') + '>' + (index + 1) + '</button>';
+    }).join("");
     previous.disabled = page === 0;
-    next.disabled = (page + 1) * 20 >= rows.length;
+    next.disabled = page + 1 >= pageCount;
+    scroll.scrollTop = 0;
   }
-  form.addEventListener("submit", (event) => { event.preventDefault(); filters = new FormData(form); page = 0; render(); });
-  form.addEventListener("reset", () => requestAnimationFrame(() => { filters = new FormData(form); page = 0; render(); }));
+  function applyFilters(applyDates = false) {
+    const updated = new FormData(form);
+    if (!applyDates) {
+      updated.set("from", filters.get("from") ?? "");
+      updated.set("to", filters.get("to") ?? "");
+    }
+    filters = updated;
+    page = 0;
+    render();
+  }
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (datePanel.matches(":popover-open")) {
+      const dates = new FormData(form);
+      if (dates.get("from") && dates.get("to") && String(dates.get("from")) > String(dates.get("to"))) {
+        const end = form.querySelector<HTMLInputElement>("[name=to]")!;
+        end.setCustomValidity("结束时间须等于或晚于开始时间");
+        end.reportValidity();
+        return;
+      }
+      datePanel.hidePopover();
+      applyFilters(true);
+    } else applyFilters();
+  });
+  form.addEventListener("input", (event) => {
+    if (event.target instanceof HTMLInputElement && event.target.type === "date") {
+      form.querySelector<HTMLInputElement>("[name=to]")!.setCustomValidity("");
+    } else applyFilters();
+  });
+  datePanel.addEventListener("toggle", () => {
+    if (!datePanel.matches(":popover-open")) {
+      form.querySelector<HTMLInputElement>("[name=from]")!.value = String(filters.get("from") ?? "");
+      form.querySelector<HTMLInputElement>("[name=to]")!.value = String(filters.get("to") ?? "");
+      form.querySelector<HTMLInputElement>("[name=to]")!.setCustomValidity("");
+    }
+  });
+  form.addEventListener("reset", () => requestAnimationFrame(() => applyFilters(true)));
   previous.addEventListener("click", () => { page--; render(); });
   next.addEventListener("click", () => { page++; render(); });
+  size.addEventListener("change", () => { page = 0; render(); });
+  pages.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-page]");
+    if (button) { page = Number(button.dataset.page); render(); }
+  });
   body.addEventListener("click", (event) => {
     const id = (event.target as HTMLElement).closest<HTMLElement>("[data-detail]")?.dataset.detail;
     const row = rows.find((item) => item.id === id);

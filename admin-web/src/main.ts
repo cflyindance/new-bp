@@ -11719,7 +11719,7 @@ function renderMain(): string {
     ? "w-full min-w-0"
     : isFullBleedEmbeddedIframe
     ? "flex w-full min-h-0 min-w-0 flex-1 flex-col"
-    : isOrderSettingsPage || isFohBrandMenu || isTeamShiftScheduling || path === CLOUD_PROMOTIONS_PATH
+    : path === FOH_ORDER_AUDIT_PATH || isOrderSettingsPage || isFohBrandMenu || isTeamShiftScheduling || path === CLOUD_PROMOTIONS_PATH
       ? "flex w-full min-w-0 min-h-0 flex-1 flex-col"
     : wideContentLayout
         ? "mx-auto flex w-full min-h-0 flex-1 flex-col max-w-[90rem]"
