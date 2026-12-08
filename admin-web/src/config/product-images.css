@@ -237,7 +237,9 @@
 .mpi-batch-toolbar { min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px }
 .mpi-batch-toolbar [data-batch-actions] { margin-inline-start:auto }
 .mpi-batch-upload .mpi-upload-inputs { padding:0; border:0; border-radius:0; background:transparent }
-.mpi-batch-settings [data-filter-clear] { display:none }
+.mpi-image-policy { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px }
+.mpi-image-policy label { display:inline-flex; align-items:center; gap:6px; min-height:36px; white-space:nowrap; cursor:pointer }
+.mpi-image-policy input { margin:0; accent-color:var(--brand-blue,var(--color-primary)) }
 .mpi-batch-settings .mpi-rules-trigger { border-color:transparent; background:transparent; color:var(--brand-blue,var(--color-primary)) }
 .mpi-batch-settings .mpi-rules-trigger:hover { background:var(--color-muted) }
 .mpi-batch-toolbar [data-batch-actions][hidden],.mpi-batch-export[hidden],.mpi-batch-export [hidden] { display:none }

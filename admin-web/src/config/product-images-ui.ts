@@ -434,10 +434,14 @@ export function bindProductImages(root: HTMLElement): void {
       <div class="mpi-upload-setup mpi-image-step" data-upload-setup ${single ? '' : 'hidden'}>
         <section class="mpi-upload-inputs" aria-label="图片文件">
           ${single ? '' : `<div class="mpi-batch-toolbar" data-batch-toolbar>
-            <form class="mpi-batch-actions mpi-batch-settings" data-batch-settings role="group" aria-label="图片更新设置">
-              ${renderFilterCapsule('replace', '已有图片', [['false', '仅补充无图商品'], ['true', '覆盖已有图片']], 'false', 'data-replace')}
+            <div class="mpi-batch-actions mpi-batch-settings" data-batch-settings role="group" aria-label="图片更新设置">
+              <div class="mpi-image-policy" role="radiogroup" aria-labelledby="mpi-image-policy-label">
+                <span id="mpi-image-policy-label">已有图片</span>
+                <label><input type="radio" name="mpi-image-policy" value="false" checked>仅补充无图商品</label>
+                <label><input type="radio" name="mpi-image-policy" value="true" data-replace>覆盖已有图片</label>
+              </div>
               <button type="button" class="ba-btn mpi-rules-trigger" data-open-channel-rules>渠道规则</button>
-            </form>
+            </div>
             <div class="mpi-batch-actions" data-batch-actions role="group" aria-label="文件操作" hidden>
               <p class="mpi-batch-loading" data-batch-loading role="status" hidden>正在读取图片…</p>
               <button type="button" class="ba-btn" data-remove-batch disabled>批量移除</button>
@@ -537,7 +541,7 @@ export function bindProductImages(root: HTMLElement): void {
       && (!row.targetId || !result.targetId || row.targetId === result.targetId));
     function getRows() {
       const selectedScopes = selection();
-      const replace = Boolean(single) || dialog.querySelector<HTMLSelectElement>('[data-replace]')?.value === 'true';
+      const replace = Boolean(single) || Boolean(dialog.querySelector<HTMLInputElement>('[data-replace]')?.checked);
       const retryTargets = retry?.filter(row => row.targetId);
       const candidates = targets.filter(target => !retryTargets?.length || retry?.some(row => !row.targetId
         && (!row.storeId || row.storeId === target.storeId && row.channel === target.channel) && row.name === target.name)
@@ -1123,12 +1127,7 @@ export function bindProductImages(root: HTMLElement): void {
     exports?.addEventListener('focusout', event => {
       if (!exports.contains(event.relatedTarget as Node | null)) exports.open = false;
     });
-    const batchSettings = dialog.querySelector<HTMLFormElement>('[data-batch-settings]');
-    if (batchSettings) {
-      bindFilterCapsules(batchSettings);
-      batchSettings.addEventListener('submit', event => event.preventDefault());
-      batchSettings.querySelector('[data-replace]')!.addEventListener('change', renderPreview);
-    }
+    dialog.querySelector('[data-batch-settings]')?.addEventListener('change', renderPreview);
     dialog.querySelector('[data-open-channel-rules]')?.addEventListener('click', () => openChannelRules(renderPreview));
     guard(dialog, async () => {
       if (step < 3) { changeStep(step + 1); return; }
