@@ -291,3 +291,32 @@
 .mpi-job-status[data-status="failed"] { color:var(--color-destructive) }
 .mpi-job-status[data-status="pending"] { color:var(--brand-blue,var(--color-primary)) }
 .mpi-job-card progress { width:100%; accent-color:var(--brand-blue,var(--color-primary)) }
+
+.mpi-update-result header { flex-direction:row-reverse; background:var(--color-card) }
+.mpi-update-result header h3 { margin-inline-end:auto }
+.mpi-update-result .mpi-dialog-body { background:var(--color-muted) }
+.mpi-result-toolbar,.mpi-result-filters { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.mpi-result-toolbar { justify-content:space-between; gap:12px }
+.mpi-result-actions { margin-inline-start:auto }
+.mpi-result-filter {
+  display:inline-flex; align-items:center; gap:6px; padding:7px 12px;
+  border:1px solid var(--color-border); border-radius:999px; background:var(--color-card); color:inherit;
+}
+.mpi-result-filter[aria-pressed="true"] { color:var(--brand-blue,var(--color-primary)); border-color:currentColor }
+.mpi-result-filter:disabled { color:var(--color-muted-foreground); opacity:.72 }
+.mpi-result-filter span { font-variant-numeric:tabular-nums }
+.mpi-result-search input {
+  width:min(100%,280px); min-height:40px; padding:8px 12px;
+  color:inherit; background:var(--color-card); border:1px solid var(--color-border); border-radius:8px;
+}
+.mpi-update-result .mpi-table { background:var(--color-card); border:1px solid var(--color-border); border-radius:8px }
+.mpi-update-result table { min-width:640px; }
+.mpi-update-result th { background:var(--color-muted) }
+.mpi-update-result td { height:48px }
+.mpi-update-result tr:last-child td { border-bottom:0 }
+.mpi-result-status { display:inline-block; padding:3px 8px; border-radius:4px; background:var(--color-muted); white-space:nowrap }
+.mpi-result-status[data-status="saved"] { color:var(--color-success,#18704a); background:color-mix(in srgb,var(--color-success,#18704a) 13%,var(--color-card)) }
+.mpi-result-status[data-status="failed"] { color:var(--color-destructive); background:color-mix(in srgb,var(--color-destructive) 12%,var(--color-card)) }
+.dark .mpi-result-status[data-status="saved"] { color:#75d7a5 }
+.mpi-result-empty { text-align:center; color:var(--color-muted-foreground) }
+.mpi-update-result [data-result-pages][hidden] { display:none }

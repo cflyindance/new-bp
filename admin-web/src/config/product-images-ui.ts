@@ -302,15 +302,77 @@ export function bindProductImages(root: HTMLElement): void {
     jobToastTimer = window.setTimeout(() => { jobToast.hidden = true; }, 5000);
   }
 
+  const updateResultLabels = { ...statusLabel, saved: '已更新', failed: '失败' } as const;
+
   function showLatestResult(task: ImageTask) {
     const rows = task.results.filter(row => !row.storeId || allowed(row.storeId));
     const failures = rows.filter(row => row.status === 'failed');
-    const dialog = openDialog(task.operation === 'delete' ? '本次删除结果' : '本次更新结果', `
-      ${failures.length ? '<div class="mpi-tools"><button type="button" class="ba-btn" data-mpi-errors>导出失败明细</button>'
-      + (task.operation === 'update' && edit() ? '<button type="button" class="ba-btn" data-mpi-retry>重试失败项</button>' : '') + '</div>' : ''}
-      ${task.operation === 'update' ? `<p>已更新 ${rows.filter(row => row.status === 'saved').length} 项 · 跳过 ${rows.filter(row => row.status === 'skipped').length} 项 · 失败 ${failures.length} 项</p>` : ''}
-      ${resultTable(rows, task.operation === 'update' ? '图片名称' : '文件')}`, '完成');
-    dialog.querySelector<HTMLButtonElement>('[data-confirm]')!.onclick = () => dialog.close();
+    const isUpdate = task.operation === 'update';
+    const actions = failures.length ? `<div class="mpi-tools mpi-result-actions">
+      <button type="button" class="ba-btn" data-mpi-errors>导出失败明细</button>
+      ${isUpdate && edit() ? '<button type="button" class="ba-btn ba-btn-primary" data-mpi-retry>重试失败项</button>' : ''}
+    </div>` : '';
+    const buckets = [
+      { value: 'all', label: '全部' }, { value: 'saved', label: '已更新' },
+      { value: 'skipped', label: '已跳过' }, { value: 'failed', label: '失败' },
+    ] as const;
+    const dialog = openDialog(isUpdate ? '本次更新结果' : '本次删除结果', isUpdate ? `
+      <div class="mpi-result-toolbar">
+        <div class="mpi-result-filters" role="group" aria-label="按处理状态筛选">
+          ${buckets.map(({ value, label }) => {
+            const count = value === 'all' ? rows.length : rows.filter(row => row.status === value).length;
+            return `<button type="button" class="mpi-result-filter" data-result-filter="${value}"
+              aria-pressed="${value === 'all'}" ${value !== 'all' && !count ? 'disabled' : ''}>${label} <span>${count}</span></button>`;
+          }).join('')}
+        </div>
+        ${actions}
+      </div>
+      <div class="mpi-result-search"><input type="search" aria-label="搜索图片或商品" placeholder="搜索图片或商品" data-result-search></div>
+      <div data-result-table></div>
+      <div class="mpi-tools mpi-review-pagination" data-result-pages>
+        <span data-review-count role="status"></span>
+        <button type="button" class="ba-btn" data-result-prev>上一页</button>
+        <button type="button" class="ba-btn" data-result-next>下一页</button>
+      </div>` : actions + resultTable(rows), '完成');
+    const done = dialog.querySelector<HTMLButtonElement>('[data-confirm]')!;
+    if (isUpdate) {
+      dialog.classList.add('mpi-update-result');
+      done.remove();
+      const table = dialog.querySelector<HTMLElement>('[data-result-table]')!;
+      const search = dialog.querySelector<HTMLInputElement>('[data-result-search]')!;
+      const statusButtons = Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-result-filter]'));
+      const pageInfo = dialog.querySelector<HTMLElement>('[data-review-count]')!;
+      const pages = dialog.querySelector<HTMLElement>('[data-result-pages]')!;
+      const previous = dialog.querySelector<HTMLButtonElement>('[data-result-prev]')!;
+      const next = dialog.querySelector<HTMLButtonElement>('[data-result-next]')!;
+      let status = 'all';
+      let page = 0;
+      const pageSize = 20;
+      const render = () => {
+        const term = search.value.trim().toLowerCase();
+        const visible = rows.filter(row => (status === 'all' || status === row.status)
+          && (!term || row.name.toLowerCase().includes(term) || row.filename.toLowerCase().includes(term)));
+        const pageCount = Math.max(1, Math.ceil(visible.length / pageSize));
+        page = Math.min(page, pageCount - 1);
+        for (const button of statusButtons) button.setAttribute('aria-pressed', String(button.dataset.resultFilter === status));
+        table.innerHTML = resultTable(visible.slice(page * pageSize, (page + 1) * pageSize), '图片名称', true);
+        pageInfo.textContent = `共 ${visible.length} 项 · 第 ${page + 1}/${pageCount} 页`;
+        pages.hidden = pageCount === 1;
+        previous.disabled = page === 0;
+        next.disabled = page + 1 >= pageCount;
+      };
+      for (const button of statusButtons) button.onclick = () => {
+        status = button.dataset.resultFilter!;
+        page = 0;
+        render();
+      };
+      search.oninput = () => { page = 0; render(); };
+      previous.onclick = () => { page -= 1; render(); if (previous.disabled) next.focus(); };
+      next.onclick = () => { page += 1; render(); if (next.disabled) previous.focus(); };
+      render();
+    } else {
+      done.onclick = () => dialog.close();
+    }
     dialog.querySelector('[data-mpi-errors]')?.addEventListener('click', () => download('商品图片失败明细', csvResults(failures)));
     dialog.querySelector('[data-mpi-retry]')?.addEventListener('click', () => {
       dialog.close();
@@ -318,10 +380,12 @@ export function bindProductImages(root: HTMLElement): void {
     });
   }
 
-  function resultTable(results: ImageResult[], fileLabel = '文件') {
-    return `<div class="mpi-table"><table><thead><tr><th>${esc(fileLabel)}</th><th>商品</th><th>门店</th><th>渠道</th><th>状态</th><th>说明</th></tr></thead>
+  function resultTable(results: ImageResult[], fileLabel = '文件', updateResult = false) {
+    return `<div class="mpi-table"><table ${updateResult ? 'aria-label="更新结果明细"' : ''}>
+      <thead><tr><th>${esc(fileLabel)}</th><th>商品</th><th>门店</th><th>渠道</th><th>状态</th><th>说明</th></tr></thead>
       <tbody>${results.map(row => `<tr><td>${esc(row.filename || '—')}</td><td>${esc(row.name)}</td><td>${esc(row.store || '—')}</td>
-       <td>${channelName(row.channel) || '—'}</td><td>${statusLabel[row.status]}</td><td>${esc(row.reason)}</td></tr>`).join('')}</tbody></table></div>`;
+       <td>${channelName(row.channel) || '—'}</td><td>${updateResult ? `<span class="mpi-result-status" data-status="${row.status}">${updateResultLabels[row.status]}</span>` : statusLabel[row.status]}</td>
+       <td>${esc(row.reason)}</td></tr>`).join('') || (updateResult ? '<tr><td colspan="6" class="mpi-result-empty">没有符合条件的结果</td></tr>' : '')}</tbody></table></div>`;
   }
 
   function openDialog(title: string, body: string, action: string) {
