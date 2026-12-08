@@ -252,13 +252,13 @@
 .mpi-batch-results { border:1px solid var(--color-border); border-radius:8px; background:var(--color-card) }
 .mpi-batch-results > table { min-width:740px }
 .mpi-batch-results > table > thead { background:var(--color-muted) }
-.mpi-batch-results > table > thead > tr > th:first-child { width:40px }
-.mpi-batch-results > table > thead > tr > th:nth-child(2) { width:25% }
-.mpi-batch-results > table > thead > tr > th:nth-child(3) { width:16% }
-.mpi-batch-results > table > thead > tr > th:nth-child(4) { width:20% }
-.mpi-batch-results > table > thead > tr > th:last-child { width:64px }
+[data-upload-preview] .mpi-batch-results > table > thead > tr > th:first-child { width:40px }
+[data-upload-preview] .mpi-batch-results > table > thead > tr > th:nth-child(2) { width:25% }
+[data-upload-preview] .mpi-batch-results > table > thead > tr > th:nth-child(3) { width:16% }
+[data-upload-preview] .mpi-batch-results > table > thead > tr > th:nth-child(4) { width:20% }
+[data-upload-preview] .mpi-batch-results > table > thead > tr > th:last-child { width:64px }
 .mpi-batch-result > tr > td,.mpi-batch-results > table > thead > tr > th { vertical-align:top }
-.mpi-batch-result > tr > td:first-child,.mpi-batch-results > table > thead > tr > th:first-child { text-align:center }
+.mpi-batch-result > tr > td:first-child,[data-upload-preview] .mpi-batch-results > table > thead > tr > th:first-child { text-align:center }
 .mpi-batch-result:last-child > tr:last-child > td { border-bottom:0 }
 .mpi-batch-file-name { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:10px }
 .mpi-batch-file-name button { justify-self:start; max-width:100%; text-align:start; overflow-wrap:anywhere; font-weight:600 }
@@ -273,23 +273,8 @@
 .mpi-batch-details > td { background:var(--color-muted); padding:12px 16px }
 .mpi-batch-actions [data-remove-batch][hidden] { display:none }
 
-.mpi-product-review {
-  position:fixed; inset:0 0 0 auto; margin:0; padding:0; width:min(880px,100%);
-  height:100dvh; max-width:none; max-height:none; border:0;
-  background:var(--color-card); color:var(--color-card-foreground); box-shadow:0 0 24px rgb(15 23 42 / 16%);
-}
-.mpi-product-review[open] { display:flex; flex-direction:column }
-.mpi-product-review::backdrop { background:rgb(15 23 42 / 32%) }
-.mpi-product-review-header {
-  flex:none; display:flex; align-items:center; justify-content:space-between;
-  gap:12px; padding:16px 24px; border-bottom:1px solid var(--color-border);
-}
-.mpi-product-review-content { display:grid; align-content:start; gap:12px; min-height:0; overflow:auto; padding:16px 24px }
-.mpi-product-review .mpi-table { min-width:0 }
-.mpi-product-review table { min-width:560px }
 .mpi-review-pagination [data-review-count] { margin-inline-end:auto }
 
-.mpi-review-image { width:88px }
 
 .mpi-batch-upload[data-flow-step="1"] [data-batch-settings] { display:none }
 .mpi-batch-upload[data-flow-step="1"] [data-upload-preview] .mpi-batch-result > tr > td:nth-child(3),
@@ -297,3 +282,21 @@
 .mpi-batch-upload[data-flow-step="1"] [data-upload-preview] thead th:nth-child(3),
 .mpi-batch-upload[data-flow-step="1"] [data-upload-preview] thead th:nth-child(5),
 .mpi-batch-upload [data-match-filters][hidden] { display:none }
+
+.mpi-review-controls { display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px }
+.mpi-review-view[hidden], [data-product-matches][hidden], [data-upload-preview][hidden] { display:none }
+.mpi-review-view [aria-pressed="true"] { color:var(--brand-blue,var(--color-primary)); background:var(--color-muted) }
+[data-product-matches] .mpi-review-pagination { margin-top:12px }
+[data-product-matches] table { min-width:760px }
+[data-product-matches] th:first-child { min-width:130px; width:18% }
+[data-product-matches] th:last-child { width:80px }
+.mpi-match-more { position:relative }
+.mpi-match-more > summary { list-style:none; display:inline-flex; align-items:center }
+.mpi-match-more > summary::-webkit-details-marker { display:none }
+.mpi-match-more > .mpi-filters {
+  position:absolute; z-index:2; inset-inline-end:0; top:100%; width:max-content; max-width:min(90vw,480px);
+  padding:12px; border:1px solid var(--color-border); border-radius:10px; background:var(--color-card);
+}
+@media (max-width:760px) {
+  .mpi-match-more > .mpi-filters { position:static; width:auto }
+}

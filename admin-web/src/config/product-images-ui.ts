@@ -431,31 +431,6 @@ export function bindProductImages(root: HTMLElement): void {
         </div>
         </section>
       </div>
-      ${single ? '' : `<dialog class="mpi-product-review" data-product-review aria-label="适用商品">
-        <div class="mpi-product-review-header">
-          <h3>适用商品</h3>
-          <button type="button" class="ba-btn" data-close-product-review aria-label="关闭适用商品">×</button>
-        </div>
-        <div class="mpi-product-review-content">
-        <form class="mpi-filters" role="search">
-          <input type="search" data-review-search placeholder="搜索商品名称" aria-label="搜索商品名称">
-          ${renderFilterCapsule('review-store', '门店', [['', '全部门店']])}
-          ${renderFilterCapsule('review-channel', '产线/渠道', [['', '全部产线/渠道']])}
-          ${renderFilterCapsule('review-dish', '菜品类型', [['', '全部菜品类型'], ...Object.entries(dishTypeLabel)])}
-          ${renderFilterCapsule('review-image', '图片状态', [['', '全部状态'], ['yes', '有图'], ['no', '无图']])}
-          <button type="button" class="mpi-reset" data-review-reset>重置</button>
-        </form>
-        <div class="mpi-table"><table aria-label="商品清单">
-          <thead><tr><th class="mpi-review-image">图片</th><th>商品名称</th><th>菜品类型</th><th>门店</th><th>产线/渠道</th><th>图片状态</th></tr></thead>
-          <tbody></tbody>
-        </table></div>
-        <div class="mpi-tools mpi-review-pagination">
-          <span data-review-count role="status"></span>
-          <button type="button" class="ba-btn" data-review-prev>上一页</button>
-          <button type="button" class="ba-btn" data-review-next>下一页</button>
-        </div>
-        </div>
-      </dialog>`}
       <div class="mpi-upload-setup mpi-image-step" data-upload-setup ${single ? '' : 'hidden'}>
         <section class="mpi-upload-inputs" aria-label="图片文件">
           ${single ? '' : `<div class="mpi-batch-toolbar" data-batch-toolbar>
@@ -466,7 +441,6 @@ export function bindProductImages(root: HTMLElement): void {
                 <label><input type="radio" name="mpi-image-policy" value="true" data-replace>覆盖已有图片</label>
               </div>
               <button type="button" class="ba-btn mpi-rules-trigger" data-open-channel-rules>渠道规则</button>
-              <button type="button" class="ba-btn mpi-rules-trigger" data-open-product-review aria-haspopup="dialog">查看适用商品</button>
             </div>
             <div class="mpi-batch-actions" data-batch-actions role="group" aria-label="文件操作" hidden>
               <p class="mpi-batch-loading" data-batch-loading role="status" hidden>正在读取图片…</p>
@@ -474,8 +448,8 @@ export function bindProductImages(root: HTMLElement): void {
               <details class="mpi-export-menu mpi-batch-export" data-batch-export hidden>
                 <summary class="ba-btn">导出 <span aria-hidden="true">▾</span></summary>
                 <div class="mpi-export-options">
-                  <button type="button" class="ba-btn" data-export-unmatched>导出未匹配文件名</button>
-                  <button type="button" class="ba-btn" data-preview-export>导出待处理明细</button>
+                  <button type="button" class="ba-btn" data-export-unmatched>未匹配文件名</button>
+                  <button type="button" class="ba-btn" data-preview-export>待处理明细</button>
                 </div>
               </details>
             </div>
@@ -486,14 +460,30 @@ export function bindProductImages(root: HTMLElement): void {
             <span>${single ? 'JPG、PNG、WebP' : '文件名须与商品名称一致。支持 JPG、PNG、WebP。'}</span>
           </label>
           <div class="mpi-files" data-files-list></div>
-          ${single ? '' : `<form class="mpi-filters" data-match-filters hidden>
-            ${renderFilterCapsule('match-result', '匹配结果', [['', '全部'], ['attention', '待核查'], ['ready', '可更新'], ['skipped', '已跳过']])}
-          </form><div data-upload-preview></div>`}
+          ${single ? '' : `<div class="mpi-review-controls"><div class="mpi-tools mpi-review-view" data-review-views hidden>
+            <button type="button" class="ba-btn" data-show-product-matches aria-pressed="true">商品</button>
+            <button type="button" class="ba-btn" data-show-file-matches aria-pressed="false">文件</button>
+            <button type="button" class="mpi-link" data-show-unmatched-files hidden></button>
+          </div>
+            <form class="mpi-filters" data-match-filters role="search" hidden>
+            <input type="search" name="match-name" placeholder="搜索商品" aria-label="搜索商品">
+            ${renderFilterCapsule('match-result', '匹配结果', [['', '全部'], ['attention', '待核查'], ['ready', '可更新'], ['skipped', '已跳过'], ['missing', '未匹配到图片']])}
+            <details class="mpi-match-more">
+              <summary class="ba-btn">更多筛选</summary>
+              <div class="mpi-filters">
+                ${renderFilterCapsule('match-store', '门店', [['', '全部门店']])}
+                ${renderFilterCapsule('match-channel', '渠道', [['', '全部渠道']])}
+                ${renderFilterCapsule('match-dish', '菜品类型', [['', '全部菜品类型'], ...Object.entries(dishTypeLabel)])}
+                ${renderFilterCapsule('match-image', '现用图', [['', '全部'], ['yes', '有图'], ['no', '无图']])}
+              </div>
+            </details>
+          </form>
+          </div>
+          <div data-product-matches hidden></div><div data-upload-preview></div>`}
         </section>
       </div>
       ${single ? '<div class="mpi-upload-review"><section class="mpi-upload-panel" data-images-fit></section></div>' : ''}`, single ? '确认更新' : '下一步');
     dialog.classList.add(single ? 'mpi-single-upload' : 'mpi-batch-upload');
-    const reviewStep = dialog.querySelector<HTMLDialogElement>('[data-product-review]');
     const setup = dialog.querySelector<HTMLElement>('[data-upload-setup]')!;
     const confirm = dialog.querySelector<HTMLButtonElement>('[data-confirm]')!;
     const storeStep = dialog.querySelector<HTMLElement>('[data-store-step]')!;
@@ -530,7 +520,9 @@ export function bindProductImages(root: HTMLElement): void {
       dialog.querySelector<HTMLElement>('.mpi-dialog-body')!.scrollTop = 0;
       renderScope();
       if (next === uploadStep) {
-        updateProductReview();
+        matchView = 'products';
+        matchPage = 0;
+        updateMatchScopeFilters();
         renderFit();
       }
       renderPreview();
@@ -550,11 +542,30 @@ export function bindProductImages(root: HTMLElement): void {
     const fileList = dialog.querySelector<HTMLElement>('[data-files-list]')!;
     const fitHost = dialog.querySelector<HTMLElement>('[data-images-fit]')!;
     const preview = dialog.querySelector<HTMLElement>('[data-upload-preview]');
+    const productMatches = setup.querySelector<HTMLElement>('[data-product-matches]');
+    const reviewViews = setup.querySelector<HTMLElement>('[data-review-views]');
+    const productsButton = reviewViews?.querySelector<HTMLButtonElement>('[data-show-product-matches]');
+    const filesButton = reviewViews?.querySelector<HTMLButtonElement>('[data-show-file-matches]');
+    const unmatchedButton = reviewViews?.querySelector<HTMLButtonElement>('[data-show-unmatched-files]');
+    let matchView: 'products' | 'files' | 'unmatched' = 'products';
+    let matchPage = 0;
+    function showMatchView(view: typeof matchView) {
+      matchView = view;
+      renderPreview();
+    }
+    productsButton?.addEventListener('click', () => showMatchView('products'));
+    filesButton?.addEventListener('click', () => showMatchView('files'));
+    unmatchedButton?.addEventListener('click', () => showMatchView('unmatched'));
     const matchFilters = setup.querySelector<HTMLFormElement>('[data-match-filters]');
+    const syncMatchFilters = matchFilters && bindFilterCapsules(matchFilters);
     if (matchFilters) {
-      bindFilterCapsules(matchFilters);
       matchFilters.addEventListener('submit', event => event.preventDefault());
-      matchFilters.addEventListener('change', renderPreview);
+      const refreshMatches = () => {
+        matchPage = 0;
+        renderPreview();
+      };
+      matchFilters.addEventListener('change', refreshMatches);
+      matchFilters.querySelector('[name=match-name]')?.addEventListener('input', refreshMatches);
     }
     const openedSources = new Set<string>();
     const reviewVariants = new WeakMap<Blob, Map<string, Promise<Blob>>>();
@@ -608,84 +619,18 @@ export function bindProductImages(root: HTMLElement): void {
       const selectedScopes = selection();
       return options.filter(scope => selectedScopes.has(scopeKey(scope)) && allowed(scope.storeId));
     };
-    const reviewFilters = reviewStep?.querySelector('form');
-    const syncReviewFilters = reviewFilters && bindFilterCapsules(reviewFilters);
-    let reviewPage = 0;
-    const reviewPageSize = 20;
-
-    function renderProductReview() {
-      if (!reviewStep || !reviewFilters) return;
-      const values = new FormData(reviewFilters);
-      const term = reviewFilters.querySelector<HTMLInputElement>('[data-review-search]')!.value.trim().toLowerCase();
-      const store = values.get('review-store');
-      const channel = values.get('review-channel');
-      const dish = values.get('review-dish');
-      const image = values.get('review-image');
-      const scopeKeys = new Set(activeImageScopes().map(scopeKey));
-      const rows = targets.filter(row => scopeKeys.has(scopeKey(row))
-        && row.name.toLowerCase().includes(term)
-        && (!store || row.storeId === store)
-        && (!channel || row.channel === channel)
-        && (!dish || row.dishType === dish)
-        && (!image || Boolean(state.assignments[row.id]) === (image === 'yes')));
-      const pageCount = Math.max(1, Math.ceil(rows.length / reviewPageSize));
-      reviewPage = Math.min(reviewPage, pageCount - 1);
-      const offset = reviewPage * reviewPageSize;
-      reviewStep.querySelector('tbody')!.innerHTML = rows.slice(offset, offset + reviewPageSize).map(row => `<tr>
-        <td>${thumbnail(row.id)}</td><td>${esc(row.name)}</td><td>${dishTypeLabel[row.dishType]}</td><td>${esc(row.store)}</td>
-        <td>${channelName(row.channel)}</td><td>${state.assignments[row.id] ? '有图' : '无图'}</td>
-      </tr>`).join('') || '<tr><td colspan="6">没有符合条件的商品</td></tr>';
-      reviewStep.querySelector('[data-review-count]')!.textContent = `共 ${rows.length} 项 · 第 ${reviewPage + 1}/${pageCount} 页`;
-      reviewStep.querySelector<HTMLButtonElement>('[data-review-prev]')!.disabled = reviewPage === 0;
-      reviewStep.querySelector<HTMLButtonElement>('[data-review-next]')!.disabled = reviewPage + 1 >= pageCount;
+    function updateMatchScopeFilters() {
+      if (!matchFilters) return;
+      const scopes = activeImageScopes();
+      const stores = new Map(scopes.map(scope => [scope.storeId, scope.store]));
+      const channels = new Set(scopes.map(scope => scope.channel));
+      const store = matchFilters.elements.namedItem('match-store') as HTMLSelectElement;
+      const channel = matchFilters.elements.namedItem('match-channel') as HTMLSelectElement;
+      store.replaceChildren(new Option('全部门店', '', true), ...Array.from(stores, ([id, name]) => new Option(name, id)));
+      channel.replaceChildren(new Option('全部渠道', '', true), ...Array.from(channels, id => new Option(channelName(id), id)));
+      matchFilters.reset();
+      syncMatchFilters?.();
     }
-
-    function updateProductReview() {
-      if (!reviewFilters) return;
-      const activeScopes = activeImageScopes();
-      const stores = new Map(activeScopes.map(scope => [scope.storeId, scope.store]));
-      const channels = new Set(activeScopes.map(scope => scope.channel));
-      const store = reviewFilters.elements.namedItem('review-store') as HTMLSelectElement;
-      const channel = reviewFilters.elements.namedItem('review-channel') as HTMLSelectElement;
-      store.replaceChildren(new Option('全部门店', ''), ...Array.from(stores, ([id, name]) => new Option(name, id)));
-      channel.replaceChildren(new Option('全部产线/渠道', ''), ...Array.from(channels, id => new Option(channelName(id), id)));
-      resetProductReview();
-    }
-
-    function resetReviewPage() {
-      reviewPage = 0;
-      renderProductReview();
-    }
-    reviewFilters?.addEventListener('submit', event => event.preventDefault());
-    reviewFilters?.addEventListener('input', resetReviewPage);
-    reviewFilters?.addEventListener('change', resetReviewPage);
-    function resetProductReview() {
-      reviewFilters?.reset();
-      syncReviewFilters?.();
-      resetReviewPage();
-    }
-    dialog.querySelector('[data-open-product-review]')?.addEventListener('click', () => {
-      if (!reviewStep) return;
-      renderProductReview();
-      reviewStep.showModal();
-      reviewStep.querySelector<HTMLInputElement>('[data-review-search]')?.focus();
-    });
-    reviewStep?.addEventListener('keydown', event => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopPropagation();
-      reviewStep.close();
-    });
-    reviewStep?.querySelector('[data-close-product-review]')?.addEventListener('click', () => reviewStep.close());
-    reviewStep?.querySelector('[data-review-reset]')?.addEventListener('click', resetProductReview);
-    reviewStep?.querySelector('[data-review-prev]')?.addEventListener('click', () => {
-      reviewPage -= 1;
-      renderProductReview();
-    });
-    reviewStep?.querySelector('[data-review-next]')?.addEventListener('click', () => {
-      reviewPage += 1;
-      renderProductReview();
-    });
     const rowKey = (source: ImageSource, result: ImageResult) => JSON.stringify([source.id, result.targetId]);
     const getFit = (channel: ImageChannel): ImageFit =>
       singleFit ?? { ...defaultFit, mode: outputFor(channel).mode ?? defaultFit.mode };
@@ -964,6 +909,91 @@ export function bindProductImages(root: HTMLElement): void {
       if (source?.original) renderSingleFit(single, source);
       else fitHost.replaceChildren();
     }
+    function renderProductMatches(rows: ReturnType<typeof getRows>, filterValue: string) {
+      if (!productMatches) return;
+      const activeKeys = new Set(activeImageScopes().map(scopeKey));
+      const targetRows = new Map<string, number>();
+      const issueRows = new Map<string, number>();
+      const nameKey = (scope: ImageScope, name: string) => JSON.stringify([scope.storeId, scope.channel, name]);
+      rows.forEach((row, index) => {
+        if (row.target) targetRows.set(row.target.id, index);
+        else if (row.result.storeId && row.result.channel && row.candidates?.length !== 0) {
+          issueRows.set(JSON.stringify([row.result.storeId, row.result.channel, row.result.name]), index);
+        }
+      });
+      const entries = targets.filter(target => activeKeys.has(scopeKey(target))).map(target => {
+        const index = targetRows.get(target.id) ?? issueRows.get(nameKey(target, target.name));
+        const row = index === undefined ? undefined : rows[index];
+        const isIncluded = Boolean(row?.result.status === 'ready' && !excluded.has(rowKey(row.source, row.result)));
+        const status = !row ? 'missing' : row.result.status === 'failed' ? 'attention' : isIncluded ? 'ready' : 'skipped';
+        return { target, index, row, isIncluded, status };
+      });
+      const values = new FormData(matchFilters!);
+      const term = String(values.get('match-name') ?? '').trim().toLowerCase();
+      const store = values.get('match-store');
+      const channel = values.get('match-channel');
+      const dish = values.get('match-dish');
+      const image = values.get('match-image');
+      const filtered = entries.filter(({ target, status }) =>
+        (!filterValue || status === filterValue)
+        && target.name.toLowerCase().includes(term)
+        && (!store || target.storeId === store)
+        && (!channel || target.channel === channel)
+        && (!dish || target.dishType === dish)
+        && (!image || Boolean(state.assignments[target.id]) === (image === 'yes')));
+
+      const limit = 20;
+      const pageCount = Math.max(1, Math.ceil(filtered.length / limit));
+      matchPage = Math.min(matchPage, pageCount - 1);
+      const focused = document.activeElement;
+      const focusedKey = focused instanceof HTMLElement && productMatches.contains(focused)
+        ? focused.dataset.productInclude ?? focused.dataset.productResolve : undefined;
+
+      productMatches.innerHTML = `<div class="mpi-table mpi-batch-results"><table aria-label="商品匹配结果">
+        <thead><tr><th>商品名称</th><th>门店</th><th>产线/渠道</th><th>现用图</th><th>匹配新图</th><th>匹配结果</th><th>纳入更新</th></tr></thead>
+        <tbody>${filtered.slice(matchPage * limit, (matchPage + 1) * limit).map(({ target, index, row, isIncluded, status }) => `<tr>
+          <td>${esc(target.name)}</td><td>${esc(target.store)}</td><td>${channelName(target.channel)}</td>
+          <td>${thumbnail(target.id)}</td>
+          <td>${isIncluded ? `<span data-review-variant="${index}" title="${esc(row!.source.filename)}">生成预览…</span>` : '—'}</td>
+          <td>${status === 'missing' ? '未匹配到图片' : status === 'ready' ? state.assignments[target.id] ? '可覆盖' : '可新增'
+            : row?.result.status === 'ready' ? '已排除' : esc(row?.result.reason ?? '')}
+            ${row?.candidates && row.candidates.length > 1 ? `<select data-product-resolve="${index}" aria-label="选择同名商品">
+              <option value="">请选择</option>${row.candidates.map(item => `<option value="${esc(item.id)}" ${item.id === row.target?.id ? 'selected' : ''}>${esc(item.name)} · ${dishTypeLabel[item.dishType]} · ${esc(item.category)} · ${esc(item.productId)}</option>`).join('')}
+            </select>` : ''}</td>
+          <td>${row?.result.status === 'ready' ? `<input type="checkbox" data-product-include="${index}" aria-label="纳入更新 ${esc(target.name)}" ${isIncluded ? 'checked' : ''} ${saving || reading ? 'disabled' : ''}>` : '—'}</td>
+        </tr>`).join('') || '<tr><td colspan="7">没有符合条件的商品</td></tr>'}</tbody>
+      </table></div>
+      <div class="mpi-tools mpi-review-pagination"><span data-review-count role="status">共 ${filtered.length} 项 · 第 ${matchPage + 1}/${pageCount} 页</span>
+        <button type="button" class="ba-btn" data-match-prev ${matchPage === 0 ? 'disabled' : ''}>上一页</button>
+        <button type="button" class="ba-btn" data-match-next ${matchPage + 1 >= pageCount ? 'disabled' : ''}>下一页</button>
+      </div>`;
+      for (const [selector, increment] of [['[data-match-prev]', -1], ['[data-match-next]', 1]] as const) {
+        productMatches.querySelector<HTMLButtonElement>(selector)!.onclick = () => {
+          matchPage += increment;
+          renderProductMatches(rows, filterValue);
+          const button = productMatches.querySelector<HTMLButtonElement>(selector)!;
+          (button.disabled ? productMatches.querySelector<HTMLButtonElement>(increment === 1 ? '[data-match-prev]' : '[data-match-next]') : button)?.focus();
+        };
+      }
+      for (const input of productMatches.querySelectorAll<HTMLInputElement>('[data-product-include]')) {
+        input.onchange = () => {
+          const row = rows[Number(input.dataset.productInclude)];
+          const key = rowKey(row.source, row.result);
+          if (input.checked) excluded.delete(key);
+          else excluded.add(key);
+          renderPreview();
+        };
+      }
+      for (const select of productMatches.querySelectorAll<HTMLSelectElement>('[data-product-resolve]')) {
+        select.onchange = () => {
+          const row = rows[Number(select.dataset.productResolve)];
+          resolutions[JSON.stringify([row.result.storeId, row.result.channel, row.result.name])] = select.value;
+          renderPreview();
+        };
+      }
+      if (focusedKey !== undefined) productMatches.querySelector<HTMLElement>(`[data-product-include="${focusedKey}"],[data-product-resolve="${focusedKey}"]`)?.focus({ preventScroll: true });
+      void loadReviewVariants(productMatches, rows);
+    }
     function renderPreview() {
       const rows = step === uploadStep ? getRows() : [];
       const ready = rows.filter(row => row.result.status === 'ready' && !excluded.has(rowKey(row.source, row.result)));
@@ -980,7 +1010,6 @@ export function bindProductImages(root: HTMLElement): void {
       const removeBatch = toolbar.querySelector<HTMLButtonElement>('[data-remove-batch]')!;
       removeBatch.hidden = !sources.length;
       removeBatch.disabled = true;
-      removeBatch.onclick = () => removeFiles(new Set(selectedSources));
       const exportUnmatched = exportMenu.querySelector<HTMLButtonElement>('[data-export-unmatched]')!;
       const exportFailed = exportMenu.querySelector<HTMLButtonElement>('[data-preview-export]')!;
       const actions = toolbar.querySelector<HTMLElement>('[data-batch-actions]')!;
@@ -1016,7 +1045,28 @@ export function bindProductImages(root: HTMLElement): void {
       else if (!sources.length && dropZone.parentElement === actions) toolbar.after(dropZone);
       dropZone.querySelector<HTMLElement>('strong')!.textContent = sources.length ? '继续添加' : '选择图片';
       files.setAttribute('aria-label', sources.length ? '继续添加' : '选择图片');
-      matchFilters!.hidden = step !== uploadStep || !sources.length;
+      const isReview = step === uploadStep;
+      const productsVisible = isReview && matchView === 'products';
+      const resultFilter = matchFilters!.elements.namedItem('match-result') as HTMLSelectElement;
+      const unmatchedIDs = new Set(unmatched.map(row => row.source.id));
+      for (const row of rows) if (row.target || row.candidates?.length) unmatchedIDs.delete(row.source.id);
+      if (matchView === 'unmatched' && !unmatchedIDs.size) matchView = 'files';
+      reviewViews!.hidden = !isReview;
+      productsButton!.setAttribute('aria-pressed', String(productsVisible));
+      filesButton!.setAttribute('aria-pressed', String(matchView === 'files'));
+      unmatchedButton!.hidden = !unmatchedIDs.size;
+      unmatchedButton!.setAttribute('aria-pressed', String(matchView === 'unmatched'));
+      unmatchedButton!.textContent = `未匹配图片（${unmatchedIDs.size}）`;
+      matchFilters!.hidden = !productsVisible;
+      productMatches!.hidden = !productsVisible;
+      preview.hidden = productsVisible;
+      removeBatch.hidden = productsVisible || !sources.length;
+      if (productsVisible) {
+        preview.replaceChildren();
+        renderProductMatches(rows, resultFilter.value);
+        return;
+      }
+      productMatches!.replaceChildren();
       if (!sources.length) {
         preview.replaceChildren();
         return;
@@ -1034,11 +1084,8 @@ export function bindProductImages(root: HTMLElement): void {
         : row.result.status === 'ready' ? '已排除'
         : row.candidates?.length === 0 ? '未匹配'
         : row.candidates?.length ? '同名冲突' : '文件异常';
-      const resultFilter = matchFilters!.elements.namedItem('match-result') as HTMLSelectElement;
-      const filtered = step === uploadStep && Boolean(resultFilter.value);
-      const visibleSources = filtered ? sources.filter(source => bySource.get(source.id)?.some(({ row }) =>
-        resultFilter.value === 'attention' ? row.result.status === 'failed'
-          : resultFilter.value === 'ready' ? readyRows.has(row) : row.result.status === 'skipped')) : sources;
+      const filtered = isReview && matchView === 'unmatched';
+      const visibleSources = filtered ? sources.filter(source => unmatchedIDs.has(source.id)) : sources;
       const focused = document.activeElement;
       const restore = focused instanceof HTMLElement && preview.contains(focused)
         ? (['resolve', 'include'] as const).find(key => focused.dataset[key] !== undefined) : undefined;
@@ -1098,7 +1145,8 @@ export function bindProductImages(root: HTMLElement): void {
         selectAll.checked = visibleSources.length > 0 && count === visibleSources.length;
         selectAll.indeterminate = count > 0 && count < visibleSources.length;
         selectAll.disabled = !visibleSources.length || reading || saving;
-        removeBatch.disabled = !selectedSources.size || reading || saving;
+        removeBatch.disabled = !count || reading || saving;
+        removeBatch.onclick = () => removeFiles(new Set(visibleSources.filter(source => selectedSources.has(source.id)).map(source => source.id)));
         selectAll.setAttribute('aria-label', filtered ? '全选筛选结果中的图片' : '全选本批图片');
         for (const check of fileChecks) {
           check.checked = selectedSources.has(check.dataset.selectFile!);
