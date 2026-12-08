@@ -416,6 +416,30 @@ function renderNative(page, landscape, palette, headerPalette, elements, reportD
   frame.onload = refresh;
   if (frame.contentDocument?.URL !== 'about:blank') refresh();
 }
+function applySuiteHome(root, assets, orientation) {
+  const visual = root.querySelector('.pt-home-image .pt-photo');
+  const src = assets[orientation === 'landscape' ? 'landscape' : 'portrait'];
+  if (visual && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(src ?? '')) {
+    const image = document.createElement('img');
+    image.src = src;
+    image.alt = '首页主视觉';
+    image.style.cssText = 'display:block;width:100%;height:100%;object-fit:cover';
+    visual.removeAttribute('role');
+    visual.removeAttribute('aria-label');
+    visual.replaceChildren(image);
+    root.querySelectorAll('.pt-home-image :is(.pt-photo-caption,.pt-image-stamp)').forEach(item => item.remove());
+  }
+  const button = root.querySelector('.pt-home-action .pt-primary');
+  if (button && /^#[a-f0-9]{6}$/i.test(assets.actionColor ?? '')) {
+    const [r,g,b] = assets.actionColor.slice(1).match(/../g).map(value => {
+      const channel = parseInt(value,16)/255;
+      return channel <= 0.04045 ? channel/12.92 : ((channel+0.055)/1.055)**2.4;
+    });
+    button.style.background = assets.actionColor;
+    button.style.color = r*0.2126+g*0.7152+b*0.0722 > 0.179 ? '#000' : '#fff';
+  }
+}
+
 function renderPreview(data) {
 const {scheme:s,palette,page,orientation}=data;
 const style=s?.styles?.[page];
@@ -448,7 +472,9 @@ const roleColors=palette?{
 if(s.channel==='emenu'){const landscape=orientation==='landscape';width=landscape?844:390;height=landscape?390:844;replaceScreen(style.mode==='default'?'<div class="em-empty"><div><strong>项目默认页面</strong>eMenu 原生默认效果尚未接入。<br>切换自定义装修可查看移动端样式。</div></div>':mobile(s,page,palette,landscape,data.motion?.order));}
 else{const landscape=orientation==='landscape';width=landscape?960:540;height=landscape?540:960;
 if(style.mode==='default'){renderNative(page,landscape,s.paletteId==='system'?undefined:palette,headerPalette,elements,reportDefaults,postPaymentScene,data.selection,motionContext);}
-else{const config=KioskPremium.demoConfig(style.theme);config.name=s.brandName;const rgb=s.primary.match(/[a-f0-9]{2}/gi).map(x=>parseInt(x,16));const on=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000>150?'#17221d':'#ffffff';config.templateBrandOverrides={...config.templateBrandOverrides,primary:s.primary,onPrimary:on};const session = KioskPremium.demoSession(page);
+else{const config=KioskPremium.demoConfig(style.theme);config.name=s.brandName;
+const home = page === 'home' && style.fromSuite ? s.pageSuite?.kioskHome : undefined;
+if (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(home?.logo ?? '')) config.logo = home.logo;const rgb=s.primary.match(/[a-f0-9]{2}/gi).map(x=>parseInt(x,16));const on=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000>150?'#17221d':'#ffffff';config.templateBrandOverrides={...config.templateBrandOverrides,primary:s.primary,onPrimary:on};const session = KioskPremium.demoSession(page);
 const order = data.motion?.order;
 if (order) {
   Object.assign(session, {
@@ -489,6 +515,9 @@ if (style.mode === 'custom' && activeScreen()) {
     reportDefaults(defaults);
   }
   applyCustomContent(activeScreen(), elements);
+  if (s.channel === 'kiosk' && page === 'home' && style.fromSuite && s.pageSuite?.kioskHome) {
+    applySuiteHome(activeScreen(), s.pageSuite.kioskHome, orientation);
+  }
   const header = activeScreen().querySelector('header');
   if (header && headerPalette) {
     header.classList.add('bd-themed-header');
