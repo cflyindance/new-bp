@@ -421,10 +421,10 @@ export function bindProductImages(root: HTMLElement): void {
           <div class="display-reference-selected-list mpi-selected-rail" data-selected-stores></div></aside>
       </div>
       <div class="mpi-line-layout" data-lines-step hidden>
-        <section class="mpi-line-step mpi-upload-panel" aria-label="产线与渠道选项">
+        <section class="mpi-line-step" aria-label="产线与渠道选项">
         ${imageChannelGroups.map(group => `<fieldset class="mpi-channel-group"><legend>${group.name}</legend>
           <div class="mpi-lines">${group.channels.map(channel => `<label><input type="checkbox" data-pick-line="${channel.id}">
-            <strong>${channel.name}</strong><span data-line-coverage="${channel.id}"></span></label>`).join('')}</div></fieldset>`).join('')}
+            ${channel.name}</label>`).join('')}</div></fieldset>`).join('')}
         <div hidden>
           ${options.map(scope => `<input type="checkbox" name="scope" data-store-id="${esc(scope.storeId)}" data-channel="${scope.channel}"
             value="${esc(scopeKey(scope))}" ${retry || single ? 'checked' : ''}>`).join('')}
@@ -481,7 +481,6 @@ export function bindProductImages(root: HTMLElement): void {
     const back = dialog.querySelector<HTMLButtonElement>('[data-close]')!;
     const heading = dialog.querySelector<HTMLElement>('header h3')!;
     const progress = dialog.querySelector<HTMLElement>('.mpi-batch-progress');
-    const selectedRail = storeStep.querySelector<HTMLElement>('.display-reference-selected-card')!;
     if (!single) {
       dialog.classList.add('display-reference-flow');
       back.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 12H5m7-7-7 7 7 7"/></svg>';
@@ -502,7 +501,6 @@ export function bindProductImages(root: HTMLElement): void {
       storeStep.hidden = next !== 2;
       linesStep.hidden = next !== 3;
       setup.hidden = next !== 1 && next !== uploadStep;
-      if (next === 2 || next === 3) (next === 2 ? storeStep : linesStep).append(selectedRail);
       syncHeader();
       dialog.querySelector<HTMLElement>('.mpi-dialog-body')!.scrollTop = 0;
       renderScope();
@@ -1155,9 +1153,7 @@ export function bindProductImages(root: HTMLElement): void {
         line.checked = count > 0 && count === eligible.length;
         line.indeterminate = count > 0 && !line.checked;
         line.closest('label')!.toggleAttribute('data-disabled', line.disabled);
-        const channel = line.dataset.pickLine as ImageChannel;
-        dialog.querySelector(`[data-line-coverage="${channel}"]`)!.textContent = eligible.length
-          ? `${eligible.length}/${selectedStores.size} 家门店可更新` : '所选门店暂无可用产线';
+
       }
     }
     function updateStore(input: HTMLInputElement) {

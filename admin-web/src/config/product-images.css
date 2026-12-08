@@ -107,11 +107,10 @@
 .mpi-store-list > label,.mpi-store-list > div { display:flex; align-items:center; gap:12px; padding:12px 8px; border-bottom:1px solid var(--color-border) }
 .mpi-store-list small { color:var(--color-muted-foreground); margin-inline-start:8px }
 .mpi-store-list > div { justify-content:space-between }
-.mpi-lines { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:12px; margin:16px 0 }
-.mpi-lines label { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:6px 10px; border:1px solid var(--color-border); border-radius:10px; padding:16px; cursor:pointer }
-.mpi-lines label:has(input:checked) { border-color:var(--brand-blue,var(--color-primary)); background:var(--color-muted) }
+.mpi-lines { display:flex; flex-wrap:wrap; gap:4px 24px; margin-top:10px }
+.mpi-lines label { display:inline-flex; align-items:center; gap:8px; min-height:36px; cursor:pointer }
 .mpi-lines label[data-disabled] { opacity:.6; cursor:default }
-.mpi-lines span { grid-column:2; color:var(--color-muted-foreground); font-size:13px }
+.mpi-lines input { margin:0; accent-color:var(--brand-blue,var(--color-primary)) }
 .mpi-batch-upload .mpi-image-step { grid-template-columns:minmax(0,1fr) }
 .mpi-scope-summary { color:var(--color-muted-foreground); font-size:14px }
 .mpi-store-step[hidden],.mpi-line-step[hidden],.mpi-store-list > label[hidden] { display:none }
@@ -136,20 +135,17 @@
 .mpi-batch-progress { flex:none; height:4px; background:var(--color-border) }
 .mpi-batch-progress::after { content:""; display:block; width:var(--mpi-progress); height:100%; background:var(--brand-blue,#1677ff) }
 .mpi-batch-upload[data-flow-step="2"] .mpi-dialog-body { display:flex; flex-direction:column }
-.mpi-batch-upload .mpi-line-layout { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:16px; flex:1; min-height:0 }
 .mpi-batch-upload .mpi-line-layout[hidden] { display:none }
-.mpi-batch-upload .mpi-line-step { align-self:start; padding:20px; border-radius:16px }
+.mpi-batch-upload .mpi-line-step { padding:20px; background:var(--color-card); border:1px solid var(--color-border); border-radius:12px }
 .mpi-batch-loading { color:var(--color-muted-foreground) }
-.mpi-batch-upload .mpi-lines { grid-template-columns:repeat(3,minmax(0,1fr)) }
 @media (max-width:900px) {
-  .mpi-batch-upload .mpi-store-step,.mpi-batch-upload .mpi-line-layout { grid-template-columns:minmax(0,1fr) 260px }
+  .mpi-batch-upload .mpi-store-step { grid-template-columns:minmax(0,1fr) 260px }
 }
 @media (max-width:760px) {
-  .mpi-batch-upload .mpi-store-step,.mpi-batch-upload .mpi-line-layout { grid-template-columns:minmax(0,1fr); flex:none }
+  .mpi-batch-upload .mpi-store-step { grid-template-columns:minmax(0,1fr); flex:none }
   .mpi-batch-upload .display-reference-store-card { min-height:380px }
   .mpi-batch-upload .display-reference-selected-card { min-height:180px }
   .mpi-batch-upload.display-reference-flow .mpi-dialog-body { padding:16px }
-  .mpi-batch-upload .mpi-lines { grid-template-columns:minmax(0,1fr) }
 }
 
 .mpi-batch-upload.display-reference-flow { background:#f5f6f7 }
@@ -158,10 +154,9 @@
 .mpi-batch-upload .display-reference-search-field > span { display:grid; place-items:center; width:18px; height:22px; pointer-events:none }
 .mpi-picker-empty { background:#fafafa; border-color:#dedede }
 .dark .mpi-picker-empty { background:#202e3c; border-color:#374151 }
-.mpi-line-step .mpi-channel-group { margin:14px 0; padding:12px; min-width:0 }
-.mpi-line-step .mpi-channel-group .mpi-lines { margin:0 }
-.mpi-line-step .mpi-channel-group:nth-of-type(2) .mpi-lines { grid-template-columns:repeat(2,minmax(0,1fr)) }
-@media (max-width:620px) { .mpi-line-step .mpi-channel-group .mpi-lines { grid-template-columns:minmax(0,1fr) } }
+.mpi-line-step .mpi-channel-group { margin:0; padding:0; min-width:0; border:0 }
+.mpi-channel-group legend { padding:0; font-weight:600 }
+.mpi-line-step .mpi-channel-group + .mpi-channel-group { margin-top:20px }
 .mpi-notice[hidden] { display:none }
 
 .mpi-single-upload .mpi-dialog-body { background:var(--color-card); gap:14px }
