@@ -218,6 +218,8 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         const currentImage = () => pageStyleImages[page]?.[orientation];
         const layouts = () => ({ ...template().layouts, ...overrides });
         const showPreview = (target: HTMLIFrameElement) => {
+            // The native preview reads its viewport at startup to choose the layout and poster.
+            if (node.dataset.step !== 'layout') return;
             target.parentElement!.dataset.orientation = orientation;
             if (target === frame && styleImage && styleEmpty) {
                 const image = currentImage();
@@ -229,6 +231,10 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 styleEmpty.hidden = !!image || showRenderedHome;
                 frame.hidden = !showRenderedHome;
                 if (!showRenderedHome) return;
+            }
+            if (!target.hasAttribute('src')) {
+                target.src = import.meta.env.BASE_URL + 'brand-decoration-preview/index.html';
+                return;
             }
             const selected = template();
             const name = field('name').value.trim() || selected.name;
@@ -320,10 +326,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             drawPages();
             form.querySelector<HTMLButtonElement>('[data-suite-editor-page][aria-pressed=true]')?.focus({ preventScroll:true });
         });
-        frames.forEach(target => {
-            target.onload = () => showPreview(target);
-            target.src = import.meta.env.BASE_URL + 'brand-decoration-preview/index.html';
-        });
+        frames.forEach(target => { target.onload = () => showPreview(target); });
         activePreview?.abort();
         const lifetime = activePreview = new AbortController();
         const pageList = form.querySelector<HTMLElement>('[data-pages]')!;
@@ -349,7 +352,6 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             stepPreviewPage(Math.sign(event.deltaY));
         }, { passive: false });
         node.addEventListener('close', () => lifetime.abort(), { once: true });
-        layoutFields(true);
         const next = node.querySelector<HTMLButtonElement>('[data-suite-next]');
         const setStep = (step: 'basics' | 'layout') => {
             node.dataset.step = step;
@@ -361,6 +363,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             back.title = backLabel;
         };
         setStep(old ? 'layout' : 'basics');
+        layoutFields(true);
         if (next) next.onclick = () => {
             const line = field('line');
             if (!field('name').reportValidity() || !line.reportValidity()) return;
