@@ -73,6 +73,12 @@ export function bindProductImages(root: HTMLElement): void {
   const runJobs = () => startImageJobs(brandId, assertWrite, merchant ? storeId => edit() && allowed(storeId) : undefined);
   const stores = getMerchantStores(brandId).filter(store =>
     store.status !== 'archived' && store.status !== 'terminated' && allowed(store.storeId));
+  const listDefaults = {
+    store: merchant ? stores[0]?.storeId ?? '' : '',
+    channel: merchant ? 'kiosk' : '',
+    image: merchant ? 'no' : '',
+    'dish-type': '',
+  };
   // The project catalog has store-level products but no ordering-channel assignment feed.
   // The experience account uses the store catalog across supported preview channels.
   const scopes = stores.flatMap(store => imageChannels.map(channel =>
@@ -122,9 +128,9 @@ export function bindProductImages(root: HTMLElement): void {
     <div class="mpi-toolbar">
       <form class="mpi-filters" role="search">
         <input type="search" placeholder="搜索商品名称" aria-label="搜索商品名称" data-mpi-search>
-      ${renderFilterCapsule('store', '门店', [['', '全部门店'], ...stores.map((store): Choice => [store.storeId, store.name])])}
-      ${renderFilterCapsule('channel', '渠道', [['', '全部渠道'], ...imageChannels.map((channel): Choice => [channel.id, channel.name])])}
-      ${renderFilterCapsule('image', '图片状态', [['', '全部状态'], ['yes', '有图'], ['no', '无图']])}
+      ${renderFilterCapsule('store', '门店', [['', '全部门店'], ...stores.map((store): Choice => [store.storeId, store.name])], listDefaults.store)}
+      ${renderFilterCapsule('channel', '渠道', [['', '全部渠道'], ...imageChannels.map((channel): Choice => [channel.id, channel.name])], listDefaults.channel)}
+      ${renderFilterCapsule('image', '图片状态', [['', '全部状态'], ['yes', '有图'], ['no', '无图']], listDefaults.image)}
         ${renderFilterCapsule('dish-type', '菜品类型', [['', '全部菜品类型'], ...Object.entries(dishTypeLabel)])}
         <button type="button" class="mpi-reset" data-mpi-reset hidden>重置</button>
       </form>
@@ -1641,7 +1647,8 @@ export function bindProductImages(root: HTMLElement): void {
     const reset = filter.querySelector<HTMLButtonElement>('[data-mpi-reset]')!;
     root.querySelector('[data-mpi-delete]')?.addEventListener('click', openDelete);
     const refresh = () => {
-      reset.hidden = !search.value && !Array.from(new FormData(filter).values()).some(Boolean);
+      const filters = new FormData(filter);
+      reset.hidden = !search.value && Object.entries(listDefaults).every(([name, value]) => filters.get(name) === value);
       page = 0;
       renderList();
     };
