@@ -160,19 +160,28 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 '<img data-suite-cover-preview alt="套件封面" hidden><label class="bd-link bd-suite-cover-picker">' +
                 '<span data-suite-cover-action>上传封面</span>' + coverInput + '</label></div>' +
                 '<small>PNG、JPEG、WebP，最大 300 KB</small></fieldset>') + '</div>' +
-            '<p role="alert"></p><div class="bd-suite-workspace">' +
+            '<p role="alert"></p><div class="bd-suite-workspace' + (platform ? ' bd-suite-inline-art' : '') + '">' +
             '<aside>' + (platformFlow ? '<select name="preset" hidden></select>' : '<label>默认布局<select name="preset"></select></label>') + '<div data-pages class="bd-suite-page-scroll" aria-label="装修页面"></div></aside>' +
-            '<section class="bd-suite-editor-preview"><div class="bd-preview-toolbar"><strong>效果预览</strong><fieldset class="bd-preview-direction" aria-label="预览方向"><div>' +
+            '<section class="bd-suite-editor-preview"><div class="bd-preview-toolbar"><strong>效果预览</strong><div class="bd-suite-preview-tools"><fieldset class="bd-preview-direction" aria-label="预览方向"><div>' +
             '<label><input type="radio" name="orientation" value="portrait" checked><span>竖版</span></label>' +
-            '<label><input type="radio" name="orientation" value="landscape"><span>横版</span></label></div></fieldset></div>' +
+            '<label><input type="radio" name="orientation" value="landscape"><span>横版</span></label></div></fieldset>' +
+            (platform ? '<button type="button" data-suite-settings-open aria-haspopup="dialog">页面配置</button>' : '') + '</div></div>' +
             (platform ? '<div class="bd-suite-preview-pair"><section aria-label="系统默认样式"><h3>系统默认样式</h3>' +
                 '<div class="bd-suite-frame" data-orientation="portrait"><iframe title="系统默认样式" data-suite-system-frame sandbox="allow-scripts allow-same-origin"></iframe></div></section>' +
-                '<section aria-labelledby="bd-suite-page-style-title"><h3 id="bd-suite-page-style-title">套件页面样式</h3><div class="bd-suite-frame bd-suite-style-content">' +
-                '<p class="bd-suite-style-empty" data-suite-style-empty>当前页面暂无样式图</p>' +
+                '<section aria-labelledby="bd-suite-page-style-title"><div class="bd-suite-style-heading"><h3 id="bd-suite-page-style-title">套件页面样式</h3>' +
+                '<div class="bd-suite-style-actions" data-suite-style-actions hidden><label class="bd-link bd-suite-cover-picker"><span>更换</span>' +
+                '<input aria-label="更换整页图" type="file" data-page-style-upload accept="image/png,image/jpeg,image/webp"></label>' +
+                '<button type="button" class="bd-link" data-page-style-remove aria-label="删除整页图">删除</button></div></div>' +
+                '<div class="bd-suite-frame bd-suite-style-content"><div class="bd-suite-style-empty" data-suite-style-empty>' +
+                '<label class="bd-link bd-suite-cover-picker"><span>上传整页图</span><input aria-label="上传整页图" type="file" data-page-style-upload accept="image/png,image/jpeg,image/webp"></label>' +
+                '<p class="bd-help">整页图须包含左侧系统默认样式中的字段和操作入口。</p><p class="bd-help">PNG、JPEG、WebP，最大 300 KB</p></div>' +
                 '<img class="bd-suite-style-image" data-suite-style-image alt="当前页面的套件样式图" hidden></div></section></div>' :
                 '<div class="bd-suite-frame" data-orientation="portrait"><iframe title="套件页面样式" data-suite-style-frame sandbox="allow-scripts allow-same-origin"></iframe></div>') +
             '</section>' +
-            '<aside data-current-layout></aside></div></form>');
+            (platform ? '<dialog class="bd-suite-page-settings" aria-labelledby="bd-suite-settings-title">' +
+                '<div class="bd-suite-settings-heading"><h2 id="bd-suite-settings-title">页面配置</h2>' +
+                '<button type="button" class="bd-link" data-suite-settings-close>关闭</button></div><div data-current-layout></div></dialog>' :
+                '<aside data-current-layout></aside>') + '</div></form>');
         node.classList.add('bd-suite-editor');
         const nextAction = '<button type="button" class="bd-primary" data-suite-next>下一步：页面布局</button>';
         const layoutActions = '<label class="bd-link bd-suite-import">导入配置<input form="bd-suite-editor-form" name="suite-file" type="file" accept=".json,application/json"></label>' +
@@ -212,18 +221,27 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         const frame = systemFrame ?? node.querySelector<HTMLIFrameElement>('[data-suite-style-frame]')!;
         const styleImage = node.querySelector<HTMLImageElement>('[data-suite-style-image]');
         const styleEmpty = node.querySelector<HTMLElement>('[data-suite-style-empty]');
+        const styleActions = node.querySelector<HTMLElement>('[data-suite-style-actions]');
+        const settings = node.querySelector<HTMLDialogElement>('.bd-suite-page-settings');
+        const settingsOpen = node.querySelector<HTMLButtonElement>('[data-suite-settings-open]');
+        if (settings && settingsOpen) {
+            settingsOpen.onclick = () => settings.showModal();
+            settings.querySelector<HTMLButtonElement>('[data-suite-settings-close]')!.onclick = () => settings.close();
+        }
         const currentImage = () => pageStyleImages[page]?.[orientation];
+        const visibleImageInput = () => (currentImage() ? styleActions : styleEmpty)?.querySelector<HTMLInputElement>('[data-page-style-upload]');
         const layouts = () => ({ ...template().layouts, ...overrides });
         const show = () => {
             // The native preview reads its viewport at startup to choose the layout and poster.
             if (node.dataset.step !== 'layout') return;
             frame.parentElement!.dataset.orientation = orientation;
-            if (styleImage && styleEmpty) {
+            if (styleImage && styleEmpty && styleActions) {
                 const image = currentImage();
                 if (image) styleImage.src = image;
                 else styleImage.removeAttribute('src');
                 styleImage.hidden = !image;
                 styleEmpty.hidden = !!image;
+                styleActions.hidden = !image;
                 styleImage.parentElement!.dataset.orientation = orientation;
             }
             if (!frame.hasAttribute('src')) {
@@ -239,16 +257,6 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 applyPageSuite(sample, pageSuites('emenu')[0], true);
             }
             frame.contentWindow?.postMessage({ type:'bd-render', scheme:sample, page, orientation, wheelPageNavigation: true }, location.origin);
-        };
-        const pageStyleControls = () => {
-            if (!platform) return '';
-            const label = orientation === 'portrait' ? '竖版样式图' : '横版样式图';
-            const image = currentImage();
-            return '<section class="bd-suite-home-assets"><h3>页面样式图</h3><div class="bd-suite-home-asset"><span>' + label + '</span><div>' +
-                '<label class="bd-link bd-suite-cover-picker"><span>' + (image ? '更换' : '上传') + '</span>' +
-                '<input aria-label="' + (image ? '更换' : '上传') + label + '" type="file" data-page-style-upload accept="image/png,image/jpeg,image/webp"></label>' +
-                (image ? '<button type="button" class="bd-link" data-page-style-remove>移除</button>' : '') +
-                '</div><p class="bd-help">上传整页图，须包含左侧系统默认样式中的字段和操作入口。</p><p class="bd-help">PNG、JPEG、WebP，最大 300 KB</p></div></section>';
         };
         const homeControls = () => {
             if (!platform || row.channel !== 'kiosk' || page !== 'home') return '';
@@ -285,7 +293,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 '<label>页面布局<select data-layout-mode>' + opt('default', platformFlow ? (importedLayout ? '使用导入布局' : '使用系统布局') : '跟随套件', custom ? 'custom' : 'default') +
                 opt('custom','自定义布局',custom ? 'custom' : 'default') + '</select></label>' +
                 (custom ? '<label>布局样式<select data-page-layout>' + Object.entries(themes)
-                    .map(([id,name]) => opt(id,name,overrides[page])).join('') + '</select></label>' : '') + pageStyleControls() + homeControls();
+                    .map(([id,name]) => opt(id,name,overrides[page])).join('') + '</select></label>' : '') + homeControls();
             show();
         };
         const layoutFields = (initial = false) => {
@@ -304,7 +312,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 delete pageStyleImages[page]?.[orientation];
                 if (!Object.keys(pageStyleImages[page] ?? {}).length) delete pageStyleImages[page];
                 drawPages();
-                form.querySelector<HTMLInputElement>('[data-page-style-upload]')?.focus();
+                visibleImageInput()?.focus();
                 return;
             }
             const remove = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-home-remove]');
@@ -376,7 +384,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             form.querySelector('p')!.textContent = '';
             setStep('layout');
             layoutFields();
-            if (platformFlow) form.querySelector<HTMLSelectElement>('[data-layout-mode]')?.focus();
+            if (platformFlow) visibleImageInput()?.focus();
             else field('preset').focus();
         };
         node.querySelector<HTMLButtonElement>('[data-suite-config-example]')!.onclick = () => {
@@ -459,7 +467,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                     (pageStyleImages[uploadPage] ??= {})[uploadOrientation] = uri;
                     drawPages();
                     if (page === uploadPage && orientation === uploadOrientation)
-                        form.querySelector<HTMLInputElement>('[data-page-style-upload]')?.focus();
+                        visibleImageInput()?.focus();
                 } else if (homeKey) {
                     kioskHome[homeKey] = uri;
                     drawPages();
