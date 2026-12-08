@@ -4,6 +4,7 @@ import { DEMO_LOGIN_ACCOUNT, getAuthenticatedEmail } from "../auth/login";
 import { getScopedFilterOptions } from "../auth/session-scope";
 import { getStaffLoginAccountByEmail } from "../permissions/staff-account-store";
 import { listDeploymentBatches } from "./deployment-store";
+import { buildFohOrderAuditDemoRows } from "./foh-order-audit-demo";
 
 export const FOH_ORDER_AUDIT_PATH = "/operations/queue-call/menu-order-limits/operation-log";
 const key = "menusifu:foh-order-audit:v1:";
@@ -23,7 +24,7 @@ function accessibleStores(): Map<string, string> {
 const categoryLabels = ["自助餐限购", "菜单下单限制", "菜品搭配", "下单设置"];
 
 type Field = { label: string; before: string; after: string };
-type RecordRow = {
+export type RecordRow = {
   id: string; at: string; actor: string; prototype?: boolean; category: number; action: string;
   name: string; stores: string[]; fields: Field[];
 };
@@ -132,8 +133,10 @@ function rowsForStores(allowed: Set<string>): RecordRow[] {
       stores: batch.storeIds, fields,
     }));
   });
-  return [...storedRows(), ...deployed].filter((row) =>
-    (!row.prototype || getAuthenticatedEmail() === DEMO_LOGIN_ACCOUNT)
+  const isDemoAccount = getAuthenticatedEmail() === DEMO_LOGIN_ACCOUNT;
+  const demoRows = isDemoAccount ? buildFohOrderAuditDemoRows(allowed, prototypeStoreNames) : [];
+  return [...storedRows(), ...deployed, ...demoRows].filter((row) =>
+    (!row.prototype || isDemoAccount)
       && row.stores.length > 0 && row.stores.every((store) => allowed.has(store)),
   ).sort((a, b) => b.at.localeCompare(a.at));
 }
@@ -145,7 +148,7 @@ function escape(value: string): string {
 }
 
 const columnLabels = ["时间", "操作人", "对象名称", "变更类型", "操作", "影响门店", "变更摘要", "详情"];
-const actions = ["新增", "编辑", "启用", "停用", "删除"];
+const actions = ["新增", "编辑", "复制", "复制覆盖", "启用", "停用", "删除"];
 const option = (value: string, label: string) => '<option value="' + escape(value) + '">' + escape(label) + '</option>';
 
 export function renderFohOrderAudit(): string {
