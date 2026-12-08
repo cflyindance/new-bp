@@ -13,7 +13,7 @@ const requested = new Set<string>();
 const progressByBrand = new Map<string, ImageJobProgress>();
 export const currentImageJob = (brandId: string) => progressByBrand.get(brandId);
 export const imageOutputRuleKey = (rule: ImageOutputSpec) =>
-  JSON.stringify([rule.width, rule.height, rule.maxBytes, rule.mode ?? defaultFit.mode]);
+  JSON.stringify([rule.width, rule.height, rule.maxBytes, rule.mode ?? defaultFit.mode, rule.background]);
 
 export function keepImageTaskHistory(tasks: ImageTask[]): ImageTask[] {
   let completed = 0;

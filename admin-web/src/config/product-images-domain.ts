@@ -19,7 +19,7 @@ export const imageChannelGroups = [
 ] as const;
 export const imageChannels = [...firstPartyChannels, ...thirdPartyChannels] as const;
 export type ImageChannel = typeof imageChannels[number]['id'];
-export interface ImageOutputSpec { width: number; height: number; maxBytes: number; mode?: ImageFit['mode'] }
+export interface ImageOutputSpec { width: number; height: number; maxBytes: number; mode?: ImageFit['mode']; background?: ImageFit['background'] }
 export function defaultImageOutput(channelId: ImageChannel): ImageOutputSpec {
   const channel = imageChannels.find(item => item.id === channelId)!;
   return {
@@ -30,7 +30,10 @@ export function defaultImageOutput(channelId: ImageChannel): ImageOutputSpec {
 }
 export function effectiveImageOutput(channel: ImageChannel, saved?: ImageOutputSpec): ImageOutputSpec {
   const spec = defaultImageOutput(channel);
-  if (spec.width && saved?.mode === 'contain') spec.mode = 'contain';
+  if (spec.width && saved?.mode === 'contain') {
+    spec.mode = 'contain';
+    if (saved.background) spec.background = saved.background;
+  }
   return spec;
 }
 export interface ImageFit { mode: 'cover' | 'contain'; x: number; y: number; zoom?: number; orientation?: ImageOrientation; background?: { mode: 'solid'; color: string } | { mode: 'blur'; strength: number } }

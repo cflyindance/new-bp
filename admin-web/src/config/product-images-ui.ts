@@ -465,25 +465,65 @@ export function bindProductImages(root: HTMLElement): void {
     const baseline = new Map(imageChannels.map(channel => [channel.id, effectiveImageOutput(channel.id, state.outputSpecs?.[channel.id])]));
     const rules = openDialog('渠道规则', `<p>规则适用于当前品牌各门店，保存后用于后续图片更新。</p>
       <div class="mpi-table mpi-channel-rules"><table>
-        <thead><tr><th scope="col">产线/渠道</th><th scope="col">输出比例</th><th scope="col">显示方式</th></tr></thead>
-        <tbody>${imageChannels.map(channel => {
+        <thead><tr><th scope="col">产线/渠道</th><th scope="col">产线/渠道比例</th><th scope="col">显示方式</th><th scope="col">输出背景</th></tr></thead>
+        ${imageChannelGroups.map(group => `<tbody>
+          <tr class="mpi-channel-rule-group"><th scope="rowgroup" colspan="4">${group.name}</th></tr>
+          ${group.channels.map(channel => {
           const spec = baseline.get(channel.id)!;
           return `<tr data-channel-rule="${channel.id}"><th scope="row">${channel.name}</th>
             <td>${spec.width ? `${spec.width}∶${spec.height}` : '原图比例'}</td>
             <td><select data-output-mode aria-label="${channel.name} 显示方式" ${spec.width ? '' : 'disabled'}>
               <option value="cover" ${spec.mode !== 'contain' ? 'selected' : ''}>自动裁切</option>
               <option value="contain" ${spec.mode === 'contain' ? 'selected' : ''}>完整显示</option>
-            </select></td></tr>`;
-        }).join('')}</tbody></table></div>`, '保存规则');
+            </select></td>
+            <td>${spec.width ? `<div class="mpi-background-tools">
+              <select data-rule-background aria-label="${channel.name} 输出背景" ${spec.mode === 'contain' ? '' : 'disabled'}>
+                <option value="transparent" ${!spec.background ? 'selected' : ''}>透明</option>
+                <option value="solid" ${spec.background?.mode === 'solid' ? 'selected' : ''}>纯色</option>
+                <option value="blur" ${spec.background?.mode === 'blur' ? 'selected' : ''}>原图模糊</option>
+              </select>
+              <input type="color" data-rule-color aria-label="${channel.name} 背景颜色"
+                value="${esc(spec.background?.mode === 'solid' ? spec.background.color : '#ffffff')}" hidden>
+              <label class="mpi-field mpi-blur-strength" data-rule-blur hidden>模糊度
+                <input type="range" min="0" max="100" step="1" aria-label="${channel.name} 模糊度"
+                  value="${spec.background?.mode === 'blur' ? spec.background.strength : DEFAULT_IMAGE_BLUR_STRENGTH}">
+                <output></output>
+              </label>
+            </div>` : '—'}</td></tr>`;
+        }).join('')}</tbody>`).join('')}</table></div>`, '保存规则');
     const fields = Array.from(rules.querySelectorAll<HTMLTableRowElement>('[data-channel-rule]'), row => {
       const channel = row.dataset.channelRule as ImageChannel;
       const mode = row.querySelector<HTMLSelectElement>('[data-output-mode]')!;
-      return { channel, mode };
+      const background = row.querySelector<HTMLSelectElement>('[data-rule-background]');
+      const color = row.querySelector<HTMLInputElement>('[data-rule-color]');
+      const blurControls = row.querySelector<HTMLLabelElement>('[data-rule-blur]');
+      const blur = blurControls?.querySelector<HTMLInputElement>('input');
+      if (background && color && blurControls && blur) {
+        const sync = () => {
+          const canSetBackground = mode.value === 'contain';
+          background.disabled = !canSetBackground;
+          color.hidden = !canSetBackground || background.value !== 'solid';
+          blurControls.hidden = !canSetBackground || background.value !== 'blur';
+          blurControls.querySelector('output')!.value = `${blur.value}%`;
+        };
+        mode.onchange = sync;
+        background.onchange = sync;
+        blur.oninput = sync;
+        sync();
+      }
+      return { channel, mode, background, color, blur };
     });
     guard(rules, async () => {
       const changes = new Map<ImageChannel, ImageOutputSpec>();
-      for (const { channel, mode } of fields) {
+      for (const { channel, mode, background, color, blur } of fields) {
         const spec: ImageOutputSpec = { ...baseline.get(channel)!, mode: mode.value === 'contain' ? 'contain' : 'cover' };
+        if (spec.mode === 'contain' && background?.value === 'solid' && color) {
+          spec.background = { mode: 'solid', color: color.value };
+        } else if (spec.mode === 'contain' && background?.value === 'blur' && blur) {
+          spec.background = { mode: 'blur', strength: blur.valueAsNumber };
+        } else {
+          delete spec.background;
+        }
         if (outputRuleKey(spec) !== outputRuleKey(baseline.get(channel)!)) changes.set(channel, spec);
       }
       if (!changes.size) { rules.close(); return; }
@@ -720,8 +760,10 @@ export function bindProductImages(root: HTMLElement): void {
       syncMatchFilters?.();
     }
     const rowKey = (source: ImageSource, result: ImageResult) => JSON.stringify([source.id, result.targetId]);
-    const getFit = (channel: ImageChannel): ImageFit =>
-      singleFit ?? { ...defaultFit, mode: outputFor(channel).mode ?? defaultFit.mode };
+    const getFit = (channel: ImageChannel): ImageFit => {
+      const output = outputFor(channel);
+      return singleFit ?? { ...defaultFit, mode: output.mode ?? defaultFit.mode, background: output.background };
+    };
     function getRows() {
       const replace = Boolean(single) || Boolean(dialog.querySelector<HTMLInputElement>('[data-replace]')?.checked);
       return planImages(sources, activeImageScopes(), targets, state.assignments, replace, single?.id, resolutions);
