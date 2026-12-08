@@ -598,6 +598,7 @@ export function bindProductImages(root: HTMLElement): void {
             ${renderFilterCapsule('match-dish', '菜品类型', [['', '全部菜品类型'], ...Object.entries(dishTypeLabel)])}
             ${renderFilterCapsule('match-image', '现用图', [['', '全部'], ['yes', '有图'], ['no', '无图']])}
           </form>
+          <p class="mpi-match-hint" data-match-hint role="status" hidden></p>
           <div data-product-matches hidden></div><div data-upload-preview></div>`}
         </section>
       </div>
@@ -1107,7 +1108,9 @@ export function bindProductImages(root: HTMLElement): void {
     function renderPreview() {
       const rows = step === uploadStep ? getRows() : [];
       const ready = rows.filter(row => row.result.status === 'ready' && !excluded.has(rowKey(row.source, row.result)));
-      const blocked = saving || reading || (step === 1 ? !sources.some(source => source.original) : step === 2 ? !selectedStores.size : step === 3 ? missingStores().length > 0 : !ready.length);
+      const matched = rows.some(row => Boolean(row.target));
+      const canConfirm = single ? ready.length > 0 : matched;
+      const blocked = saving || reading || (step === 1 ? !sources.some(source => source.original) : step === 2 ? !selectedStores.size : step === 3 ? missingStores().length > 0 : !canConfirm);
       confirm.disabled = blocked;
       confirm.dataset.blocked = String(blocked);
       confirm.textContent = single ? '保存图片' : step < uploadStep ? '下一步' : ready.length ? `确认更新 ${ready.length} 项` : '确认更新';
@@ -1127,9 +1130,16 @@ export function bindProductImages(root: HTMLElement): void {
       dropZone.classList.toggle('mpi-upload-compact', sources.length > 0);
       if (sources.length && dropZone.parentElement !== actions) actions.prepend(dropZone);
       else if (!sources.length && dropZone.parentElement === actions) toolbar.after(dropZone);
-      dropZone.querySelector<HTMLElement>('strong')!.textContent = sources.length ? '继续添加' : '选择图片';
-      files.setAttribute('aria-label', sources.length ? '继续添加' : '选择图片');
+      const addLabel = sources.length ? '添加图片' : '选择图片';
+      dropZone.querySelector<HTMLElement>('strong')!.textContent = addLabel;
+      files.setAttribute('aria-label', addLabel);
       const isReview = step === uploadStep;
+      const hint = setup.querySelector<HTMLElement>('[data-match-hint]')!;
+      const hintText = !isReview || reading || saving ? '' : !matched
+        ? '没有图片匹配到商品，请检查图片文件名是否与商品名称一致。'
+        : !ready.length ? '已有匹配，本次没有待更新图片，确认后可查看跳过结果。' : '';
+      hint.textContent = hintText;
+      hint.hidden = !hintText;
       const selectionBar = toolbar.querySelector<HTMLElement>('[data-source-selection]')!;
       selectionBar.hidden = isReview || !sources.length;
       exportButton.hidden = !isReview;
@@ -1351,7 +1361,8 @@ export function bindProductImages(root: HTMLElement): void {
     guard(dialog, async () => {
       if (step < uploadStep) { changeStep(step + 1); return; }
       const rows = getRows();
-      if (reading || !rows.some(row => row.result.status === 'ready' && !excluded.has(rowKey(row.source, row.result)))) return;
+      if (reading) return;
+      if (single ? !rows.some(row => row.result.status === 'ready') : !rows.some(row => row.target)) return;
       if (!single) {
         const pending: ImageUpdatePlan = { originals: {}, items: [] };
         const results = rows.map(({ result, source, target }, resultIndex) => {
@@ -1364,13 +1375,17 @@ export function bindProductImages(root: HTMLElement): void {
           });
           return result;
         });
-        if (!pending.items.length) return;
         saving = true;
         confirm.textContent = '正在提交…';
         try {
           state = await updateImageState(brandId, draft => {
             for (const item of pending.items) assertWrite(item.target.storeId);
-            const task: ImageTask = { id: crypto.randomUUID(), time: new Date().toISOString(), operation: 'update', results, batch: true, pending };
+            requireMAction('brands', 'product-images');
+            if (!edit() || !allowed()) throw Error('品牌权限已变更');
+            const task: ImageTask = {
+              id: crypto.randomUUID(), time: new Date().toISOString(), operation: 'update', results, batch: true,
+              pending: pending.items.length ? pending : undefined,
+            };
             draft.tasks = keepImageTaskHistory([task, ...draft.tasks]);
           });
           dialog.close();
