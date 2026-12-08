@@ -169,7 +169,7 @@ export function renderFohOrderAudit(): string {
     ...columnLabels.map((label) => '<th scope="col">' + label + '</th>'),
     '</tr></thead><tbody></tbody></table></div>',
     '<footer class="foh-audit-footer"><span data-count></span><div><button type="button" data-prev aria-label="上一页">‹</button><span data-pages></span><button type="button" data-next aria-label="下一页">›</button><select class="foh-audit-size" aria-label="每页条数"><option value="20">20 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option></select></div></footer>',
-    '<dialog class="fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-full max-w-none sm:w-4/5 lg:w-3/5 border-l border-border bg-card p-6 text-card-foreground backdrop:bg-black/30"><form method="dialog" class="flex justify-between"><h2 class="text-lg font-semibold">变更详情</h2><button aria-label="关闭详情">关闭</button></form><div data-details class="mt-4"></div></dialog>',
+    '<dialog class="foh-audit-dialog" aria-labelledby="foh-audit-detail-title"><form method="dialog" class="foh-audit-dialog-header"><h2 id="foh-audit-detail-title" class="text-lg font-semibold">变更详情</h2><button aria-label="关闭详情" title="关闭详情" autofocus>×</button></form><div data-details class="foh-audit-dialog-content"></div></dialog>',
     '</section>',
   ].join("");
 }
@@ -186,7 +186,14 @@ export function bindFohOrderAudit(): void {
   const storeNames = accessibleStores();
   const size = root.querySelector<HTMLSelectElement>(".foh-audit-size")!;
   const pages = root.querySelector<HTMLElement>("[data-pages]")!;
-  const scroll = root.querySelector<HTMLElement>(".foh-audit-scroll")!;
+  const scroll = root.closest("main");
+  let detailTrigger: HTMLButtonElement | null = null;
+  let detailScrollTop = 0;
+  dialog.addEventListener("close", () => {
+    detailTrigger?.focus({ preventScroll: true });
+    scroll?.scrollTo(0, detailScrollTop);
+    detailTrigger = null;
+  });
   const datePanel = root.querySelector<HTMLElement>("#foh-audit-dates")!;
   let filters = new FormData(form);
   let dateFrom = "";
@@ -252,7 +259,7 @@ export function bindFohOrderAudit(): void {
     }).join("");
     previous.disabled = page === 0;
     next.disabled = page + 1 >= pageCount;
-    scroll.scrollTop = 0;
+    scroll?.scrollTo(0, 0);
   }
   function applyFilters() {
     filters = new FormData(form);
@@ -320,9 +327,11 @@ export function bindFohOrderAudit(): void {
     if (button) { page = Number(button.dataset.page); render(); }
   });
   body.addEventListener("click", (event) => {
-    const id = (event.target as HTMLElement).closest<HTMLElement>("[data-detail]")?.dataset.detail;
-    const row = rows.find((item) => item.id === id);
-    if (!row) return;
+    const trigger = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-detail]");
+    const row = rows.find((item) => item.id === trigger?.dataset.detail);
+    if (!trigger || !row) return;
+    detailTrigger = trigger;
+    detailScrollTop = scroll?.scrollTop ?? 0;
     dialog.querySelector("[data-details]")!.innerHTML =
       '<p class="mb-4 font-medium">' + escape(row.name) + '</p><table class="w-full table-fixed text-left text-sm"><thead class="bg-muted/50"><tr><th class="w-1/4 p-3">变更项</th><th class="p-3">修改前</th><th class="p-3">修改后</th></tr></thead><tbody>'
       + row.fields.map((field) => '<tr class="border-b border-border">'

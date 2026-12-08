@@ -11705,7 +11705,9 @@ function renderMain(): string {
     "flex min-h-0 flex-1 flex-col gap-6 overflow-hidden sm:flex-row sm:items-stretch" + (isStoreInformationPage(path) ? " store-information-workspace" : "");
   const tertiaryMainClass = "min-w-0 min-h-0 flex-1 overflow-y-auto";
 
-  const mainTagClass = isStoreInformationPage(path) ? "store-information-host min-h-0 flex-1 flex flex-col overflow-hidden p-4 md:p-6" : isBrandDecorationPath(path)
+  const mainTagClass = path === FOH_ORDER_AUDIT_PATH
+    ? "min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6 animate-fade-in"
+    : isStoreInformationPage(path) ? "store-information-host min-h-0 flex-1 flex flex-col overflow-hidden p-4 md:p-6" : isBrandDecorationPath(path)
     ? "min-h-0 flex-1 overflow-y-auto p-0 animate-fade-in"
     : isFullBleedEmbeddedIframe
     ? "min-h-0 flex-1 flex flex-col overflow-hidden p-0 animate-fade-in"
@@ -11734,7 +11736,7 @@ function renderMain(): string {
     : "";
 
   const tabPanelAttrs =
-    wideContentLayout || isFullBleedEmbeddedIframe
+    path !== FOH_ORDER_AUDIT_PATH && (wideContentLayout || isFullBleedEmbeddedIframe)
       ? ' class="min-h-0 flex-1 flex flex-col overflow-hidden"'
       : "";
 
