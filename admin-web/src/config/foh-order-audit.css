@@ -19,7 +19,13 @@
 .foh-audit-search:focus-within { outline: 2px solid var(--color-ring); outline-offset: 2px; }
 .foh-audit-filter { appearance: none; background: var(--color-muted); color: var(--color-muted-foreground); padding: 0 13px; }
 .foh-audit-reset { color: var(--color-muted-foreground); padding: 0 12px; }
-.foh-audit-popover { margin: auto; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-card); color: var(--color-card-foreground); padding: 12px; box-shadow: 0 6px 24px #0002; }
+[popovertarget="foh-audit-dates"] { anchor-name: --foh-audit-date; }
+.foh-audit-popover {
+  position-anchor: --foh-audit-date;
+  inset: anchor(bottom) auto auto anchor(left);
+  margin: 8px 0 0;
+  max-inline-size: calc(100vw - 16px);
+  position-try-fallbacks: flip-inline, flip-block; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-card); color: var(--color-card-foreground); padding: 12px; box-shadow: 0 6px 24px #0002; }
 .foh-audit-popover:popover-open { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .foh-audit-popover input, .foh-audit-popover button { border-radius: 8px; border: 1px solid var(--color-border); padding: 8px; }
 .foh-audit-popover label { display: grid; gap: 5px; font-size: 13px; }
@@ -29,7 +35,7 @@
 .foh-audit-table th, .foh-audit-table td { padding: 12px clamp(4px, 0.9vw, 12px); overflow-wrap: anywhere; border-bottom: 1px solid var(--color-border); }
 .foh-audit-table td { height: 64px; }
 .foh-audit-table td:first-child { font-variant-numeric: tabular-nums; }
-.foh-audit-table :is(td, th):last-child { text-align: center; width: 1%; }
+.foh-audit-table :is(td, th):last-child { text-align: center; width: 1%; white-space: nowrap; }
 .foh-audit-table td.foh-audit-empty { height: 180px; color: var(--color-muted-foreground); }
 .foh-audit-tag { display: inline-block; border-radius: 6px; background: var(--color-muted); padding: 4px 8px; font-size: 12px; }
 .foh-audit-detail { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; }

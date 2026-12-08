@@ -158,11 +158,9 @@ export function renderFohOrderAudit(): string {
     filter("category", "变更类型", categoryLabels.map((label, i) => option(String(i), label)).join("")),
     '<button type="button" class="foh-audit-filter" popovertarget="foh-audit-dates" aria-label="筛选时间范围">▦　<span data-date-label>开始时间 → 结束时间</span></button>',
     '<div id="foh-audit-dates" class="foh-audit-popover" popover><label>开始时间<input type="date" name="from"></label><label>结束时间<input type="date" name="to"></label><button type="submit">确定</button></div>',
-    '<button type="button" class="foh-audit-filter" popovertarget="foh-audit-more" data-more>更多筛选</button>',
-    '<div id="foh-audit-more" class="foh-audit-popover" popover>',
     filter("action", "操作类型", actions.map((label) => option(label, label)).join("")),
     filter("store", "影响门店", Array.from(stores, ([value, label]) => option(value, label)).join("")),
-    '</div><button type="reset" class="foh-audit-reset">↻　重置</button>',
+    '<button type="reset" class="foh-audit-reset">↻　重置</button>',
     '</form><div class="foh-audit-scroll"><table class="foh-audit-table"><thead><tr>',
     ...columnLabels.map((label) => '<th scope="col">' + label + '</th>'),
     '</tr></thead><tbody></tbody></table></div>',
@@ -219,7 +217,6 @@ export function bindFohOrderAudit(): void {
     ).join("") || '<tr><td colspan="8" class="foh-audit-empty">暂无操作记录</td></tr>';
     root!.querySelector("[data-count]")!.textContent = "共 " + rows.length + " 条";
     root!.querySelector("[data-date-label]")!.textContent = (from || "开始时间") + " → " + (to || "结束时间");
-    root!.querySelector("[data-more]")!.textContent = action || store ? "更多筛选 · " + (Number(Boolean(action)) + Number(Boolean(store))) : "更多筛选";
     const start = Math.max(0, Math.min(page - 2, pageCount - 5));
     pages.innerHTML = Array.from({ length: Math.min(5, pageCount) }, (_, i) => {
       const index = start + i;
