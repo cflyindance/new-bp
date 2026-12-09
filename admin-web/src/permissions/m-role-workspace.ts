@@ -5,7 +5,7 @@ import {renderStandalonePageHeader} from '../ui/standalone-page-header';
 import {buildCenterCatalog} from './center-catalog';
 import {roleAccess,type Role,type Access} from './center-domain';
 import {renderRoleTree,renderRoleSummary,renderPermissionCheckboxTree,visibleRoleTree,visiblePermissionCheckboxTree} from './center-role-tree';
-import {buildRoleTree,createRoleTreeState,flattenRoleTree,roleSelectionTargets,roleSelectionKey,roleSelectionState,toggleRoleSelection,treeEffective,countEffectiveRolePermissions,applyTreeChoice,applyTreeBatch,type RoleTreeNode} from './center-role-tree-model';
+import {buildRoleTree,createRoleTreeState,flattenRoleTree,roleSelectionTargets,visibleRoleBatchTargets,roleSelectionState,toggleRoleSelection,treeEffective,countEffectiveRolePermissions,applyTreeChoice,applyTreeBatch,type RoleTreeNode} from './center-role-tree-model';
 import {bindPermissionCheckboxTree,refreshPermissionTreeChecks} from './permission-checkbox-controls';
 import {buildMEditorCatalog,renderMRolePermissionEditor} from './m-platform-editor';
 import {buildMCheckboxTree,mCheckboxPresentation,applyMCheckboxChoice,applyMCheckboxBatch} from './m-role-checkbox-tree';
@@ -141,9 +141,9 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
     headerCount.className='pc-muted pc-prototype-count';
     modal.querySelector('h2')?.append(headerCount);
     const visible=()=>provider?visibleRoleTree(catalog,asRole(candidate),asRole(original),tree).nodes:visiblePermissionCheckboxTree(nodes,tree,p()).nodes;
+    const effective=(node:RoleTreeNode)=>provider?treeEffective(catalog,asRole(candidate),node):p().effective(node);
     const draw=()=>{
       const presentation=p();
-      const effective=(node:RoleTreeNode)=>provider?treeEffective(catalog,asRole(candidate),node):presentation.effective(node);
       headerCount.textContent='可见 '+roleSelectionTargets(nodes).filter(node=>node.kind==='page'&&effective(node)!=='hidden').length+' 个页面';
       area.innerHTML=provider?renderRoleTree(catalog,asRole(candidate),asRole(original),tree,true):renderPermissionCheckboxTree(nodes,tree,presentation,true,true);
       refreshPermissionTreeChecks(area,nodes,visible(),tree);
@@ -156,8 +156,7 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
       const access=value==='hidden'||value==='read'||value==='edit'?value:undefined;
       const option=button.dataset.pickerOption;
       const node=flattenRoleTree(nodes).find(item=>item.id===button.dataset.rolePrototypeChoice);
-      const batchToggle=button.hasAttribute('data-role-tree-batch-toggle');
-      if(!option&&!node&&!batchToggle&&!button.hasAttribute('data-role-tree-reset-filters')&&!button.hasAttribute('data-role-tree-select-global'))return;
+      if(!option&&!node&&!button.hasAttribute('data-role-tree-reset-filters')&&!button.hasAttribute('data-role-tree-select-global'))return;
       const focus=button.closest('[popover]')?.id;
       const alert=modal.querySelector<HTMLElement>('[role=alert]')!;
       alert.textContent='';
@@ -166,11 +165,9 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
         if(option==='checked'&&(value==='selected'||value==='unselected'))tree.checkedFilter=tree.checkedFilter===value?undefined:value;
         if(button.hasAttribute('data-role-tree-reset-filters')){tree.search='';tree.statusFilter=undefined;tree.checkedFilter=undefined;}
         if(button.hasAttribute('data-role-tree-select-global'))toggleRoleSelection(nodes,nodes,tree.selected,!roleSelectionState(nodes,tree.selected).checked);
-        if(batchToggle){tree.batchSelection=!tree.batchSelection;tree.selected.clear();tree.checkedFilter=undefined;}
         if(node&&access)setChoice(node,access);
-        if(option==='batch'&&access)batch(roleSelectionTargets(nodes).filter(item=>tree.selected.has(roleSelectionKey(item))),access);
+        if(option==='batch'&&access)batch(visibleRoleBatchTargets(nodes,effective),access);
         draw();
-        if(batchToggle)area.querySelector<HTMLButtonElement>('[data-role-tree-batch-toggle]')?.focus({preventScroll:true});
         if(focus)area.querySelector<HTMLElement>('[popovertarget="'+CSS.escape(focus)+'"]')?.focus();
       }catch(error){alert.textContent=(error as Error).message;}
     });

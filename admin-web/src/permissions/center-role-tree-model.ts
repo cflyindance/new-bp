@@ -9,7 +9,7 @@ import {applyResourceGrant} from './center-employee-pages';
 import {settingCategoryGate} from './center-setting-levels';
 
 export interface RoleTreeNode {id:string;title:string;kind:'directory'|'page'|'content'|'setting'|'action'|'object'|'group';key?:string;selectionKey?:string;page?:string;authorization?:AuthorizationRow;children:RoleTreeNode[]}
-export interface RoleTreeState {category:string;search:string;onlyGranted:boolean;onlyChanged:boolean;statusFilter?:Access;checkedFilter?:'selected'|'unselected';batchSelection?:boolean;collapsed:Set<string>;selected:Set<string>}
+export interface RoleTreeState {category:string;search:string;onlyGranted:boolean;onlyChanged:boolean;statusFilter?:Access;checkedFilter?:'selected'|'unselected';collapsed:Set<string>;selected:Set<string>}
 export const createRoleTreeState=():RoleTreeState=>({category:'',search:'',onlyGranted:false,onlyChanged:false,collapsed:new Set(),selected:new Set()});
 export function buildRoleTree(c:Catalog):RoleTreeNode[] {
   const feature=(r:Resource,page:string):RoleTreeNode=>({id:r.key,key:r.key,title:r.title,kind:r.type==='action'?'action':r.type==='setting'?'setting':'content',page,children:[]});
@@ -51,6 +51,9 @@ export function roleVisibilityTargets(node:RoleTreeNode):RoleTreeNode[]{
 }
 export function roleSelectionTargets(nodes:RoleTreeNode[]):RoleTreeNode[]{
   return [...new Map(flattenRoleTree(nodes).filter(n=>n.key&&n.kind!=='action'&&n.kind!=='group').map(n=>[roleSelectionKey(n),n])).values()];
+}
+export function visibleRoleBatchTargets(nodes:RoleTreeNode[],effective:(node:RoleTreeNode)=>Access):RoleTreeNode[]{
+  return roleSelectionTargets(nodes).filter(node=>['page','setting','object'].includes(node.kind)&&effective(node)!=='hidden');
 }
 export function roleSelectionState(nodes:RoleTreeNode[],selected:Set<string>):{checked:boolean;indeterminate:boolean;selectedCount:number;total:number} {
   const targets=roleSelectionTargets(nodes);
@@ -104,7 +107,6 @@ export function countEffectiveRolePermissions(catalog:Catalog,nodes:RoleTreeNode
 export function treeRestriction(c:Catalog,role:Role,n:RoleTreeNode):string {
   if(!n.key)return '';
   const value=(k:string)=>roleAccess(role,k,c.resources),r=c.resources.get(n.key)!;
-  if(r.legacyGateKey&&value(r.legacyGateKey)==='hidden')return '受历史门禁限制';
   let parent=r.parent;const seen=new Set<string>();
   while(parent&&!seen.has(parent)){seen.add(parent);const p=c.resources.get(parent);if(!p)break;
     if(value(parent)==='hidden'&&!(p.type==='page'&&treeSelection(c,role,{id:p.key,key:p.key,title:p.title,kind:'page',children:[]})!=='hidden'))return '受上级不可见限制';parent=p.parent;
@@ -164,7 +166,7 @@ export function applyTreeChoice(c:Catalog,role:Role,n:RoleTreeNode,choice:Access
   if(choice!=='hidden'){
     openTreeAncestors(c,candidate,r);
     const restriction=treeRestriction(c,candidate,n);
-    if(restriction==='所需内容不可见'||restriction==='受历史门禁限制')throw Error(restriction);
+    if(restriction==='所需内容不可见')throw Error(restriction);
   }
   if(n.authorization){applyAuthorization(candidate.grants,n.authorization,n.kind==='action'&&choice==='edit'?'read':choice);}
   else if(n.kind==='page'){
@@ -175,8 +177,10 @@ export function applyTreeChoice(c:Catalog,role:Role,n:RoleTreeNode,choice:Access
       // A page ceiling is not a bulk edit of its categories or existing fields.
       if(choice!=='hidden')candidate.grants[r.settingPageGate]=choice;
     }else applySubmenuMode(c,candidate,parent,r.key,choice);
-  }else if(n.kind==='directory')applyResourceGrant(candidate.grants,r,choice);
-  else applyResourceGrant(candidate.grants,r,choice);
+  }else{
+    // Directory grants also update the compatibility key for the original page.
+    applyResourceGrant(candidate.grants,r,choice);
+  }
   if((n.kind==='directory'||n.kind==='page'||n.kind==='setting'&&n.children.length)&&choice!=='hidden')activateChildDefaults(c,candidate,r.key);
   const manuallySet=new Set([r.key,...(r.relatedGrantKeys??[]),...(n.authorization?[n.authorization.contentKey,...n.authorization.editKeys,...(n.authorization.additionalContentKeys??[])]:[])]);
   if(candidate.defaultedGrants)candidate.defaultedGrants=candidate.defaultedGrants.filter(k=>!manuallySet.has(k));

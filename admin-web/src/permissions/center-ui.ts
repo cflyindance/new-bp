@@ -1,7 +1,7 @@
 import {auditDayKey as dayKey,renderAuditCalendar} from './permission-audit-calendar';
 import {accountExtraStoreIds,accessibleEmployeeStores,roleBindingScope,type Scope} from './center-domain';
 import {renderRoleGrantedTree,renderRoleSummary,renderRoleTree,visibleRoleTree} from './center-role-tree';
-import {createRoleTreeState,buildRoleTree,flattenRoleTree,roleSelectionTargets,roleSelectionState,toggleRoleSelection,applyTreeChoice,applyTreeBatch,treeEffective,roleVisibilityTargets,countEffectiveRolePermissions} from './center-role-tree-model';
+import {createRoleTreeState,buildRoleTree,flattenRoleTree,roleSelectionTargets,roleSelectionState,toggleRoleSelection,applyTreeChoice,applyTreeBatch,treeEffective,roleVisibilityTargets,visibleRoleBatchTargets,countEffectiveRolePermissions} from './center-role-tree-model';
 import {listStaffLoginAccounts} from './staff-account-store';
 import {openCenterAccount,deleteCenterAccount} from './center-account-opening';
 import {accountOpeningFields,accountPasswordFields,bindAccountOpening,invitationStatus} from './account-opening-ui';
@@ -352,7 +352,6 @@ export function bindCenterPage(): void {
     if(!role()||roleView)return;
     pickerRole=structuredClone(role()!);
     roleTree.selected.clear();
-    roleTree.batchSelection=false;
     roleTree.checkedFilter=undefined;
     render();
   }
@@ -815,14 +814,6 @@ export function bindCenterPage(): void {
         root!.querySelector<HTMLInputElement>('.pc-rt-prototype-toolbar [data-role-tree-search]')?.focus();
         return;
       }
-      if(pickerRole&&b.hasAttribute('data-role-tree-batch-toggle')){
-        roleTree.batchSelection=!roleTree.batchSelection;
-        roleTree.selected.clear();
-        roleTree.checkedFilter=undefined;
-        render();
-        root.querySelector<HTMLButtonElement>('[data-role-tree-batch-toggle]')?.focus({preventScroll:true});
-        return;
-      }
       if(b.hasAttribute('data-role-tree-select-global')){
         toggleRoleSelection(treeNodes,treeNodes,roleTree.selected,!roleSelectionState(treeNodes,roleTree.selected).checked);
         render();root!.querySelector<HTMLElement>('[data-role-tree-select-global]')?.focus();return;
@@ -989,7 +980,7 @@ export function bindCenterPage(): void {
   function openRoleBatch(mode:Access):void {
     if(!pickerRole)return;
     try {
-      const nodes=roleSelectionTargets(treeNodes).filter(node=>roleTree.selected.has(node.id));
+      const nodes=visibleRoleBatchTargets(treeNodes,node=>treeEffective(catalog,pickerRole!,node));
       const next=structuredClone(pickerRole);
       if(!applyTreeBatch(catalog,next,nodes,mode))throw Error('所选项目已是目标权限');
       pickerRole=next;
