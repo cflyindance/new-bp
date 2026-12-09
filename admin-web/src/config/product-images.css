@@ -385,6 +385,7 @@
 .dark .mpi-review-metric[data-emphasis="warning"] { --mpi-summary-warning:#ffc478 }
 .mpi-review-metric[data-emphasis="primary"] dt, .mpi-review-metric[data-emphasis="warning"] dt { color:inherit }
 .mpi-review-views { margin:12px 0; justify-content:space-between }
+.mpi-review-views form[hidden] { display:none }
 .mpi-review-views .ba-btn[aria-pressed="true"] { color:var(--color-primary); border-color:currentColor }
 .mpi-review-views input { padding:8px 12px; border:1px solid var(--color-border); border-radius:8px; background:var(--color-card) }
 .mpi-review-file { display:flex; align-items:center; gap:10px; overflow-wrap:anywhere }

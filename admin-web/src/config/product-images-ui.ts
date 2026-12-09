@@ -78,6 +78,7 @@ const imageDetailViews = {
   all: '全部明细', stores: '命中门店', channels: '命中渠道', added: '新增', replaced: '覆盖', skipped: '跳过',
 } as const;
 type ImageDetailView = keyof typeof imageDetailViews;
+const imageReviewResults = { matched: '已匹配', partial: '部分匹配', unmatched: '未匹配' } as const;
 
 const scopeKey = (scope: ImageScope) => JSON.stringify([scope.storeId, scope.channel]);
 const statusLabel = { ready: '待更新', saved: '已保存', deleted: '已删除', skipped: '已跳过', failed: '未完成' };
@@ -716,7 +717,12 @@ export function bindProductImages(root: HTMLElement): void {
                 <button type="button" class="ba-btn" data-review-view="issues" aria-pressed="false">异常</button>
                 <button type="button" class="ba-btn" data-review-view="products" aria-pressed="false">按商品明细</button>
               </div>
-              <input type="search" data-review-search placeholder="搜索图片文件名" aria-label="搜索图片文件名">
+              <form class="mpi-tools" data-review-filters role="search">
+                <input type="search" data-review-search placeholder="搜索图片文件名" aria-label="搜索图片文件名">
+                <div data-review-result-filter>
+                  ${renderFilterCapsule('review-result', '匹配结果', [['', '全部结果'], ...Object.entries(imageReviewResults)])}
+                </div>
+              </form>
             </div>
             <div data-review-groups></div>
           </section>
@@ -771,7 +777,8 @@ export function bindProductImages(root: HTMLElement): void {
         const reviewScopes = activeImageScopes();
         reviewPage = matchPage = 0;
         reviewView = 'images';
-        reviewSearch!.value = '';
+        reviewFilters!.reset();
+        syncReviewFilters?.();
         updateMatchScopeFilters(reviewScopes);
         renderFit();
         renderPreview(reviewScopes);
@@ -802,7 +809,11 @@ export function bindProductImages(root: HTMLElement): void {
     const review = setup.querySelector<HTMLElement>('[data-batch-review]');
     const reviewSummary = review?.querySelector<HTMLElement>('[data-review-summary]');
     const reviewTabs = review?.querySelector<HTMLElement>('[data-review-tabs]');
-    const reviewSearch = review?.querySelector<HTMLInputElement>('[data-review-search]');
+    const reviewFilters = review?.querySelector<HTMLFormElement>('[data-review-filters]');
+    const reviewSearch = reviewFilters?.querySelector<HTMLInputElement>('[data-review-search]');
+    const reviewResultFilter = reviewFilters?.querySelector<HTMLElement>('[data-review-result-filter]');
+    const reviewResultSelect = reviewResultFilter?.querySelector<HTMLSelectElement>('select');
+    const syncReviewFilters = reviewFilters && bindFilterCapsules(reviewFilters);
     const reviewGroups = review?.querySelector<HTMLElement>('[data-review-groups]');
     reviewTabs?.querySelectorAll<HTMLButtonElement>('[data-review-view]').forEach(button => {
       button.onclick = () => {
@@ -811,10 +822,13 @@ export function bindProductImages(root: HTMLElement): void {
         renderPreview();
       };
     });
-    reviewSearch?.addEventListener('input', () => {
+    const refreshReviewImages = () => {
       reviewPage = matchPage = 0;
       renderPreview();
-    });
+    };
+    reviewFilters?.addEventListener('submit', event => event.preventDefault());
+    reviewSearch?.addEventListener('input', refreshReviewImages);
+    reviewResultSelect?.addEventListener('change', refreshReviewImages);
     const matchFilters = setup.querySelector<HTMLFormElement>('[data-match-filters]');
     const syncMatchFilters = matchFilters && bindFilterCapsules(matchFilters);
     if (matchFilters) {
@@ -1310,9 +1324,14 @@ export function bindProductImages(root: HTMLElement): void {
       const showProducts = reviewView === 'products';
       matchFilters!.hidden = !showProducts;
       reviewGroups!.hidden = showProducts;
-      reviewSearch!.hidden = showProducts;
+      reviewFilters!.hidden = showProducts;
+      reviewResultFilter!.hidden = reviewView !== 'images';
       const term = reviewSearch!.value.trim().toLowerCase();
-      const visible = (reviewView === 'issues' ? reviewImages : images).filter(group => group.source.filename.toLowerCase().includes(term));
+      const selectedResult = reviewView === 'images' ? reviewResultSelect!.value : '';
+      const resultOf = (group: typeof images[number]): keyof typeof imageReviewResults =>
+        !group.stores.size ? 'unmatched' : group.issues.length || group.missing.length ? 'partial' : 'matched';
+      const visible = (reviewView === 'issues' ? reviewImages : images).filter(group =>
+        (!selectedResult || resultOf(group) === selectedResult) && group.source.filename.toLowerCase().includes(term));
       const groupLimit = 20;
       const pages = Math.max(1, Math.ceil(visible.length / groupLimit));
       reviewPage = Math.min(reviewPage, pages - 1);
@@ -1375,11 +1394,10 @@ export function bindProductImages(root: HTMLElement): void {
       if (showProducts) return;
 
       reviewGroups!.innerHTML = `<div class="mpi-table mpi-batch-results"><table aria-label="按图片核对">
-        <thead><tr><th>图片</th><th>命中门店</th><th>命中渠道</th><th>新增</th><th>覆盖</th><th>跳过</th><th>核对结果</th><th>操作</th></tr></thead>
+        <thead><tr><th>图片</th><th>命中门店</th><th>命中渠道</th><th>新增</th><th>覆盖</th><th>跳过</th><th>匹配结果</th><th>操作</th></tr></thead>
         <tbody>${pageGroups.map(group => {
           const { source } = group;
-          const hasUnmatchedScopes = Boolean(group.issues.length || group.missing.length);
-          const reviewResult = !group.stores.size ? '未匹配' : hasUnmatchedScopes ? '部分匹配' : '已匹配';
+          const reviewResult = imageReviewResults[resultOf(group)];
           return `<tr><td><span class="mpi-review-file">${source.original ? `<img loading="lazy" src="${draftUrl(source.original)}" alt="">` : ''}<span>${esc(source.filename)}</span></span></td>
             ${(['stores', 'channels', 'added', 'replaced', 'skipped'] as const).map(view =>
               `<td><button type="button" class="mpi-link" data-review-image="${esc(source.id)}" data-image-detail-view="${view}" aria-haspopup="dialog"
