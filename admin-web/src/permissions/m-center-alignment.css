@@ -166,3 +166,22 @@
 #m-permission-center #m-role-stores .pc-actions { flex-wrap:wrap; }
 #m-permission-center #m-role-stores button[data-workspace-scope] { color:var(--color-brand-primary,#1677ff); }
 #m-permission-center #m-role-stores button[data-workspace-scope-remove]:disabled { color:var(--pc-prototype-muted,#767676); }
+
+/* Let the main shell scroll long permission lists while the sidebar stays in place. */
+main:has(#m-permission-center:is(.mp-role-reference-list,.mp-audit-global,[data-path="/m-platform/permissions/staff"])) {
+  overflow-y: auto;
+}
+main :has(> #m-permission-center:is(.mp-role-reference-list,.mp-audit-global,[data-path="/m-platform/permissions/staff"])) {
+  flex: none;
+  overflow: visible;
+}
+#m-permission-center:is(.mp-role-reference-list,.mp-audit-global,[data-path="/m-platform/permissions/staff"]) {
+  height: auto;
+  overflow: visible;
+}
+#m-permission-center:is(.mp-role-reference-list,[data-path="/m-platform/permissions/staff"]) > :is(.pc-role-list-scroll,.pc-staff-cards-scroll) {
+  flex: none;
+  overflow: visible;
+}
+#m-permission-center.mp-audit-global > section[data-permission-audit] { height: auto; }
+#m-permission-center.mp-audit-global .permission-audit-scroll { flex: none; overflow-x: auto; }

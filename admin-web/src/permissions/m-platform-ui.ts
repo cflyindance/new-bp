@@ -1,3 +1,4 @@
+import {cardActionLabel} from './permission-card-actions';
 import {permissionFilter,bindPermissionFilters} from './permission-filter';
 import {bindMRoleWorkspace} from './m-role-workspace';
 import {openMerchantScopeList,merchantScopeRows,merchantScopeCount} from './provider-merchant-scopes';
@@ -76,6 +77,7 @@ export function bindMCenter(onMount: () => void): void {
   const roleId = path.startsWith(`${prefix}/roles/edit/`) ? decodeId(path.slice(`${prefix}/roles/edit/`.length)) : '';
   const employeeId = path.startsWith(`${prefix}/staff/`) ? decodeId(path.slice(`${prefix}/staff/`.length)) : '';
   let draft = structuredClone(state), dirty = false, selected = mModuleKey(M_MODULES[0].id), preview = roleView, query = '', editingSelection = selected, accountFilter = '', methodFilter = '', providerRoleFilter = '', accountNotice = '', seedFailure = '';
+  let staffPage=0,staffPageSize=20;
   const role = () => draft.roles.find(r => r.id === roleId);
   const originalRole = () => state.roles.find(r => r.id === roleId)!;
   const account = () => accounts.listStaffLoginAccounts().find(a => a.employeeId === employeeId);
@@ -181,9 +183,13 @@ export function bindMCenter(onMount: () => void): void {
         (!providerState || !providerRoleFilter || providerScopes.get(a.employeeId)?.roles.has(providerRoleFilter)) &&
         (!accountFilter||invitationStatus(a)===accountFilter)&&(!methodFilter||mStaffAccountMethod(a)===methodFilter)&&
         `${a.employeeId} ${mStaffAccountName(a)} ${a.loginEmail}`.toLowerCase().includes(query.trim().toLowerCase()));
+      const pages=Math.max(1,Math.ceil(rows.length/staffPageSize));
+      staffPage=Math.min(staffPage,pages-1);
+      const start=Math.max(0,Math.min(staffPage-2,pages-5));
+      const pageNumbers=Array.from({length:Math.min(5,pages)},(_,index)=>start+index);
       host.classList.add('pc-merchant-aligned');
       host.dataset.mbList='page';
-      host.innerHTML = `<header class="pc-heading"><h1>员工与账号</h1></header><div class="pc-toolbar pc-prototype-toolbar mp-list-toolbar"><div class="pc-actions"><div class="pc-prototype-search"><input type="search" data-mp-staff-search aria-label="搜索员工" value="${mEsc(query)}" placeholder="姓名、工号或邮箱"></div>${permissionFilter('mp-status','账号状态',accountFilter,[['','全部'],...statuses.map(status=>[status,status] as const)])}${permissionFilter('mp-method','开通方式',methodFilter,[['','全部'],['邮箱邀请','邮箱邀请'],['设置密码','设置密码'],['—','未知']])}${providerState?permissionFilter('mp-provider-role','商户访问角色',providerRoleFilter,[['','全部'],...providerState.roles.map(role=>[role.id,providerRoleLabel(role)] as const)]):''}<button type="button" class="pc-picker-reset" data-mp-reset-filters>↻ 重置</button></div>${button('新增员工账号', 'data-mp-do="new-account"', allowed('staff', 'account'), true)}</div>${message}${accountNotice?`<p class="pc-notice" role="status">${mEsc(accountNotice)}</p>`:''}${seedFailure?`<p class="pc-error" role="alert">${mEsc(seedFailure)}</p>`:''}<div class="pc-staff-cards-scroll"><ul class="pc-staff-cards">${rows.map(a=>{
+      host.innerHTML = `<header class="pc-heading"><h1>员工与账号</h1></header><div class="pc-toolbar pc-prototype-toolbar mp-list-toolbar"><div class="pc-actions"><div class="pc-prototype-search"><input type="search" data-mp-staff-search aria-label="搜索员工" value="${mEsc(query)}" placeholder="姓名、工号或邮箱"></div>${permissionFilter('mp-status','账号状态',accountFilter,[['','全部'],...statuses.map(status=>[status,status] as const)])}${permissionFilter('mp-method','开通方式',methodFilter,[['','全部'],['邮箱邀请','邮箱邀请'],['设置密码','设置密码'],['—','未知']])}${providerState?permissionFilter('mp-provider-role','商户访问角色',providerRoleFilter,[['','全部'],...providerState.roles.map(role=>[role.id,providerRoleLabel(role)] as const)]):''}<button type="button" class="pc-picker-reset" data-mp-reset-filters>↻ 重置</button></div>${button('新增员工账号', 'data-mp-do="new-account"', allowed('staff', 'account'), true)}</div>${message}${accountNotice?`<p class="pc-notice" role="status">${mEsc(accountNotice)}</p>`:''}${seedFailure?`<p class="pc-error" role="alert">${mEsc(seedFailure)}</p>`:''}<div class="pc-staff-cards-scroll"><ul class="pc-staff-cards">${rows.slice(staffPage*staffPageSize,(staffPage+1)*staffPageSize).map(a=>{
         const employeePath=prefix+'/staff/'+encodeURIComponent(a.employeeId);
         const roles=(state.employees.find(e=>e.id===a.employeeId)?.roleIds??[]).map(id=>state.roles.find(r=>r.id===id));
         const method=mStaffAccountMethod(a);
@@ -199,22 +205,28 @@ export function bindMCenter(onMount: () => void): void {
         };
         const name=mEsc(mStaffAccountName(a)), email=mEsc(a.loginEmail), status=invitationStatus(a);
         const menuId='m-staff-menu-'+encodeURIComponent(a.employeeId);
-        const records=currentMAccess(mPageKey('permission-log'))!=='hidden'?`<a class="pc-link" href="#${employeePath}/records">变更记录</a>`:'';
+        const records=currentMAccess(mPageKey('permission-log'))!=='hidden'?`<a class="pc-link" href="#${employeePath}/records">${cardActionLabel('records','变更记录')}</a>`:'';
         const platformRoles=roles.map(r=>r?mEsc(roleName(r)):'失效角色').join('、')||'未授权';
-        return `<li class="pc-staff-card"><div class="pc-staff-card-header"><div class="pc-staff-card-identity"><span class="pc-staff-card-avatar" aria-hidden="true">${mEsc(Array.from(mStaffAccountName(a))[0])}</span><div class="pc-staff-card-heading"><strong class="pc-staff-card-name">${name}</strong><div class="pc-staff-card-meta"><span class="pc-staff-card-email" title="${email}">${email}</span><span>${mEsc(a.employeeId)}</span><span class="pc-staff-card-method">${method}</span></div></div></div><div class="pc-card-actions"><button type="button" class="pc-card-more" popovertarget="${menuId}" aria-label="${name}的更多操作">⋯</button><div id="${menuId}" class="pc-card-menu" popover="auto"><a class="pc-link" href="#${employeePath}/roles">管理授权</a>${records}${staffAccountActions(a)}</div></div></div><dl class="pc-staff-card-info"><div><dt>账号状态</dt><dd><span class="pc-staff-status" data-tone="${status==='已启用'?'success':status==='待接受邀请'?'pending':'neutral'}">${mEsc(status)}</span></dd></div><div><dt>角色授权商户</dt><dd>${summary()}</dd></div><div><dt>账号单独授权商户</dt><dd>${summary(true)}</dd></div></dl><ul class="pc-staff-card-roles" aria-label="员工角色"><li>平台管理 · ${platformRoles}</li><li>商户访问 · ${providerRoles}</li></ul></li>`;
-      }).join('')||'<li class="pc-empty">暂无匹配员工</li>'}</ul></div>`;
+        return `<li class="pc-staff-card"><div class="pc-staff-card-header"><div class="pc-staff-card-identity"><span class="pc-staff-card-avatar" aria-hidden="true">${mEsc(Array.from(mStaffAccountName(a))[0])}</span><div class="pc-staff-card-heading"><strong class="pc-staff-card-name">${name}</strong><div class="pc-staff-card-meta"><span class="pc-staff-card-email" title="${email}">${email}</span><span>${mEsc(a.employeeId)}</span><span class="pc-staff-card-method">${method}</span></div></div></div><div class="pc-card-actions"><button type="button" class="pc-card-more" popovertarget="${menuId}" aria-label="${name}的更多操作">⋯</button><div id="${menuId}" class="pc-card-menu" popover="auto"><a class="pc-link" href="#${employeePath}/roles">${cardActionLabel('permissions','管理授权')}</a>${records}${staffAccountActions(a)}</div></div></div><dl class="pc-staff-card-info"><div><dt>账号状态</dt><dd><span class="pc-staff-status" data-tone="${status==='已启用'?'success':status==='待接受邀请'?'pending':'neutral'}">${mEsc(status)}</span></dd></div><div><dt>角色授权商户</dt><dd>${summary()}</dd></div><div><dt>账号单独授权商户</dt><dd>${summary(true)}</dd></div></dl><ul class="pc-staff-card-roles" aria-label="员工角色"><li>平台管理 · ${platformRoles}</li><li>商户访问 · ${providerRoles}</li></ul></li>`;
+      }).join('')||'<li class="pc-empty">暂无匹配员工</li>'}</ul></div><nav class="pc-prototype-pagination" aria-label="分页"><span>共 ${rows.length} 条</span><div><button type="button" data-mp-staff-page="${staffPage-1}" aria-label="上一页" ${staffPage===0?'disabled':''}>‹</button>${pageNumbers.map(index=>`<button type="button" data-mp-staff-page="${index}" ${index===staffPage?'aria-current="page"':''}>${index+1}</button>`).join('')}<button type="button" data-mp-staff-page="${staffPage+1}" aria-label="下一页" ${staffPage+1>=pages?'disabled':''}>›</button><select data-mp-staff-size aria-label="每页条数">${[20,50,100].map(size=>`<option value="${size}" ${size===staffPageSize?'selected':''}>${size} 条/页</option>`).join('')}</select></div></nav>`;
     } else {
       const stats = [['角色', state.roles.length], ['员工账号', accounts.listStaffLoginAccounts().length], ['已授权员工', state.employees.filter(e => e.roleIds.length).length], ['可授权菜单页', M_PAGES.length]];
       host.innerHTML = `<header class="pc-heading"><h1>权限总览</h1></header>${message}<div class="pc-stats mp-overview-stats">${stats.map(([label, count]) => `<div class="pc-card">${label}<strong>${count}</strong></div>`).join('')}</div>${currentMAccess(mPageKey('permission-log'))==='hidden'?'':`<section class="pc-card"><header class="pc-toolbar"><h2>最近变更</h2><a class="pc-link" href="#${prefix}/change-log?type=m">查看全部记录</a></header>${recentChanges()}</section>`}`;
     }
+    host.querySelectorAll<HTMLButtonElement>('[data-mp-staff-page]').forEach(button=>button.onclick=()=>{
+      staffPage=Number(button.dataset.mpStaffPage);render();host.closest('main')?.scrollTo(0,0);
+    });
+    const perPage=host.querySelector<HTMLSelectElement>('[data-mp-staff-size]');
+    if(perPage)perPage.onchange=()=>{staffPageSize=Number(perPage.value);staffPage=0;render();host.closest('main')?.scrollTo(0,0);};
     bindPermissionFilters(host,(id,value)=>{
       if(id==='mp-status')accountFilter=value;
       else if(id==='mp-method')methodFilter=value;
       else if(id==='mp-provider-role')providerRoleFilter=value;
+      staffPage=0;
       render();
     });
     host.querySelector<HTMLButtonElement>('[data-mp-reset-filters]')?.addEventListener('click',()=>{
-      query=accountFilter=methodFilter=providerRoleFilter='';render();
+      query=accountFilter=methodFilter=providerRoleFilter='';staffPage=0;render();
       host.querySelector<HTMLElement>('[data-mp-staff-search]')?.focus();
     });
     if(isEditing())refreshPermissionTreeChecks(host,treeNodes,visibleNodes(),treeState);
@@ -403,6 +415,7 @@ export function bindMCenter(onMount: () => void): void {
   host.addEventListener('input', event => {
     const input = event.target as HTMLInputElement;
     const attr = ['data-menu-search','data-mp-staff-search','data-mp-role-search'].find(name=>input.hasAttribute(name));
+    if(attr==='data-mp-staff-search')staffPage=0;
     if (!attr) return;
     const pos = input.selectionStart;
     query = input.value; render(); const next = host.querySelector<HTMLInputElement>(`[${attr}]`); next?.focus(); next?.setSelectionRange(pos, pos);

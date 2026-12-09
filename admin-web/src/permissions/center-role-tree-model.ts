@@ -89,7 +89,8 @@ export function isConcreteRoleAccessTarget(node:RoleTreeNode):boolean {
     &&!node.id.startsWith('category:')&&node.children.length===0;
 }
 export function visibleRoleBatchTargets(nodes:RoleTreeNode[],effective:(node:RoleTreeNode)=>Access):RoleTreeNode[]{
-  return roleSelectionTargets(nodes).filter(node=>isConcreteRoleAccessTarget(node)&&effective(node)!=='hidden');
+  const visible=roleSelectionTargets(nodes).filter(node=>isConcreteRoleAccessTarget(node)&&effective(node)!=='hidden');
+  return [...new Map(visible.map(node=>[node.key,node])).values()];
 }
 export function roleSelectionState(nodes:RoleTreeNode[],selected:Set<string>):{checked:boolean;indeterminate:boolean;selectedCount:number;total:number} {
   const targets=roleSelectionTargets(nodes);

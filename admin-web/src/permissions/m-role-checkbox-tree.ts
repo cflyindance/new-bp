@@ -3,8 +3,8 @@ import { mResolve, mRoleState, type MRole } from './m-platform-domain';
 import { mEditorBlocked, mEditorChoices } from './m-platform-editor';
 import { mEditorGrantKey, type MEditorCatalog } from './m-editor-tree';
 import type { MenuNode } from './center-catalog';
-import type { RoleTreeNode } from './center-role-tree-model';
-import type { RoleTreePresentation } from './center-role-tree';
+import {flattenRoleTree,type RoleTreeNode} from './center-role-tree-model';
+import {renderGrantedRoleSummary,type RoleTreePresentation} from './center-role-tree';
 
 export function buildMCheckboxTree(catalog:MEditorCatalog):RoleTreeNode[] {
   const childrenByPage=new Map<string,RoleTreeNode[]>();
@@ -18,8 +18,13 @@ export function buildMCheckboxTree(catalog:MEditorCatalog):RoleTreeNode[] {
   }
   const build=(menu:MenuNode):RoleTreeNode=>{
     const id=menu.key??menu.id, key=mEditorGrantKey(catalog,id);
-    const kind=key?(M_RESOURCES.get(key)?.kind==='page'?'page':'directory'):'group';
-    return {id,key,selectionKey:key,title:menu.title,kind,children:[...menu.children.map(build),...(childrenByPage.get(id)??[])]};
+    const resource=key?M_RESOURCES.get(key):undefined;
+    const kind=key?(resource?.kind==='page'?'page':'directory'):'group';
+    const children=[...menu.children.map(build),...(childrenByPage.get(id)??[])];
+    if(key&&kind==='page'&&resource?.editable&&children.length&&children.every(child=>child.kind==='action')){
+      children.unshift({id:id+':content',key,selectionKey:id+':content',title:menu.title+'内容',kind:'object',children:[]});
+    }
+    return {id,key,selectionKey:key,title:menu.title,kind,children};
   };
   return catalog.tree.map(build);
 }
@@ -73,7 +78,7 @@ export function applyMCheckboxChoice(role:MRole,node:RoleTreeNode,choice:MAccess
   }
 }
 
-export function prepareMRoleActionGrant(role:MRole,node:RoleTreeNode,mayEdit:(key:string)=>boolean,title:(key:string)=>string):{role:MRole;dependencies:string[]} {
+export function prepareMRoleActionGrant(role:MRole,node:RoleTreeNode,mayEdit:(key:string)=>boolean,title:(key:string)=>string,selectedActions:ReadonlySet<string>=new Set()):{role:MRole;dependencies:string[]} {
   const next=structuredClone(role);
   const parent=M_RESOURCES.get(node.key!)?.parent;
   const value=(key:string)=>mResolve(mRoleState(role),'preview',key);
@@ -85,7 +90,7 @@ export function prepareMRoleActionGrant(role:MRole,node:RoleTreeNode,mayEdit:(ke
   applyMCheckboxChoice(next,node,'edit',mayEdit,true);
   if(needsEdit){
     for(const key of M_RESOURCES.keys()){
-      if(key!==node.key&&key!==parent&&mResolve(mRoleState(next),'preview',key)==='edit'&&value(key)!=='edit'){
+      if(key!==node.key&&key!==parent&&!selectedActions.has(key)&&mResolve(mRoleState(next),'preview',key)==='edit'&&value(key)!=='edit'){
         throw Error('启用此操作还会使「'+title(key)+'」可编辑，请先处理该项权限');
       }
     }
@@ -101,4 +106,18 @@ export function applyMCheckboxBatch(role:MRole,nodes:RoleTreeNode[],choice:MAcce
     try{applyMCheckboxChoice(role,node,mode,mayDefault,openParents);}
     catch(error){throw Error(node.title+'：'+(error as Error).message);}
   }
+}
+
+export function renderMRoleSummary(role:MRole,nodes:RoleTreeNode[],selected:string):string {
+  const state=mRoleState(role);
+  const effective=(node:RoleTreeNode):MAccess=>node.key?mResolve(state,'preview',node.key):'hidden';
+  const visible=(list:RoleTreeNode[]):RoleTreeNode[]=>list.flatMap(node=>{
+    const children=visible(node.children);
+    return children.length||effective(node)!=='hidden'?[{...node,children}]:[];
+  });
+  const categories=visible(nodes).flatMap(node=>{
+    const count=new Set(flattenRoleTree([node]).filter(item=>item.key&&item.kind!=='directory').map(item=>item.key)).size;
+    return count?[{node,count}]:[];
+  });
+  return renderGrantedRoleSummary(categories,selected,effective);
 }

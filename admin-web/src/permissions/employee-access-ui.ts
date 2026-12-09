@@ -1,3 +1,5 @@
+import {openStaffRolePermissionPreview} from './staff-role-permission-preview';
+import {buildMCheckboxTree,renderMRoleSummary} from './m-role-checkbox-tree';
 import {renderStandalonePageHeader} from '../ui/standalone-page-header';
 import {employeeWorkbenchSurface} from './employee-access-domain';
 import { esc } from './center-editor';
@@ -6,7 +8,7 @@ import {bindMEmployeePreview} from './employee-m-preview';
 import { currentMAccess, readMState, saveMState } from './m-platform-store';
 import { listStaffLoginAccounts } from './enterprise-staff-account-store';
 import { bindProviderAccess } from './provider-access-ui';
-import {buildMEditorCatalog,mEditorValue,renderMRolePermissionEditor} from './m-platform-editor';
+import {buildMEditorCatalog} from './m-platform-editor';
 import {mResolve,mRoleState,type MRole} from './m-platform-domain';
 import {mRoleName,mPermissionTitle,openMPermissionComparison} from './m-permission-comparison';
 import {invitationStatus} from './account-opening-ui';
@@ -75,30 +77,8 @@ export function bindEmployeeAccess(host:HTMLElement,id:string,preview:boolean,se
       <span role="status" class="pc-muted">${dirty()?'有未保存的修改':savedNotice}</span></section>`;
   }
   function showAssignedRolePermissions(role:MRole,trigger:HTMLElement):void {
-    const catalog=buildMEditorCatalog(),state=mRoleState(role);
-    const value=(key:string)=>mResolve(state,'preview',key);
-    let current=[...catalog.resources.values()].find(resource=>resource.type!=='action'&&mEditorValue(catalog,resource.key,value)!=='hidden')?.key??'',search='';
-    const dialog=document.createElement('dialog');
-    dialog.className='pc-dialog pc-role-permissions mp-picker-role-permissions';
-    const title=roleName(role.id)+' · 角色权限';
-    dialog.setAttribute('aria-label',title);
-    dialog.innerHTML=`<div class="pc"><header class="pc-heading"><h2>${esc(title)}</h2><button type="button" aria-label="关闭" data-close>×</button></header><div data-role-preview></div></div>`;
-    const content=dialog.querySelector<HTMLElement>('[data-role-preview]')!;
-    const draw=()=>{content.innerHTML=renderMRolePermissionEditor({catalog,selected:current,preview:true,readonly:true,search,own:value,value});};
-    dialog.querySelector('[data-close]')!.addEventListener('click',()=>dialog.close());
-    dialog.addEventListener('close',()=>{dialog.remove();if(trigger.isConnected)trigger.focus();},{once:true});
-    content.addEventListener('click',event=>{
-      const button=(event.target as Element).closest<HTMLElement>('[data-page]');
-      if(button?.dataset.page){current=button.dataset.page;draw();}
-    });
-    content.addEventListener('input',event=>{
-      const input=event.target as HTMLInputElement;
-      if(!input.matches('[data-menu-search]')||(event as InputEvent).isComposing)return;
-      search=input.value;const caret=input.selectionStart;draw();
-      const next=content.querySelector<HTMLInputElement>('[data-menu-search]');
-      next?.focus();next?.setSelectionRange(caret,caret);
-    });
-    document.body.append(dialog);draw();dialog.showModal();
+    const nodes=buildMCheckboxTree(buildMEditorCatalog());
+    openStaffRolePermissionPreview(host,roleName(role.id)+' · 角色权限',category=>renderMRoleSummary(role,nodes,category??''),trigger);
   }
   function chooseRoles(trigger:HTMLElement):void {
     const canPreview=currentMAccess(mPageKey('roles'))!=='hidden';

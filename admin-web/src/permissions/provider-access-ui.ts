@@ -1,6 +1,7 @@
+import {openStaffRolePermissionPreview} from './staff-role-permission-preview';
+import {renderRoleSummary} from './center-role-tree';
 import {bindMRoleWorkspace} from './m-role-workspace';
 import {openMerchantScopePicker,openMerchantScopeList,merchantScopeRows,merchantScopeCount,merchantScopeTable,mergeMerchantScopes,removeMerchantScopes} from './provider-merchant-scopes';
-import {effectiveMenuView} from './center-effective-menu';
 import {mRoleRecordsPath} from './permission-audit-domain';
 import {ROLE_LIST_CREATE_LABEL, ROLE_ACTION_LABELS, renderRoleActions, renderRoleListTable, renderRoleMemberCount, uniqueRoleEmployeeIds, openRoleMembersDialog} from './role-list-ui';
 import {renderStandalonePageHeader} from '../ui/standalone-page-header';
@@ -91,14 +92,7 @@ export function bindProviderAccess(host:HTMLElement,url:string,setLeave:(guard:(
   }
   function previewRole(id:string):void {
     const r=draft.roles.find(r=>r.id===id);if(!r)return;
-    const value=(key:string)=>roleAccess(r,key,catalog.resources);
-    let selected=effectiveMenuView(catalog,value,'').page,category='',search='';
-    const dialog=modal(r.name+' · 角色权限','<div data-provider-role-view></div>',()=>{},'关闭');
-    const area=dialog.querySelector<HTMLElement>('[data-provider-role-view]')!;
-    const draw=()=>area.innerHTML=renderPermissionEditor({catalog,page:selected,group:category,search,preview:false,readonly:true,staff:false,effectiveOnly:true,own:key=>r.grants[key]??'inherit',value});
-    dialog.classList.add('pc-role-permissions');
-    area.addEventListener('click',event=>{const b=(event.target as Element).closest<HTMLElement>('[data-page],[data-group]');if(!b)return;if(b.dataset.page){selected=b.dataset.page;category='';}if(b.dataset.group)category=b.dataset.group;draw();});
-    area.addEventListener('input',event=>{const input=event.target as HTMLInputElement;if(!input.matches('[data-menu-search]'))return;search=input.value;const caret=input.selectionStart;draw();const next=area.querySelector<HTMLInputElement>('[data-menu-search]');next?.focus();next?.setSelectionRange(caret,caret);});draw();
+    openStaffRolePermissionPreview(host,r.name+' · 角色权限',category=>renderRoleSummary(catalog,r,treeNodes,category??''),document.activeElement as HTMLElement|null);
   }
 
   const mark=()=>{dirty=JSON.stringify({roles:draft.roles,employees:draft.employees})!==JSON.stringify({roles:saved.roles,employees:saved.employees});setLeave(dirty?()=>{const destination=location.hash;modal('放弃未保存的修改？','<p>尚未保存的授权修改将被丢弃。</p>',()=>{dirty=false;setLeave(undefined);location.hash=destination;},'放弃修改');return false;}:undefined);};

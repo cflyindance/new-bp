@@ -141,26 +141,29 @@ function roleGrantedBranches(c:Catalog,role:Role,nodes:RoleTreeNode[]) {
   });
 }
 
-function roleGrantedRow(c:Catalog,role:Role,node:RoleTreeNode,count?:number,expanded=true):string {
-  const value=treeEffective(c,role,node);
+function roleGrantedRow(effective:(node:RoleTreeNode)=>Access,node:RoleTreeNode,count?:number,expanded=true):string {
+  const value=effective(node);
   const status=count!==undefined?`${count} 项`:treeChoices(node).find(([choice])=>choice===value&&value!=='hidden')?.[1];
   const content=`<span>${esc(node.title)}</span>${status?`<small>${esc(status)}</small>`:''}`;
   return node.children.length
-    ?`<li><details ${expanded?'open':''}><summary>${content}</summary><ul>${node.children.map(child=>roleGrantedRow(c,role,child)).join('')}</ul></details></li>`
+    ?`<li><details ${expanded?'open':''}><summary>${content}</summary><ul>${node.children.map(child=>roleGrantedRow(effective,child)).join('')}</ul></details></li>`
     :`<li><div class="pc-role-summary-row">${content}</div></li>`;
 }
 
 export function renderRoleGrantedTree(c:Catalog,role:Role,nodes:RoleTreeNode[]):string {
   const branches=roleGrantedBranches(c,role,nodes);
-  return branches.length?`<ul class="pc-assignment-permission-tree">${branches.map(({node,count},index)=>roleGrantedRow(c,role,node,count,index===0)).join('')}</ul>`:'<p class="pc-empty">未配置</p>';
+  return branches.length?`<ul class="pc-assignment-permission-tree">${branches.map(({node,count},index)=>roleGrantedRow(item=>treeEffective(c,role,item),node,count,index===0)).join('')}</ul>`:'<p class="pc-empty">未配置</p>';
 }
 
 /** Read-only overview of the current role draft, grouped by the same catalog as the picker. */
 export function renderRoleSummary(c:Catalog,role:Role,nodes:RoleTreeNode[],selected:string):string {
-  const categories=roleGrantedBranches(c,role,nodes);
+  return renderGrantedRoleSummary(roleGrantedBranches(c,role,nodes),selected,node=>treeEffective(c,role,node));
+}
+
+export function renderGrantedRoleSummary(categories:{node:RoleTreeNode;count:number}[],selected:string,effective:(node:RoleTreeNode)=>Access):string {
   const active=categories.find(({node})=>node.id===selected)??categories[0];
   if(!active)return '';
   const {node}=active,entries=node.children.length?node.children:[node];
   const expandable=entries.some(entry=>entry.children.length);
-  return `<div class="pc-role-summary"><nav aria-label="权限分类" data-scroll="role-summary-categories">${categories.map(({node:item,count})=>`<button type="button" data-role-summary-category="${esc(item.id)}" ${item.id===node.id?'aria-current="page"':''}><span>${esc(item.title)}</span><small>${count}</small></button>`).join('')}</nav><section class="pc-role-summary-detail" data-scroll="role-summary-detail" aria-label="${esc(node.title)}"><header><h3>${esc(node.title)}</h3><div><button type="button" data-role-summary-expand="open" ${expandable?'':'disabled'}>全部展开</button><button type="button" data-role-summary-expand="close" ${expandable?'':'disabled'}>全部收起</button></div></header><ul>${entries.map(entry=>roleGrantedRow(c,role,entry)).join('')}</ul></section></div>`;
+  return `<div class="pc-role-summary"><nav aria-label="权限分类" data-scroll="role-summary-categories">${categories.map(({node:item,count})=>`<button type="button" data-role-summary-category="${esc(item.id)}" ${item.id===node.id?'aria-current="page"':''}><span>${esc(item.title)}</span><small>${count}</small></button>`).join('')}</nav><section class="pc-role-summary-detail" data-scroll="role-summary-detail" aria-label="${esc(node.title)}"><header><h3>${esc(node.title)}</h3><div><button type="button" data-role-summary-expand="open" ${expandable?'':'disabled'}>全部展开</button><button type="button" data-role-summary-expand="close" ${expandable?'':'disabled'}>全部收起</button></div></header><ul>${entries.map(entry=>roleGrantedRow(effective,entry)).join('')}</ul></section></div>`;
 }

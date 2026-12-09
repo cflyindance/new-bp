@@ -1,3 +1,4 @@
+import {cardActionLabel} from './permission-card-actions';
 import {renderStaffAuthorizationEmpty} from './center-staff-roles';
 import {invitationStatus} from './account-opening-ui';
 import {esc,renderPermissionEditor} from './center-editor';
@@ -8,7 +9,7 @@ import {renderRoleTree,renderRoleSummary,renderPermissionCheckboxTree,visibleRol
 import {buildRoleTree,createRoleTreeState,flattenRoleTree,roleSelectionTargets,roleVisibilityTargets,unselectedRoleMenus,undoRoleMenuSelection,visibleRoleBatchTargets,roleSelectionState,toggleRoleSelection,treeEffective,countEffectiveRolePermissions,applyRoleVisibilityChoice,prepareRoleActionGrant,prepareRoleAccessBatch,applyTreeBatch,type RoleTreeNode} from './center-role-tree-model';
 import {bindPermissionCheckboxTree,refreshPermissionTreeChecks} from './permission-checkbox-controls';
 import {buildMEditorCatalog,renderMRolePermissionEditor} from './m-platform-editor';
-import {buildMCheckboxTree,mCheckboxPresentation,applyMCheckboxChoice,prepareMRoleActionGrant,applyMCheckboxBatch} from './m-role-checkbox-tree';
+import {buildMCheckboxTree,mCheckboxPresentation,applyMCheckboxChoice,prepareMRoleActionGrant,applyMCheckboxBatch,renderMRoleSummary} from './m-role-checkbox-tree';
 import {readMState,saveMState,currentMAccess} from './m-platform-store';
 import {mResolve,mRoleState,type MRole} from './m-platform-domain';
 import {mActionKey,mPageKey,PERMISSION_ROLE_LABELS} from './m-platform-catalog';
@@ -109,11 +110,7 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
   }
   function summary(r:WorkRole):string {
     if(provider)return renderRoleSummary(catalog,asRole(r),nodes,category);
-    const p=mCheckboxPresentation(r,r,shared);
-    const visible=(list:RoleTreeNode[]):RoleTreeNode[]=>list.flatMap(node=>{const children=visible(node.children);return p.effective(node)!=='hidden'||children.length?[{...node,children}]:[];});
-    const roots=visible(nodes),active=roots.find(n=>n.id===category)??roots[0];if(!active)return '';
-    const row=(node:RoleTreeNode):string=>`<li>${node.children.length?`<details open><summary>${esc(node.title)}</summary><ul>${node.children.map(row).join('')}</ul></details>`:`<div class="pc-role-summary-row"><span>${esc(node.title)}</span><small>${node.kind==='action'?'允许':p.effective(node)==='edit'?'可编辑':'可见只读'}</small></div>`}</li>`;
-    return `<div class="pc-role-summary"><nav aria-label="权限分类">${roots.map(node=>action('<span>'+esc(node.title)+'</span><small>'+new Set(flattenRoleTree([node]).filter(item=>item.key&&item.kind!=='directory').map(item=>item.key)).size+'</small>',`data-role-summary-category="${esc(node.id)}" ${node.id===active.id?'aria-current="page"':''}`)).join('')}</nav><section class="pc-role-summary-detail" aria-label="${esc(active.title)}"><header><h3>${esc(active.title)}</h3><div>${action('全部展开','data-role-summary-expand="open"')}${action('全部收起','data-role-summary-expand="close"')}</div></header><ul>${(active.children.length?active.children:[active]).map(row).join('')}</ul></section></div>`;
+    return renderMRoleSummary(r,nodes,category);
   }
   function picker():void {
     if(readonly||!draft)return;
@@ -136,9 +133,11 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
           :roleVisibilityTargets(node);
         applyMCheckboxBatch(next,targets,choice,mayDefault,true);
         if(choice==='read'){
-          for(const child of flattenRoleTree(node.children)){
-            if(child.kind==='action'&&after.effective(child)==='hidden'){
-              next=prepareMRoleActionGrant(next,child,key=>currentMAccess(key)==='edit',key=>flattenRoleTree(nodes).find(item=>item.key===key)?.title??key).role;
+          const operations=flattenRoleTree(node.children).filter(child=>child.kind==='action'&&child.key);
+          const selectedActions=new Set(operations.map(child=>child.key!));
+          for(const child of operations){
+            if(mResolve(mRoleState(next),'preview',child.key!)==='hidden'){
+              next=prepareMRoleActionGrant(next,child,key=>currentMAccess(key)==='edit',key=>flattenRoleTree(nodes).find(item=>item.key===key)?.title??key,selectedActions).role;
             }
           }
         }
@@ -305,7 +304,7 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
       index=Math.max(0,Math.min(index,Math.ceil(matching.length/size)-1));
       const cards=matching.slice(index*size,(index+1)*size).map(r=>{
         const roleId=esc(r.id),menuId='m-role-menu-'+type+'-'+encodeURIComponent(r.id),members=memberIds(r.id).length;
-        return `<li class="pc-role-card"><div class="pc-role-card-main"><span class="pc-role-symbol" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor"><rect x="2" y="4" width="16" height="12" rx="2"/><circle cx="7" cy="9" r="1.5"/><path d="M4 14c0-3 6-3 6 0m2-6h4m-4 4h4"/></svg></span><div class="pc-role-card-heading"><h2>${link(esc(name(r)),editPath(r.id),'class="pc-role-card-title"')}${r.system?'<span class="pc-tag">系统角色</span>':''}</h2><div class="pc-role-card-summary">${link('权限：'+count(r),editPath(r.id,'permissions'))}${action('成员：'+members,`data-workspace-members="${roleId}"`)}${provider?link('授权商户：'+merchantScopeCount(scopes(r)),editPath(r.id,'stores')):''}</div></div></div><div class="pc-card-actions">${action('⋯',`class="pc-card-more" popovertarget="${menuId}" aria-label="${esc(name(r))}的更多操作"`)}<div id="${menuId}" class="pc-card-menu" popover="auto">${link('编辑角色',editPath(r.id))}${link('配置权限',editPath(r.id,'permissions'))}${provider?link('授权门店',editPath(r.id,'stores')):''}${action('查看成员',`data-workspace-members="${roleId}"`)}${may('create')?link('复制角色',prefix+'/copy/'+encodeURIComponent(r.id)):''}${currentMAccess(mPageKey('permission-log'))!=='hidden'?link('变更记录',mRoleRecordsPath(type,r.id)):''}<div class="pc-card-action-divider"></div>${action('删除角色',`data-workspace-delete="${roleId}"`,may('delete')&&!r.system)}</div></div></li>`;
+        return `<li class="pc-role-card"><div class="pc-role-card-main"><span class="pc-role-symbol" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor"><rect x="2" y="4" width="16" height="12" rx="2"/><circle cx="7" cy="9" r="1.5"/><path d="M4 14c0-3 6-3 6 0m2-6h4m-4 4h4"/></svg></span><div class="pc-role-card-heading"><h2>${link(esc(name(r)),editPath(r.id),'class="pc-role-card-title"')}${r.system?'<span class="pc-tag">系统角色</span>':''}</h2><div class="pc-role-card-summary">${link('权限：'+count(r),editPath(r.id,'permissions'))}${action('成员：'+members,`data-workspace-members="${roleId}"`)}${provider?link('授权商户：'+merchantScopeCount(scopes(r)),editPath(r.id,'stores')):''}</div></div></div><div class="pc-card-actions">${action('⋯',`class="pc-card-more" popovertarget="${menuId}" aria-label="${esc(name(r))}的更多操作"`)}<div id="${menuId}" class="pc-card-menu" popover="auto">${link(cardActionLabel('edit','编辑角色'),editPath(r.id))}${link(cardActionLabel('permissions','编辑权限'),editPath(r.id,'permissions'))}${provider?link(cardActionLabel('stores','授权门店'),editPath(r.id,'stores')):''}${action(cardActionLabel('members','查看成员'),`data-workspace-members="${roleId}"`)}${may('create')?link(cardActionLabel('copy','复制角色'),prefix+'/copy/'+encodeURIComponent(r.id)):''}${currentMAccess(mPageKey('permission-log'))!=='hidden'?link(cardActionLabel('records','变更记录'),mRoleRecordsPath(type,r.id)):''}<div class="pc-card-action-divider"></div>${action(cardActionLabel('remove','删除角色'),`class="danger" data-workspace-delete="${roleId}"`,may('delete')&&!r.system)}</div></div></li>`;
       }).join('');
       host.innerHTML=`<header class="pc-heading"><h1>${provider?PERMISSION_ROLE_LABELS.merchantTitle:PERMISSION_ROLE_LABELS.platformTitle}</h1></header><div class="pc-toolbar pc-prototype-toolbar"><div class="pc-prototype-search mp-role-search"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg><input type="search" data-workspace-query aria-label="搜索角色" placeholder="搜索角色名称或描述" value="${esc(query)}"></div>${may('create')?link('＋ 新建角色',prefix+'/new','class="pc-link primary"'):action('新建角色','',false,true)}</div><p class="pc-error" role="alert" data-workspace-error></p><div class="pc-role-list-scroll"><ul class="pc-role-cards">${cards||'<li class="pc-empty">暂无匹配角色</li>'}</ul></div><nav class="pc-prototype-pagination" aria-label="分页"><span>共 ${matching.length} 条</span><div>${action('‹',`data-workspace-page="${index-1}" aria-label="上一页"`,index>0)}${action(String(index+1),'aria-current="page"')}${action('›',`data-workspace-page="${index+1}" aria-label="下一页"`,(index+1)*size<matching.length)}<select data-workspace-size aria-label="每页条数">${[20,50,100].map(n=>`<option value="${n}" ${n===size?'selected':''}>${n} 条/页</option>`).join('')}</select></div></nav>`;
       return;
