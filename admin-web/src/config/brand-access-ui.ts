@@ -64,14 +64,14 @@ function dialog(title:string,subtitle:string,body:string,onSave:(form:HTMLFormEl
   d.addEventListener('close',()=>discardDialog?.close(),{once:true});
   d.addEventListener('cancel',e=>{e.preventDefault();close();});
   d.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',close));
-  form.addEventListener('change',e=>{if((e.target as HTMLElement).matches('[data-menu-search],[data-opened-search],[data-store-search],[data-store-status-filter]'))return;dirty=true;review.hidden=true;form.querySelector<HTMLButtonElement>('[type=submit]')!.textContent=options.action??'预览变更';});
-  form.addEventListener('input',e=>{if((e.target as HTMLElement).matches('[data-menu-search],[data-opened-search],[data-store-search],[data-store-status-filter]'))return;dirty=true;review.hidden=true;form.querySelector<HTMLButtonElement>('[type=submit]')!.textContent=options.action??'预览变更';});
+  form.addEventListener('change',e=>{if((e.target as HTMLElement).matches('[data-menu-search],[data-opened-search],[data-store-search],[data-store-status-filter]'))return;dirty=true;review.hidden=true;if(!form.hasAttribute('data-association-wizard'))form.querySelector<HTMLButtonElement>('[type=submit]')!.textContent=options.action??'预览变更';});
+  form.addEventListener('input',e=>{if((e.target as HTMLElement).matches('[data-menu-search],[data-opened-search],[data-store-search],[data-store-status-filter]'))return;dirty=true;review.hidden=true;if(!form.hasAttribute('data-association-wizard'))form.querySelector<HTMLButtonElement>('[type=submit]')!.textContent=options.action??'预览变更';});
   const unload=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue='';}};
   const originalHash=location.hash;
   const hashGuard=(e:HashChangeEvent)=>{if(location.hash===originalHash)return;if(dirty){e.stopImmediatePropagation();history.replaceState(null,'',originalHash);error.hidden=false;error.textContent='请先保存或关闭当前弹框，修改内容已保留。';}else{d.close();d.remove();}};
   window.addEventListener('hashchange',hashGuard,true);
   window.addEventListener('beforeunload',unload);d.addEventListener('close',()=>{window.removeEventListener('beforeunload',unload);window.removeEventListener('hashchange',hashGuard,true);});
-  form.addEventListener('submit',e=>{e.preventDefault();if(busy||options.blocked)return;error.hidden=true;try{busy=true;if(onSave(form,review)===true){dirty=false;d.close();d.remove();}else form.querySelector<HTMLButtonElement>('[type=submit]')!.textContent=options.action??'确认保存';}catch(err){error.textContent=(err as Error).message;error.hidden=false;}finally{busy=false;}});
+  form.addEventListener('submit',e=>{e.preventDefault();if(busy||options.blocked)return;error.hidden=true;try{busy=true;if(onSave(form,review)===true){dirty=false;d.close();d.remove();}else if(!form.hasAttribute('data-association-wizard'))form.querySelector<HTMLButtonElement>('[type=submit]')!.textContent=options.action??'确认保存';}catch(err){error.textContent=(err as Error).message;error.hidden=false;}finally{busy=false;}});
   return d;
 }
 
@@ -395,36 +395,166 @@ function openAssociation(id:string,onSaved:()=>void):void {
   const merchant=getMerchantById(id)!;
   const version=brandConfigurationVersion(id);
   const candidates=listBrandAssociationCandidates(undefined,merchant.enterpriseId).filter(store=>store.merchantId!==id);
+  const candidateById = new Map(candidates.map(store => [store.storeId, store]));
+  const regions = getMerchantRegions(id);
+  const options = '<option value="">未分配区域</option>' + regions.map(region =>
+    `<option value="${esc(region.regionId)}">${esc(region.name)}</option>`).join('');
+  let step = 1;
+  const assignments: Record<string, string> = {};
+  const bulkSelected = new Set<string>();
   const rows=candidates.map(store=>`<tr data-candidate="${esc(store.name+' '+store.storeId)}">
     <td><input type="checkbox" name="storeIds" value="${esc(store.storeId)}" aria-label="选择${esc(store.name)}"></td>
     ${renderStoreIdentityAndStatus(store,true)}
     <td class="brand-store-address">${esc(store.address?.trim()||'—')}</td>
     <td>${esc(store.postalCode?.trim()||'—')}</td>
+
   </tr>`).join('');
   const d=dialog('添加新门店','',`
+
+    <section data-association-pick>
     <div class="ba-toolbar"><div class="brand-store-search">${storeSearchIcon}<input type="search" data-store-search placeholder="搜索门店名称 / MID" aria-label="搜索门店"></div>${storeBusinessStatusFilter('',true)}</div>
     <div class="ba-table-wrap brand-store-table"><table><thead><tr>
       <th scope="col"><input type="checkbox" data-select-candidates aria-label="选择全部可见门店"></th>
       <th scope="col">门店名称 / MID</th><th scope="col">营业状态</th><th scope="col">地址</th><th scope="col">邮编</th>
-    </tr></thead><tbody>${rows}<tr data-candidate-empty ${rows?'hidden':''}><td colspan="5" class="ba-empty">${rows?'没有符合条件的门店':'暂无可添加的门店'}</td></tr></tbody></table></div>
+    </tr></thead><tbody>${rows}<tr data-candidate-empty ${rows?'hidden':''}><td colspan="5" class="ba-empty">${rows?'没有符合条件的门店':'暂无可添加的门店'}</td></tr></tbody></table></div></section>
+    <section data-association-assign hidden>
+      <button type="button" class="ba-btn" data-association-back>上一步</button>
+    <div class="ba-toolbar brand-association-bulk-bar"><span class="ba-muted" data-association-count>已选 0 家门店</span>
+      <div class="brand-association-bulk">
+        <button type="button" class="ba-btn" data-association-bulk-trigger aria-expanded="false">统一设置区域 ▾</button>
+        <div class="brand-association-bulk-panel" data-association-bulk-panel popover="manual">
+          <fieldset class="brand-association-region-options"><legend>统一设置区域</legend>
+            ${[['', '未分配区域'], ...regions.map(region => [region.regionId, region.name])].map(([value, name]) =>
+              `<label><input type="radio" name="bulkRegion" value="${esc(value!)}"><span>${esc(name!)}</span></label>`).join('')}
+          </fieldset>
+          <div class="brand-association-bulk-actions"><button type="button" class="ba-btn" data-association-cancel>取消</button>
+            <button type="button" class="ba-btn ba-primary" data-association-apply disabled>应用</button></div>
+        </div>
+      </div></div>
+      <div class="ba-table-wrap"><table><thead><tr><th><input type="checkbox" data-association-select-all aria-label="选择全部待设区门店"></th><th>门店名称 / MID</th><th>地址</th><th>所属区域</th><th>操作</th></tr></thead>
+      <tbody data-association-selected></tbody></table></div>
+    </section>
   `,form=>{
+    if (step === 1) {
+      step = 2;
+      renderAssignments();
+      return false;
+    }
     const ids=new FormData(form).getAll('storeIds').map(String);
     if(!ids.length)throw Error('请至少选择一家门店。');
-    associateBrandStores(id,ids,version,authorizeBrandManagement(id,'m-platform'));
+    associateBrandStores(id,ids,version,authorizeBrandManagement(id,'m-platform'),assignments);
     onSaved();
     return true;
   }, {action:'确认保存',topActions:true});
-  d.classList.add('brand-associate-modal');
+  d.classList.add('brand-associate-modal', 'brand-add-stores-modal');
+  d.querySelector('form')!.setAttribute('data-association-wizard','');
   const search=d.querySelector<HTMLInputElement>('[data-store-search]')!;
   const submit=d.querySelector<HTMLButtonElement>('button[type=submit]')!;
   const selectAll=d.querySelector<HTMLInputElement>('[data-select-candidates]')!;
   const empty=d.querySelector<HTMLTableRowElement>('[data-candidate-empty]')!;
   const checks=Array.from(d.querySelectorAll<HTMLInputElement>('[name=storeIds]'));
+  let batchValue: string | undefined;
+  const radios=[...d.querySelectorAll<HTMLInputElement>('[name=bulkRegion]')];
+  const apply=d.querySelector<HTMLButtonElement>('[data-association-apply]')!;
+  const bulkTrigger=d.querySelector<HTMLButtonElement>('[data-association-bulk-trigger]')!;
+  const bulkPanel=d.querySelector<HTMLElement>('[data-association-bulk-panel]')!;
+  const closeBulk=()=>{
+    if(bulkPanel.matches(':popover-open'))bulkPanel.hidePopover();
+    bulkTrigger.setAttribute('aria-expanded','false');
+  };
+  bulkTrigger.onclick=()=>{
+    if(bulkPanel.matches(':popover-open')){closeBulk();return;}
+    bulkPanel.showPopover();
+    const anchor=bulkTrigger.getBoundingClientRect();
+    const panel=bulkPanel.getBoundingClientRect();
+    bulkPanel.style.left=Math.max(8,Math.min(anchor.right-panel.width,innerWidth-panel.width-8))+'px';
+    bulkPanel.style.top=Math.max(8,Math.min(anchor.bottom+8,innerHeight-panel.height-8))+'px';
+    bulkTrigger.setAttribute('aria-expanded','true');
+    (radios.find(radio=>radio.checked)??radios[0])?.focus();
+  };
+  d.addEventListener('click',event=>{if(!(event.target as Element).closest('.brand-association-bulk'))closeBulk();});
+  bulkPanel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeBulk();bulkTrigger.focus();}});
+
+  d.addEventListener('close',closeBulk);
+  d.addEventListener('scroll',closeBulk,true);
+  const back=d.querySelector<HTMLButtonElement>('[data-association-back]')!;
+  submit.before(back);
+  back.hidden=true;
+  const renderAssignments=()=>{
+    const heading=step===1?'添加新门店':'设置门店区域';
+    d.querySelector('.ba-dialog-header h2')!.textContent=heading;
+    d.setAttribute('aria-label',heading);
+    d.querySelector<HTMLElement>('[data-association-pick]')!.hidden=step!==1;
+    d.querySelector<HTMLElement>('[data-association-assign]')!.hidden=step!==2;
+    closeBulk();
+    back.hidden=step===1;
+    const body=d.querySelector<HTMLElement>('[data-association-selected]')!;
+    body.innerHTML=checks.filter(input=>input.checked).map(input=>{
+      const store=candidateById.get(input.value)!;
+      return `<tr><td><input type="checkbox" data-association-bulk-store="${esc(store.storeId)}" aria-label="为${esc(store.name)}统一设置区域" ${bulkSelected.has(store.storeId) ? 'checked' : ''}></td><td>${esc(store.name)}<br><small class="ba-muted">${esc(store.storeId)}</small></td>
+        <td class="brand-store-address">${esc(store.address?.trim() || '—')}</td>
+        <td><select data-association-region="${esc(store.storeId)}" aria-label="${esc(store.name)}所属区域">${options}</select></td>
+        <td><button type="button" class="ba-btn" data-association-remove="${esc(store.storeId)}">移除</button></td></tr>`;
+    }).join('');
+    body.querySelectorAll<HTMLInputElement>('[data-association-bulk-store]').forEach(input=>{
+      input.onchange=()=>{
+        if(input.checked)bulkSelected.add(input.dataset.associationBulkStore!);
+        else bulkSelected.delete(input.dataset.associationBulkStore!);
+        updateSelectAll();
+      };
+    });
+    const bulkAll=d.querySelector<HTMLInputElement>('[data-association-select-all]')!;
+    bulkAll.onchange=()=>{
+      checks.filter(input=>input.checked).forEach(input=>{
+        if(bulkAll.checked)bulkSelected.add(input.value);else bulkSelected.delete(input.value);
+      });
+      body.querySelectorAll<HTMLInputElement>('[data-association-bulk-store]').forEach(input=>{
+        input.checked=bulkSelected.has(input.dataset.associationBulkStore!);
+      });
+      updateSelectAll();
+    };
+    body.querySelectorAll<HTMLSelectElement>('[data-association-region]').forEach(select=>{
+      select.value=assignments[select.dataset.associationRegion!]??'';
+      select.onchange=()=>{assignments[select.dataset.associationRegion!]=select.value;};
+    });
+    body.querySelectorAll<HTMLButtonElement>('[data-association-remove]').forEach(button=>{
+      button.onclick=()=>{
+        checks.find(input=>input.value===button.dataset.associationRemove)!.checked=false;
+        if(!checks.some(input=>input.checked))step=1;
+        renderAssignments();
+      };
+    });
+    updateSelectAll();
+  };
+  d.querySelector<HTMLButtonElement>('[data-association-back]')!.onclick=()=>{step=1;renderAssignments();};
+  apply.onclick=()=>{
+    if(batchValue===undefined)return;
+    checks.filter(input=>input.checked&&bulkSelected.has(input.value)).forEach(input=>{
+      assignments[input.value]=batchValue!;
+    });
+    d.querySelectorAll<HTMLSelectElement>('[data-association-region]').forEach(select=>{
+      if(bulkSelected.has(select.dataset.associationRegion!))select.value=assignments[select.dataset.associationRegion!]??'';
+    });
+    closeBulk();
+  };
+  radios.forEach(radio=>radio.onchange=()=>{batchValue=radio.value;updateSelectAll();});
+  d.querySelector('[data-association-cancel]')!.addEventListener('click',()=>{closeBulk();bulkTrigger.focus();});
   const visible=()=>checks.filter(input=>!input.closest('tr')!.hidden);
   const updateSelectAll=()=>{
     const shown=visible();
     const count=shown.filter(input=>input.checked).length;
-    submit.disabled=!checks.some(input=>input.checked);
+    const selected=checks.filter(input=>input.checked).length;
+    submit.disabled=!selected;
+    submit.textContent=step===1?`下一步（${selected}）`:`确认添加（${selected}）`;
+    d.querySelector('[data-association-count]')!.textContent=`已选 ${selected} 家门店`;
+    const bulkCount=checks.filter(input=>input.checked&&bulkSelected.has(input.value)).length;
+    apply.disabled=!bulkCount||batchValue===undefined;
+    bulkTrigger.disabled=!bulkCount;
+    apply.textContent=`应用到 ${bulkCount} 家门店`;
+    d.querySelector('[data-association-count]')!.textContent=`待添加 ${selected} 家门店 · 已勾选 ${bulkCount} 家`;
+    const bulkAll=d.querySelector<HTMLInputElement>('[data-association-select-all]')!;
+    bulkAll.checked=selected>0&&bulkCount===selected;
+    bulkAll.indeterminate=bulkCount>0&&bulkCount<selected;
     selectAll.disabled=shown.length===0;
     selectAll.checked=count>0&&count===shown.length;
     selectAll.indeterminate=count>0&&count<shown.length;

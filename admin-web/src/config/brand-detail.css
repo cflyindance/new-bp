@@ -719,3 +719,79 @@
 .brand-region-stores-link:hover { background: color-mix(in srgb, var(--brand-detail-blue) 6%, var(--color-card)); }
 .brand-region-stores-link:focus-visible { outline: 2px solid var(--brand-detail-blue); outline-offset: 2px; }
 .brand-region-stores-link span:last-child { margin-inline-start: auto; }
+
+.brand-form-modal.brand-add-stores-modal { width: min(1120px, calc(100vw - 32px)); }
+.brand-add-stores-modal .ba-toolbar { flex-wrap: wrap; }
+.brand-add-stores-modal .brand-store-table table { min-width: 0; width: 100%; table-layout: fixed; }
+.brand-add-stores-modal .brand-store-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
+.brand-add-stores-modal .brand-store-table th:nth-child(2) { width: 23%; }
+.brand-add-stores-modal .brand-store-table th:nth-child(3) { width: 12%; }
+.brand-add-stores-modal .brand-store-table th:nth-child(4) { width: 23%; }
+.brand-add-stores-modal .brand-store-table th:nth-child(5) { width: 11%; }
+.brand-add-stores-modal .brand-store-table th:nth-child(6) { width: 23%; }
+.brand-add-stores-modal [data-association-region] { min-width: 0; width: 100%; max-width: 100%; }
+.brand-add-stores-modal .brand-store-identity, .brand-add-stores-modal .brand-store-identity > div { min-width: 0; }
+@media (max-width: 640px) {
+  .brand-add-stores-modal .brand-store-table table,
+  .brand-add-stores-modal .brand-store-table tbody { display: block; }
+  .brand-add-stores-modal .brand-store-table thead { display: none; }
+  .brand-add-stores-modal .brand-store-table tr { display: grid; grid-template-columns: 28px minmax(0, 1fr); border-bottom: 1px solid var(--brand-detail-line); padding-block: 12px; }
+  .brand-add-stores-modal .brand-store-table td { display: block; width: auto; height: auto; border: 0; grid-column: 2; padding: 4px 8px; }
+  .brand-add-stores-modal .brand-store-table td:first-child { grid-column: 1; grid-row: 1; }
+  .brand-add-stores-modal .brand-store-table [data-candidate-empty] td { grid-column: 1 / -1; }
+}
+
+.brand-add-stores-modal .ba-dialog-header [data-association-back] { margin-inline-start: auto; }
+.brand-add-stores-modal .ba-dialog-header [data-association-back][hidden] { display: none; }
+.brand-add-stores-modal [data-association-assign] table { width: 100%; table-layout: fixed; }
+.brand-add-stores-modal [data-association-assign] th:first-child { width: 27%; }
+.brand-add-stores-modal [data-association-assign] th:nth-child(2) { width: 30%; }
+.brand-add-stores-modal [data-association-assign] th:last-child { width: 80px; }
+.brand-add-stores-modal [data-association-remove] { color: var(--brand-detail-blue); border: 0; background: transparent; }
+
+.brand-add-stores-modal .brand-store-table :is(th, td):first-child {
+  width: 40px;
+  min-width: 40px;
+  padding-inline: 8px;
+  text-align: start;
+}
+.brand-add-stores-modal .brand-store-table th:nth-child(2) { width: 30%; text-align: start; }
+.brand-add-stores-modal .brand-store-table th:nth-child(3) { width: 17%; text-align: start; }
+.brand-add-stores-modal .brand-store-table th:nth-child(4) { width: 32%; text-align: start; }
+.brand-add-stores-modal .brand-store-table th:nth-child(5) { width: auto; text-align: start; }
+.brand-add-stores-modal .brand-store-table :is(th,td):nth-child(2) { padding-inline-start: 8px; }
+
+.brand-add-stores-modal .ba-dialog-header [data-association-back]:not([hidden]) + button[type=submit] { margin-inline-start: 0; }
+.brand-add-stores-modal .ba-dialog-header [data-association-back][hidden] + button[type=submit] { margin-inline-start: auto; }
+
+.brand-add-stores-modal [data-association-assign] :is(th,td) { text-align: start; white-space: normal; overflow-wrap: anywhere; }
+
+.brand-association-bulk-bar { justify-content: space-between; align-items: center; }
+.brand-association-bulk { position: relative; margin-inline-start: auto; }
+.brand-association-bulk [data-association-bulk-trigger] { border: 0; background: var(--brand-detail-tint); color: var(--brand-detail-blue); border-radius: 12px; min-height: 44px; }
+.brand-association-bulk-panel { position: absolute; z-index: 5; inset-inline-end: 0; top: calc(100% + 8px); width: min(280px, calc(100vw - 80px)); padding: 16px; border: 1px solid var(--brand-detail-line); border-radius: 12px; background: var(--color-card); box-shadow: 0 8px 24px #0002; }
+.brand-association-bulk-panel[hidden] { display: none; }
+.brand-association-bulk-panel select { width: 100%; min-width: 0; }
+.brand-association-bulk-panel p { margin-block: 12px; font-size: 12px; }
+.brand-association-bulk-panel [data-association-apply] { width: 100%; }
+
+.brand-association-bulk-panel[popover] { position: fixed; inset: auto; margin: 0; max-height: calc(100vh - 16px); overflow-y: auto; }
+
+.brand-association-region-options { border: 0; padding: 0; margin: 0; max-height: 280px; overflow-y: auto; }
+.brand-association-region-options legend { font-weight: 600; margin-bottom: 12px; }
+.brand-association-region-options label { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 8px; cursor: pointer; }
+.brand-association-region-options label:hover { background: var(--brand-detail-tint); }
+.brand-association-region-options label:has(:checked) { background: color-mix(in srgb, var(--brand-detail-blue) 9%, var(--color-card)); color: var(--brand-detail-blue); }
+.brand-association-region-options input { accent-color: var(--brand-detail-blue); }
+.brand-association-bulk-actions { display: flex; justify-content: end; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--brand-detail-line); }
+.brand-association-bulk-panel .brand-association-bulk-actions [data-association-apply] { width: auto; background: var(--brand-detail-blue); color: white; border-color: transparent; }
+.brand-association-bulk-panel .brand-association-bulk-actions [data-association-apply]:disabled { background: var(--brand-detail-tint); color: var(--color-muted-foreground); }
+
+.brand-add-stores-modal [data-association-assign] th:first-child { width: 40px; }
+.brand-add-stores-modal [data-association-assign] th:nth-child(2) { width: 25%; }
+.brand-add-stores-modal [data-association-assign] th:nth-child(3) { width: 28%; }
+.brand-add-stores-modal [data-association-assign] input[type=checkbox] { accent-color: var(--brand-detail-blue); }
+
+.brand-association-bulk-panel .brand-association-region-options label { display: flex; grid-template-columns: none; justify-content: flex-start; align-items: center; width: 100%; box-sizing: border-box; gap: 10px; }
+.brand-association-bulk-panel .brand-association-region-options input[type=radio] { flex: 0 0 16px; width: 16px; min-width: 16px; height: 16px; margin: 0; padding: 0; }
+.brand-association-bulk-panel .brand-association-region-options label span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: start; }

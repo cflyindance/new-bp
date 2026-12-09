@@ -2602,19 +2602,23 @@ export function saveBrandStoreMenus(id:string,storeIds:string[],keys:string[],mo
   if(changed)persistBrandConfiguration(snap);
 }
 
-export function associateBrandStores(id:string,storeIds:string[],expected:string,actor:string):void {
+export function associateBrandStores(id:string,storeIds:string[],expected:string,actor:string,regionsByStore?:Readonly<Record<string,string>>):void {
   if(brandConfigurationVersion(id)!==expected)throw Error('门店归属已更新，请刷新后重新选择。');
   const snap=structuredClone(readSnapshot()),merchant=snap.merchants.find(m=>m.merchantId===id);
   if(!merchant)throw Error('品牌不存在。');
   const candidates=listBrandAssociationCandidates(undefined,merchant.enterpriseId).filter(s=>s.merchantId!==id);
   if(!storeIds.length || storeIds.some(sid=>!candidates.some(s=>s.storeId===sid)))throw Error('请选择当前租户内可关联的独立门店；其他品牌门店不能直接转移。');
   const brand=snap.brands.find(b=>b.merchantId===id),region=snap.regions.find(r=>r.merchantId===id);
-  if(!brand||!region)throw Error('品牌组织信息缺失。');
+  if(!brand)throw Error('品牌组织信息缺失。');
+  if (regionsByStore && storeIds.some(sid => regionsByStore[sid] && !snap.regions.some(item =>
+    item.merchantId === id && item.brandId === brand.brandId && item.regionId === regionsByStore[sid]))) {
+    throw Error('所选区域已变化，请重新选择。');
+  }
   const associationId=genId('associate-operation');
   for(const sid of [...new Set(storeIds)]){
     const s=snap.stores.find(s=>s.storeId===sid)!;
     const previousBrand=snap.merchants.find(m=>m.merchantId===s.merchantId)?.name??'独立门店';
-    s.merchantId=id;s.brandId=brand.brandId;s.regionId=region.regionId;s.mountedAt=nowIso();
+    s.merchantId=id;s.brandId=brand.brandId;s.regionId=regionsByStore ? regionsByStore[sid] ?? '' : region?.regionId ?? '';s.mountedAt=nowIso();
     snap.storeCapabilities=(snap.storeCapabilities??[]).filter(c=>c.storeId!==sid);
     snap.storeCapabilities.push({storeId:sid,merchantId:id,menuMode:'inherit',enabledKeys:[],updatedAt:nowIso(),updatedBy:actor});
     appendChangelog(snap,{merchantId:id,storeId:sid,action:'org.store.associate',operatorEmail:actor,facts:{category:'品牌门店',title:'关联门店',target:s.name+' · '+sid,source:'M 平台运营',operationId:associationId,fields:[{name:'所属品牌',before:previousBrand,after:merchant.name},{name:'菜单配置方式',before:'原门店配置',after:'继承品牌菜单'}]},detail:`关联已有门店「${s.name}」；保留 MID，新归属下默认继承品牌门店视角菜单`});
