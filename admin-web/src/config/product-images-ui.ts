@@ -1289,15 +1289,18 @@ export function bindProductImages(root: HTMLElement): void {
         added: sum.added + group.added.size, replaced: sum.replaced + group.replaced.size, skipped: sum.skipped + group.skipped.size,
       }), { added: 0, replaced: 0, skipped: 0 });
       const metrics = [
-        ['上传图片', `${images.length} 张`],
-        ['已选范围', `${new Set(scopes.map(scope => scope.storeId)).size} 家门店 · ${new Set(scopes.map(scope => scope.channel)).size} 个渠道`],
-        ['待更新', `${totals.added + totals.replaced} 条`],
-        ['新增', `${totals.added} 条`],
-        ['覆盖', `${totals.replaced} 条`],
-        ['跳过', `${totals.skipped} 条`],
-        ['待处理异常', `${pending.length} 张`],
+        ['files', '上传图片', `${images.length} 张`],
+        ['scope', '已选范围', `${new Set(scopes.map(scope => scope.storeId)).size} 家门店 · ${new Set(scopes.map(scope => scope.channel)).size} 个渠道`],
+        ['ready', '待更新', `${totals.added + totals.replaced} 条`],
+        ['added', '新增', `${totals.added} 条`],
+        ['replaced', '覆盖', `${totals.replaced} 条`],
+        ['skipped', '跳过', `${totals.skipped} 条`],
+        ['issues', '待处理异常', `${pending.length} 张`],
       ];
-      reviewSummary!.innerHTML = metrics.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+      reviewSummary!.innerHTML = metrics.map(([key, label, value]) => {
+        const emphasis = key === 'ready' ? 'primary' : key === 'issues' && pending.length ? 'warning' : '';
+        return `<div class="mpi-review-metric" data-metric="${key}" data-emphasis="${emphasis}"><dt>${label}</dt><dd>${value}</dd></div>`;
+      }).join('');
       reviewTabs!.querySelectorAll<HTMLButtonElement>('[data-review-view]').forEach(button => {
         const view = button.dataset.reviewView;
         button.setAttribute('aria-pressed', String(view === reviewView));
