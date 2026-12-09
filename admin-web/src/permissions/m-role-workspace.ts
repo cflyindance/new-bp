@@ -204,30 +204,30 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
         if(node&&access)setChoice(node,access);
         if(option==='batch'&&access){
           const targets=visibleRoleBatchTargets(nodes,effective).filter(item=>provider||p().choices?.(item).some(([value])=>value==='edit'));
+          if(!targets.length)throw Error('请先勾选要修改的项目');
+          let next=structuredClone(candidate);
+          let adjustsParents=false;
           if(provider){
             const plan=prepareRoleAccessBatch(catalog,asRole(candidate),targets,access);
-            if(!plan.changed)throw Error('所选项目已是目标权限');
-            if(plan.dependencies.length){
-              button.closest<HTMLElement>('[popover]:popover-open')?.hidePopover();
-              const focusBatch=()=>{if(focus)area.querySelector<HTMLElement>('[popovertarget="'+CSS.escape(focus)+'"]')?.focus();};
-              focusBatch();
-              const confirmation=dialog('批量设为可编辑','<p>所需的上级权限也会设为可编辑。</p>',()=>{
-                candidate=plan.role;
-                draw();
-              },'确认应用');
-              confirmation.addEventListener('close',focusBatch,{once:true});
-              return;
-            }
-            candidate=plan.role;
+            next=plan.role;
+            adjustsParents=plan.dependencies.length>0;
           }else{
-            if(!targets.length)throw Error('请先勾选要修改的项目');
-            const next=structuredClone(candidate);
             applyMCheckboxBatch(next,targets,access,mayDefault,true);
             const after=mCheckboxPresentation(next,original,shared,mayDefault);
             const blocked=targets.find(item=>after.effective(item)!==access);
             if(blocked)throw Error('「'+blocked.title+'」无法应用目标权限，请检查该项权限依赖');
-            candidate=next;
           }
+          const title=access==='read'?'批量设为只读':'批量设为可编辑';
+          const prompt='将 '+targets.length+' 个已勾选项目设为'+(access==='read'?'只读':'可编辑')+'。'+(adjustsParents?'所需的上级权限也会设为可编辑。':'');
+          button.closest<HTMLElement>('[popover]:popover-open')?.hidePopover();
+          const focusBatch=()=>{if(focus)area.querySelector<HTMLElement>('[popovertarget="'+CSS.escape(focus)+'"]')?.focus();};
+          focusBatch();
+          const confirmation=dialog(title,'<p>'+prompt+'</p>',()=>{
+            candidate=next;
+            draw();
+          },'确认应用');
+          confirmation.addEventListener('close',focusBatch,{once:true});
+          return;
         }
         draw();
         if(selectAll)area.querySelector<HTMLButtonElement>('[data-role-tree-menu-select-all]')?.focus({preventScroll:true});

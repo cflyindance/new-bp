@@ -22,7 +22,12 @@ export function buildRoleTree(c:Catalog):RoleTreeNode[] {
     const byKey=new Map<string,RoleTreeNode>();
     for(const a of rows){
       if(a===primary||a.contentKey===primary?.contentKey){
-        for(const k of [a.contentKey,...(a.additionalContentKeys??[])]){const content=c.resources.get(k);if(content)byKey.set(k,feature(content,r.key));}
+        const content=c.resources.get(a.contentKey);
+        if(content)byKey.set(a.contentKey,{...feature(content,r.key),kind:'object',authorization:a});
+        for(const key of a.additionalContentKeys??[]){
+          const extra=c.resources.get(key);
+          if(extra)byKey.set(key,feature(extra,r.key));
+        }
       }else byKey.set(a.contentKey,{id:'authorization:'+a.contentKey,key:a.contentKey,title:a.title,kind:a.mode==='visibility'?'action':'object',page:r.key,authorization:a,children:[]});
     }
     for(const item of c.resources.values())if(item.parent===r.key&&!item.compatibilityOnly&&!consumed.has(item.key)&&!['page','navigation','module'].includes(item.type))byKey.set(item.key,feature(item,r.key));
@@ -38,6 +43,10 @@ export function buildRoleTree(c:Catalog):RoleTreeNode[] {
       else n.children.push({id:'category:'+r.key+':'+group.id,key:gate?.key,title:group.title,kind:gate?'setting':'group',page:r.key,children});
     }
     n.children.push(...[...byKey].filter(([key])=>!used.has(key)).map(([,item])=>item));
+    const pageModeKey=r.settingPageGate;
+    if(pageModeKey?.startsWith('page-mode:')&&n.children.length&&n.children.every(child=>child.kind==='action')){
+      n.children.unshift({id:pageModeKey,key:pageModeKey,title:r.title+'内容',kind:'setting',page:r.key,children:[]});
+    }
     return n;
   };
   return c.tree.map(menu);
@@ -111,6 +120,7 @@ export function treeSelection(c:Catalog,role:Role,n:RoleTreeNode):Access {
 }
 export function treeEffective(c:Catalog,role:Role,n:RoleTreeNode):Access {
   const value=(k:string)=>roleAccess(role,k,c.resources);
+  if(n.page&&n.key?.startsWith('page-mode:'))return pageMode(c,n.page,value);
   if(n.kind==='page'&&n.key)return pageMode(c,n.key,value);
   if(n.authorization){const a=n.authorization;if(value(a.contentKey)==='hidden')return 'hidden';const editable=a.editKeys.every(k=>value(k)==='edit');return n.kind==='action'?(editable?'edit':'hidden'):editable?'edit':'read';}
   return n.key?value(n.key):'hidden';
@@ -186,6 +196,9 @@ function openTreeAncestors(c:Catalog,role:Role,resource:Resource):void {
   }
 }
 export function applyTreeChoice(c:Catalog,role:Role,n:RoleTreeNode,choice:Access):boolean {
+  if(n.page&&n.key?.startsWith('page-mode:')){
+    return applyTreeChoice(c,role,{...n,id:n.page,key:n.page,kind:'page'},choice);
+  }
   if(!n.key||!c.resources.has(n.key)||!['hidden','read','edit'].includes(choice))throw Error('请选择有效的权限项');
   if(n.kind==='group'||(n.kind==='directory'||n.kind==='content')&&choice==='edit')throw Error('该项目仅支持不可见／可见');
   if(n.kind==='action'&&choice==='read')throw Error('操作仅支持禁止／允许');
@@ -346,9 +359,14 @@ export function prepareRoleAccessBatch(c:Catalog,role:Role,nodes:RoleTreeNode[],
   const next=structuredClone(role);
   const dependencies=new Set<string>();
   const targets=new Set<string>();
+  const selectedPageModes=new Set<string>();
   const before=(key:string)=>roleAccess(role,key,c.resources);
   for(const node of nodes){
     if(node.key)targets.add(node.key);
+    if(node.page&&(node.key?.startsWith('page-mode:')||node.kind==='page'||
+      node.authorization&&pagePolicy(c,node.page).row?.contentKey===node.authorization.contentKey)){
+      selectedPageModes.add(node.page);
+    }
     if(node.authorization){
       targets.add(node.authorization.contentKey);
       for(const key of [...node.authorization.editKeys,...node.authorization.additionalContentKeys??[]])targets.add(key);
@@ -365,7 +383,10 @@ export function prepareRoleAccessBatch(c:Catalog,role:Role,nodes:RoleTreeNode[],
         }
       }
     };
-    for(const key of targets)collect(key);
+    for(const node of nodes){
+      if(treeEffective(c,next,node)==='edit')continue;
+      for(const key of node.authorization?.editKeys??(node.key?[node.key]:[]))collect(key);
+    }
     for(const key of dependencies)applyResourceGrant(next.grants,c.resources.get(key)!,'edit');
     if(dependencies.size)applyTreeBatch(c,next,nodes,choice);
   }
@@ -375,6 +396,8 @@ export function prepareRoleAccessBatch(c:Catalog,role:Role,nodes:RoleTreeNode[],
     for(const [key,resource] of c.resources){
       if(targets.has(key)||dependencies.has(key)||resource.compatibilityOnly)continue;
       const previous=before(key),after=roleAccess(next,key,c.resources);
+      // A selected page mode may resume operations that were already granted for that page.
+      if(resource.type==='action'&&resource.parent&&selectedPageModes.has(resource.parent)&&role.grants[key]==='edit')continue;
       if(after!==previous&&(after==='edit'||previous==='hidden'&&after==='read')){
         throw Error('批量设置还会扩大「'+resource.title+'」的权限，请先单独处理该项权限');
       }
@@ -382,7 +405,6 @@ export function prepareRoleAccessBatch(c:Catalog,role:Role,nodes:RoleTreeNode[],
   }
   return {
     role:next,
-    changed:JSON.stringify(next)!==JSON.stringify(role),
     dependencies:[...new Set([...dependencies].map(key=>c.resources.get(key)!.title))],
   };
 }

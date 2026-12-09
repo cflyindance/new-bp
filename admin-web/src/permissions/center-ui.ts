@@ -1001,25 +1001,19 @@ export function bindCenterPage(): void {
     try {
       const nodes=visibleRoleBatchTargets(treeNodes,node=>treeEffective(catalog,pickerRole!,node));
       const plan=prepareRoleAccessBatch(catalog,pickerRole,nodes,mode);
-      if(!plan.changed)throw Error('所选项目已是目标权限');
       const focusBatch=()=>root!.querySelector<HTMLButtonElement>('[popovertarget="pc-picker-batch"]')?.focus({preventScroll:true});
-      const apply=()=>{
+      const title=mode==='read'?'批量设为只读':'批量设为可编辑';
+      const prompt='将 '+nodes.length+' 个已勾选项目设为'+(mode==='read'?'只读':'可编辑')+'。'+(plan.dependencies.length?'所需的上级权限也会设为可编辑。':'');
+      root!.querySelector<HTMLElement>('#pc-picker-batch:popover-open')?.hidePopover();
+      focusBatch();
+      const confirmation=modal(title,'<p>'+prompt+'</p>',()=>{
         pickerRole=plan.role;
         render();
         focusBatch();
-      };
-      if(plan.dependencies.length){
-        root!.querySelector<HTMLElement>('#pc-picker-batch:popover-open')?.hidePopover();
-        focusBatch();
-        const confirmation=modal('批量设为可编辑','<p>所需的上级权限也会设为可编辑。</p>',()=>{
-          apply();
-          return true;
-        },'确认应用');
-        confirmation.setAttribute('aria-label','批量设为可编辑');
-        styleWorkspaceModal(confirmation,true);
-        return;
-      }
-      apply();
+        return true;
+      },'确认应用');
+      confirmation.setAttribute('aria-label',title);
+      styleWorkspaceModal(confirmation,true);
     } catch(problem){
       error((problem as Error).message);
     }
