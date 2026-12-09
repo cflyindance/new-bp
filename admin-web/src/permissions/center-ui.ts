@@ -592,14 +592,36 @@ export function bindCenterPage(): void {
     },'移除');
   }
   function showRolePermissions(id:string):void {
-    const r=draft.roles.find(r=>r.id===id);if(!r){error('角色不存在');return;}
-    const roleValue=(key:string)=>roleAccess(r,key,catalog.resources);
-    let selected=effectiveMenuView(catalog,roleValue,'').page,category='',search='';
-    const body=()=>renderPermissionEditor({catalog,page:selected,group:category,search,preview:false,readonly:true,staff:false,effectiveOnly:true,grantedOnly:true,emptyMessage:'该角色暂无可访问菜单',value:roleValue,own:key=>r.grants[key]??'hidden'});
-    const dialog=modal(`${r.name} · 角色权限`,`${r.description&&!roleDescription(r.description)?'':`<p>${esc(roleDescription(r.description))||'该角色暂无描述'}</p>`}<div data-role-permissions>${body()}</div>`,()=>true,'关闭');dialog.classList.add('pc-role-permissions');
-    const area=dialog.querySelector<HTMLElement>('[data-role-permissions]')!;
-    area.addEventListener('click',ev=>{const b=(ev.target as Element).closest<HTMLElement>('[data-page],[data-group]');if(!b)return;ev.preventDefault();if(b.dataset.page){selected=b.dataset.page;category='';}if(b.dataset.group)category=b.dataset.group;area.innerHTML=body();[...area.querySelectorAll<HTMLButtonElement>('[data-page],[data-group]')].find(x=>b.dataset.group?x.dataset.group===category:x.dataset.page===selected)?.focus({preventScroll:true});});
-    area.addEventListener('input',ev=>{const input=ev.target as HTMLInputElement;if(!input.hasAttribute('data-menu-search'))return;search=input.value;const pos=input.selectionStart;area.innerHTML=body();const next=area.querySelector<HTMLInputElement>('[data-menu-search]');next?.focus();next?.setSelectionRange(pos,pos);});
+    const role=draft.roles.find(item=>item.id===id);
+    if(!role){error('角色不存在');return;}
+    const title=`${role.name} · 角色权限`;
+    const summary=(category='')=>renderRoleSummary(catalog,role,treeNodes,category);
+    const initial=summary();
+    const dialog=modal(title,`<div data-staff-role-preview>${initial||renderStaffAuthorizationEmpty('暂无已授权权限')}</div>`,()=>true);
+    dialog.classList.add('pc-staff-role-preview');
+    dialog.setAttribute('aria-label',title);
+    styleWorkspaceModal(dialog);
+    const area=dialog.querySelector<HTMLElement>('[data-staff-role-preview]')!;
+    const updateExpandButtons=()=>{
+      const branches=[...area.querySelectorAll('details')];
+      area.querySelector<HTMLButtonElement>('[data-role-summary-expand="open"]')?.toggleAttribute('disabled',branches.every(branch=>branch.open));
+      area.querySelector<HTMLButtonElement>('[data-role-summary-expand="close"]')?.toggleAttribute('disabled',branches.every(branch=>!branch.open));
+    };
+    area.addEventListener('click',event=>{
+      const button=(event.target as Element).closest<HTMLButtonElement>('[data-role-summary-category],[data-role-summary-expand]');
+      if(!button)return;
+      if(button.dataset.roleSummaryCategory){
+        const scroll=area.querySelector('nav')?.scrollTop??0;
+        area.innerHTML=summary(button.dataset.roleSummaryCategory);
+        area.querySelector('nav')?.scrollTo(0,scroll);
+        area.querySelector<HTMLElement>('[data-role-summary-category][aria-current]')?.focus({preventScroll:true});
+      }else{
+        area.querySelectorAll('details').forEach(branch=>{branch.open=button.dataset.roleSummaryExpand==='open';});
+      }
+      updateExpandButtons();
+    });
+    area.addEventListener('toggle',updateExpandButtons,true);
+    updateExpandButtons();
   }
   function showStaffEffective():void {
     const e=employee();if(!e)return;

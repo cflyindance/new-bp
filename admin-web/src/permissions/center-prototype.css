@@ -715,3 +715,11 @@
 :is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] [data-do=reset-staff-filters] { min-height: 48px; padding-inline: 16px; color: #767676; }
 :is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] [data-do=invite] { margin-inline-start: auto; background: #1677ff; }
 :is(#permission-center,#m-permission-center)[data-path="/permissions/staff"] [data-do=invite]::before { content: "＋" / ""; margin-inline-end: 6px; }
+
+.pc-dialog.pc-staff-role-preview { width: min(800px, calc(100vw - 32px)); }
+.pc-staff-role-preview .pc-staff-auth-empty { min-height: min(275px, 50dvh); gap: 16px; }
+:is(#permission-center,#m-permission-center) .pc-staff-role-preview .pc-role-summary { height: min(500px, max(180px, calc(100dvh - 166px))); margin: 0; }
+:is(#permission-center,#m-permission-center) .pc-staff-role-preview .pc-role-summary-detail header { padding: 16px 4px 16px 0; }
+:is(#permission-center,#m-permission-center) .pc-staff-role-preview .pc-role-summary-detail :is(summary,.pc-role-summary-row) { min-height: 50px; padding: 8px 12px; border: 0; }
+:is(#permission-center,#m-permission-center) .pc-staff-role-preview .pc-role-summary-detail li ul { margin-inline-start: 20px; border-inline-start: 1px solid var(--color-border-subtle, #ededed); }
+.pc-staff-role-preview .pc-role-summary-detail :is(summary,.pc-role-summary-row) small { color: var(--color-text-secondary, #767676); text-align: end; white-space: nowrap; }
