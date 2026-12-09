@@ -1,3 +1,4 @@
+import { showAppToast } from "../ui/app-toast";
 import { mountProductList } from "./product-list-ui";
 import { intervalSeconds, formatIntervalDuration, combineIntervalParts } from "./interval-display";
 /**
@@ -418,27 +419,47 @@ function closeProductsViewDialog(editor: HTMLElement): void {
   }
 }
 
+const DURATION_INPUTS = "[data-menu-order-interval-dialog-minutes], [data-menu-order-interval-dialog-seconds]";
+
+function readDialogDuration(dialog: HTMLElement): number {
+  const [minutes, seconds] = dialog.querySelectorAll<HTMLInputElement>(DURATION_INPUTS);
+  return combineIntervalParts(minutes.value, seconds.value, 1, INTERVAL_MAX * 60, INTERVAL_DEFAULT * 60);
+}
+
+function validateDialogDuration(dialog: HTMLElement, duration: number, rules = readGuestMenuOrderIntervalRules()): boolean {
+  const duplicate = rules.some(rule => rule.id !== dialog.dataset.editingId && ruleSeconds(rule) === duration);
+  if (duplicate) {
+    showAppToast("该下单间隔已存在，请修改时长，或编辑已有规则的适用商品。", { variant: "error", position: "top-center" });
+  }
+  dialog.querySelectorAll<HTMLInputElement>(DURATION_INPUTS).forEach(input => {
+    input.setAttribute("aria-invalid", String(duplicate));
+  });
+  return !duplicate;
+}
+
 function saveSettingsDialog(editor: HTMLElement): void {
   const dialog = editor.querySelector<HTMLElement>(
     "[data-menu-order-interval-dialog]",
   );
   if (!dialog) return;
-  const minutesInput = dialog.querySelector<HTMLInputElement>(
-    "[data-menu-order-interval-dialog-minutes]",
-  );
+  const duration = readDialogDuration(dialog);
+  const rules = readGuestMenuOrderIntervalRules();
+  if (!validateDialogDuration(dialog, duration, rules)) {
+    dialog.querySelector<HTMLInputElement>(DURATION_INPUTS)?.focus();
+    return;
+  }
   const picker = dialog.querySelector<HTMLElement>(
     "[data-brand-menu-structure-picker]",
   );
   const editingId = dialog.getAttribute("data-editing-id") || "";
   const nextRule: MenuOrderIntervalRule = {
     id: editingId || newRuleId(),
-    intervalSeconds: combineIntervalParts(minutesInput?.value, dialog.querySelector<HTMLInputElement>("[data-menu-order-interval-dialog-seconds]")?.value, 1, INTERVAL_MAX * 60, INTERVAL_DEFAULT * 60),
-    intervalMinutes: combineIntervalParts(minutesInput?.value, dialog.querySelector<HTMLInputElement>("[data-menu-order-interval-dialog-seconds]")?.value, 1, INTERVAL_MAX * 60, INTERVAL_DEFAULT * 60) / 60,
+    intervalSeconds: duration,
+    intervalMinutes: duration / 60,
     structureByLine: picker
       ? readBrandMenuStructureByLineFromPicker(picker)
       : emptyBrandMenuStructureByLine(),
   };
-  const rules = readGuestMenuOrderIntervalRules();
   const error = dialog.querySelector<HTMLElement>("[data-menu-order-interval-conflict]")!;
   const occupied = intervalOccupiedDishIds(rules, editingId);
   const conflicts = selectedBrandMenuDishesByLine(nextRule.structureByLine).filter(dish => (occupied[dish.lineId] ?? []).includes(dish.dishId));
@@ -514,13 +535,15 @@ function bindMenuOrderIntervalEditor(editor: HTMLElement): void {
   if (editor.dataset.menuOrderIntervalBound === "1") return;
   editor.dataset.menuOrderIntervalBound = "1";
 
-  editor.addEventListener("change", event => {
+  editor.addEventListener("focusout", event => {
     const target = event.target as HTMLInputElement;
     if (!target.matches("[data-menu-order-interval-dialog-minutes], [data-menu-order-interval-dialog-seconds]")) return;
     const minutes = editor.querySelector<HTMLInputElement>("[data-menu-order-interval-dialog-minutes]")!;
     const seconds = editor.querySelector<HTMLInputElement>("[data-menu-order-interval-dialog-seconds]")!;
     const total = combineIntervalParts(minutes.value, seconds.value, 1, INTERVAL_MAX * 60, INTERVAL_DEFAULT * 60);
     minutes.value = String(Math.floor(total/60)); seconds.value = String(total%60);
+    const dialog = target.closest<HTMLElement>("[data-menu-order-interval-dialog]");
+    if (dialog) validateDialogDuration(dialog, total);
   });
   editor.addEventListener("click", (e) => {
     const target = e.target as HTMLElement;
