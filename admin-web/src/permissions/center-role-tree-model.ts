@@ -44,6 +44,11 @@ export function buildRoleTree(c:Catalog):RoleTreeNode[] {
 }
 export function flattenRoleTree(nodes:RoleTreeNode[]):RoleTreeNode[]{return nodes.flatMap(n=>[n,...flattenRoleTree(n.children)]);}
 export const roleSelectionKey=(node:RoleTreeNode):string=>node.selectionKey??node.id;
+/** A display-only category delegates visibility to its first permission-bearing menus. */
+export function roleVisibilityTargets(node:RoleTreeNode):RoleTreeNode[]{
+  if(node.kind==='action')return [];
+  return node.key?[node]:node.children.flatMap(roleVisibilityTargets);
+}
 export function roleSelectionTargets(nodes:RoleTreeNode[]):RoleTreeNode[]{
   return [...new Map(flattenRoleTree(nodes).filter(n=>n.key&&n.kind!=='action'&&n.kind!=='group').map(n=>[roleSelectionKey(n),n])).values()];
 }

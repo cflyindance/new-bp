@@ -1,5 +1,5 @@
 import type { Access } from './center-domain';
-import { flattenRoleTree, roleSelectionKey, roleSelectionState, roleSelectionTargets, toggleRoleSelection, type RoleTreeNode, type RoleTreeState } from './center-role-tree-model';
+import { flattenRoleTree, roleSelectionKey, roleSelectionState, roleSelectionTargets, roleVisibilityTargets, toggleRoleSelection, type RoleTreeNode, type RoleTreeState } from './center-role-tree-model';
 
 export function refreshPermissionTreeChecks(root:HTMLElement,nodes:RoleTreeNode[],visible:RoleTreeNode[],state:RoleTreeState):void {
   const byId=new Map(flattenRoleTree(nodes).map(node=>[node.id,node]));
@@ -62,7 +62,12 @@ export function bindPermissionCheckboxTree(options:{
         if(choice)batch(roleSelectionTargets(nodes).filter(node=>state.selected.has(roleSelectionKey(node))),choice);
       } else if(visibility){
         const node=byId.get(visibility);
-        if(node){setChoice(node,(input as HTMLInputElement).checked?'read':'hidden');rerender('data-role-tree-visible',visibility);}
+        if(node){
+          const choice=(input as HTMLInputElement).checked?'read':'hidden';
+          if(node.key)setChoice(node,choice);
+          else batch(roleVisibilityTargets(node),choice);
+          rerender('data-role-tree-visible',visibility);
+        }
       } else if(grant){
         const node=byId.get(grant);
         if(node){setChoice(node,input.value as Access);rerender('data-role-tree-grant',grant);}

@@ -1,7 +1,7 @@
 import {auditDayKey as dayKey,renderAuditCalendar} from './permission-audit-calendar';
 import {accountExtraStoreIds,accessibleEmployeeStores,roleBindingScope,type Scope} from './center-domain';
 import {renderRoleGrantedTree,renderRoleSummary,renderRoleTree,visibleRoleTree} from './center-role-tree';
-import {createRoleTreeState,buildRoleTree,flattenRoleTree,roleSelectionTargets,roleSelectionState,toggleRoleSelection,applyTreeChoice,applyTreeBatch,treeEffective,countEffectiveRolePermissions} from './center-role-tree-model';
+import {createRoleTreeState,buildRoleTree,flattenRoleTree,roleSelectionTargets,roleSelectionState,toggleRoleSelection,applyTreeChoice,applyTreeBatch,treeEffective,roleVisibilityTargets,countEffectiveRolePermissions} from './center-role-tree-model';
 import {listStaffLoginAccounts} from './staff-account-store';
 import {openCenterAccount,deleteCenterAccount} from './center-account-opening';
 import {accountOpeningFields,accountPasswordFields,bindAccountOpening,invitationStatus} from './account-opening-ui';
@@ -1016,7 +1016,11 @@ export function bindCenterPage(): void {
       if(pickerRole&&target.hasAttribute('data-role-tree-visible')){
         const id=target.dataset.roleTreeVisible!;
         const node=treeNode(id);
-        if(node)applyTreeChoice(catalog,pickerRole,node,(target as unknown as HTMLInputElement).checked?'read':'hidden');
+        if(node){
+          const choice=(target as unknown as HTMLInputElement).checked?'read':'hidden';
+          if(node.key)applyTreeChoice(catalog,pickerRole,node,choice);
+          else applyTreeBatch(catalog,pickerRole,roleVisibilityTargets(node),choice);
+        }
         render();
         root.querySelector<HTMLInputElement>('[data-role-tree-visible="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});
         return;
