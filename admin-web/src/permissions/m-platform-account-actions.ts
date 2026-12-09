@@ -6,11 +6,19 @@ import { mIsAdministrator, type MState } from './m-platform-domain';
 type AccountPatch = { employeeId?: string; employeeName?: string; loginEmail?: string; password?: string; enabled?: boolean; openingMethod?: "invite" | "password"; invitation?: accounts.StaffLoginAccount["invitation"] };
 export function saveMAccountChange(state: MState, source: accounts.StaffLoginAccount | undefined, patch: AccountPatch): void {
   requireMAction('staff', 'account');
+  const emailChanged=!!source&&patch.loginEmail!==undefined&&patch.loginEmail!==source.loginEmail;
+  if(source){
+    const latest=accounts.getStaffLoginAccountById(source.id);
+    if(!latest||latest.updatedAt!==source.updatedAt)throw Error('账号资料已变化，请重新打开后编辑');
+    if(emailChanged&&(!latest.invitation||latest.invitation.revoked||Date.parse(latest.invitation.expiresAt)<=Date.now()||!patch.invitation||patch.invitation.sentAt===latest.invitation.sentAt)){
+      throw Error('只有待接受邀请的账号可以更正登录邮箱并重发邀请');
+    }
+  }
   if (source && patch.enabled === false && mIsAdministrator(state, source.employeeId) && !accounts.listStaffLoginAccounts().some(other => other.id !== source.id && other.enabled && mIsAdministrator(state, other.employeeId))) throw Error('不能停用最后一名管理员');
   const oldRaw = localStorage.getItem(M_PERMISSION_STORAGE);
   const safe = (a: AccountPatch & {openedVia?: "email" | "password"}) => ({ employeeId: a.employeeId, employeeName: a.employeeName, loginEmail: a.loginEmail, enabled: a.openingMethod === "invite" ? false : a.enabled, openedVia: a.openingMethod === "invite" ? "email" : a.openingMethod === "password" ? "password" : a.openedVia, invitation: a.invitation });
   // Write audit first; a failed account write restores only this transaction's permissions snapshot.
-  const action=patch.openingMethod==='invite'&&!source?'创建邀请':Object.prototype.hasOwnProperty.call(patch,'invitation')?(patch.invitation?.revoked?'撤销邀请':patch.invitation?'重发邀请':'接受邀请'):undefined;
+  const action=emailChanged?'更正邮箱并重发邀请':source&&patch.password&&!source.invitation?'重置密码':patch.openingMethod==='invite'&&!source?'创建邀请':Object.prototype.hasOwnProperty.call(patch,'invitation')?(patch.invitation?.revoked?'撤销邀请':patch.invitation?'重发邀请':'接受邀请'):undefined;
   saveMState(state, action ?? (source ? patch.enabled !== undefined ? patch.enabled ? '启用账号' : '停用账号' : '编辑员工账号' : '新增员工账号'), source?.employeeName ?? patch.employeeName ?? '', ['staff', 'account'], {
     before: source ? safe(source) : null, after: { ...safe(source ?? {}), ...safe({ ...source, ...patch, enabled: patch.enabled ?? source?.enabled ?? true }), passwordChanged: !!patch.password },
   });

@@ -100,6 +100,7 @@ export function renderAuditDiff(log:Audit,ctx:Context,employeeId?:string,prototy
     scalar('账号开通与邀请','邀请状态',invite(left),invite(right));
     timeChange('邀请发送时间',left?.sentAt,right?.sentAt);
     timeChange('邀请有效期',left?.expiresAt,right?.expiresAt);
+    if(right?.passwordReset)scalar('账号资料','登录密码',undefined,'已重置');
   }
   const impacts=log.storeChanges?.filter(change=>!employeeId||change.employeeId===employeeId)??[];
   for(const change of impacts){

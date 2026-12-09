@@ -134,15 +134,18 @@ export function bindMCenter(onMount: () => void): void {
   }
   function staffAccountActions(account:accounts.StaffLoginAccount):string {
     const canOperate=allowed('staff','account'),id=mEsc(account.id);
+    const item=(icon:Parameters<typeof cardActionLabel>[0],text:string,attribute:string,danger=false)=>
+      '<button type="button" '+attribute+'="'+id+'" '+(canOperate?'':'disabled title="暂无操作权限"')+(danger?' class="danger"':'')+'>'+cardActionLabel(icon,text)+'</button>';
+    const edit=item('edit','编辑账号','data-mp-account');
     if(account.invitation){
-      const resend=button('重发邀请',`data-mp-invite-resend="${id}"`,canOperate);
+      const resend=item('send','重发邀请','data-mp-invite-resend');
       return invitationStatus(account)==='待接受邀请'
-        ?resend+button('撤销邀请',`data-mp-invite-revoke="${id}"`,canOperate)+button('模拟接受邀请',`data-mp-invite-accept="${id}"`,canOperate)
-        :resend;
+        ?edit+resend+item('disable','撤销邀请','data-mp-invite-revoke')+item('enable','模拟接受邀请','data-mp-invite-accept')
+        :edit+resend;
     }
-    return button('编辑账号',`data-mp-account="${id}"`,canOperate)
-      +button(account.enabled?'停用':'启用',`data-mp-toggle="${id}"`,canOperate)
-      +(canOperate&&canDeleteMStaffAccount(account)?`<button type="button" class="danger" data-mp-account-delete="${id}">删除账号</button>`:'');
+    return edit+item('permissions','重置密码','data-mp-account-reset')
+      +item(account.enabled?'disable':'enable',account.enabled?'停用':'启用','data-mp-toggle')
+      +(canOperate&&canDeleteMStaffAccount(account)?'<div class="pc-card-action-divider" aria-hidden="true"></div>'+item('remove','删除账号','data-mp-account-delete',true):'');
   }
   function recentChanges():string {
     return `<table><thead><tr><th scope="col">时间</th><th scope="col">操作人</th><th scope="col">操作</th><th scope="col">变更对象</th></tr></thead><tbody>${state.logs.slice(0,5).map(log=>{
@@ -263,33 +266,63 @@ export function bindMCenter(onMount: () => void): void {
     location.hash=`${prefix}/staff/${encodeURIComponent(id)}/roles`;
   }
 
+  function styleAccountEditor(modal:HTMLDialogElement):void {
+    modal.classList.add('pc-prototype-workspace-modal','mp-account-opening-dialog');
+    const form=modal.querySelector('form')!;
+    const title=form.querySelector('h2')!,footer=form.querySelector('footer')!;
+    const close=footer.querySelector<HTMLButtonElement>('[data-cancel]')!;
+    close.textContent='×';close.setAttribute('aria-label','关闭');
+    const identity=document.createElement('div');identity.className='pc-prototype-modal-heading';identity.append(close,title);
+    const header=document.createElement('header');header.className='pc-heading';header.append(identity,footer.querySelector('[type=submit]')!);
+    form.prepend(header);footer.remove();
+  }
+  const newInvitation=()=>{
+    const now=Date.now();
+    return {sentAt:new Date(now).toISOString(),expiresAt:new Date(now+72*60*60*1000).toISOString()};
+  };
   function editAccount(id?: string): void {
-    requireMAction('staff', 'account');
-    const source = accounts.getStaffLoginAccountById(id ?? '');
-    const modal = dialog(source ? '编辑员工账号' : '新增员工账号', (!source ? accountOpeningFields() : '') + field('员工工号', 'employeeId', source?.employeeId, 'text', source ? 'readonly' : 'required') + field('员工姓名', 'employeeName', source?.employeeName, 'text', 'required maxlength="30"') + field('登录邮箱', 'email', source?.loginEmail, 'email', 'required') + (source ? field('新密码（留空保留原密码）', 'password', '', 'password', 'autocomplete="new-password"') + field('确认密码', 'confirmPassword', '', 'password', 'autocomplete="new-password"') : accountPasswordFields()), form => {
-      requireMAction('staff', 'account');
-      const data = new FormData(form), employeeId = String(data.get('employeeId') ?? '').trim(), employeeName = String(data.get('employeeName') ?? '').trim(), loginEmail = String(data.get('email') ?? '').trim(), password = String(data.get('password') ?? ''), confirmPassword = String(data.get('confirmPassword') ?? '');
-      const openingMethod = data.get("openingMethod") === "invite" ? "invite" : "password";
-      if (source?.invitation) throw Error("待接受邀请的账号请使用重发、撤销或模拟接受邀请操作");
-      const problem = accounts.validateStaffAccountInput({ employeeId, employeeName, loginEmail, password, confirmPassword, requirePassword: source ? !!password : openingMethod === "password", excludeId: source?.id });
-      if (problem) throw Error(problem);
-      if (employeeName.length > 30) throw Error('员工姓名最多 30 字');
-      saveMAccountChange(state, source, { employeeId, employeeName, loginEmail, password: !source && openingMethod === "invite" ? "" : password, ...(!source ? {openingMethod} : {}) });
-      state = readMState(); draft = structuredClone(state);
-      accountNotice=source?'账号已更新':openingMethod==='invite'?'邀请已创建':'账号已开通';
+    requireMAction('staff','account');
+    const source=id?accounts.getStaffLoginAccountById(id):undefined;
+    if(id&&!source)throw Error('员工账号不存在');
+    const canCorrectEmail=!!source&&invitationStatus(source)==='待接受邀请';
+    const fields=field('员工姓名','employeeName',source?.employeeName,'text','required maxlength="30"')
+      +field('登录邮箱','email',source?.loginEmail,'email',source&&!canCorrectEmail?'disabled':'required');
+    const body=source?fields:accountOpeningFields()+field('员工工号','employeeId','','text','required')+fields+accountPasswordFields();
+    const modal=dialog(source?'编辑员工账号':'新增员工账号',body,form=>{
+      const data=new FormData(form);
+      const employeeId=source?.employeeId??String(data.get('employeeId')??'').trim();
+      const employeeName=String(data.get('employeeName')??'').trim();
+      const loginEmail=canCorrectEmail||!source?String(data.get('email')??'').trim().toLowerCase():source.loginEmail;
+      const password=source?'':String(data.get('password')??'');
+      const openingMethod=data.get('openingMethod')==='invite'?'invite':'password';
+      const problem=accounts.validateStaffAccountInput({employeeId,employeeName,loginEmail,password,confirmPassword:String(data.get('confirmPassword')??''),requirePassword:!source&&openingMethod==='password',excludeId:source?.id});
+      if(problem)throw Error(problem);
+      if(employeeName.length>30)throw Error('员工姓名最多 30 字');
+      const emailChanged=!!source&&loginEmail!==source.loginEmail;
+      if(source&&employeeName===source.employeeName&&!emailChanged)return;
+      saveMAccountChange(state,source,source?{employeeName,...(emailChanged?{loginEmail,invitation:newInvitation()}:{})}:{employeeId,employeeName,loginEmail,password:openingMethod==='invite'?'':password,openingMethod});
+      state=readMState();draft=structuredClone(state);
+      accountNotice=emailChanged?'登录邮箱已更正，邀请已重发':source?'账号已更新':openingMethod==='invite'?'邀请已创建':'账号已开通';
     });
-    if (!source) {
-      modal.classList.add('pc-prototype-workspace-modal','mp-account-opening-dialog');
-      const form=modal.querySelector('form')!;
-      const title=form.querySelector('h2')!;
-      const footer=form.querySelector('footer')!;
-      const close=footer.querySelector<HTMLButtonElement>('[data-cancel]')!;
-      close.textContent='×';close.setAttribute('aria-label','关闭');
-      const identity=document.createElement('div');identity.className='pc-prototype-modal-heading';identity.append(close,title);
-      const header=document.createElement('header');header.className='pc-heading';header.append(identity,footer.querySelector('[type=submit]')!);
-      form.prepend(header);footer.remove();
-      bindAccountOpening(modal);
+    styleAccountEditor(modal);
+    if(!source)bindAccountOpening(modal);
+    else if(canCorrectEmail){
+      const email=modal.querySelector<HTMLInputElement>('[name=email]')!;
+      const submit=modal.querySelector<HTMLButtonElement>('[type=submit]')!;
+      email.addEventListener('input',()=>{submit.textContent=email.value.trim().toLowerCase()!==source.loginEmail?'更正邮箱并重发邀请':'保存';});
     }
+  }
+  function resetAccountPassword(id:string):void {
+    requireMAction('staff','account');
+    const source=accounts.getStaffLoginAccountById(id);
+    if(!source||source.invitation)throw Error('账号尚未开通');
+    const modal=dialog('重置密码',field('新密码','password','','password','required minlength="6" autocomplete="new-password"')+field('确认密码','confirmPassword','','password','required minlength="6" autocomplete="new-password"'),form=>{
+      const data=new FormData(form),password=String(data.get('password')??'');
+      if(password.length<6||password!==data.get('confirmPassword'))throw Error('密码至少 6 位，且两次输入须一致');
+      saveMAccountChange(state,source,{password});
+      state=readMState();draft=structuredClone(state);accountNotice='密码已重置';
+    },'确认重置');
+    styleAccountEditor(modal);
   }
   function viewStaffScope(trigger: HTMLElement): void {
     if (currentMAccess(mPageKey('provider-roles')) === 'hidden') return;
@@ -319,7 +352,7 @@ export function bindMCenter(onMount: () => void): void {
         if (target.dataset.mpInviteAccept) {
           dialog('模拟接受邀请', `<p>邀请到期时间 ${mEsc(new Date(source.invitation.expiresAt).toLocaleString())}</p>` + field('登录密码','password','','password','required minlength="6" autocomplete="new-password"') + field('确认密码','confirmPassword','','password','required minlength="6" autocomplete="new-password"'), form => {
             const latest = accounts.getStaffLoginAccountById(inviteId);
-            if (!latest?.invitation || latest.invitation.revoked || Date.parse(latest.invitation.expiresAt) <= Date.now()) throw Error('邀请已撤销、过期或已接受，请刷新后重试');
+            if (!latest?.invitation || latest.loginEmail!==source.loginEmail || latest.invitation.sentAt!==source.invitation?.sentAt || latest.invitation.revoked || Date.parse(latest.invitation.expiresAt) <= Date.now()) throw Error('邀请已撤销、过期或已接受，请刷新后重试');
             const fd = new FormData(form), password = String(fd.get('password') ?? '');
             if (password.length < 6 || password !== fd.get('confirmPassword')) throw Error('密码至少 6 位，且两次输入须一致');
             saveMAccountChange(readMState(), latest, {password, enabled:true, invitation:undefined}); state=readMState(); draft=structuredClone(state);
@@ -328,7 +361,7 @@ export function bindMCenter(onMount: () => void): void {
         } else {
           dialog(target.dataset.mpInviteRevoke ? '撤销邀请' : '重发邀请',target.dataset.mpInviteRevoke?'<p>撤销后，此邀请无法用于开通账号。</p>':'<p>重发后，邀请有效期重新计为 72 小时。</p>', () => {
             const latest=accounts.getStaffLoginAccountById(inviteId); if(!latest?.invitation) throw Error('邀请已变化，请刷新');
-            saveMAccountChange(readMState(),latest,{invitation:target.dataset.mpInviteRevoke ? {...latest.invitation,revoked:true} : {sentAt:new Date().toISOString(),expiresAt:new Date(Date.now()+72*60*60*1000).toISOString()}}); state=readMState(); draft=structuredClone(state);
+            saveMAccountChange(readMState(),latest,{invitation:target.dataset.mpInviteRevoke ? {...latest.invitation,revoked:true} : newInvitation()}); state=readMState(); draft=structuredClone(state);
             accountNotice=target.dataset.mpInviteRevoke?'已撤销邀请':'已重发邀请';
           },target.dataset.mpInviteRevoke?'确认撤销':'确认重发',true);
         }
@@ -337,6 +370,7 @@ export function bindMCenter(onMount: () => void): void {
       if (target.dataset.mpEdit) editRole(target.dataset.mpEdit);
       if (target.dataset.mpCopy) editRole(target.dataset.mpCopy, true);
       if (target.dataset.mpAssign) assign(target.dataset.mpAssign);
+      if(target.dataset.mpAccountReset)resetAccountPassword(target.dataset.mpAccountReset);
       if (target.dataset.mpAccount) editAccount(target.dataset.mpAccount);
       if(target.dataset.mpAccountDelete){
         requireMAction('staff','account');

@@ -31,7 +31,7 @@ export interface Role {readonlyChildren?:Record<string,string[]>;defaultedGrants
 export interface Resource {readonlyAllowed?:boolean; editRequires?:string[]}
 export interface Binding { id: string; roleId: string; scope: Scope }
 export interface Employee { id: string; name: string; email: string; status: "unopened" | "pending" | "revoked" | "enabled" | "disabled"; bindings: Binding[]; overrides: Record<string, Record<string, Access>>; migrationReview?: boolean; extraStoreIds?: string[]; extraStoreRoleIds?: Record<string,string[]>; supplementalStoreGrants?: {roleId:string;storeId:string}[] }
-export interface AuditAccount { method?:'email'|'password'; invitation?:'pending'|'expired'|'revoked'; sentAt?:string; expiresAt?:string }
+export interface AuditAccount { method?:'email'|'password'; invitation?:'pending'|'expired'|'revoked'; sentAt?:string; expiresAt?:string; passwordReset?:true }
 export interface AuditStoreChange { id:string; name:string; before:string[]; after:string[] }
 export interface Audit {
   names?:{roles:Record<string,string>;stores:Record<string,string>;brands:Record<string,string>};

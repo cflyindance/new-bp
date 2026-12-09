@@ -5,7 +5,7 @@ import {accountExtraStoreIds,accessibleEmployeeStores,roleBindingScope,type Scop
 import {renderRoleGrantedTree,renderRoleSummary,renderRoleTree,visibleRoleTree} from './center-role-tree';
 import {createRoleTreeState,buildRoleTree,flattenRoleTree,roleSelectionTargets,roleSelectionState,toggleRoleSelection,applyTreeChoice,applyRoleVisibilityChoice,prepareRoleActionGrant,prepareRoleAccessBatch,applyTreeBatch,treeEffective,unselectedRoleMenus,undoRoleMenuSelection,visibleRoleBatchTargets,countEffectiveRolePermissions} from './center-role-tree-model';
 import {listStaffLoginAccounts} from './staff-account-store';
-import {openCenterAccount,deleteCenterAccount} from './center-account-opening';
+import {openCenterAccount,editCenterAccount,deleteCenterAccount} from './center-account-opening';
 import {accountOpeningFields,accountPasswordFields,bindAccountOpening,invitationStatus} from './account-opening-ui';
 import {renderStandalonePageHeader} from '../ui/standalone-page-header';
 import {isRoleOnlyMigrationAudit} from './center-audit-visibility';
@@ -636,15 +636,45 @@ export function bindCenterPage(): void {
   }
   function staffAccountActions(e:Employee,login:ReturnType<typeof listStaffLoginAccounts>[number]|undefined,security=false):string {
     const action=(icon:Parameters<typeof cardActionLabel>[0],label:string,id:string,style='')=>btn(security?label:cardActionLabel(icon,label),id,style);
-    const actions=[
-      e.status==='unopened'?action('open','开通账号','open-account'):'',
-      security&&(e.status==='pending'||e.status==='revoked')?btn('重发邀请','resend'):'',
-      e.status==='pending'?action('disable','撤销邀请','revoke','danger')+(security?btn('接受邀请','accept-invite'):''):'',
-      e.status==='enabled'?action('disable','停用账号','toggle-account'):'',
-      e.status==='disabled'?action('enable','启用账号','toggle-account'):'',
-      e.status==='disabled'&&login&&!login.enabled?action('remove','删除账号','delete-account','danger'):'',
-    ].join('');
-    return actions?`<div class="${security?'pc-actions':'pc-staff-card-account-actions'}" data-staff-account="${esc(e.id)}">${security?'':'<div class="pc-card-action-divider" aria-hidden="true"></div>'}${actions}</div>`:'';
+    const pending=login?.invitation&&invitationStatus(login)==='待接受邀请';
+    const editable=login?action('edit','编辑账号','edit-account'):'';
+    const accountActions=login?.invitation?[
+      editable,action('send','重发邀请','resend'),
+      pending?action('disable','撤销邀请','revoke')+action('enable','模拟接受邀请','accept-invite'):'',
+    ]:[
+      editable,
+      !login&&e.status==='unopened'?action('open','开通账号','open-account'):'',
+      login?action('permissions','重置密码','reset-account-password'):'',
+      login&&e.status==='enabled'?action('disable','停用账号','toggle-account'):'',
+      login&&e.status==='disabled'?action('enable','启用账号','toggle-account'):'',
+      e.status==='disabled'&&login&&!login.enabled?(security?'':'<div class="pc-card-action-divider" aria-hidden="true"></div>')+action('remove','删除账号','delete-account','danger'):'',
+    ];
+    const actions=accountActions.join('');
+    return actions?`<div class="${security?'pc-actions':'pc-staff-card-account-actions'}" data-staff-account="${esc(e.id)}">${actions}</div>`:'';
+  }
+  function editStaffAccount(e:Employee,reset=false):void {
+    const source=listStaffLoginAccounts().find(account=>account.employeeId===e.id);
+    if(!source)throw Error('员工账号不存在');
+    const canCorrectEmail=invitationStatus(source)==='待接受邀请';
+    const body=reset
+      ?'<label>新密码<input name="password" type="password" required minlength="6" autocomplete="new-password"></label><label>确认密码<input name="confirmPassword" type="password" required minlength="6" autocomplete="new-password"></label>'
+      :`<label>员工姓名<input name="name" required maxlength="30" value="${esc(e.name)}"></label><label>登录邮箱<input name="email" type="email" maxlength="254" value="${esc(source.loginEmail)}" ${canCorrectEmail?'required':'disabled'}></label>`;
+    const dialog=modal(reset?'重置密码':'编辑员工账号',body,form=>{
+      const next=editCenterAccount(state,source,reset?{password:field(form,'password'),confirmPassword:field(form,'confirmPassword')}:{name:field(form,'name'),email:canCorrectEmail?field(form,'email'):source.loginEmail},actor());
+      if(next===state)return true;
+      const emailChanged=!reset&&next.employees.find(item=>item.id===e.id)?.email!==source.loginEmail;
+      state=next;draft=structuredClone(state);
+      accountNotice=reset?'密码已重置':emailChanged?'登录邮箱已更正，邀请已重发':'账号已更新';
+      render();return true;
+    },reset?'确认重置':'保存');
+    dialog.classList.add('pc-prototype-account','pc-staff-account-editor');
+    dialog.setAttribute('aria-label',reset?'重置密码':'编辑员工账号');
+    styleWorkspaceModal(dialog,true);
+    if(!reset&&canCorrectEmail){
+      const email=dialog.querySelector<HTMLInputElement>('[name=email]')!;
+      const submit=dialog.querySelector<HTMLButtonElement>('[type=submit]')!;
+      email.addEventListener('input',()=>{submit.textContent=email.value.trim().toLowerCase()===source.loginEmail?'保存':'更正邮箱并重发邀请';});
+    }
   }
   function staffSecurityContent(e:Employee):string {
     const login=listStaffLoginAccounts().find(account=>account.employeeId===e.id);
@@ -653,14 +683,19 @@ export function bindCenterPage(): void {
   function handleStaffSecurity(action:string,e:Employee):void {
     const id=e.id;
     try{switch(action){
+      case 'edit-account':case 'reset-account-password':
+        if(dirty)throw Error('请先保存或取消当前员工的授权草稿');
+        editStaffAccount(e,action==='reset-account-password');
+        break;
       case 'open-account':
         if(e.status==='unopened')invite(e);
         break;
       case 'accept-invite':case 'resend':case 'revoke':{
         if(dirty)throw Error('请先保存或取消当前员工的授权草稿');
         const accepting=action==='accept-invite';
+        const inviteAtOpen=accepting?listStaffLoginAccounts().find(account=>account.employeeId===e.id):undefined;
         modal(accepting?'演示接受邀请':action==='resend'?'重发演示邀请':'撤销邀请',accepting?`<label>登录密码<input name="password" type="password" required minlength="6" autocomplete="new-password"></label><label>确认密码<input name="confirmPassword" type="password" required minlength="6" autocomplete="new-password"></label>`:'<p>仅更新本地演示邀请，不发送真实邮件。</p>',d=>{
-          state=openCenterAccount(state,e.id,{name:e.name,email:e.email,password:accepting?field(d,'password'):'',confirmPassword:accepting?field(d,'confirmPassword'):'',method:'invite'},actor(),accepting?'accept':action==='resend'?'resend':'revoke');draft=structuredClone(state);render();return true;
+          state=openCenterAccount(state,e.id,{name:e.name,email:e.email,password:accepting?field(d,'password'):'',confirmPassword:accepting?field(d,'confirmPassword'):'',method:'invite'},actor(),accepting?'accept':action==='resend'?'resend':'revoke',inviteAtOpen);draft=structuredClone(state);render();return true;
         },accepting?'设置密码并启用':action==='revoke'?'确认撤销':'确认重发');break;
       }
       case 'delete-account':{

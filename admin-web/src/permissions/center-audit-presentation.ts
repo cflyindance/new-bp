@@ -45,6 +45,8 @@ export function presentAudit(log:Audit,state:CenterState,employeeId?:string) {
     }
   }
   const account=log.account;
+  if(!summary&&account?.after?.passwordReset)summary='登录密码已重置';
+  if(!summary&&before.email!==after.email&&before.email&&after.email)summary=String(before.email)+' → '+String(after.email);
   if(!summary&&account&&/重发/.test(action)&&(account.before?.sentAt!==account.after?.sentAt||account.before?.expiresAt!==account.after?.expiresAt))summary='更新邀请发送时间和有效期';
   if(!summary&&before.status!==after.status){
     const labels:Record<string,string>={unopened:'未开通',pending:'待接受邀请',revoked:'邀请已撤销',enabled:'已启用',disabled:'已停用'};

@@ -7,6 +7,7 @@ const cardActionPaths={
   records:'<rect x="3" y="2.4" width="10" height="11.2" rx="1.5"/><path d="M5.3 5.2h5.4M5.3 8h5.4m-5.4 2.8h3.2"/>',
   disable:'<circle cx="8" cy="8" r="5.6"/><path d="m4 4 8 8"/>',
   enable:'<circle cx="8" cy="8" r="5.6"/><path d="m5.3 8 1.8 1.8 3.5-3.6"/>',
+  send:'<path d="m2 7 12-5-4 12-2.5-5L2 7Zm5.5 2L14 2"/>',
   open:'<path d="M8 3v10M3 8h10"/>',
   remove:'<path d="M2.4 4h11.2M6 4V2.5h4V4M4 4l.6 9.4h6.8L12 4M6.5 6.5v4.6m3-4.6v4.6"/>',
 };
