@@ -1,7 +1,10 @@
+import { merchantDetailHref } from './enterprise-merchant-scope';
+import { bindBrandMoreActions, renderBrandMoreActions } from './brand-more-actions';
+import type { MerchantOrgRegion } from './enterprise-merchant-types';
 import { esc } from '../permissions/center-editor';
 import { showAppToast } from '../ui/app-toast';
 import {
-  canEditBrandBasicInfo, createMerchantRegion, getMerchantById,
+  canEditBrandBasicInfo, changeMerchantRegion, createMerchantRegion, getMerchantById,
   getMerchantRegions, getMerchantStores,
 } from './enterprise-merchant-store';
 
@@ -16,6 +19,7 @@ export function bindBrandRegions(): void {
   const merchant = getMerchantById(merchantId);
   if (!merchant) return;
 
+  const canEdit = canEditBrandBasicInfo(merchant);
   const render = () => {
     const regions = getMerchantRegions(merchantId);
     const storeCounts = new Map<string, number>();
@@ -23,42 +27,61 @@ export function bindBrandRegions(): void {
       storeCounts.set(store.regionId, (storeCounts.get(store.regionId) ?? 0) + 1);
     }
     host.innerHTML = `<header class="ba-head"><h2>品牌区域</h2>${
-      canEditBrandBasicInfo(merchant) ? '<button type="button" class="ba-btn ba-primary" data-create-brand-region>新建区域</button>' : ''
+      canEdit ? '<button type="button" class="ba-btn ba-primary" data-create-brand-region>新建区域</button>' : ''
     }</header>${regions.length ? `<ul class="brand-region-grid">${regions.map(region => `
       <li class="brand-region-card">
-        <h3>${esc(region.name)}</h3>
-        <div class="brand-region-card-count"><strong>${storeCounts.get(region.regionId) ?? 0}</strong><span>家门店</span></div>
+        <div class="brand-region-card-heading"><h3>${esc(region.name)}</h3>${canEdit ? renderBrandMoreActions(
+          `${esc(region.name)}的更多操作`, `
+            <button type="button" class="ba-btn" data-region-edit="${esc(region.regionId)}">编辑</button>
+            <button type="button" class="ba-btn" data-region-delete="${esc(region.regionId)}" data-brand-more-danger>删除</button>`
+        ) : ''}</div>
+        <a class="brand-region-card-count brand-region-stores-link" href="${merchantDetailHref(merchantId, 'org')}?region=${encodeURIComponent(region.regionId)}" aria-label="查看${esc(region.name)}的门店"><strong>${storeCounts.get(region.regionId) ?? 0}</strong><span>家门店</span><span aria-hidden="true">→</span></a>
       </li>`).join('')}</ul>` : '<p class="ba-empty">暂无品牌区域</p>'}`;
-    host.querySelector<HTMLButtonElement>('[data-create-brand-region]')?.addEventListener('click', event => {
-      openCreateRegion(merchantId, event.currentTarget as HTMLButtonElement, () => {
-        render();
-        host.querySelector<HTMLElement>('[data-create-brand-region]')?.focus();
-      });
-    });
+    bindBrandMoreActions(host);
   };
+  host.addEventListener('click', event => {
+    if (!canEdit) return;
+    const button = (event.target as Element).closest<HTMLButtonElement>('button');
+    if (!button || button.disabled) return;
+    const id = button.dataset.regionEdit ?? button.dataset.regionDelete;
+    const region = getMerchantRegions(merchantId).find(item => item.regionId === id);
+    const refresh = () => {
+      render();
+      const next = [...host.querySelectorAll<HTMLButtonElement>('[data-region-edit]')].find(item => item.dataset.regionEdit === id);
+      (next?.closest('[data-brand-more]')?.querySelector<HTMLElement>('[data-brand-more-trigger]') ??
+        host.querySelector<HTMLElement>('[data-create-brand-region]'))?.focus();
+    };
+    if (button.hasAttribute('data-create-brand-region')) openRegionForm(merchantId, button, refresh);
+    else if (region) openRegionForm(merchantId, button, refresh, region, Boolean(button.dataset.regionDelete));
+  });
   render();
 }
 
-function openCreateRegion(merchantId: string, trigger: HTMLButtonElement, onCreated: () => void): void {
+function openRegionForm(
+  merchantId: string, trigger: HTMLButtonElement, onSaved: () => void, region?: MerchantOrgRegion, deleting = false,
+): void {
+  const title = deleting ? '删除区域' : region ? '编辑区域' : '新建区域';
   const regionNames = new Map(getMerchantRegions(merchantId).map(region => [region.regionId, region.name]));
-  const stores = getMerchantStores(merchantId);
+  const affectedCount = region ? getMerchantStores(merchantId).filter(store => store.regionId === region.regionId).length : 0;
+  const stores = deleting ? [] : getMerchantStores(merchantId).filter(store => !region || store.brandId === region.brandId);
   const dialog = document.createElement('dialog');
   dialog.className = 'ba ba-modal brand-design-modal brand-region-modal';
   dialog.setAttribute('aria-labelledby', 'create-brand-region-title');
   dialog.innerHTML = `<form class="ba-dialog-inner">
     <header class="ba-dialog-header">
-      <button type="button" class="ba-btn" data-close aria-label="取消新建区域">×</button>
-      <h2 id="create-brand-region-title">新建区域</h2>
-      <button type="submit" class="ba-btn ba-primary">保存</button>
+      <button type="button" class="ba-btn" data-close aria-label="取消${title}">×</button>
+      <h2 id="create-brand-region-title">${title}</h2>
+      <button type="submit" class="ba-btn ba-primary${deleting ? ' ba-danger' : ''}">${deleting ? '确认删除' : '保存'}</button>
     </header>
     <section class="ba-dialog-body">
       <div class="brand-modal-card">
-        <label class="ba-field">区域名称<input name="regionName" type="text" maxlength="60" required autofocus></label>
+        ${deleting ? `<p>确定删除「${esc(region!.name)}」？</p><p class="ba-muted">${affectedCount ? `该区域下的 ${affectedCount} 家门店将变为「未分配区域」。` : '该区域当前没有门店。'}` :
+          `<label class="ba-field">区域名称<input name="regionName" type="text" maxlength="60" required autofocus value="${esc(region?.name ?? '')}"></label>`}
         ${stores.length ? `<fieldset class="brand-region-picker">
           <legend>门店（选填）</legend>
-          <p class="ba-muted">保存后，所选门店将移入新区域。</p>
+          <p class="ba-muted">${region ? '勾选以加入该区域，取消勾选以移出该区域。' : '保存后，所选门店将移入新区域。'}</p>
           <div class="ba-table-wrap"><table><thead><tr><th scope="col">门店名称 / MID</th><th scope="col">当前区域</th><th scope="col">地址</th><th scope="col">邮编</th></tr></thead>
-          <tbody>${stores.map(store => `<tr><td><label><input type="checkbox" name="storeId" value="${esc(store.storeId)}">
+          <tbody>${stores.map(store => `<tr><td><label><input type="checkbox" name="storeId" value="${esc(store.storeId)}" ${region && store.regionId === region.regionId ? 'checked' : ''}>
             <span><strong>${esc(store.name)}</strong><small>${esc(store.storeId)}</small></span></label></td>
             <td>${esc(regionNames.get(store.regionId) ?? '未分配区域')}</td>
             <td>${esc(store.address?.trim() || '—')}</td><td>${esc(store.postalCode?.trim() || '—')}</td></tr>`).join('')}</tbody>
@@ -78,15 +101,23 @@ function openCreateRegion(merchantId: string, trigger: HTMLButtonElement, onCrea
     error.hidden = true;
     const data = new FormData(form);
     try {
-      createMerchantRegion(merchantId, String(data.get('regionName') ?? ''), data.getAll('storeId').map(String));
+      const name = String(data.get('regionName') ?? '');
+      const selected = new Set(data.getAll('storeId').map(String));
+      if (!region) createMerchantRegion(merchantId, name, [...selected]);
+      else if (deleting) changeMerchantRegion(merchantId, region.regionId, { remove: true });
+      else {
+        const storeChanges = stores.filter(store => selected.has(store.storeId) !== (store.regionId === region.regionId))
+          .map(store => ({ storeId: store.storeId, previousRegionId: store.regionId, include: selected.has(store.storeId) }));
+        changeMerchantRegion(merchantId, region.regionId, { name, storeChanges });
+      }
     } catch (failure) {
       error.textContent = (failure as Error).message;
       error.hidden = false;
       return;
     }
     dialog.close();
-    onCreated();
-    showAppToast('品牌区域已创建', { variant: 'success' });
+    onSaved();
+    showAppToast(deleting ? '区域已删除' : region ? '区域已更新' : '品牌区域已创建', { variant: 'success' });
   });
   document.body.append(dialog);
   dialog.showModal();

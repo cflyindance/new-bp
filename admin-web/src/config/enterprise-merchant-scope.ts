@@ -55,7 +55,7 @@ export function isGroupMgmtPath(path: string): boolean {
 
 export function parseMerchantDetailPath(path: string): { merchantId: string; tab: MerchantDetailTab } | null {
   if (!path.startsWith(`${ENTERPRISE_MERCHANT_ROUTE_PREFIX}/`)) return null;
-  const rest = path.slice(`${ENTERPRISE_MERCHANT_ROUTE_PREFIX}/`.length);
+  const rest = path.split("?")[0]!.slice(`${ENTERPRISE_MERCHANT_ROUTE_PREFIX}/`.length);
   const parts = rest.split("/").filter(Boolean);
   if (parts.length === 0) return null;
   const head = decodeURIComponent(parts[0]!);
@@ -137,7 +137,7 @@ export function findMerchantPageTitle(path: string): { title: string; module: st
       detail.tab === "product-images" ? "商品图片管理" : detail.tab === "patches" ? "门店版本配套" : detail.tab === "regions" ? "品牌区域" : detail.tab === "services" ? "订阅服务" : detail.tab === "usage" ? "使用情况" : detail.tab === "org"
         ? "品牌门店"
         : detail.tab === "capabilities"
-          ? "品牌菜单"
+          ? "品牌服务"
           : detail.tab === "accounts"
             ? "品牌管理员"
             : detail.tab === "changelog"

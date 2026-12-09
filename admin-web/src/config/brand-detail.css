@@ -681,7 +681,8 @@
   padding: 20px;
   background: var(--brand-detail-tint);
 }
-.brand-region-card h3 { margin: 0 0 16px; font-size: 16px; overflow-wrap: anywhere; }
+.brand-region-card-heading { display: flex; align-items: start; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.brand-region-card h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
 .brand-region-card-count {
   display: flex;
   align-items: baseline;
@@ -712,3 +713,9 @@
   color: var(--color-foreground);
   font-size: 12px;
 }
+
+.brand-region-stores-link { text-decoration: none; color: var(--brand-detail-blue); }
+.brand-region-stores-link strong { color: inherit; }
+.brand-region-stores-link:hover { background: color-mix(in srgb, var(--brand-detail-blue) 6%, var(--color-card)); }
+.brand-region-stores-link:focus-visible { outline: 2px solid var(--brand-detail-blue); outline-offset: 2px; }
+.brand-region-stores-link span:last-child { margin-inline-start: auto; }

@@ -607,7 +607,7 @@ function renderDetailTabs(merchantId: string, active: MerchantDetailTab): string
     ["regions", "品牌区域"],
     ["org", "品牌门店"],
     ...(mCanVisit(MERCHANT_SUBSCRIPTIONS_PATH) ? [["services", "订阅服务"] as const] : []),
-    ["capabilities", "品牌菜单"],
+    ["capabilities", "品牌服务"],
     ["product-images", "商品图片管理"],
     ["accounts", "品牌管理员"],
     ...(mCanVisit(activityContextPath({kind: "brand", id: merchantId})) ? [["usage", "使用情况"] as const] : []),

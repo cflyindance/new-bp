@@ -1930,6 +1930,68 @@ export function createMerchantRegion(merchantId: string, name: string, storeIds:
   return region;
 }
 
+export function changeMerchantRegion(
+  merchantId: string, regionId: string, change: { name: string; storeChanges: ReadonlyArray<{ storeId: string; previousRegionId: string; include: boolean }> } | { remove: true },
+): void {
+  const actor = getAuthenticatedEmail();
+  const snapshot = structuredClone(readSnapshot());
+  const merchant = snapshot.merchants.find(item => item.merchantId === merchantId);
+  const index = snapshot.regions.findIndex(item => item.merchantId === merchantId && item.regionId === regionId);
+  const region = snapshot.regions[index];
+  if (!actor || !merchant || !region || !canEditBrandBasicInfo(merchant)) throw Error('当前区域不可修改。');
+  const before = region.name;
+  const removing = 'remove' in change;
+  const title = removing ? '删除区域' : '编辑区域';
+  const fields: Array<{ name: string; before: string; after: string }> = [];
+  let detail: string;
+  if (removing) {
+    const affected = snapshot.stores.filter(store => store.merchantId === merchantId && store.regionId === regionId);
+    if (affected.some(store => !providerTargetAllowed(merchantId, store.storeId))) {
+      throw Error('当前权限无法调整该区域的全部门店。');
+    }
+    for (const store of affected) {
+      store.regionId = '';
+      fields.push({ name: `${store.name} · ${store.storeId}`, before, after: '未分配区域' });
+    }
+    snapshot.regions.splice(index, 1);
+    fields.unshift({ name: '区域名称', before, after: '—' });
+    detail = `删除区域「${before}」，${affected.length} 家门店变为未分配区域`;
+  } else {
+    const after = change.name.trim();
+    if (!after || after.length > 60) throw Error('区域名称需为 1–60 个字符。');
+    if (snapshot.regions.some(other => other.merchantId === merchantId && other.regionId !== regionId &&
+      other.name.trim().toLowerCase() === after.toLowerCase())) throw Error('当前品牌已存在同名区域。');
+    const storeById = new Map(snapshot.stores.filter(store => store.merchantId === merchantId &&
+      store.brandId === region.brandId).map(store => [store.storeId, store]));
+    const regionNames = new Map(snapshot.regions.filter(item => item.merchantId === merchantId)
+      .map(item => [item.regionId, item.name]));
+    let added = 0;
+    let removed = 0;
+    for (const edit of change.storeChanges) {
+      const store = storeById.get(edit.storeId);
+      if (!store || !providerTargetAllowed(merchantId, edit.storeId) || store.regionId !== edit.previousRegionId ||
+        edit.include === (store.regionId === regionId)) {
+        throw Error('门店归属或权限已变化，请重新打开编辑后重试。');
+      }
+      fields.push({ name: `${store.name} · ${store.storeId}`, before: regionNames.get(store.regionId) ?? '未分配区域',
+        after: edit.include ? after : '未分配区域' });
+      store.regionId = edit.include ? regionId : '';
+      if (edit.include) added++;
+      else removed++;
+    }
+    if (before !== after) fields.unshift({ name: '区域名称', before, after });
+    if (!fields.length) return;
+    region.name = after;
+    detail = `编辑区域「${after}」${added || removed ? `，添加 ${added} 家门店，移出 ${removed} 家门店` : ''}`;
+  }
+  appendChangelog(snapshot, {
+    merchantId, action: removing ? 'org.region.delete' : 'org.region.update', operatorEmail: actor,
+    detail, facts: { category: '品牌区域', title, target: before, source: 'M 平台运营', fields },
+  });
+  persistBrandConfiguration(snapshot);
+  notifyChainBrandOrgSyncForMerchant(merchantId);
+}
+
 export function setStoreServicePauseMark(merchantId: string, storeId: string, paused: boolean): void {
   const actor = getAuthenticatedEmail();
   const snapshot = structuredClone(readSnapshot());

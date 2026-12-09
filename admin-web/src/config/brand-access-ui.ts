@@ -1,3 +1,4 @@
+import { getMerchantRegions } from './enterprise-merchant-store';
 import { renderPageStoreFilter } from "../ui/page-store-filter";
 import { canCorrectBrandAdminInvitation, wasOpenedByEmail } from './brand-access-domain';
 import { storeBusinessStatusFilter } from './store-business-status-filter';
@@ -768,6 +769,12 @@ export function bindBrandWorkspaces(storeDetails?: {canView:(brandId:string,stor
       }else{
         const detail = !!root.closest('[data-brand-detail-tab]');
         const merchantList = source === 'merchant';
+        const showRegion = detail && source === 'm-platform';
+        const regions = new Map(getMerchantRegions(id).map(region => [region.regionId, region.name]));
+        const regionFilter = showRegion ? `<select class="brand-store-status-filter" data-store-region-filter aria-label="筛选所属区域">
+          <option value="">全部区域</option>${[...regions].map(([key, name]) => `<option value="${esc(key)}">${esc(name)}</option>`).join('')}
+          <option value="@unassigned">未分配区域</option></select>` : '';
+
         const batchAction = detail && source === 'm-platform'
           ? renderBrandUnavailableAction('批量配置菜单', 'brand-batch-menu-unavailable')
           : button('批量配置菜单','batch',true);
@@ -781,22 +788,23 @@ export function bindBrandWorkspaces(storeDetails?: {canView:(brandId:string,stor
             +(admin?button('查看生效菜单',`effective:${store.storeId}`) + configAction:'')
             +(source==='m-platform'&&detail&&canEditBrandBasicInfo(merchant)?button(store.servicePauseMarked?'取消暂停标记':'暂停服务',`store-service-mark:${esc(store.storeId)}`):'')
             +(source==='m-platform'&&canRemoveBrandStore(merchant,store)?`<button type="button" class="ba-btn" data-ba="remove-store:${esc(store.storeId)}">移除门店</button>`:'');
-          return `<tr data-store-row="${esc(store.name+' '+store.storeId)}">
+          return `<tr data-store-region="${esc(regions.has(store.regionId) ? store.regionId : '@unassigned')}" data-store-row="${esc(store.name+' '+store.storeId)}">
             <td><input type="checkbox" data-store-id="${esc(store.storeId)}" aria-label="选择${esc(store.name)}"></td>
             ${renderStoreFields(store,choices,detail,merchantList)}
+            ${showRegion ? `<td class="brand-store-region">${esc(regions.get(store.regionId) ?? '未分配区域')}</td>` : ''}
             <td class="brand-store-address">${esc(store.address?.trim()||'—')}</td><td>${esc(store.postalCode?.trim()||'—')}</td>
             <td class="brand-store-action-cell"${merchantList?' data-mb-list-actions':''}>${!actions?'—':detail?renderBrandMoreActions(esc(store.name)+'的更多操作',actions):`<div class="ba-actions">${actions}</div>`}</td>
           </tr>`;
         }).join('');
         const search=`<input type="search" data-store-query placeholder="搜索门店名称 / MID" aria-label="搜索品牌门店">`;
         root.innerHTML=`${detail?'':`<header class="ba-head"><h2>品牌门店</h2><div class="ba-actions">${storeActions}</div></header>`}
-          ${stats}<div class="ba-toolbar ba-store-toolbar"${merchantList?' data-mb-list-toolbar':''}>${detail?`<div class="brand-store-search">${storeSearchIcon}${search}</div>${storeBusinessStatusFilter('',true)}<div class="ba-actions">${storeActions}</div>`:merchantList?`<div class="brand-store-search" data-mb-list-search>${storeSearchIcon}${search}</div><label data-mb-list-filter>${storeBusinessStatusFilter()}</label><span class="ba-muted">门店归属由 M 平台维护；菜单可由品牌 Admin 配置</span>`:`${search}${storeBusinessStatusFilter()}<span class="ba-muted">新添加的门店默认继承品牌菜单，可切换独立配置</span>`}</div>
+          ${stats}<div class="ba-toolbar ba-store-toolbar"${merchantList?' data-mb-list-toolbar':''}>${detail?`<div class="brand-store-search">${storeSearchIcon}${search}</div>${storeBusinessStatusFilter('',true)}${regionFilter}<div class="ba-actions">${storeActions}</div>`:merchantList?`<div class="brand-store-search" data-mb-list-search>${storeSearchIcon}${search}</div><label data-mb-list-filter>${storeBusinessStatusFilter()}</label><span class="ba-muted">门店归属由 M 平台维护；菜单可由品牌 Admin 配置</span>`:`${search}${storeBusinessStatusFilter()}<span class="ba-muted">新添加的门店默认继承品牌菜单，可切换独立配置</span>`}</div>
           <div class="ba-table-wrap ${detail?'brand-store-table':''}"${merchantList?' data-mb-list-scroll':''}><table${merchantList?' data-mb-list-table':''}><thead><tr>
             <th scope="col"><input type="checkbox" data-select-all aria-label="选择全部可见门店"></th><th scope="col">门店名称 / MID</th>
-            <th scope="col">${detail?'营业状态':'经营状态（近30天）'}</th><th scope="col">菜单配置</th><th scope="col">最近配置</th><th scope="col">地址</th><th scope="col">邮编</th><th scope="col" class="brand-store-action-cell"${merchantList?' data-mb-list-actions':''}>操作</th>
+            <th scope="col">${detail?'营业状态':'经营状态（近30天）'}</th><th scope="col">菜单配置</th><th scope="col">最近配置</th>${showRegion ? '<th scope="col">所属区域</th>' : ''}<th scope="col">地址</th><th scope="col">邮编</th><th scope="col" class="brand-store-action-cell"${merchantList?' data-mb-list-actions':''}>操作</th>
           </tr></thead><tbody>
-            ${rows||'<tr><td colspan="8" class="ba-empty">暂无品牌门店，请先添加新门店。</td></tr>'}
-            <tr data-store-empty hidden><td colspan="8" class="ba-empty">没有符合条件的门店</td></tr>
+            ${rows||`<tr><td colspan="${showRegion ? 9 : 8}" class="ba-empty">暂无品牌门店，请先添加新门店。</td></tr>`}
+            <tr data-store-empty hidden><td colspan="${showRegion ? 9 : 8}" class="ba-empty">没有符合条件的门店</td></tr>
           </tbody></table></div>`;
         const query=root.querySelector<HTMLInputElement>('[data-store-query]')!;
         const all=root.querySelector<HTMLInputElement>('[data-select-all]')!;
@@ -811,17 +819,23 @@ export function bindBrandWorkspaces(storeDetails?: {canView:(brandId:string,stor
           if(detail&&batch)batch.disabled=!boxes.some(box=>box.checked);
         };
         const status=root.querySelector<HTMLSelectElement>('[data-store-status-filter]')!;
+        const regionSelect=root.querySelector<HTMLSelectElement>('[data-store-region-filter]');
+        const requestedRegion = new URLSearchParams(location.hash.split('?')[1]).get('region');
+        if (regionSelect && requestedRegion && [...regionSelect.options].some(option => option.value === requestedRegion)) {
+          regionSelect.value = requestedRegion;
+        }
         const filterStores=()=>{
           const search=query.value.trim().toLowerCase();
-          boxes.forEach(box=>{const row=box.closest('tr')!;row.hidden=!row.dataset.storeRow!.toLowerCase().includes(search)||!!status.value&&row.querySelector<HTMLElement>('[data-status]')?.dataset.status!==status.value;});
+          boxes.forEach(box=>{const row=box.closest('tr')!;row.hidden=!row.dataset.storeRow!.toLowerCase().includes(search)||!!status.value&&row.querySelector<HTMLElement>('[data-status]')?.dataset.status!==status.value||!!regionSelect?.value&&row.dataset.storeRegion!==regionSelect.value;});
           root.querySelector<HTMLElement>('[data-store-empty]')!.hidden=!boxes.length||visible().length>0;
           sync();
         };
         query.oninput=filterStores;
         status.onchange=filterStores;
+        if(regionSelect)regionSelect.onchange=filterStores;
         all.onchange=()=>{visible().forEach(box=>box.checked=all.checked);sync();};
         boxes.forEach(box=>box.onchange=sync);
-        sync();
+        filterStores();
       }
       bindBrandMoreActions(root);
       root.querySelectorAll<HTMLButtonElement>('.ba-store-toolbar [data-brand-unavailable]').forEach(button => {
