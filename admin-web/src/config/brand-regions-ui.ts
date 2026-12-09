@@ -65,7 +65,7 @@ function openRegionForm(
   const affectedCount = region ? getMerchantStores(merchantId).filter(store => store.regionId === region.regionId).length : 0;
   const stores = deleting ? [] : getMerchantStores(merchantId).filter(store => !region || store.brandId === region.brandId);
   const dialog = document.createElement('dialog');
-  dialog.className = 'ba ba-modal brand-design-modal brand-region-modal';
+  dialog.className = `ba ba-modal brand-design-modal brand-region-modal${deleting ? '' : ' brand-form-modal brand-associate-modal brand-region-editor'}`;
   dialog.setAttribute('aria-labelledby', 'create-brand-region-title');
   dialog.innerHTML = `<form class="ba-dialog-inner">
     <header class="ba-dialog-header">
@@ -79,10 +79,10 @@ function openRegionForm(
           `<label class="ba-field">区域名称<input name="regionName" type="text" maxlength="60" required autofocus value="${esc(region?.name ?? '')}"></label>`}
         ${stores.length ? `<fieldset class="brand-region-picker">
           <legend>门店（选填）</legend>
-          <p class="ba-muted">${region ? '勾选以加入该区域，取消勾选以移出该区域。' : '保存后，所选门店将移入新区域。'}</p>
-          <div class="ba-table-wrap"><table><thead><tr><th scope="col">门店名称 / MID</th><th scope="col">当前区域</th><th scope="col">地址</th><th scope="col">邮编</th></tr></thead>
-          <tbody>${stores.map(store => `<tr><td><label><input type="checkbox" name="storeId" value="${esc(store.storeId)}" ${region && store.regionId === region.regionId ? 'checked' : ''}>
-            <span><strong>${esc(store.name)}</strong><small>${esc(store.storeId)}</small></span></label></td>
+          ${region ? '' : '<p class="ba-muted">保存后，所选门店将移入新区域。</p>'}
+          <div class="ba-table-wrap brand-store-table"><table><thead><tr><th scope="col" class="brand-region-checkbox-column">选择</th><th scope="col">门店名称 / MID</th><th scope="col">当前区域</th><th scope="col">地址</th><th scope="col">邮编</th></tr></thead>
+          <tbody>${stores.map(store => `<tr><td class="brand-region-checkbox-column"><input type="checkbox" aria-label="选择${esc(store.name)}" name="storeId" value="${esc(store.storeId)}" ${region && store.regionId === region.regionId ? 'checked' : ''}>
+            </td><td><div class="brand-store-identity"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 10l2-6h12l2 6v2a2.5 2.5 0 0 1-5 0 3 3 0 0 1-6 0 2.5 2.5 0 0 1-5 0zm2 4v6h12v-6m-8 6v-5h4v5"/></svg><div><strong>${esc(store.name)}</strong><small>${esc(store.storeId)}</small></div></div></td>
             <td>${esc(regionNames.get(store.regionId) ?? '未分配区域')}</td>
             <td>${esc(store.address?.trim() || '—')}</td><td>${esc(store.postalCode?.trim() || '—')}</td></tr>`).join('')}</tbody>
           </table></div>

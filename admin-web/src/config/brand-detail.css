@@ -795,3 +795,16 @@
 .brand-association-bulk-panel .brand-association-region-options label { display: flex; grid-template-columns: none; justify-content: flex-start; align-items: center; width: 100%; box-sizing: border-box; gap: 10px; }
 .brand-association-bulk-panel .brand-association-region-options input[type=radio] { flex: 0 0 16px; width: 16px; min-width: 16px; height: 16px; margin: 0; padding: 0; }
 .brand-association-bulk-panel .brand-association-region-options label span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: start; }
+
+.brand-form-modal.brand-region-editor { width: min(1120px, calc(100vw - 32px)); }
+.brand-region-editor .brand-store-table table { width: 100%; min-width: 0; table-layout: fixed; }
+.brand-region-editor .brand-store-table :is(td,th) { text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.brand-region-editor .brand-store-table .brand-region-checkbox-column { width: 40px; padding-inline: 8px; }
+.brand-region-editor .brand-store-table th:nth-child(2) { width: 28%; }
+.brand-region-editor .brand-store-table th:nth-child(3) { width: 20%; }
+.brand-region-editor .brand-store-table th:nth-child(4) { width: 30%; }
+.brand-region-editor .brand-store-table th:nth-child(5) { width: auto; }
+.brand-region-editor .brand-store-identity { min-width: 0; }
+.brand-region-editor .brand-store-identity small { display: block; margin-top: 4px; color: var(--color-muted-foreground); }
+
+.brand-region-editor .brand-store-table th.brand-region-checkbox-column { white-space: nowrap; font-size: 12px; }
