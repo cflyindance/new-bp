@@ -9,7 +9,7 @@ import {applyResourceGrant} from './center-employee-pages';
 import {settingCategoryGate} from './center-setting-levels';
 
 export interface RoleTreeNode {id:string;title:string;kind:'directory'|'page'|'content'|'setting'|'action'|'object'|'group';key?:string;selectionKey?:string;page?:string;authorization?:AuthorizationRow;children:RoleTreeNode[]}
-export interface RoleTreeState {category:string;search:string;onlyGranted:boolean;onlyChanged:boolean;statusFilter?:Access;checkedFilter?:'selected'|'unselected';collapsed:Set<string>;selected:Set<string>}
+export interface RoleTreeState {undoSelectAll?:()=>void;category:string;search:string;onlyGranted:boolean;onlyChanged:boolean;statusFilter?:Access;checkedFilter?:'selected'|'unselected';collapsed:Set<string>;selected:Set<string>}
 export const createRoleTreeState=():RoleTreeState=>({category:'',search:'',onlyGranted:false,onlyChanged:false,collapsed:new Set(),selected:new Set()});
 export function buildRoleTree(c:Catalog):RoleTreeNode[] {
   const feature=(r:Resource,page:string):RoleTreeNode=>({id:r.key,key:r.key,title:r.title,kind:r.type==='action'?'action':r.type==='setting'?'setting':'content',page,children:[]});
@@ -52,8 +52,35 @@ export function roleVisibilityTargets(node:RoleTreeNode):RoleTreeNode[]{
 export function roleSelectionTargets(nodes:RoleTreeNode[]):RoleTreeNode[]{
   return [...new Map(flattenRoleTree(nodes).filter(n=>n.key&&n.kind!=='action'&&n.kind!=='group').map(n=>[roleSelectionKey(n),n])).values()];
 }
+export function unselectedRoleMenus(nodes:RoleTreeNode[],effective:(node:RoleTreeNode)=>Access):RoleTreeNode[]{
+  return roleSelectionTargets(nodes).filter(node=>(node.kind==='directory'||node.kind==='page')&&effective(node)==='hidden');
+}
+
+type MenuGrants=Pick<Role,'grants'|'readonlyChildren'|'defaultedGrants'>;
+
+export function undoRoleMenuSelection(before:MenuGrants,after:MenuGrants,current:MenuGrants):void {
+  function restore<T>(previous:Record<string,T>,selected:Record<string,T>,draft:Record<string,T>):void {
+    for(const key of new Set([...Object.keys(previous),...Object.keys(selected)])){
+      if(JSON.stringify(previous[key])===JSON.stringify(selected[key])||JSON.stringify(draft[key])!==JSON.stringify(selected[key]))continue;
+      if(previous[key]===undefined)delete draft[key];
+      else draft[key]=previous[key];
+    }
+  }
+  restore(before.grants,after.grants,current.grants);
+  if(current.readonlyChildren)restore(before.readonlyChildren??{},after.readonlyChildren??{},current.readonlyChildren);
+  if(current.defaultedGrants){
+    const previous=new Set(before.defaultedGrants),selected=new Set(after.defaultedGrants),draft=new Set(current.defaultedGrants);
+    for(const key of selected)if(!previous.has(key))draft.delete(key);
+    for(const key of previous)if(!selected.has(key))draft.add(key);
+    current.defaultedGrants=[...draft];
+  }
+}
+export function isConcreteRoleAccessTarget(node:RoleTreeNode):boolean {
+  return !!node.key&&['page','setting','object'].includes(node.kind)
+    &&!node.id.startsWith('category:')&&node.children.length===0;
+}
 export function visibleRoleBatchTargets(nodes:RoleTreeNode[],effective:(node:RoleTreeNode)=>Access):RoleTreeNode[]{
-  return roleSelectionTargets(nodes).filter(node=>['page','setting','object'].includes(node.kind)&&effective(node)!=='hidden');
+  return roleSelectionTargets(nodes).filter(node=>isConcreteRoleAccessTarget(node)&&effective(node)!=='hidden');
 }
 export function roleSelectionState(nodes:RoleTreeNode[],selected:Set<string>):{checked:boolean;indeterminate:boolean;selectedCount:number;total:number} {
   const targets=roleSelectionTargets(nodes);
@@ -187,6 +214,114 @@ export function applyTreeChoice(c:Catalog,role:Role,n:RoleTreeNode,choice:Access
   const after=JSON.stringify(candidate);if(before===after)return false;
   role.grants=candidate.grants;role.readonlyChildren=candidate.readonlyChildren;role.defaultedGrants=candidate.defaultedGrants;return true;
 }
+/** Explicitly enabling a settings category opts its hidden settings into read access. */
+export function applyRoleVisibilityChoice(c:Catalog,role:Role,node:RoleTreeNode,choice:Access):void {
+  if(choice==='read'&&node.children.length&&!node.id.startsWith('category:')){
+    let next=structuredClone(role);
+    if(node.key&&treeEffective(c,next,node)==='hidden')applyTreeChoice(c,next,node,'read');
+    const targets=roleSelectionTargets(node.children).filter(item=>treeEffective(c,next,item)==='hidden');
+    if(targets.length)applyTreeBatch(c,next,targets,'read');
+    const descendants=flattenRoleTree([node]);
+    const selectionKeys=descendants.flatMap(child=>[...(child.key?[child.key]:[]),...child.authorization?.editKeys??[]]);
+    for(const child of descendants){
+      if(child.kind==='action'&&treeEffective(c,next,child)==='hidden'){
+        next=prepareRoleActionGrant(c,next,child,selectionKeys).role;
+      }
+    }
+    Object.assign(role,next);
+    return;
+  }
+  if(!node.key){
+    const targets=roleVisibilityTargets(node);
+    if(targets.length)applyTreeBatch(c,role,targets,choice);
+    return;
+  }
+  if(choice!=='read'||node.kind!=='setting'){
+    applyTreeChoice(c,role,node,choice);
+    return;
+  }
+  const next=structuredClone(role);
+  if(!node.id.startsWith('category:')){
+    const resource=node.key?c.resources.get(node.key):undefined;
+    const page=node.page?c.resources.get(node.page):undefined;
+    const gates=(resource?.ceilingKeys??[]).filter(key=>key.startsWith('setting-page:')||key.startsWith('setting-category:'));
+    const needsAncestors=!!page&&roleAccess(role,page.key,c.resources)==='hidden'||gates.some(key=>roleAccess(role,key,c.resources)==='hidden');
+    if(!needsAncestors){
+      applyTreeChoice(c,role,node,choice);
+      return;
+    }
+    if(page&&roleAccess(next,page.key,c.resources)==='hidden'){
+      openTreeAncestors(c,next,page);
+      next.grants[page.key]='read';
+    }
+    for(const key of gates)if(roleAccess(next,key,c.resources)==='hidden')next.grants[key]='read';
+    applyTreeChoice(c,next,node,choice);
+    const ownSettings=new Set([node.key,...(resource?.relatedGrantKeys??[])]);
+    for(const sibling of c.resources.values()){
+      if(sibling.type!=='setting'||sibling.compatibilityOnly||sibling.parent!==page?.key||ownSettings.has(sibling.key)||sibling.relatedGrantKeys?.some(key=>ownSettings.has(key)))continue;
+      if(role.grants[sibling.key]===undefined&&roleAccess(role,sibling.key,c.resources)==='hidden'&&roleAccess(next,sibling.key,c.resources)!=='hidden'){
+        applyResourceGrant(next.grants,sibling,'hidden');
+      }
+    }
+    Object.assign(role,next);
+    return;
+  }
+  const settings=roleSelectionTargets(node.children).filter(item=>item.kind==='setting'&&!item.id.startsWith('category:'));
+  const previous=new Map(settings.map(item=>[item.id,treeSelection(c,role,item)]));
+  const hasEditable=settings.some(item=>role.grants[item.key!]==='edit');
+  const page=node.page?c.resources.get(node.page):undefined;
+  if(page&&roleAccess(next,page.key,c.resources)==='hidden'){
+    openTreeAncestors(c,next,page);
+    next.grants[page.key]='read';
+    if(page.settingPageGate&&next.grants[page.settingPageGate]==='hidden')next.grants[page.settingPageGate]='read';
+  }
+  applyTreeChoice(c,next,node,hasEditable?'edit':'read');
+  for(const item of settings){
+    if(previous.get(item.id)==='edit')continue;
+    if(previous.get(item.id)==='hidden'||treeEffective(c,next,item)==='hidden'||hasEditable){
+      applyTreeChoice(c,next,item,'read');
+    }
+  }
+  Object.assign(role,next);
+}
+
+/** Prepare a single write operation without making dormant sibling grants effective. */
+export function prepareRoleActionGrant(c:Catalog,role:Role,node:RoleTreeNode,selectionKeys:string[]=[]):{role:Role;dependencies:string[]} {
+  const next=structuredClone(role);
+  const resource=c.resources.get(node.key!)!;
+  const operations=node.authorization
+    ?node.authorization.editKeys.flatMap(key=>c.resources.get(key)??[])
+    :[resource];
+  const dependencies=new Set<string>();
+  const value=(key:string)=>roleAccess(role,key,c.resources);
+  for(const key of resource.requires??[]){
+    if(value(key)==='hidden')throw Error('请先勾选「'+(c.resources.get(key)?.title??key)+'」');
+  }
+  for(const operation of operations){
+    for(const key of [...operation.ceilingKeys??[],...operation.editRequires??[]]){
+      if(value(key)!=='edit'&&!(operation.readonlyAllowed&&value(key)==='read'&&operation.ceilingKeys?.includes(key)))dependencies.add(key);
+    }
+  }
+  // A dependency can itself be capped. Only the explicit prerequisite chain may change.
+  for(const key of dependencies){
+    const target=c.resources.get(key);
+    if(!target||value(key)==='hidden'&&target.type!=='action')throw Error('请先勾选「'+(target?.title??key)+'」');
+    for(const ceiling of target.ceilingKeys??[])if(value(ceiling)==='read')dependencies.add(ceiling);
+    applyResourceGrant(next.grants,target,'edit');
+  }
+  applyTreeChoice(c,next,node,'edit');
+  if(treeEffective(c,next,node)!=='edit')throw Error('请先配置「'+resource.title+'」所需的编辑权限');
+  if(dependencies.size){
+    const allowed=new Set([node.key,...selectionKeys,...dependencies,...(resource.relatedGrantKeys??[]),...(node.authorization?.editKeys??[]),...(node.authorization?.additionalContentKeys??[])]);
+    for(const key of c.resources.keys()){
+      const target=c.resources.get(key)!;
+      if(!allowed.has(key)&&!target.compatibilityOnly&&roleAccess(next,key,c.resources)==='edit'&&value(key)!=='edit'){
+        throw Error('启用此操作还会使「'+target.title+'」可编辑，请先处理该项权限');
+      }
+    }
+  }
+  return {role:next,dependencies:[...new Set([...dependencies].map(key=>c.resources.get(key)!.title))]};
+}
 /** Atomic bulk operation; action nodes are deliberately excluded. */
 export function applyTreeBatch(c:Catalog,role:Role,nodes:RoleTreeNode[],choice:Access):boolean {
   if(!nodes.length)throw Error('请先勾选要修改的项目');
@@ -205,4 +340,49 @@ export function applyTreeBatch(c:Catalog,role:Role,nodes:RoleTreeNode[],choice:A
   }
   if(before===JSON.stringify(candidate))return false;
   role.grants=candidate.grants;role.readonlyChildren=candidate.readonlyChildren;role.defaultedGrants=candidate.defaultedGrants;return true;
+}
+
+export function prepareRoleAccessBatch(c:Catalog,role:Role,nodes:RoleTreeNode[],choice:Access) {
+  const next=structuredClone(role);
+  const dependencies=new Set<string>();
+  const targets=new Set<string>();
+  const before=(key:string)=>roleAccess(role,key,c.resources);
+  for(const node of nodes){
+    if(node.key)targets.add(node.key);
+    if(node.authorization){
+      targets.add(node.authorization.contentKey);
+      for(const key of [...node.authorization.editKeys,...node.authorization.additionalContentKeys??[]])targets.add(key);
+    }
+  }
+  applyTreeBatch(c,next,nodes,choice);
+  if(choice==='edit'&&nodes.some(node=>treeEffective(c,next,node)!==choice)){
+    const collect=(key:string)=>{
+      const resource=c.resources.get(key);
+      for(const ceiling of resource?.ceilingKeys??[]){
+        if(before(ceiling)==='read'&&!targets.has(ceiling)&&!dependencies.has(ceiling)){
+          dependencies.add(ceiling);
+          collect(ceiling);
+        }
+      }
+    };
+    for(const key of targets)collect(key);
+    for(const key of dependencies)applyResourceGrant(next.grants,c.resources.get(key)!,'edit');
+    if(dependencies.size)applyTreeBatch(c,next,nodes,choice);
+  }
+  const blocked=nodes.find(node=>treeEffective(c,next,node)!==choice);
+  if(blocked)throw Error('「'+blocked.title+'」无法设为'+(choice==='edit'?'可编辑':'只读')+'，请检查该项权限依赖');
+  if(dependencies.size){
+    for(const [key,resource] of c.resources){
+      if(targets.has(key)||dependencies.has(key)||resource.compatibilityOnly)continue;
+      const previous=before(key),after=roleAccess(next,key,c.resources);
+      if(after!==previous&&(after==='edit'||previous==='hidden'&&after==='read')){
+        throw Error('批量设置还会扩大「'+resource.title+'」的权限，请先单独处理该项权限');
+      }
+    }
+  }
+  return {
+    role:next,
+    changed:JSON.stringify(next)!==JSON.stringify(role),
+    dependencies:[...new Set([...dependencies].map(key=>c.resources.get(key)!.title))],
+  };
 }

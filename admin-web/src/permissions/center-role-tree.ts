@@ -2,7 +2,7 @@ import {authorizationSelection} from './center-authorization';
 import type {Catalog} from './center-catalog';
 import type {Access,Role} from './center-domain';
 import {readonlyChildDefault} from './center-child-defaults';
-import {buildRoleTree,flattenRoleTree,treeSelection,treeEffective,treeRestriction,treeChanged,countEffectiveRolePermissions,roleSelectionTargets,roleSelectionState,roleSelectionKey,roleVisibilityTargets,visibleRoleBatchTargets,type RoleTreeNode,type RoleTreeState} from './center-role-tree-model';
+import {buildRoleTree,flattenRoleTree,treeSelection,treeEffective,treeRestriction,treeChanged,countEffectiveRolePermissions,roleSelectionTargets,roleSelectionState,roleSelectionKey,roleVisibilityTargets,unselectedRoleMenus,isConcreteRoleAccessTarget,visibleRoleBatchTargets,type RoleTreeNode,type RoleTreeState} from './center-role-tree-model';
 import './center-role-tree.css';
 
 const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -41,7 +41,21 @@ export function visibleRoleTree(c:Catalog,role:Role,original:Role,s:RoleTreeStat
 export function renderRoleTree(c:Catalog,role:Role,original:Role,s:RoleTreeState,visibility=false):string {
   return renderPermissionCheckboxTree(buildRoleTree(c),s,merchantTreePresentation(c,role,original),true,visibility);
 }
-export function visiblePermissionCheckboxTree(roots:RoleTreeNode[],s:RoleTreeState,p:Pick<RoleTreePresentation,'effective'|'changed'>):{roots:RoleTreeNode[];category:RoleTreeNode|undefined;nodes:RoleTreeNode[]} {
+export function visiblePermissionCheckboxTree(roots:RoleTreeNode[],s:RoleTreeState,p:Pick<RoleTreePresentation,'effective'|'changed'>,visibility=false):{roots:RoleTreeNode[];category:RoleTreeNode|undefined;nodes:RoleTreeNode[];visibilityChecks:Map<string,{checked:boolean;mixed:boolean}>} {
+  const visibilityChecks=new Map<string,{checked:boolean;mixed:boolean}>();
+  const collectChecks=(node:RoleTreeNode):{total:number;on:number}=>{
+    const visible=p.effective(node)!=='hidden';
+    // A page with only separate operations also has its own visibility checkbox.
+    const ownPage=!!node.key&&node.kind==='page'&&node.children.every(child=>child.kind==='action');
+    let total=ownPage?1:0,on=ownPage&&visible?1:0;
+    for(const child of node.children){
+      const counts=collectChecks(child);
+      total+=counts.total;on+=counts.on;
+    }
+    visibilityChecks.set(node.id,{checked:total?on===total:visible,mixed:on>0&&on<total});
+    return total?{total,on}:{total:node.key?1:0,on:node.key&&visible?1:0};
+  };
+  if(visibility)for(const root of roots)collectChecks(root);
   const category=roots.find(n=>n.id===s.category)??roots[0],query=s.search.trim().toLowerCase();
   const visit=(n:RoleTreeNode,ancestorMatch=false):RoleTreeNode|undefined=>{
     const match=ancestorMatch||!query||n.title.toLowerCase().includes(query);
@@ -49,24 +63,27 @@ export function visiblePermissionCheckboxTree(roots:RoleTreeNode[],s:RoleTreeSta
     const effective=p.effective(n);
     const granted=!s.onlyGranted||effective!=='hidden';
     const changed=!s.onlyChanged||p.changed(n);
-    const selected=s.selected.has(roleSelectionKey(n));
+    const selected=visibility?visibilityChecks.get(n.id)?.checked:s.selected.has(roleSelectionKey(n));
     const status=!s.statusFilter||s.statusFilter===effective;
-    const checked=!s.checkedFilter||(s.checkedFilter==='selected')===selected;
+    const checked=!s.checkedFilter||((!visibility||!!n.key)&&(s.checkedFilter==='selected')===selected);
     return (match&&granted&&changed&&status&&checked)||children.length?{...n,children}:undefined;
   };
-  return {roots,category,nodes:(query?roots:category?[category]:[]).flatMap(n=>{const next=visit(n);return next?[next]:[];})};
+  return {roots,category,visibilityChecks,nodes:(query?roots:category?[category]:[]).flatMap(n=>{const next=visit(n);return next?[next]:[];})};
 }
 export function renderPermissionCheckboxTree(roots:RoleTreeNode[],s:RoleTreeState,p:RoleTreePresentation,prototype=false,visibility=false):string {
   const selecting=!visibility;
-  const {category,nodes}=visiblePermissionCheckboxTree(roots,s,p),filtering=!!s.search.trim()||s.onlyGranted||s.onlyChanged||!!s.statusFilter||!!s.checkedFilter;
+  const {category,nodes,visibilityChecks}=visiblePermissionCheckboxTree(roots,s,p,visibility),filtering=!!s.search.trim()||s.onlyGranted||s.onlyChanged||!!s.statusFilter||!!s.checkedFilter;
   const selectable=roleSelectionTargets(nodes),selected=roleSelectionTargets(roots).filter(n=>s.selected.has(roleSelectionKey(n))),currentSelection=roleSelectionState(nodes,s.selected);
   const count=(n:RoleTreeNode)=>{const pages=flattenRoleTree([n]).filter(n=>n.kind==='page');return `${pages.filter(n=>p.effective(n)!=='hidden').length} / ${pages.length}`;};
+  const fullNodes=visibility?new Map(flattenRoleTree(roots).map(node=>[node.id,node])):undefined;
   const visibilityCheckbox=(node:RoleTreeNode):string=>{
-    const targets=roleVisibilityTargets(node);
+    const fullNode=fullNodes?.get(node.id)??node;
+    const targets=node.kind==='action'?[node]:roleVisibilityTargets(fullNode);
     if(!targets.length)return '';
     const visible=targets.some(target=>p.effective(target)!=='hidden');
-    const blocked=!visible&&targets.some(target=>p.blocked?.(target,'read')??p.restriction(target).includes('不可见'));
-    return `<input type="checkbox" data-role-tree-visible="${esc(node.id)}" aria-label="${esc(node.title)}可见" ${visible?'checked':''} ${blocked?'disabled':''}>`;
+    const blocked=!node.children.length&&!visible&&targets.some(target=>p.blocked?.(target,target.kind==='action'?'edit':'read')??p.restriction(target).includes('不可见'));
+    const {checked,mixed}=visibilityChecks.get(node.id)??{checked:visible,mixed:false};
+    return `<input type="checkbox" data-role-tree-visible="${esc(node.id)}" aria-label="${esc(node.title)}${node.kind==='action'?'可用':'可见'}" ${mixed?'data-role-tree-visibility-mixed aria-checked="mixed"':checked?'checked':''} ${blocked?'disabled':''}>`;
   };
   const row=(n:RoleTreeNode,path:string[],depth:number):string=>{
     const choice=p.choice(n),effective=p.effective(n),restriction=p.restriction(n),collapsed=!filtering&&s.collapsed.has(n.id),choices=p.choices?.(n)??treeChoices(n);
@@ -80,10 +97,11 @@ export function renderPermissionCheckboxTree(roots:RoleTreeNode[],s:RoleTreeStat
     const hint=shown!==choice?' title="当前不可见，重新设置可见权限将同时开启上级菜单"':'';
     const accessOptions=visibility&&n.kind!=='action'?choices.filter(([value])=>value!=='hidden').map(([value]):[Access,string]=>[value,value==='read'?'只读':'可编辑']):choices;
     const current=visibility&&n.kind!=='action'?(effective==='edit'?'可编辑':'只读'):partial?'部分授权':(choices.find(([v])=>v===shown)?.[1]??'不可见');
-    const canSetVisibility=visibility&&n.key&&n.kind!=='group'&&n.kind!=='action';
+    const canSetVisibility=visibility&&n.key&&n.kind!=='group';
     const visibilityControl=canSetVisibility?visibilityCheckbox(n):'<span class="pc-rt-check-space"></span>';
-    const controls=canSetVisibility&&(effective==='hidden'||accessOptions.length<2)?'':prototype&&n.key&&n.kind!=='group'?`<span hidden>${select}</span><button type="button" class="pc-rt-current-choice" data-tone="${canSetVisibility?effective:shown}"${canSetVisibility?'':hint} popovertarget="${key}" aria-label="${esc(n.title)}：${current}">${!canSetVisibility&&shown==='hidden'?'<span aria-hidden="true" class="pc-picker-lock"></span> ':''}${current}</button><div class="pc-rt-choice-options" id="${key}" popover="auto" aria-label="${esc(n.title)}权限选项">${accessOptions.map(([v,name])=>`<button type="button" data-role-prototype-choice="${esc(n.id)}" data-value="${v}" aria-pressed="${canSetVisibility?v===effective:!partial&&v===choice}" ${blocked(v)?'disabled':''}>${name}</button>`).join('')}</div>`:select;
-    return `<li><div class="pc-rt-row${isChanged?' pc-rt-changed':''}" data-role-tree-row="${esc(n.id)}" style="--permission-depth:${depth}"><div class="pc-rt-name">${n.children.length?`<button type="button" data-role-tree-toggle="${esc(n.id)}" aria-label="${collapsed?'展开':'收起'}${esc(n.title)}" aria-expanded="${!collapsed}" ${filtering?'disabled':''}>${collapsed?'▸':'▾'}</button>`:'<span class="pc-rt-spacer"></span>'}${!selecting?visibilityControl:selection.total?`<input type="checkbox" data-role-tree-select="${esc(n.id)}" aria-label="批量选择${esc(n.title)}" ${selection.checked?'checked':''}>`:'<span class="pc-rt-check-space"></span>'}<div><span>${esc(n.title)}</span><small ${prototype?'hidden':''}>${kindLabel[n.kind]}${isChanged?' · 已修改':''}${source?' · '+source:''}</small>${s.search?`<small class="pc-rt-path">${esc(path.join(' / '))}</small>`:''}</div></div><div class="pc-rt-control">${controls}${restriction&&(!prototype||restriction!=='受上级不可见限制')?`<small class="pc-rt-restriction">${esc(restriction)}${prototype?'':'；当前'+esc(choices.find(([v])=>v===effective)?.[1]??'不可见')}</small>`:''}</div></div>${n.children.length&&!collapsed?`<ul>${n.children.map(child=>row(child,[...path,n.title],depth+1)).join('')}</ul>`:''}</li>`;
+    const editableTarget=canSetVisibility&&effective!=='hidden'&&isConcreteRoleAccessTarget(n)&&accessOptions.length===2;
+    const controls=canSetVisibility&&!editableTarget?'':prototype&&n.key&&n.kind!=='group'?`<span hidden>${select}</span><button type="button" class="pc-rt-current-choice" data-tone="${canSetVisibility?effective:shown}"${canSetVisibility?'':hint} popovertarget="${key}" aria-label="${esc(n.title)}：${current}">${!canSetVisibility&&shown==='hidden'?'<span aria-hidden="true" class="pc-picker-lock"></span> ':''}${current}</button><div class="pc-rt-choice-options" id="${key}" popover="auto" aria-label="${esc(n.title)}权限选项">${accessOptions.map(([v,name])=>`<button type="button" data-role-prototype-choice="${esc(n.id)}" data-value="${v}" aria-pressed="${canSetVisibility?v===effective:!partial&&v===choice}" ${blocked(v)?'disabled':''}>${name}</button>`).join('')}</div>`:select;
+    return `<li><div class="pc-rt-row${isChanged?' pc-rt-changed':''}" data-role-tree-row="${esc(n.id)}" style="--permission-depth:${depth}"><div class="pc-rt-name">${n.children.length?`<button type="button" data-role-tree-toggle="${esc(n.id)}" aria-label="${collapsed?'展开':'收起'}${esc(n.title)}" aria-expanded="${!collapsed}" ${filtering?'disabled':''}>${collapsed?'▸':'▾'}</button>`:'<span class="pc-rt-spacer"></span>'}${!selecting?visibilityControl:selection.total?`<input type="checkbox" data-role-tree-select="${esc(n.id)}" aria-label="批量选择${esc(n.title)}" ${selection.checked?'checked':''}>`:'<span class="pc-rt-check-space"></span>'}<div><span>${esc(n.title)}</span><small ${prototype?'hidden':''}>${kindLabel[n.kind]}${isChanged?' · 已修改':''}${source?' · '+source:''}</small>${s.search?`<small class="pc-rt-path">${esc(path.join(' / '))}</small>`:''}</div></div><div class="pc-rt-control">${controls}${restriction&&restriction!=='受页面或上级只读限制'&&(!prototype||restriction!=='受上级不可见限制')?`<small class="pc-rt-restriction">${esc(restriction)}${prototype?'':'；当前'+esc(choices.find(([v])=>v===effective)?.[1]??'不可见')}</small>`:''}</div></div>${n.children.length&&!collapsed?`<ul>${n.children.map(child=>row(child,[...path,n.title],depth+1)).join('')}</ul>`:''}</li>`;
   };
   const selectedCategories=roots.filter(node=>roleSelectionState([node],s.selected).selectedCount>0).length;
   const headingStatus=selected.length
@@ -103,8 +121,10 @@ export function renderPermissionCheckboxTree(roots:RoleTreeNode[],s:RoleTreeStat
   </div>`;
   const pickedPages=selected.filter(node=>node.kind==='page').length;
   const menu=(id:string,title:string,options:[string,string][],active='',radio=false,disabled=false)=>`<button type="button" class="pc-picker-${radio?'filter':'batch'}" popovertarget="pc-picker-${id}" ${disabled?'disabled':''}>${title}${radio?'':' <span aria-hidden="true">⌄</span>'}</button><div id="pc-picker-${id}" class="pc-rt-choice-options pc-picker-options ${radio?'pc-picker-radio':''}" popover="auto" aria-label="${title}">${options.map(([value,label])=>`<button type="button" data-picker-option="${id}" data-value="${value}" aria-pressed="${active===value}">${label}</button>`).join('')}</div>`;
-  const visibleBatchCount=visibility?visibleRoleBatchTargets(roots,p.effective).length:0;
-  const prototypeToolbar=prototype?`<div class="pc-rt-prototype-toolbar"><label class="pc-picker-search"><input type="search" data-role-tree-search aria-label="搜索菜单名称" placeholder="搜索菜单名称" value="${esc(s.search)}"></label>${menu('status','权限状态',[['hidden','不可见'],['read','可见只读'],['edit','可编辑']],s.statusFilter,true)}${selecting?menu('checked','勾选状态',[['selected','已勾选'],['unselected','未勾选']],s.checkedFilter,true):''}<button type="button" class="pc-picker-reset" data-role-tree-reset-filters>↻ 重置</button><div class="pc-rt-prototype-batch">${visibility?menu('batch',`批量设置 (${visibleBatchCount})`,[['read','只读'],['edit','可编辑']],'',false,!visibleBatchCount):`${menu('batch',`批量设置 (${pickedPages})`,[['hidden','设为不可见'],['read','设为可见只读'],['edit','设为可编辑']],'',false,!selected.length)}<button type="button" class="pc-picker-all" data-role-tree-select-global>${roleSelectionState(roots,s.selected).checked?'撤回全选':'全选菜单'}</button>`}</div></div>`:'';
+  const batchTargets=visibility?visibleRoleBatchTargets(roots,p.effective).filter(n=>(p.choices?.(n)??treeChoices(n)).some(([value])=>value==='edit')):[];
+  const batchMenu=menu('batch',`批量设置 (${batchTargets.length})`,[['read','只读'],['edit','可编辑']],'',false,!batchTargets.length);
+  const menuVisibility=visibility?unselectedRoleMenus(roots,p.effective):undefined;
+  const prototypeToolbar=prototype?`<div class="pc-rt-prototype-toolbar"><label class="pc-picker-search"><input type="search" data-role-tree-search aria-label="搜索菜单名称" placeholder="搜索菜单名称" value="${esc(s.search)}"></label>${menu('status','权限状态',visibility?[['read','只读'],['edit','可编辑']]:[['hidden','不可见'],['read','可见只读'],['edit','可编辑']],s.statusFilter,true)}${menu('checked','勾选状态',[['selected','已勾选'],['unselected','未勾选']],s.checkedFilter,true)}<button type="button" class="pc-picker-reset" data-role-tree-reset-filters>↻ 重置</button><div class="pc-rt-prototype-batch"> ${visibility?`${batchMenu}<button type="button" class="pc-picker-all" data-role-tree-menu-select-all ${(s.undoSelectAll||menuVisibility?.length)?'':'disabled'}>${s.undoSelectAll?'撤回全选':'全选菜单'}</button>`:`${menu('batch',`批量设置 (${pickedPages})`,[['hidden','设为不可见'],['read','设为可见只读'],['edit','设为可编辑']],'',false,!selected.length)}<button type="button" class="pc-picker-all" data-role-tree-select-global>${roleSelectionState(roots,s.selected).checked?'撤回全选':'全选菜单'}</button>`}</div></div>`:'';
   const displayNodes=prototype&&!s.search.trim()?nodes.flatMap(node=>node.id===category?.id?node.children:[node]):nodes;
   const foldable=displayNodes.flatMap(node=>flattenRoleTree([node])).filter(node=>node.children.length);
   return `${prototypeToolbar}<div class="pc-rt${prototype?' pc-rt-prototype':''}"><aside class="pc-rt-nav" data-scroll="role-categories" aria-label="权限分类"><div class="pc-rt-nav-label" ${prototype?'hidden':''}>菜单分类 <small>已选 / 总项</small></div>${roots.map(n=>{const selection=roleSelectionState([n],s.selected);return `<div class="pc-rt-category${category?.id===n.id?' active':''}">${selecting?`<input type="checkbox" data-role-tree-category-select="${esc(n.id)}" aria-label="批量选择整个${esc(n.title)}" title="选择本分类全部页面和内容；独立操作单独授权" ${selection.checked?'checked':''} ${selection.total?'':'disabled'}>`:visibilityCheckbox(n)}<button type="button" data-role-tree-category="${esc(n.id)}" ${category?.id===n.id?'aria-current="page"':''}><span>${esc(n.title)}</span><small aria-label="${selecting?'已选 '+selection.selectedCount+' 项，共 '+selection.total+' 项':''}">${selecting?selection.selectedCount:roleSelectionTargets([n]).filter(item=>p.effective(item)!=='hidden').length}${prototype?'/':' / '}${selection.total}</small></button></div>`;}).join('')}</aside><section class="pc-rt-pane"><div class="pc-rt-toolbar" ${prototype?'hidden':''}><label class="pc-rt-search"><span class="sr-only">搜索菜单或操作</span><input data-role-tree-search aria-label="搜索菜单或操作" placeholder="搜索菜单或操作" value="${esc(s.search)}"></label><label><input type="checkbox" data-role-tree-filter="granted" ${s.onlyGranted?'checked':''}>仅看已授权</label><label><input type="checkbox" data-role-tree-filter="changed" ${s.onlyChanged?'checked':''}>仅看本次修改</label><div class="pc-rt-expand"><button type="button" data-role-tree-expand="all">展开全部</button><button type="button" data-role-tree-expand="none">收起全部</button></div></div><div class="pc-rt-heading"><div><h2>${s.search?'搜索结果':esc(category?.title??'功能权限')}</h2>${prototype?'':'<p>新增子页面默认可见只读，操作项默认禁止。</p>'}</div>${prototype?`<div class="pc-rt-expand"><button type="button" data-role-tree-expand="all" ${foldable.some(node=>s.collapsed.has(node.id))?'':'disabled'}>全部展开</button><button type="button" data-role-tree-expand="none" ${foldable.some(node=>!s.collapsed.has(node.id))?'':'disabled'}>全部收起</button></div>`:headingActions}</div><div class="pc-rt-table-head" ${prototype?'hidden':''}><label><input type="checkbox" data-role-tree-select-all aria-label="选择当前结果" title="选择当前分类或搜索、筛选结果" ${currentSelection.checked?'checked':''} ${!selectable.length?'disabled':''}> 菜单与功能</label><span>权限设置</span></div><div class="pc-rt-scroll" data-scroll="role-tree">${displayNodes.length?`<ul class="pc-rt-tree">${displayNodes.map(n=>row(n,[],0)).join('')}</ul>`:'<div class="pc-empty" role="status">没有匹配的权限项</div>'}</div></section></div>`;

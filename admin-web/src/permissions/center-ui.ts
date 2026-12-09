@@ -1,7 +1,7 @@
 import {auditDayKey as dayKey,renderAuditCalendar} from './permission-audit-calendar';
 import {accountExtraStoreIds,accessibleEmployeeStores,roleBindingScope,type Scope} from './center-domain';
 import {renderRoleGrantedTree,renderRoleSummary,renderRoleTree,visibleRoleTree} from './center-role-tree';
-import {createRoleTreeState,buildRoleTree,flattenRoleTree,roleSelectionTargets,roleSelectionState,toggleRoleSelection,applyTreeChoice,applyTreeBatch,treeEffective,roleVisibilityTargets,visibleRoleBatchTargets,countEffectiveRolePermissions} from './center-role-tree-model';
+import {createRoleTreeState,buildRoleTree,flattenRoleTree,roleSelectionTargets,roleSelectionState,toggleRoleSelection,applyTreeChoice,applyRoleVisibilityChoice,prepareRoleActionGrant,prepareRoleAccessBatch,applyTreeBatch,treeEffective,unselectedRoleMenus,undoRoleMenuSelection,visibleRoleBatchTargets,countEffectiveRolePermissions} from './center-role-tree-model';
 import {listStaffLoginAccounts} from './staff-account-store';
 import {openCenterAccount,deleteCenterAccount} from './center-account-opening';
 import {accountOpeningFields,accountPasswordFields,bindAccountOpening,invitationStatus} from './account-opening-ui';
@@ -17,6 +17,7 @@ import { buildCenterCatalog, type Catalog } from './center-catalog';
 import { esc, renderPermissionEditor } from './center-editor';
 import {effectiveMenuView} from './center-effective-menu';
 import {rolePageRoute} from './center-role-route';
+import {refreshRoleVisibilityChecks} from './permission-checkbox-controls';
 import {normalizePermissionCenterPath} from './center-routes';
 import {applySubmenuMode} from './center-page-mode';
 import {bindDialogBackdropClose} from './center-dialog-backdrop';
@@ -305,6 +306,7 @@ export function bindCenterPage(): void {
     if(permissionWorkspace){
       permissionWorkspace.addEventListener('keydown',event=>{if(event.key==='Escape')event.stopPropagation();});
       permissionWorkspace.addEventListener('cancel',event=>{event.preventDefault();closeRolePicker(false);});
+      refreshRoleVisibilityChecks(permissionWorkspace);
       permissionWorkspace.showModal();
     }
     const sectionStart=root!.querySelector<HTMLElement>('[data-role-config-start]')?.dataset.roleConfigStart;
@@ -351,6 +353,7 @@ export function bindCenterPage(): void {
   function openRolePicker():void {
     if(!role()||roleView)return;
     pickerRole=structuredClone(role()!);
+    roleTree.undoSelectAll=undefined;
     roleTree.selected.clear();
     roleTree.checkedFilter=undefined;
     render();
@@ -814,6 +817,22 @@ export function bindCenterPage(): void {
         root!.querySelector<HTMLInputElement>('.pc-rt-prototype-toolbar [data-role-tree-search]')?.focus();
         return;
       }
+      if(pickerRole&&b.hasAttribute('data-role-tree-menu-select-all')){
+        if(roleTree.undoSelectAll){
+          roleTree.undoSelectAll();
+          roleTree.undoSelectAll=undefined;
+        }else{
+          const targets=unselectedRoleMenus(treeNodes,node=>treeEffective(catalog,pickerRole!,node));
+          const before=structuredClone(pickerRole);
+          if(targets.length&&applyTreeBatch(catalog,pickerRole,targets,'read')){
+            const after=structuredClone(pickerRole);
+            roleTree.undoSelectAll=()=>undoRoleMenuSelection(before,after,pickerRole!);
+          }
+        }
+        render();
+        root.querySelector<HTMLButtonElement>('[data-role-tree-menu-select-all]')?.focus({preventScroll:true});
+        return;
+      }
       if(b.hasAttribute('data-role-tree-select-global')){
         toggleRoleSelection(treeNodes,treeNodes,roleTree.selected,!roleSelectionState(treeNodes,roleTree.selected).checked);
         render();root!.querySelector<HTMLElement>('[data-role-tree-select-global]')?.focus();return;
@@ -981,11 +1000,26 @@ export function bindCenterPage(): void {
     if(!pickerRole)return;
     try {
       const nodes=visibleRoleBatchTargets(treeNodes,node=>treeEffective(catalog,pickerRole!,node));
-      const next=structuredClone(pickerRole);
-      if(!applyTreeBatch(catalog,next,nodes,mode))throw Error('所选项目已是目标权限');
-      pickerRole=next;
-      render();
-      root!.querySelector<HTMLButtonElement>('[popovertarget="pc-picker-batch"]')?.focus({preventScroll:true});
+      const plan=prepareRoleAccessBatch(catalog,pickerRole,nodes,mode);
+      if(!plan.changed)throw Error('所选项目已是目标权限');
+      const focusBatch=()=>root!.querySelector<HTMLButtonElement>('[popovertarget="pc-picker-batch"]')?.focus({preventScroll:true});
+      const apply=()=>{
+        pickerRole=plan.role;
+        render();
+        focusBatch();
+      };
+      if(plan.dependencies.length){
+        root!.querySelector<HTMLElement>('#pc-picker-batch:popover-open')?.hidePopover();
+        focusBatch();
+        const confirmation=modal('批量设为可编辑','<p>所需的上级权限也会设为可编辑。</p>',()=>{
+          apply();
+          return true;
+        },'确认应用');
+        confirmation.setAttribute('aria-label','批量设为可编辑');
+        styleWorkspaceModal(confirmation,true);
+        return;
+      }
+      apply();
     } catch(problem){
       error((problem as Error).message);
     }
@@ -1008,9 +1042,11 @@ export function bindCenterPage(): void {
         const id=target.dataset.roleTreeVisible!;
         const node=treeNode(id);
         if(node){
-          const choice=(target as unknown as HTMLInputElement).checked?'read':'hidden';
-          if(node.key)applyTreeChoice(catalog,pickerRole,node,choice);
-          else applyTreeBatch(catalog,pickerRole,roleVisibilityTargets(node),choice);
+          const choice=(target as unknown as HTMLInputElement).checked?(node.kind==='action'?'edit':'read'):'hidden';
+          if(node.kind==='action'&&choice==='edit'){
+            const plan=prepareRoleActionGrant(catalog,pickerRole,node);
+            if(!plan.dependencies.length||confirm('启用「'+node.title+'」需要将「'+plan.dependencies.join('、')+'」设为可编辑。确定应用到当前草稿？'))pickerRole=plan.role;
+          }else applyRoleVisibilityChoice(catalog,pickerRole,node,choice);
         }
         render();
         root.querySelector<HTMLInputElement>('[data-role-tree-visible="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});

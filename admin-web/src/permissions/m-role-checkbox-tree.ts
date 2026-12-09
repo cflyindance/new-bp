@@ -50,7 +50,7 @@ export function mCheckboxPresentation(role:MRole,saved:MRole,sharedKeys:Readonly
     choices:node=>node.key?mEditorChoices(node.key):[['hidden','不可见'],['read','可见']],
     changed:node=>!!node.key&&(role.grants[node.key]??'hidden')!==(saved.grants[node.key]??'hidden'),
     source:node=>node.key&&sharedKeys.has(node.key)?'多个入口共用':node.key&&Object.hasOwn(role.grants,node.key)?'单独设置':'',
-    blocked:node=>!!restriction(node),
+    blocked:node=>!!restriction(node)&&!(mayOpenParent&&node.kind==='action'&&restriction(node)==='页面只读，不能配置写操作'),
   };
 }
 
@@ -71,6 +71,26 @@ export function applyMCheckboxChoice(role:MRole,node:RoleTreeNode,choice:MAccess
   for(const [child,resource] of M_RESOURCES){
     if(resource.kind==='page'&&resource.parent===key&&role.grants[child]===undefined&&mayDefault(child))role.grants[child]='read';
   }
+}
+
+export function prepareMRoleActionGrant(role:MRole,node:RoleTreeNode,mayEdit:(key:string)=>boolean,title:(key:string)=>string):{role:MRole;dependencies:string[]} {
+  const next=structuredClone(role);
+  const parent=M_RESOURCES.get(node.key!)?.parent;
+  const value=(key:string)=>mResolve(mRoleState(role),'preview',key);
+  const needsEdit=!!parent&&!!M_RESOURCES.get(node.key!)?.editable&&value(parent)==='read';
+  if(needsEdit){
+    if(!mayEdit(parent))throw Error('暂无权限调整「'+title(parent)+'」');
+    next.grants[parent]='edit';
+  }
+  applyMCheckboxChoice(next,node,'edit',mayEdit,true);
+  if(needsEdit){
+    for(const key of M_RESOURCES.keys()){
+      if(key!==node.key&&key!==parent&&mResolve(mRoleState(next),'preview',key)==='edit'&&value(key)!=='edit'){
+        throw Error('启用此操作还会使「'+title(key)+'」可编辑，请先处理该项权限');
+      }
+    }
+  }
+  return {role:next,dependencies:needsEdit?[title(parent)]:[]};
 }
 
 export function applyMCheckboxBatch(role:MRole,nodes:RoleTreeNode[],choice:MAccess,mayDefault:(key:string)=>boolean,openParents=false):void {

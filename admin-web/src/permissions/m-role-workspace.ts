@@ -5,10 +5,10 @@ import {renderStandalonePageHeader} from '../ui/standalone-page-header';
 import {buildCenterCatalog} from './center-catalog';
 import {roleAccess,type Role,type Access} from './center-domain';
 import {renderRoleTree,renderRoleSummary,renderPermissionCheckboxTree,visibleRoleTree,visiblePermissionCheckboxTree} from './center-role-tree';
-import {buildRoleTree,createRoleTreeState,flattenRoleTree,roleSelectionTargets,visibleRoleBatchTargets,roleSelectionState,toggleRoleSelection,treeEffective,countEffectiveRolePermissions,applyTreeChoice,applyTreeBatch,type RoleTreeNode} from './center-role-tree-model';
+import {buildRoleTree,createRoleTreeState,flattenRoleTree,roleSelectionTargets,roleVisibilityTargets,unselectedRoleMenus,undoRoleMenuSelection,visibleRoleBatchTargets,roleSelectionState,toggleRoleSelection,treeEffective,countEffectiveRolePermissions,applyRoleVisibilityChoice,prepareRoleActionGrant,prepareRoleAccessBatch,applyTreeBatch,type RoleTreeNode} from './center-role-tree-model';
 import {bindPermissionCheckboxTree,refreshPermissionTreeChecks} from './permission-checkbox-controls';
 import {buildMEditorCatalog,renderMRolePermissionEditor} from './m-platform-editor';
-import {buildMCheckboxTree,mCheckboxPresentation,applyMCheckboxChoice,applyMCheckboxBatch} from './m-role-checkbox-tree';
+import {buildMCheckboxTree,mCheckboxPresentation,applyMCheckboxChoice,prepareMRoleActionGrant,applyMCheckboxBatch} from './m-role-checkbox-tree';
 import {readMState,saveMState,currentMAccess} from './m-platform-store';
 import {mResolve,mRoleState,type MRole} from './m-platform-domain';
 import {mActionKey,mPageKey,PERMISSION_ROLE_LABELS} from './m-platform-catalog';
@@ -123,8 +123,27 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
     const p=()=>mCheckboxPresentation(candidate,original,shared,mayDefault);
     for(const node of flattenRoleTree(nodes))if(node.kind==='page'&&node.children.length)tree.collapsed.add(node.id);
     const setChoice=(node:RoleTreeNode,choice:Access)=>{
-      if(provider)applyTreeChoice(catalog,asRole(candidate),node,choice);
-      else applyMCheckboxChoice(candidate,node,choice,mayDefault,true);
+      if(node.kind==='action'&&choice==='edit'){
+        const plan=provider?prepareRoleActionGrant(catalog,asRole(candidate),node):prepareMRoleActionGrant(candidate,node,key=>currentMAccess(key)==='edit',key=>flattenRoleTree(nodes).find(item=>item.key===key)?.title??key);
+        if(!plan.dependencies.length||confirm('启用「'+node.title+'」需要将「'+plan.dependencies.join('、')+'」设为可编辑。确定应用到当前草稿？'))candidate=plan.role;
+      }else if(provider)applyRoleVisibilityChoice(catalog,asRole(candidate),node,choice);
+      else if(node.children.length&&(node.kind==='directory'||node.kind==='group'||node.kind==='page')){
+        let next=structuredClone(candidate);
+        if(choice==='read'&&node.key&&p().effective(node)==='hidden')applyMCheckboxChoice(next,node,'read',mayDefault,true);
+        const after=mCheckboxPresentation(next,original,shared,mayDefault);
+        const targets=choice==='read'
+          ?roleSelectionTargets(node.children).filter(item=>after.effective(item)==='hidden')
+          :roleVisibilityTargets(node);
+        applyMCheckboxBatch(next,targets,choice,mayDefault,true);
+        if(choice==='read'){
+          for(const child of flattenRoleTree(node.children)){
+            if(child.kind==='action'&&after.effective(child)==='hidden'){
+              next=prepareMRoleActionGrant(next,child,key=>currentMAccess(key)==='edit',key=>flattenRoleTree(nodes).find(item=>item.key===key)?.title??key).role;
+            }
+          }
+        }
+        candidate=next;
+      }else applyMCheckboxChoice(candidate,node,choice,mayDefault,true);
     };
     const batch=(list:RoleTreeNode[],choice:Access)=>{
       if(provider)applyTreeBatch(catalog,asRole(candidate),list,choice);
@@ -148,7 +167,7 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
       area.innerHTML=provider?renderRoleTree(catalog,asRole(candidate),asRole(original),tree,true):renderPermissionCheckboxTree(nodes,tree,presentation,true,true);
       refreshPermissionTreeChecks(area,nodes,visible(),tree);
     };
-    bindPermissionCheckboxTree({root:area,nodes,state:tree,visible,render:draw,error:e=>{modal.querySelector('[role=alert]')!.textContent=(e as Error).message;},setChoice,batch});
+    bindPermissionCheckboxTree({root:area,nodes,state:tree,visible,render:draw,error:e=>{modal.querySelector('[role=alert]')!.textContent=(e as Error).message;},setChoice,setGroupVisibility:setChoice,batch});
     area.addEventListener('click',event=>{
       const button=(event.target as Element).closest<HTMLButtonElement>('button');
       if(!button||button.disabled)return;
@@ -156,7 +175,8 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
       const access=value==='hidden'||value==='read'||value==='edit'?value:undefined;
       const option=button.dataset.pickerOption;
       const node=flattenRoleTree(nodes).find(item=>item.id===button.dataset.rolePrototypeChoice);
-      if(!option&&!node&&!button.hasAttribute('data-role-tree-reset-filters')&&!button.hasAttribute('data-role-tree-select-global'))return;
+      const selectAll=button.hasAttribute('data-role-tree-menu-select-all');
+      if(!option&&!node&&!selectAll&&!button.hasAttribute('data-role-tree-reset-filters')&&!button.hasAttribute('data-role-tree-select-global'))return;
       const focus=button.closest('[popover]')?.id;
       const alert=modal.querySelector<HTMLElement>('[role=alert]')!;
       alert.textContent='';
@@ -165,9 +185,52 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
         if(option==='checked'&&(value==='selected'||value==='unselected'))tree.checkedFilter=tree.checkedFilter===value?undefined:value;
         if(button.hasAttribute('data-role-tree-reset-filters')){tree.search='';tree.statusFilter=undefined;tree.checkedFilter=undefined;}
         if(button.hasAttribute('data-role-tree-select-global'))toggleRoleSelection(nodes,nodes,tree.selected,!roleSelectionState(nodes,tree.selected).checked);
+        if(selectAll){
+          if(tree.undoSelectAll){
+            tree.undoSelectAll();
+            tree.undoSelectAll=undefined;
+          }else{
+            const targets=unselectedRoleMenus(nodes,effective);
+            if(targets.length){
+              const before=structuredClone(candidate);
+              batch(targets,'read');
+              const after=structuredClone(candidate);
+              if(JSON.stringify(before)!==JSON.stringify(after)){
+                tree.undoSelectAll=()=>undoRoleMenuSelection(before,after,candidate);
+              }
+            }
+          }
+        }
         if(node&&access)setChoice(node,access);
-        if(option==='batch'&&access)batch(visibleRoleBatchTargets(nodes,effective),access);
+        if(option==='batch'&&access){
+          const targets=visibleRoleBatchTargets(nodes,effective).filter(item=>provider||p().choices?.(item).some(([value])=>value==='edit'));
+          if(provider){
+            const plan=prepareRoleAccessBatch(catalog,asRole(candidate),targets,access);
+            if(!plan.changed)throw Error('所选项目已是目标权限');
+            if(plan.dependencies.length){
+              button.closest<HTMLElement>('[popover]:popover-open')?.hidePopover();
+              const focusBatch=()=>{if(focus)area.querySelector<HTMLElement>('[popovertarget="'+CSS.escape(focus)+'"]')?.focus();};
+              focusBatch();
+              const confirmation=dialog('批量设为可编辑','<p>所需的上级权限也会设为可编辑。</p>',()=>{
+                candidate=plan.role;
+                draw();
+              },'确认应用');
+              confirmation.addEventListener('close',focusBatch,{once:true});
+              return;
+            }
+            candidate=plan.role;
+          }else{
+            if(!targets.length)throw Error('请先勾选要修改的项目');
+            const next=structuredClone(candidate);
+            applyMCheckboxBatch(next,targets,access,mayDefault,true);
+            const after=mCheckboxPresentation(next,original,shared,mayDefault);
+            const blocked=targets.find(item=>after.effective(item)!==access);
+            if(blocked)throw Error('「'+blocked.title+'」无法应用目标权限，请检查该项权限依赖');
+            candidate=next;
+          }
+        }
         draw();
+        if(selectAll)area.querySelector<HTMLButtonElement>('[data-role-tree-menu-select-all]')?.focus({preventScroll:true});
         if(focus)area.querySelector<HTMLElement>('[popovertarget="'+CSS.escape(focus)+'"]')?.focus();
       }catch(error){alert.textContent=(error as Error).message;}
     });

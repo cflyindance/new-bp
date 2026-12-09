@@ -1,7 +1,12 @@
 import type { Access } from './center-domain';
 import { flattenRoleTree, roleSelectionKey, roleSelectionState, roleSelectionTargets, roleVisibilityTargets, toggleRoleSelection, type RoleTreeNode, type RoleTreeState } from './center-role-tree-model';
 
+export function refreshRoleVisibilityChecks(root:HTMLElement):void {
+  for(const input of root.querySelectorAll<HTMLInputElement>('[data-role-tree-visibility-mixed]'))input.indeterminate=true;
+}
+
 export function refreshPermissionTreeChecks(root:HTMLElement,nodes:RoleTreeNode[],visible:RoleTreeNode[],state:RoleTreeState):void {
+  refreshRoleVisibilityChecks(root);
   const byId=new Map(flattenRoleTree(nodes).map(node=>[node.id,node]));
   for(const input of root.querySelectorAll<HTMLInputElement>('[data-role-tree-select],[data-role-tree-select-all],[data-role-tree-category-select]')){
     const id=input.dataset.roleTreeCategorySelect??input.dataset.roleTreeSelect;
@@ -27,6 +32,7 @@ export function selectEffectivePermissions(nodes:RoleTreeNode[],state:RoleTreeSt
 export function bindPermissionCheckboxTree(options:{
   root:HTMLElement;nodes:RoleTreeNode[];state:RoleTreeState;visible:()=>RoleTreeNode[];render:()=>void;
   setChoice:(node:RoleTreeNode,choice:Access)=>void;batch:(nodes:RoleTreeNode[],choice:Access)=>void;error:(error:unknown)=>void;
+  setGroupVisibility?:(node:RoleTreeNode,choice:Access)=>void;
 }):void {
   const {root,nodes,state,visible,render,setChoice,batch,error}=options;
   const all=flattenRoleTree(nodes);
@@ -63,8 +69,9 @@ export function bindPermissionCheckboxTree(options:{
       } else if(visibility){
         const node=byId.get(visibility);
         if(node){
-          const choice=(input as HTMLInputElement).checked?'read':'hidden';
+          const choice=(input as HTMLInputElement).checked?(node.kind==='action'?'edit':'read'):'hidden';
           if(node.key)setChoice(node,choice);
+          else if(options.setGroupVisibility)options.setGroupVisibility(node,choice);
           else batch(roleVisibilityTargets(node),choice);
           rerender('data-role-tree-visible',visibility);
         }
