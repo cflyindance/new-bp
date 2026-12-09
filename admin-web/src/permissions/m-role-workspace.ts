@@ -5,8 +5,8 @@ import {renderStandalonePageHeader} from '../ui/standalone-page-header';
 import {buildCenterCatalog} from './center-catalog';
 import {roleAccess,type Role,type Access} from './center-domain';
 import {renderRoleTree,renderRoleSummary,renderPermissionCheckboxTree,visibleRoleTree,visiblePermissionCheckboxTree} from './center-role-tree';
-import {buildRoleTree,createRoleTreeState,flattenRoleTree,roleSelectionTargets,roleSelectionKey,roleSelectionState,toggleRoleSelection,countEffectiveRolePermissions,applyTreeChoice,applyTreeBatch,type RoleTreeNode} from './center-role-tree-model';
-import {bindPermissionCheckboxTree,initializePermissionTree,refreshPermissionTreeChecks} from './permission-checkbox-controls';
+import {buildRoleTree,createRoleTreeState,flattenRoleTree,roleSelectionTargets,roleSelectionKey,roleSelectionState,toggleRoleSelection,treeEffective,countEffectiveRolePermissions,applyTreeChoice,applyTreeBatch,type RoleTreeNode} from './center-role-tree-model';
+import {bindPermissionCheckboxTree,refreshPermissionTreeChecks} from './permission-checkbox-controls';
 import {buildMEditorCatalog,renderMRolePermissionEditor} from './m-platform-editor';
 import {buildMCheckboxTree,mCheckboxPresentation,applyMCheckboxChoice,applyMCheckboxBatch} from './m-role-checkbox-tree';
 import {readMState,saveMState,currentMAccess} from './m-platform-store';
@@ -119,9 +119,21 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
     if(readonly||!draft)return;
     let candidate=structuredClone(draft);
     const tree=createRoleTreeState(),original=structuredClone(candidate);
-    const p=()=>mCheckboxPresentation(candidate,original,shared);
-    const effective=(node:RoleTreeNode)=>provider?roleAccess(asRole(candidate),node.key??'',catalog.resources):p().effective(node);
-    initializePermissionTree(nodes,tree,effective);
+    const mayDefault=(key:string)=>currentMAccess(key)!=='hidden';
+    const p=()=>mCheckboxPresentation(candidate,original,shared,mayDefault);
+    for(const node of flattenRoleTree(nodes))if(node.kind==='page'&&node.children.length)tree.collapsed.add(node.id);
+    const setChoice=(node:RoleTreeNode,choice:Access)=>{
+      if(provider)applyTreeChoice(catalog,asRole(candidate),node,choice);
+      else applyMCheckboxChoice(candidate,node,choice,mayDefault,true);
+    };
+    const batch=(list:RoleTreeNode[],choice:Access)=>{
+      if(provider)applyTreeBatch(catalog,asRole(candidate),list,choice);
+      else{
+        const next=structuredClone(candidate);
+        applyMCheckboxBatch(next,list,choice,mayDefault,true);
+        candidate=next;
+      }
+    };
     const modal=dialog('配置角色权限','<div data-role-picker></div>',()=>{draft=structuredClone(candidate);guard();render();});
     modal.classList.add('pc-role-permission-workspace');
     const area=modal.querySelector<HTMLElement>('[data-role-picker]')!;
@@ -129,10 +141,14 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
     headerCount.className='pc-muted pc-prototype-count';
     modal.querySelector('h2')?.append(headerCount);
     const visible=()=>provider?visibleRoleTree(catalog,asRole(candidate),asRole(original),tree).nodes:visiblePermissionCheckboxTree(nodes,tree,p()).nodes;
-    const draw=()=>{headerCount.textContent='已选 '+roleSelectionTargets(nodes).filter(node=>node.kind==='page'&&tree.selected.has(roleSelectionKey(node))).length+' 个页面';area.innerHTML=provider?renderRoleTree(catalog,asRole(candidate),asRole(original),tree):renderPermissionCheckboxTree(nodes,tree,p(),true);refreshPermissionTreeChecks(area,nodes,visible(),tree);};
-    bindPermissionCheckboxTree({root:area,nodes,state:tree,visible,render:draw,error:e=>{modal.querySelector('[role=alert]')!.textContent=(e as Error).message;},setChoice:(node,choice)=>{
-      if(provider)applyTreeChoice(catalog,asRole(candidate),node,choice);else applyMCheckboxChoice(candidate,node,choice,key=>currentMAccess(key)!=='hidden');
-    },batch:(list,choice)=>{if(provider)applyTreeBatch(catalog,asRole(candidate),list,choice);else{const next=structuredClone(candidate);applyMCheckboxBatch(next,list,choice,key=>currentMAccess(key)!=='hidden');candidate=next;}}});
+    const draw=()=>{
+      const presentation=p();
+      const effective=(node:RoleTreeNode)=>provider?treeEffective(catalog,asRole(candidate),node):presentation.effective(node);
+      headerCount.textContent='可见 '+roleSelectionTargets(nodes).filter(node=>node.kind==='page'&&effective(node)!=='hidden').length+' 个页面';
+      area.innerHTML=provider?renderRoleTree(catalog,asRole(candidate),asRole(original),tree,true):renderPermissionCheckboxTree(nodes,tree,presentation,true,true);
+      refreshPermissionTreeChecks(area,nodes,visible(),tree);
+    };
+    bindPermissionCheckboxTree({root:area,nodes,state:tree,visible,render:draw,error:e=>{modal.querySelector('[role=alert]')!.textContent=(e as Error).message;},setChoice,batch});
     area.addEventListener('click',event=>{
       const button=(event.target as Element).closest<HTMLButtonElement>('button');
       if(!button||button.disabled)return;
@@ -140,7 +156,8 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
       const access=value==='hidden'||value==='read'||value==='edit'?value:undefined;
       const option=button.dataset.pickerOption;
       const node=flattenRoleTree(nodes).find(item=>item.id===button.dataset.rolePrototypeChoice);
-      if(!option&&!node&&!button.hasAttribute('data-role-tree-reset-filters')&&!button.hasAttribute('data-role-tree-select-global'))return;
+      const batchToggle=button.hasAttribute('data-role-tree-batch-toggle');
+      if(!option&&!node&&!batchToggle&&!button.hasAttribute('data-role-tree-reset-filters')&&!button.hasAttribute('data-role-tree-select-global'))return;
       const focus=button.closest('[popover]')?.id;
       const alert=modal.querySelector<HTMLElement>('[role=alert]')!;
       alert.textContent='';
@@ -149,13 +166,11 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
         if(option==='checked'&&(value==='selected'||value==='unselected'))tree.checkedFilter=tree.checkedFilter===value?undefined:value;
         if(button.hasAttribute('data-role-tree-reset-filters')){tree.search='';tree.statusFilter=undefined;tree.checkedFilter=undefined;}
         if(button.hasAttribute('data-role-tree-select-global'))toggleRoleSelection(nodes,nodes,tree.selected,!roleSelectionState(nodes,tree.selected).checked);
-        if(node&&access){if(provider)applyTreeChoice(catalog,asRole(candidate),node,access);else applyMCheckboxChoice(candidate,node,access,key=>currentMAccess(key)!=='hidden');}
-        if(option==='batch'&&access){
-          const selected=roleSelectionTargets(nodes).filter(item=>tree.selected.has(roleSelectionKey(item)));
-          if(provider)applyTreeBatch(catalog,asRole(candidate),selected,access);
-          else{const next=structuredClone(candidate);applyMCheckboxBatch(next,selected,access,key=>currentMAccess(key)!=='hidden');candidate=next;}
-        }
+        if(batchToggle){tree.batchSelection=!tree.batchSelection;tree.selected.clear();tree.checkedFilter=undefined;}
+        if(node&&access)setChoice(node,access);
+        if(option==='batch'&&access)batch(roleSelectionTargets(nodes).filter(item=>tree.selected.has(roleSelectionKey(item))),access);
         draw();
+        if(batchToggle)area.querySelector<HTMLButtonElement>('[data-role-tree-batch-toggle]')?.focus({preventScroll:true});
         if(focus)area.querySelector<HTMLElement>('[popovertarget="'+CSS.escape(focus)+'"]')?.focus();
       }catch(error){alert.textContent=(error as Error).message;}
     });

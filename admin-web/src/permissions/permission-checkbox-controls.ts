@@ -55,11 +55,14 @@ export function bindPermissionCheckboxTree(options:{
   });
   root.addEventListener('change',event=>{
     const input=event.target as HTMLInputElement|HTMLSelectElement;
-    const {roleTreeGrant:grant,roleTreeFilter:filter,roleTreeSelect,roleTreeCategorySelect}=input.dataset;
+    const {roleTreeGrant:grant,roleTreeFilter:filter,roleTreeVisible:visibility,roleTreeSelect,roleTreeCategorySelect}=input.dataset;
     try{
       if(input.hasAttribute('data-role-tree-batch-mode')){
         const choice=input.value as Access;input.value='';
         if(choice)batch(roleSelectionTargets(nodes).filter(node=>state.selected.has(roleSelectionKey(node))),choice);
+      } else if(visibility){
+        const node=byId.get(visibility);
+        if(node){setChoice(node,(input as HTMLInputElement).checked?'read':'hidden');rerender('data-role-tree-visible',visibility);}
       } else if(grant){
         const node=byId.get(grant);
         if(node){setChoice(node,input.value as Access);rerender('data-role-tree-grant',grant);}
@@ -76,6 +79,7 @@ export function bindPermissionCheckboxTree(options:{
         rerender('data-role-tree-select-all');
       }
     }catch(exception){
+      if(visibility)rerender('data-role-tree-visible',visibility);
       if(grant)rerender('data-role-tree-grant',grant);
       error(exception);
     }

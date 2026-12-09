@@ -24,26 +24,48 @@ export function buildMCheckboxTree(catalog:MEditorCatalog):RoleTreeNode[] {
   return catalog.tree.map(build);
 }
 
-export function mCheckboxPresentation(role:MRole,saved:MRole,sharedKeys:ReadonlySet<string>):RoleTreePresentation {
+function hiddenAncestors(key:string,value:(key:string)=>MAccess):string[] {
+  const ancestors:string[]=[];
+  let parent=M_RESOURCES.get(key)?.parent;
+  while(parent&&value(parent)==='hidden'){
+    ancestors.unshift(parent);
+    parent=M_RESOURCES.get(parent)?.parent;
+  }
+  return ancestors;
+}
+
+export function mCheckboxPresentation(role:MRole,saved:MRole,sharedKeys:ReadonlySet<string>,mayOpenParent?:(key:string)=>boolean):RoleTreePresentation {
   const value=(key:string)=>mResolve(mRoleState(role),'preview',key);
   const effective=(node:RoleTreeNode):MAccess=>node.key?value(node.key):node.children.some(child=>effective(child)!=='hidden')?'read':'hidden';
+  const restriction=(node:RoleTreeNode)=>{
+    if(!node.key)return '';
+    const parents=hiddenAncestors(node.key,value);
+    if(node.kind!=='action'&&parents.length&&mayOpenParent&&parents.every(mayOpenParent))return '';
+    return mEditorBlocked(node.key,value);
+  };
   return {
     choice:node=>node.key?role.grants[node.key]??'hidden':'hidden',
     effective,
-    restriction:node=>node.key?mEditorBlocked(node.key,value):'',
+    restriction,
     choices:node=>node.key?mEditorChoices(node.key):[['hidden','不可见'],['read','可见']],
     changed:node=>!!node.key&&(role.grants[node.key]??'hidden')!==(saved.grants[node.key]??'hidden'),
     source:node=>node.key&&sharedKeys.has(node.key)?'多个入口共用':node.key&&Object.hasOwn(role.grants,node.key)?'单独设置':'',
-    blocked:node=>!!node.key&&!!mEditorBlocked(node.key,value),
+    blocked:node=>!!restriction(node),
   };
 }
 
-export function applyMCheckboxChoice(role:MRole,node:RoleTreeNode,choice:MAccess,mayDefault:(key:string)=>boolean):void {
+export function applyMCheckboxChoice(role:MRole,node:RoleTreeNode,choice:MAccess,mayDefault:(key:string)=>boolean,openParents=false):void {
   const key=node.key;
   if(!key||!mEditorChoices(key).some(([value])=>value===choice))throw Error('权限状态与资源类型不匹配');
   const value=(id:string)=>mResolve(mRoleState(role),'preview',id);
-  const blocked=mEditorBlocked(key,value);
-  if(choice!=='hidden'&&blocked)throw Error(blocked);
+  if(choice!=='hidden'){
+    const parents=openParents&&node.kind!=='action'?hiddenAncestors(key,value):[];
+    if(parents.length&&parents.every(mayDefault)){
+      for(const parent of parents)if((role.grants[parent]??'hidden')==='hidden')role.grants[parent]='read';
+    }
+    const blocked=mEditorBlocked(key,value);
+    if(blocked)throw Error(blocked);
+  }
   if((role.grants[key]??'hidden')!==choice)role.grants[key]=choice;
   if(node.kind!=='directory'||choice==='hidden')return;
   for(const [child,resource] of M_RESOURCES){
@@ -51,12 +73,12 @@ export function applyMCheckboxChoice(role:MRole,node:RoleTreeNode,choice:MAccess
   }
 }
 
-export function applyMCheckboxBatch(role:MRole,nodes:RoleTreeNode[],choice:MAccess,mayDefault:(key:string)=>boolean):void {
+export function applyMCheckboxBatch(role:MRole,nodes:RoleTreeNode[],choice:MAccess,mayDefault:(key:string)=>boolean,openParents=false):void {
   const ordered=[...nodes].sort((a,b)=>Number(b.kind==='directory')-Number(a.kind==='directory'));
   for(const node of ordered){
     if(!node.key||node.kind==='action')throw Error('独立操作请逐项授权');
     const mode=choice==='edit'&&!mEditorChoices(node.key).some(([value])=>value==='edit')?'read':choice;
-    try{applyMCheckboxChoice(role,node,mode,mayDefault);}
+    try{applyMCheckboxChoice(role,node,mode,mayDefault,openParents);}
     catch(error){throw Error(node.title+'：'+(error as Error).message);}
   }
 }
