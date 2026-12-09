@@ -1378,14 +1378,13 @@ export function bindProductImages(root: HTMLElement): void {
         <thead><tr><th>图片</th><th>命中门店</th><th>命中渠道</th><th>新增</th><th>覆盖</th><th>跳过</th><th>核对结果</th><th>操作</th></tr></thead>
         <tbody>${pageGroups.map(group => {
           const { source } = group;
-          const notes = [...new Set(group.issues.map(issue => issue.reason))];
-          if (group.missing.length) notes.push(group.stores.size || group.issues.length
-            ? `${group.missing.length} 个门店渠道无对应商品` : '所选范围未找到对应商品');
+          const hasUnmatchedScopes = Boolean(group.issues.length || group.missing.length);
+          const reviewResult = !group.stores.size ? '未匹配' : hasUnmatchedScopes ? '部分匹配' : '已匹配';
           return `<tr><td><span class="mpi-review-file">${source.original ? `<img loading="lazy" src="${draftUrl(source.original)}" alt="">` : ''}<span>${esc(source.filename)}</span></span></td>
             ${(['stores', 'channels', 'added', 'replaced', 'skipped'] as const).map(view =>
               `<td><button type="button" class="mpi-link" data-review-image="${esc(source.id)}" data-image-detail-view="${view}" aria-haspopup="dialog"
                 aria-label="${imageDetailViews[view]} ${group[view].size}，查看明细">${group[view].size}</button></td>`).join('')}
-            <td>${notes.map(esc).join(' · ') || '已匹配'}</td>
+            <td>${reviewResult}</td>
             <td><button type="button" class="mpi-link" data-review-image="${esc(source.id)}" aria-haspopup="dialog">查看明细</button></td></tr>`;
         }).join('') || '<tr><td colspan="8">没有符合条件的图片</td></tr>'}</tbody></table></div>
         <div class="mpi-tools mpi-review-pagination"><span>共 ${visible.length} 张 · 第 ${reviewPage + 1}/${pages} 页</span>
