@@ -1,3 +1,4 @@
+import { regionDescendants, regionPath, regionTreeRows } from './brand-region-tree';
 import { merchantDetailHref } from './enterprise-merchant-scope';
 import { bindBrandMoreActions, renderBrandMoreActions } from './brand-more-actions';
 import type { MerchantOrgRegion } from './enterprise-merchant-types';
@@ -20,6 +21,7 @@ export function bindBrandRegions(): void {
   if (!merchant) return;
 
   const canEdit = canEditBrandBasicInfo(merchant);
+  const collapsed = new Set<string>();
   const render = () => {
     const regions = getMerchantRegions(merchantId);
     const regionIds = new Set(regions.map(region => region.regionId));
@@ -29,46 +31,78 @@ export function bindBrandRegions(): void {
       storeCounts.set(store.regionId, (storeCounts.get(store.regionId) ?? 0) + 1);
       if (!regionIds.has(store.regionId)) unassigned++;
     }
+    const byId = new Map(regions.map(region => [region.regionId, region]));
+    const rows = regionTreeRows(regions);
     host.innerHTML = `<header class="ba-head"><h2>品牌区域</h2>${
       canEdit ? '<button type="button" class="ba-btn ba-primary" data-create-brand-region>新建区域</button>' : ''
-    }</header>${regions.length || unassigned ? `<ul class="brand-region-grid">${regions.map(region => `
-      <li class="brand-region-card">
-        <div class="brand-region-card-heading"><h3>${esc(region.name)}</h3>${canEdit ? renderBrandMoreActions(
-          `${esc(region.name)}的更多操作`, `
-            <button type="button" class="ba-btn" data-region-edit="${esc(region.regionId)}">编辑</button>
-            <button type="button" class="ba-btn" data-region-delete="${esc(region.regionId)}" data-brand-more-danger>删除</button>`
-        ) : ''}</div>
-        <a class="brand-region-card-count brand-region-stores-link" href="${merchantDetailHref(merchantId, 'org')}?region=${encodeURIComponent(region.regionId)}" aria-label="查看${esc(region.name)}的门店"><strong>${storeCounts.get(region.regionId) ?? 0}</strong><span>家门店</span><span aria-hidden="true">→</span></a>
-      </li>`).join('')}${unassigned ? `
-      <li class="brand-region-card"><div class="brand-region-card-heading"><h3>未分配区域</h3></div>
-        <a class="brand-region-card-count brand-region-stores-link" href="${merchantDetailHref(merchantId, 'org')}?region=%40unassigned" aria-label="查看未分配区域的门店"><strong>${unassigned}</strong><span>家门店</span><span aria-hidden="true">→</span></a>
-      </li>` : ''}</ul>` : '<p class="ba-empty">暂无品牌区域</p>'}`;
+    }</header>${regions.length || unassigned ? `<div class="brand-region-tree" role="list">${rows.map(({region, depth}) => {
+      let ancestor = region.parentRegionId;
+      const seen = new Set<string>();
+      while (ancestor && !seen.has(ancestor)) {
+        if (collapsed.has(ancestor)) return '';
+        seen.add(ancestor);
+        ancestor = byId.get(ancestor)?.parentRegionId;
+      }
+      const descendants = regionDescendants(regions, region.regionId);
+      const count = [...descendants].reduce((sum, id) => sum + (storeCounts.get(id) ?? 0), 0);
+      const hasChildren = regions.some(item => item.parentRegionId === region.regionId);
+      return `<div class="brand-region-tree-row" role="listitem">
+        <div class="brand-region-tree-name" style="padding-inline-start:${depth * 24}px">
+          ${hasChildren ? `<button type="button" class="ba-btn brand-region-toggle" data-region-toggle="${esc(region.regionId)}" aria-expanded="${!collapsed.has(region.regionId)}" aria-label="${collapsed.has(region.regionId) ? '展开' : '收起'}${esc(region.name)}">${collapsed.has(region.regionId) ? '›' : '⌄'}</button>` : '<span class="brand-region-toggle-placeholder"></span>'}
+          <span title="${esc(regionPath(regions, region.regionId))}">${esc(region.name)}</span>
+        </div>
+        <a class="brand-region-stores-link" href="${merchantDetailHref(merchantId, 'org')}?region=${encodeURIComponent(region.regionId)}" aria-label="查看${esc(regionPath(regions, region.regionId))}及子区域门店"><strong>${count}</strong> 家门店 <span aria-hidden="true">→</span></a>
+        ${canEdit ? renderBrandMoreActions(`${esc(region.name)}的更多操作`, `
+          ${storeCounts.get(region.regionId) ? `<span title="该区域已有直属门店，不能新增子区域。"><button type="button" class="ba-btn" disabled aria-disabled="true">新建子区域</button></span>` : `<button type="button" class="ba-btn" data-region-child="${esc(region.regionId)}">新建子区域</button>`}
+          <button type="button" class="ba-btn" data-region-edit="${esc(region.regionId)}">编辑</button>
+          <button type="button" class="ba-btn" data-region-delete="${esc(region.regionId)}" data-brand-more-danger>删除</button>`) : ''}
+      </div>`;
+    }).join('')}${unassigned ? `<div class="brand-region-tree-row" role="listitem"><div class="brand-region-tree-name"><span class="brand-region-toggle-placeholder"></span><span>未分配区域</span></div><a class="brand-region-stores-link" href="${merchantDetailHref(merchantId, 'org')}?region=%40unassigned"><strong>${unassigned}</strong> 家门店 <span aria-hidden="true">→</span></a></div>` : ''}</div>` : '<p class="ba-empty">暂无品牌区域</p>'}`;
     bindBrandMoreActions(host);
   };
   host.addEventListener('click', event => {
-    if (!canEdit) return;
     const button = (event.target as Element).closest<HTMLButtonElement>('button');
     if (!button || button.disabled) return;
+    if (button.dataset.regionToggle) {
+      const id = button.dataset.regionToggle;
+      if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id);
+      render();
+      [...host.querySelectorAll<HTMLButtonElement>('[data-region-toggle]')].find(item => item.dataset.regionToggle === id)?.focus();
+      return;
+    }
+    if (!canEdit) return;
     const id = button.dataset.regionEdit ?? button.dataset.regionDelete;
     const region = getMerchantRegions(merchantId).find(item => item.regionId === id);
     const refresh = () => {
+      let parent = button.dataset.regionChild;
+      const seen = new Set<string>();
+      while (parent && !seen.has(parent)) {
+        seen.add(parent);
+        collapsed.delete(parent);
+        parent = getMerchantRegions(merchantId).find(item => item.regionId === parent)?.parentRegionId;
+      }
       render();
       const next = [...host.querySelectorAll<HTMLButtonElement>('[data-region-edit]')].find(item => item.dataset.regionEdit === id);
       (next?.closest('[data-brand-more]')?.querySelector<HTMLElement>('[data-brand-more-trigger]') ??
         host.querySelector<HTMLElement>('[data-create-brand-region]'))?.focus();
     };
     if (button.hasAttribute('data-create-brand-region')) openRegionForm(merchantId, button, refresh);
+    else if (button.dataset.regionChild) openRegionForm(merchantId, button, refresh, undefined, false, button.dataset.regionChild);
     else if (region) openRegionForm(merchantId, button, refresh, region, Boolean(button.dataset.regionDelete));
   });
   render();
 }
 
 function openRegionForm(
-  merchantId: string, trigger: HTMLButtonElement, onSaved: () => void, region?: MerchantOrgRegion, deleting = false,
+  merchantId: string, trigger: HTMLButtonElement, onSaved: () => void, region?: MerchantOrgRegion, deleting = false, initialParent = '',
 ): void {
-  const title = deleting ? '删除区域' : region ? '编辑区域' : '新建区域';
-  const regionNames = new Map(getMerchantRegions(merchantId).map(region => [region.regionId, region.name]));
-  const affectedCount = region ? getMerchantStores(merchantId).filter(store => store.regionId === region.regionId).length : 0;
+  const title = deleting ? '删除区域' : region ? '编辑区域' : initialParent ? '新建子区域' : '新建区域';
+  const regions = getMerchantRegions(merchantId);
+  const subtree = region ? regionDescendants(regions, region.regionId) : new Set<string>();
+  const parentId = region?.parentRegionId || initialParent;
+  const parentOptions = regionTreeRows(regions).filter(({region: item}) => !subtree.has(item.regionId) && (!region || item.brandId === region.brandId));
+  const regionNames = new Map(regions.map(region => [region.regionId, regionPath(regions, region.regionId)]));
+  const affectedCount = region ? getMerchantStores(merchantId).filter(store => subtree.has(store.regionId)).length : 0;
   const stores = deleting ? [] : getMerchantStores(merchantId).filter(store => !region || store.brandId === region.brandId);
   const dialog = document.createElement('dialog');
   dialog.className = `ba ba-modal brand-design-modal brand-region-modal${deleting ? '' : ' brand-form-modal brand-associate-modal brand-region-editor'}`;
@@ -81,8 +115,9 @@ function openRegionForm(
     </header>
     <section class="ba-dialog-body">
       <div class="brand-modal-card">
-        ${deleting ? `<p>确定删除「${esc(region!.name)}」？</p><p class="ba-muted">${affectedCount ? `该区域下的 ${affectedCount} 家门店将变为「未分配区域」。` : '该区域当前没有门店。'}` :
-          `<label class="ba-field">区域名称<input name="regionName" type="text" maxlength="60" required autofocus value="${esc(region?.name ?? '')}"></label>`}
+        ${deleting ? `<p>确定删除「${esc(region!.name)}」${subtree.size > 1 ? `及其 ${subtree.size - 1} 个子区域` : ''}？</p><p class="ba-muted">${affectedCount ? `这些区域中的 ${affectedCount} 家门店将变为「未分配区域」。` : '该区域当前没有门店。'}` :
+          `<label class="ba-field">区域名称<input name="regionName" type="text" maxlength="60" required autofocus value="${esc(region?.name ?? '')}"></label>
+          ${region ? `<label class="ba-field">上级区域<input type="search" data-parent-search placeholder="搜索区域名称或路径" aria-label="搜索上级区域"><select name="parentRegionId" aria-label="上级区域"><option value="">无（一级区域）</option>${parentOptions.map(({region: item}) => `<option value="${esc(item.regionId)}" ${item.regionId === parentId ? 'selected' : ''}>${esc(regionPath(regions, item.regionId))}</option>`).join('')}</select></label>` : initialParent ? `<label class="ba-field">上级区域<input type="text" readonly value="${esc(regionPath(regions, initialParent))}"></label>` : ''}`}
         ${stores.length ? `<fieldset class="brand-region-picker">
           <legend>门店（选填）</legend>
           ${region ? '' : '<p class="ba-muted">保存后，所选门店将移入新区域。</p>'}
@@ -98,6 +133,10 @@ function openRegionForm(
     </section>
   </form>`;
   const form = dialog.querySelector<HTMLFormElement>('form')!;
+  dialog.querySelector<HTMLInputElement>('[data-parent-search]')?.addEventListener('input', event => {
+    const query = (event.target as HTMLInputElement).value.trim().toLowerCase();
+    dialog.querySelectorAll<HTMLOptionElement>('[name=parentRegionId] option').forEach(option => { option.hidden = !!option.value && !option.selected && !option.textContent!.toLowerCase().includes(query); });
+  });
   const error = dialog.querySelector<HTMLElement>('[role=alert]')!;
   dialog.querySelector('[data-close]')!.addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => { dialog.remove(); if (trigger.isConnected) trigger.focus(); }, { once: true });
@@ -109,12 +148,13 @@ function openRegionForm(
     try {
       const name = String(data.get('regionName') ?? '');
       const selected = new Set(data.getAll('storeId').map(String));
-      if (!region) createMerchantRegion(merchantId, name, [...selected]);
+      const parentRegionId = region ? String(data.get('parentRegionId') ?? '') : initialParent;
+      if (!region) createMerchantRegion(merchantId, name, [...selected], parentRegionId);
       else if (deleting) changeMerchantRegion(merchantId, region.regionId, { remove: true });
       else {
         const storeChanges = stores.filter(store => selected.has(store.storeId) !== (store.regionId === region.regionId))
           .map(store => ({ storeId: store.storeId, previousRegionId: store.regionId, include: selected.has(store.storeId) }));
-        changeMerchantRegion(merchantId, region.regionId, { name, storeChanges });
+        changeMerchantRegion(merchantId, region.regionId, { name, parentRegionId, storeChanges });
       }
     } catch (failure) {
       error.textContent = (failure as Error).message;

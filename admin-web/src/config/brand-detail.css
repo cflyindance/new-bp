@@ -819,3 +819,23 @@
 .brand-store-region-editor :is(td,th) { text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .brand-store-region-editor th:first-child { width: 40px; }
 .brand-store-region-editor select { max-width: 100%; min-width: 0; }
+
+/* Brand regions share the store list surface and support arbitrary nesting. */
+.brand-region-tree { border: 1px solid var(--color-border); border-radius: 16px; overflow: auto; }
+.brand-region-tree-row { display: flex; align-items: center; gap: 24px; min-height: 72px; padding: 12px 24px; border-bottom: 1px solid var(--color-border); }
+.brand-region-tree-row:last-child { border-bottom: 0; }
+.brand-region-tree-row:hover { background: var(--color-surface-subtle, #f7f7f7); }
+.brand-region-tree-name { display: flex; align-items: center; gap: 8px; flex: 1; min-width: max-content; font-size: 14px; font-weight: 600; }
+.brand-region-toggle, .brand-region-toggle-placeholder { width: 32px; min-width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; }
+.brand-region-tree-row > .brand-region-stores-link { white-space: nowrap; margin-left: auto; }
+.brand-region-tree-row > [data-brand-more] { flex-shrink: 0; }
+.brand-region-editor [name=parentRegionId] { width: 100%; }
+.brand-region-editor [data-parent-search] { margin-bottom: 8px; }
+.brand-association-region-options { max-height: 300px; overflow-y: auto; }
+
+.brand-regions .ba-primary { background: var(--brand-detail-blue); border-color: var(--brand-detail-blue); color: white; }
+.brand-region-tree .brand-region-stores-link { color: var(--brand-detail-blue); }
+.brand-region-toggle.ba-btn { border: 0; background: transparent; font-size: 20px; color: var(--color-muted-foreground); }
+.brand-region-toggle.ba-btn:hover { background: var(--brand-detail-tint); color: var(--brand-detail-blue); }
+.brand-region-editor .brand-modal-card > .ba-field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
+.brand-region-editor input:focus-visible, .brand-region-editor select:focus-visible { outline-color: var(--brand-detail-blue); }

@@ -80,6 +80,8 @@ export interface MerchantOrgBrand {
 }
 
 export interface MerchantOrgRegion {
+  /** 空值为一级区域，兼容既有平级区域。 */
+  parentRegionId?: string;
   regionId: string;
   merchantId: string;
   brandId: string;

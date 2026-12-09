@@ -1,3 +1,4 @@
+import { regionPath, regionTreeRows } from './brand-region-tree';
 import { bindProductImages, renderProductImages } from './product-images-ui';
 import { bindBrandPatchRecords, renderBrandPatchRecords } from './brand-patch-records';
 import { bindBrandUnavailableAction, renderBrandUnavailableAction } from './brand-more-actions';
@@ -229,7 +230,7 @@ function renderMerchantBrandStoreTable(
     return `<p class="py-8 text-center text-sm text-muted-foreground">该品牌下暂无门店</p>`;
   }
   const regions = getMerchantRegions(merchantId);
-  const regionNameById = new Map(regions.map((r) => [r.regionId, r.name]));
+  const regionNameById = new Map(regions.map((r) => [r.regionId, regionPath(regions, r.regionId)]));
   const sorted = [...stores].sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
   return `
     <div class="overflow-x-auto">
@@ -726,7 +727,7 @@ function renderMerchantDetailOrg(merchantId: string): string {
   const stores = getMerchantStores(merchantId);
   const mountable = listMountableMerchantsForOrg(merchantId);
   const brandOptions = brands.map((b) => `<option value="${escapeHtml(b.brandId)}">${escapeHtml(b.name)}</option>`).join("");
-  const regionOptions = regions.map((r) => `<option value="${escapeHtml(r.regionId)}" data-brand="${escapeHtml(r.brandId)}">${escapeHtml(r.name)}</option>`).join("");
+  const regionOptions = regionTreeRows(regions).map(({region:r}) => `<option value="${escapeHtml(r.regionId)}" data-brand="${escapeHtml(r.brandId)}">${escapeHtml(regionPath(regions, r.regionId))}</option>`).join("");
   const merchantOptions =
     mountable.length === 0
       ? `<option value="">暂无可挂载的入驻品牌</option>`
@@ -753,7 +754,7 @@ function renderMerchantDetailOrg(merchantId: string): string {
               </td>
               <td class="px-3 py-2.5 font-mono text-xs">${escapeHtml(s.storeId)}</td>
               <td class="px-3 py-2.5">${escapeHtml(brand?.name ?? "—")}</td>
-              <td class="px-3 py-2.5">${escapeHtml(region?.name ?? "—")}</td>
+              <td class="px-3 py-2.5">${escapeHtml(region ? regionPath(regions, region.regionId) : "未分配区域")}</td>
               <td class="px-3 py-2.5">
                 <select data-merchant-store-status="${escapeHtml(s.storeId)}" class="h-8 rounded-md border border-input bg-background px-2 text-xs">
                   ${(["preparing", "open", "closed", "terminated"] as MerchantOrgStoreStatus[])

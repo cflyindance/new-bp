@@ -1,3 +1,4 @@
+import { regionDescendants, regionPath } from './brand-region-tree';
 import {resolveStoreBusinessStatus,type StoreBusinessResult} from './store-business-status';
 import {readStoreBusinessFacts} from './store-business-facts';
 import {DEMO_LOGIN_ACCOUNT,getAuthenticatedEmail} from '../auth/login';
@@ -1893,15 +1894,20 @@ export function getMerchantRegions(merchantId: string): MerchantOrgRegion[] {
   return readSnapshot().regions.filter((r) => r.merchantId === merchantId);
 }
 
-export function createMerchantRegion(merchantId: string, name: string, storeIds: string[]): MerchantOrgRegion {
+export function createMerchantRegion(merchantId: string, name: string, storeIds: string[], parentRegionId = ''): MerchantOrgRegion {
   const actor = getAuthenticatedEmail();
   const snapshot = structuredClone(readSnapshot());
   const merchant = snapshot.merchants.find(item => item.merchantId === merchantId);
   if (!merchant || !actor || !canEditBrandBasicInfo(merchant)) throw Error('当前品牌不可新建区域。');
   const value = name.trim();
   if (!value || value.length > 60) throw Error('区域名称需为 1–60 个字符。');
-  if (snapshot.regions.some(region => region.merchantId === merchantId && region.name.trim().toLowerCase() === value.toLowerCase())) {
-    throw Error('当前品牌已存在同名区域。');
+  if (snapshot.regions.some(region => region.merchantId === merchantId && (region.parentRegionId || '') === parentRegionId && region.name.trim().toLowerCase() === value.toLowerCase())) {
+    throw Error('同一上级区域下已存在同名区域。');
+  }
+  const parent = snapshot.regions.find(item => item.merchantId === merchantId && item.regionId === parentRegionId);
+  if (parentRegionId && !parent) throw Error('上级区域已变化，请重新选择。');
+  if (parent && snapshot.stores.some(store => store.merchantId === merchantId && store.regionId === parentRegionId)) {
+    throw Error('该区域已有直属门店，不能新增子区域。');
   }
   const ids = new Set(storeIds);
   const stores = snapshot.stores.filter(store => ids.has(store.storeId) && store.merchantId === merchantId);
@@ -1909,12 +1915,12 @@ export function createMerchantRegion(merchantId: string, name: string, storeIds:
     throw Error('所选门店的归属或查看权限已变化，请刷新后重试。');
   }
   const organization = snapshot.brands.find(brand => brand.merchantId === merchantId &&
-    (stores.length ? brand.brandId === stores[0].brandId : brand.status === 'active'));
+    (parent ? brand.brandId === parent.brandId : stores.length ? brand.brandId === stores[0].brandId : brand.status === 'active'));
   if (!organization || stores.some(store => store.brandId !== organization.brandId)) {
     throw Error('请选择同一品牌组织下的门店。');
   }
   const regionId = genId('region');
-  const region = { regionId, merchantId, brandId: organization.brandId, name: value, code: regionId };
+  const region = { regionId, merchantId, brandId: organization.brandId, name: value, code: regionId, parentRegionId };
   snapshot.regions.push(region);
   stores.forEach(store => { store.regionId = regionId; });
   appendChangelog(snapshot, {
@@ -1922,7 +1928,7 @@ export function createMerchantRegion(merchantId: string, name: string, storeIds:
     detail: `新建区域「${value}」，纳入 ${stores.length} 家门店`,
     facts: {
       category: '品牌区域', title: '新建区域', target: value, source: 'M 平台运营',
-      fields: [{ name: '区域名称', before: '—', after: value }],
+      fields: [{ name: '区域名称', before: '—', after: value }, { name: '上级区域', before: '—', after: parent ? regionPath(snapshot.regions, parentRegionId) : '无（一级区域）' }],
     },
   });
   persistBrandConfiguration(snapshot);
@@ -1931,7 +1937,7 @@ export function createMerchantRegion(merchantId: string, name: string, storeIds:
 }
 
 export function changeMerchantRegion(
-  merchantId: string, regionId: string, change: { name: string; storeChanges: ReadonlyArray<{ storeId: string; previousRegionId: string; include: boolean }> } | { remove: true },
+  merchantId: string, regionId: string, change: { name: string; parentRegionId?: string; storeChanges: ReadonlyArray<{ storeId: string; previousRegionId: string; include: boolean }> } | { remove: true },
 ): void {
   const actor = getAuthenticatedEmail();
   const snapshot = structuredClone(readSnapshot());
@@ -1945,26 +1951,31 @@ export function changeMerchantRegion(
   const fields: Array<{ name: string; before: string; after: string }> = [];
   let detail: string;
   if (removing) {
-    const affected = snapshot.stores.filter(store => store.merchantId === merchantId && store.regionId === regionId);
+    const subtree = regionDescendants(snapshot.regions.filter(item => item.merchantId === merchantId), regionId);
+    const affected = snapshot.stores.filter(store => store.merchantId === merchantId && subtree.has(store.regionId));
     if (affected.some(store => !providerTargetAllowed(merchantId, store.storeId))) {
       throw Error('当前权限无法调整该区域的全部门店。');
     }
     for (const store of affected) {
       store.regionId = '';
-      fields.push({ name: `${store.name} · ${store.storeId}`, before, after: '未分配区域' });
+      fields.push({ name: `${store.name} · ${store.storeId}`, before: regionPath(snapshot.regions, store.regionId), after: '未分配区域' });
     }
-    snapshot.regions.splice(index, 1);
+    snapshot.regions = snapshot.regions.filter(item => !subtree.has(item.regionId));
     fields.unshift({ name: '区域名称', before, after: '—' });
-    detail = `删除区域「${before}」，${affected.length} 家门店变为未分配区域`;
+    detail = `删除区域「${before}」及其子区域（共 ${subtree.size} 个区域），${affected.length} 家门店变为未分配区域`;
   } else {
+    const parentRegionId = change.parentRegionId ?? region.parentRegionId ?? '';
+    const parent = snapshot.regions.find(item => item.merchantId === merchantId && item.regionId === parentRegionId);
+    if (parentRegionId && (!parent || parent.brandId !== region.brandId)) throw Error('上级区域已变化，请重新选择。');
+    if (parentRegionId && regionDescendants(snapshot.regions, regionId).has(parentRegionId)) throw Error('上级区域不能是当前区域或其子区域。');
     const after = change.name.trim();
     if (!after || after.length > 60) throw Error('区域名称需为 1–60 个字符。');
-    if (snapshot.regions.some(other => other.merchantId === merchantId && other.regionId !== regionId &&
-      other.name.trim().toLowerCase() === after.toLowerCase())) throw Error('当前品牌已存在同名区域。');
+    if (snapshot.regions.some(other => other.merchantId === merchantId && other.regionId !== regionId && (other.parentRegionId || '') === parentRegionId &&
+      other.name.trim().toLowerCase() === after.toLowerCase())) throw Error('同一上级区域下已存在同名区域。');
     const storeById = new Map(snapshot.stores.filter(store => store.merchantId === merchantId &&
       store.brandId === region.brandId).map(store => [store.storeId, store]));
     const regionNames = new Map(snapshot.regions.filter(item => item.merchantId === merchantId)
-      .map(item => [item.regionId, item.name]));
+      .map(item => [item.regionId, regionPath(snapshot.regions, item.regionId)]));
     let added = 0;
     let removed = 0;
     for (const edit of change.storeChanges) {
@@ -1980,7 +1991,9 @@ export function changeMerchantRegion(
       else removed++;
     }
     if (before !== after) fields.unshift({ name: '区域名称', before, after });
+    if ((region.parentRegionId || '') !== parentRegionId) fields.unshift({ name: '上级区域', before: regionPath(snapshot.regions, region.parentRegionId || '') || '无（一级区域）', after: regionPath(snapshot.regions, parentRegionId) || '无（一级区域）' });
     if (!fields.length) return;
+    region.parentRegionId = parentRegionId;
     region.name = after;
     detail = `编辑区域「${after}」${added || removed ? `，添加 ${added} 家门店，移出 ${removed} 家门店` : ''}`;
   }
@@ -2011,8 +2024,8 @@ export function setBrandStoreRegions(
       detail: `调整「${store.name}」所属区域`,
       facts: { category: '品牌门店', title: '设置所属区域', target: store.name + ' · ' + store.storeId,
         source: 'M 平台运营', operationId, fields: [{ name: '所属区域',
-          before: snapshot.regions.find(item => item.regionId === change.before)?.name ?? '未分配区域',
-          after: target?.name ?? '未分配区域' }] } });
+          before: regionPath(snapshot.regions, change.before) || '未分配区域',
+          after: regionPath(snapshot.regions, change.after) || '未分配区域' }] } });
   }
   persistBrandConfiguration(snapshot);
   notifyChainBrandOrgSyncForMerchant(merchantId);

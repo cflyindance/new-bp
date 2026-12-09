@@ -1,3 +1,4 @@
+import { regionPath, regionDescendants, regionTreeRows } from './brand-region-tree';
 import { getMerchantRegions, setBrandStoreRegions } from './enterprise-merchant-store';
 import { renderPageStoreFilter } from "../ui/page-store-filter";
 import { canCorrectBrandAdminInvitation, wasOpenedByEmail } from './brand-access-domain';
@@ -398,9 +399,9 @@ function openAssociation(id:string,onSaved:()=>void,editingStoreIds?:string[]):v
   const candidates=editIds ? getMerchantStores(id).filter(store=>editIds.has(store.storeId))
     : listBrandAssociationCandidates(undefined,merchant.enterpriseId).filter(store=>store.merchantId!==id);
   const candidateById = new Map(candidates.map(store => [store.storeId, store]));
-  const regions = getMerchantRegions(id);
+  const regions = regionTreeRows(getMerchantRegions(id)).map(row => row.region);
   const options = '<option value="">未分配区域</option>' + regions.map(region =>
-    `<option value="${esc(region.regionId)}">${esc(region.name)}</option>`).join('');
+    `<option value="${esc(region.regionId)}">${esc(regionPath(regions, region.regionId))}</option>`).join('');
   let step = editingStoreIds ? 2 : 1;
   const assignments: Record<string, string> = {};
   const bulkSelected = new Set<string>(editingStoreIds);
@@ -426,8 +427,9 @@ function openAssociation(id:string,onSaved:()=>void,editingStoreIds?:string[]):v
       <div class="brand-association-bulk">
         <button type="button" class="ba-btn" data-association-bulk-trigger aria-expanded="false">统一设置区域 ▾</button>
         <div class="brand-association-bulk-panel" data-association-bulk-panel popover="manual">
+          <input type="search" data-bulk-region-search placeholder="搜索区域名称或路径" aria-label="搜索统一区域">
           <fieldset class="brand-association-region-options"><legend>统一设置区域</legend>
-            ${[['', '未分配区域'], ...regions.map(region => [region.regionId, region.name])].map(([value, name]) =>
+            ${[['', '未分配区域'], ...regions.map(region => [region.regionId, regionPath(regions, region.regionId)])].map(([value, name]) =>
               `<label><input type="radio" name="bulkRegion" value="${esc(value!)}"><span>${esc(name!)}</span></label>`).join('')}
           </fieldset>
           <div class="brand-association-bulk-actions"><button type="button" class="ba-btn" data-association-cancel>取消</button>
@@ -443,7 +445,7 @@ function openAssociation(id:string,onSaved:()=>void,editingStoreIds?:string[]):v
       renderAssignments();
       return false;
     }
-    const ids=new FormData(form).getAll('storeIds').map(String);
+  const ids=new FormData(form).getAll('storeIds').map(String);
     if(!ids.length)throw Error('请至少选择一家门店。');
     if(editingStoreIds) {
       const changes=candidates.filter(store=>ids.includes(store.storeId)&&store.regionId!==assignments[store.storeId])
@@ -454,6 +456,11 @@ function openAssociation(id:string,onSaved:()=>void,editingStoreIds?:string[]):v
     onSaved();
     return true;
   }, {action:'确认保存',topActions:true});
+  d.querySelector<HTMLInputElement>('[data-bulk-region-search]')?.addEventListener('input', event => {
+    const query = (event.target as HTMLInputElement).value.trim().toLowerCase();
+    d.querySelectorAll<HTMLElement>('.brand-association-region-options label').forEach(label => { label.hidden = !label.textContent!.toLowerCase().includes(query); });
+  });
+
   d.classList.add('brand-associate-modal', 'brand-add-stores-modal');
   d.querySelector('form')!.setAttribute('data-association-wizard','');
   const search=d.querySelector<HTMLInputElement>('[data-store-search]')!;
@@ -918,7 +925,8 @@ export function bindBrandWorkspaces(storeDetails?: {canView:(brandId:string,stor
         const detail = !!root.closest('[data-brand-detail-tab]');
         const merchantList = source === 'merchant';
         const showRegion = detail && source === 'm-platform';
-        const regions = new Map(getMerchantRegions(id).map(region => [region.regionId, region.name]));
+        const regionList = getMerchantRegions(id);
+        const regions = new Map(regionTreeRows(regionList).map(({region}) => [region.regionId, regionPath(regionList, region.regionId)]));
         const regionFilter = showRegion ? `<select class="brand-store-status-filter" data-store-region-filter aria-label="筛选所属区域">
           <option value="">全部区域</option>${[...regions].map(([key, name]) => `<option value="${esc(key)}">${esc(name)}</option>`).join('')}
           <option value="@unassigned">未分配区域</option></select>` : '';
@@ -980,7 +988,8 @@ export function bindBrandWorkspaces(storeDetails?: {canView:(brandId:string,stor
         }
         const filterStores=()=>{
           const search=query.value.trim().toLowerCase();
-          boxes.forEach(box=>{const row=box.closest('tr')!;row.hidden=!row.dataset.storeRow!.toLowerCase().includes(search)||!!status.value&&row.querySelector<HTMLElement>('[data-status]')?.dataset.status!==status.value||!!regionSelect?.value&&row.dataset.storeRegion!==regionSelect.value;});
+          const selectedRegionIds = regionSelect?.value ? regionDescendants(regionList, regionSelect.value) : new Set<string>();
+          boxes.forEach(box=>{const row=box.closest('tr')!;row.hidden=!row.dataset.storeRow!.toLowerCase().includes(search)||!!status.value&&row.querySelector<HTMLElement>('[data-status]')?.dataset.status!==status.value||!!regionSelect?.value&&(regionSelect.value === '@unassigned' ? row.dataset.storeRegion !== '@unassigned' : !selectedRegionIds.has(row.dataset.storeRegion!));});
           root.querySelector<HTMLElement>('[data-store-empty]')!.hidden=!boxes.length||visible().length>0;
           sync();
         };
