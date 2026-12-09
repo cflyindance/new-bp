@@ -2,7 +2,7 @@ import { esc } from '../permissions/center-editor';
 import { showAppToast } from '../ui/app-toast';
 import {
   canEditBrandBasicInfo, createMerchantRegion, getMerchantById,
-  getMerchantRegions, getMerchantStores, getStoreOperatingStatus,
+  getMerchantRegions, getMerchantStores,
 } from './enterprise-merchant-store';
 
 export function renderBrandRegions(merchantId: string): string {
@@ -16,42 +16,30 @@ export function bindBrandRegions(): void {
   const merchant = getMerchantById(merchantId);
   if (!merchant) return;
 
-  const render = (expanded?: string) => {
+  const render = () => {
     const regions = getMerchantRegions(merchantId);
-    const stores = getMerchantStores(merchantId);
-    const regionIds = new Set(regions.map(region => region.regionId));
-    const sections = regions.map(region => ({
-      id: region.regionId,
-      name: region.name,
-      stores: stores.filter(store => store.regionId === region.regionId),
-    }));
-    const unassigned = stores.filter(store => !regionIds.has(store.regionId));
-    if (unassigned.length) sections.push({ id: '', name: '未分配区域', stores: unassigned });
+    const storeCounts = new Map<string, number>();
+    for (const store of getMerchantStores(merchantId)) {
+      storeCounts.set(store.regionId, (storeCounts.get(store.regionId) ?? 0) + 1);
+    }
     host.innerHTML = `<header class="ba-head"><h2>品牌区域</h2>${
       canEditBrandBasicInfo(merchant) ? '<button type="button" class="ba-btn ba-primary" data-create-brand-region>新建区域</button>' : ''
-    }</header>${sections.length ? sections.map(section => `
-      <details class="brand-region-panel" ${section.id === (expanded ?? sections[0].id) ? 'open' : ''}>
-        <summary><strong>${esc(section.name)}</strong><span class="ba-muted">${section.stores.length} 家门店</span></summary>
-        ${section.stores.length ? `<div class="ba-table-wrap"><table>
-          <thead><tr><th scope="col">门店名称 / MID</th><th scope="col">营业状态</th><th scope="col">地址</th><th scope="col">邮编</th></tr></thead>
-          <tbody>${section.stores.map(store => {
-            const status = getStoreOperatingStatus(store);
-            return `<tr><th scope="row"><strong>${esc(store.name)}</strong><small>${esc(store.storeId)}</small></th>
-              <td><span class="ba-tag">${esc(status.label)}</span></td><td>${esc(store.address?.trim() || '—')}</td><td>${esc(store.postalCode?.trim() || '—')}</td></tr>`;
-          }).join('')}</tbody>
-        </table></div>` : '<p class="ba-empty">该区域暂无门店</p>'}
-      </details>`).join('') : '<p class="ba-empty">暂无品牌区域</p>'}`;
+    }</header>${regions.length ? `<ul class="brand-region-grid">${regions.map(region => `
+      <li class="brand-region-card">
+        <h3>${esc(region.name)}</h3>
+        <div class="brand-region-card-count"><strong>${storeCounts.get(region.regionId) ?? 0}</strong><span>家门店</span></div>
+      </li>`).join('')}</ul>` : '<p class="ba-empty">暂无品牌区域</p>'}`;
     host.querySelector<HTMLButtonElement>('[data-create-brand-region]')?.addEventListener('click', event => {
-      openCreateRegion(merchantId, event.currentTarget as HTMLButtonElement, id => {
-        render(id);
-        host.querySelector<HTMLElement>('details[open] summary')?.focus();
+      openCreateRegion(merchantId, event.currentTarget as HTMLButtonElement, () => {
+        render();
+        host.querySelector<HTMLElement>('[data-create-brand-region]')?.focus();
       });
     });
   };
   render();
 }
 
-function openCreateRegion(merchantId: string, trigger: HTMLButtonElement, onCreated: (id: string) => void): void {
+function openCreateRegion(merchantId: string, trigger: HTMLButtonElement, onCreated: () => void): void {
   const regionNames = new Map(getMerchantRegions(merchantId).map(region => [region.regionId, region.name]));
   const stores = getMerchantStores(merchantId);
   const dialog = document.createElement('dialog');
@@ -89,16 +77,15 @@ function openCreateRegion(merchantId: string, trigger: HTMLButtonElement, onCrea
     if (!dialog.open) return;
     error.hidden = true;
     const data = new FormData(form);
-    let id: string;
     try {
-      id = createMerchantRegion(merchantId, String(data.get('regionName') ?? ''), data.getAll('storeId').map(String)).regionId;
+      createMerchantRegion(merchantId, String(data.get('regionName') ?? ''), data.getAll('storeId').map(String));
     } catch (failure) {
       error.textContent = (failure as Error).message;
       error.hidden = false;
       return;
     }
     dialog.close();
-    onCreated(id);
+    onCreated();
     showAppToast('品牌区域已创建', { variant: 'success' });
   });
   document.body.append(dialog);
