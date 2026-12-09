@@ -4604,19 +4604,6 @@ select.form-control {
   color: #1977f3;
 }
 
-.payroll-page .payroll-filter-radio {
-  position: relative;
-  width: 16px;
-  height: 16px;
-  flex: 0 0 auto;
-  border: 1.5px solid #93989f;
-  border-radius: 50%;
-}
-
-.payroll-page .is-selected > .payroll-filter-radio {
-  border: 5px solid #1d7df6;
-}
-
 .payroll-page .payroll-compact-option {
   min-height: 64px;
   font-size: 18px;

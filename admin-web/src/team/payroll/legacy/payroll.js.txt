@@ -3268,7 +3268,7 @@
             const parts = splitStoreLabel(store);
             const selected = store === storeSelect.value;
             return `<button type="button" class="payroll-filter-option payroll-store-option${selected ? " is-selected" : ""}" data-action="select-workspace-store" data-value="${escapeHtml(store)}" role="option" aria-selected="${selected ? "true" : "false"}">
-              <span class="payroll-filter-radio" aria-hidden="true"></span>
+
               <span><strong>${escapeHtml(parts.name)}</strong>${parts.address ? `<small>${escapeHtml(parts.address)}</small>` : ""}</span>
             </button>`;
           }).join("")
@@ -3279,7 +3279,7 @@
       yearOptions.innerHTML = Array.from(yearSelect.options).map((option) => {
         const selected = option.value === yearSelect.value;
         return `<button type="button" class="payroll-filter-option payroll-compact-option${selected ? " is-selected" : ""}" data-action="select-workspace-year" data-value="${escapeHtml(option.value)}" role="option" aria-selected="${selected ? "true" : "false"}">
-          <span class="payroll-filter-radio" aria-hidden="true"></span><strong>${escapeHtml(option.textContent || option.value)}</strong>
+<strong>${escapeHtml(option.textContent || option.value)}</strong>
         </button>`;
       }).join("");
     }
@@ -3290,7 +3290,7 @@
         const selected = option.value === periodSelect.value;
         const number = period && period.periodNumber != null ? period.periodNumber : option.textContent;
         return `<button type="button" class="payroll-filter-option payroll-compact-option${selected ? " is-selected" : ""}" data-action="select-workspace-period" data-value="${escapeHtml(option.value)}" role="option" aria-selected="${selected ? "true" : "false"}">
-          <span class="payroll-filter-radio" aria-hidden="true"></span><span><strong>${escapeHtml(String(number || "—"))} · ${escapeHtml(({weekly:'单周',biweekly:'双周',semimonthly:'半月',monthly:'一月',custom:'自定义 10 天'})[period?.frequency] || '双周')}${period?.transition ? ' · 过渡期' : ''}</strong><small style="display:block">${escapeHtml(period?.rangeLabel || '')}</small></span>${isCurrentPayrollPeriod(period) ? `<span class="payroll-period-now">${escapeHtml(T("workspace.now"))}</span>` : ""}
+<span><strong>${escapeHtml(String(number || "—"))} · ${escapeHtml(({weekly:'单周',biweekly:'双周',semimonthly:'半月',monthly:'一月',custom:'自定义 10 天'})[period?.frequency] || '双周')}${period?.transition ? ' · 过渡期' : ''}</strong><small style="display:block">${escapeHtml(period?.rangeLabel || '')}</small></span>${isCurrentPayrollPeriod(period) ? `<span class="payroll-period-now">${escapeHtml(T("workspace.now"))}</span>` : ""}
         </button>`;
       }).join("");
     }

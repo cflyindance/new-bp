@@ -120,7 +120,11 @@ export function renderPermissionCheckboxTree(roots:RoleTreeNode[],s:RoleTreeStat
     </span>
   </div>`;
   const pickedPages=selected.filter(node=>node.kind==='page').length;
-  const menu=(id:string,title:string,options:[string,string][],active='',radio=false,disabled=false)=>`<button type="button" class="pc-picker-${radio?'filter':'batch'}" popovertarget="pc-picker-${id}" ${disabled?'disabled':''}>${title}${radio?'':' <span aria-hidden="true">⌄</span>'}</button><div id="pc-picker-${id}" class="pc-rt-choice-options pc-picker-options ${radio?'pc-picker-radio':''}" popover="auto" aria-label="${title}">${options.map(([value,label])=>`<button type="button" data-picker-option="${id}" data-value="${value}" aria-pressed="${active===value}">${label}</button>`).join('')}</div>`;
+  const menu=(id:string,title:string,options:[string,string][],active='',radio=false,disabled=false)=>{
+    const selected=radio?options.find(([value])=>value===active)?.[1]:undefined;
+    const caption=selected?title+' · '+selected:title;
+    return `<button type="button" class="pc-picker-${radio?'filter':'batch'}" popovertarget="pc-picker-${id}" ${disabled?'disabled':''}>${esc(caption)}${radio?'':' <span aria-hidden="true">⌄</span>'}</button><div id="pc-picker-${id}" class="pc-rt-choice-options pc-picker-options ${radio?'pc-picker-radio':''}" popover="auto" aria-label="${title}">${options.map(([value,label])=>`<button type="button" data-picker-option="${id}" data-value="${value}" aria-pressed="${active===value}">${label}</button>`).join('')}</div>`;
+  };
   const batchTargets=visibility?visibleRoleBatchTargets(roots,p.effective).filter(n=>(p.choices?.(n)??treeChoices(n)).some(([value])=>value==='edit')):[];
   const batchMenu=menu('batch',`批量设置 (${batchTargets.length})`,[['read','只读'],['edit','可编辑']],'',false,!batchTargets.length);
   const menuVisibility=visibility?unselectedRoleMenus(roots,p.effective):undefined;

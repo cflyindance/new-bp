@@ -271,8 +271,6 @@
 .pc-picker-options.pc-picker-radio { position-area:block-end span-inline-end; width:240px; max-width:calc(100vw - 28px); max-height:272px; overflow:auto; }
 .pc-picker-options:not(.pc-picker-radio) { min-width:120px; }
 .pc .pc-rt-choice-options button { min-height:48px; border-radius:12px; padding-inline:12px; }
-.pc-picker-radio button::before { content:""; display:inline-block; vertical-align:-2px; width:16px; height:16px; border:1px solid #999; border-radius:50%; margin-inline-end:8px; }
-.pc-picker-radio button[aria-pressed=true]::before { border:5px solid #1677ff; }
 .pc-dialog.pc-role-store-workspace-dialog { width:min(1000px,calc(100vw - 32px)); border-radius:16px; }
 .pc-role-store-workspace-dialog .pc-store-picker-toolbar { gap:12px; margin-bottom:16px; }
 .pc-role-store-workspace-dialog .pc-store-picker-toolbar input[type=search] { width:min(320px,100%); min-height:48px; }
@@ -427,7 +425,7 @@
 :is(#permission-center,#m-permission-center) .pc-picker-radio { padding: 8px; }
 :is(#permission-center,#m-permission-center) .pc-picker-radio:popover-open { display: grid; gap: 4px; }
 :is(#permission-center,#m-permission-center) .pc-picker-radio button { border: 0; border-radius: 10px; min-height: 48px; justify-content: flex-start; }
-:is(#permission-center,#m-permission-center) .pc-picker-radio button[aria-pressed=true] { background: #e4f2ff; color: #005abe; }
+.pc-picker-radio button[aria-pressed=true] { background: #e4f2ff; color: #005abe; }
 :is(#permission-center,#m-permission-center) #pc-audit-calendar :is(.pc-audit-days button,.pc-audit-month header button,[data-do=audit-today]) { border: 0; border-radius: 12px; }
 :is(#permission-center,#m-permission-center) #pc-audit-calendar [data-do=audit-today] { color: #005abe; }
 
