@@ -22,13 +22,16 @@ export function bindBrandRegions(): void {
   const canEdit = canEditBrandBasicInfo(merchant);
   const render = () => {
     const regions = getMerchantRegions(merchantId);
+    const regionIds = new Set(regions.map(region => region.regionId));
+    let unassigned = 0;
     const storeCounts = new Map<string, number>();
     for (const store of getMerchantStores(merchantId)) {
       storeCounts.set(store.regionId, (storeCounts.get(store.regionId) ?? 0) + 1);
+      if (!regionIds.has(store.regionId)) unassigned++;
     }
     host.innerHTML = `<header class="ba-head"><h2>品牌区域</h2>${
       canEdit ? '<button type="button" class="ba-btn ba-primary" data-create-brand-region>新建区域</button>' : ''
-    }</header>${regions.length ? `<ul class="brand-region-grid">${regions.map(region => `
+    }</header>${regions.length || unassigned ? `<ul class="brand-region-grid">${regions.map(region => `
       <li class="brand-region-card">
         <div class="brand-region-card-heading"><h3>${esc(region.name)}</h3>${canEdit ? renderBrandMoreActions(
           `${esc(region.name)}的更多操作`, `
@@ -36,7 +39,10 @@ export function bindBrandRegions(): void {
             <button type="button" class="ba-btn" data-region-delete="${esc(region.regionId)}" data-brand-more-danger>删除</button>`
         ) : ''}</div>
         <a class="brand-region-card-count brand-region-stores-link" href="${merchantDetailHref(merchantId, 'org')}?region=${encodeURIComponent(region.regionId)}" aria-label="查看${esc(region.name)}的门店"><strong>${storeCounts.get(region.regionId) ?? 0}</strong><span>家门店</span><span aria-hidden="true">→</span></a>
-      </li>`).join('')}</ul>` : '<p class="ba-empty">暂无品牌区域</p>'}`;
+      </li>`).join('')}${unassigned ? `
+      <li class="brand-region-card"><div class="brand-region-card-heading"><h3>未分配区域</h3></div>
+        <a class="brand-region-card-count brand-region-stores-link" href="${merchantDetailHref(merchantId, 'org')}?region=%40unassigned" aria-label="查看未分配区域的门店"><strong>${unassigned}</strong><span>家门店</span><span aria-hidden="true">→</span></a>
+      </li>` : ''}</ul>` : '<p class="ba-empty">暂无品牌区域</p>'}`;
     bindBrandMoreActions(host);
   };
   host.addEventListener('click', event => {

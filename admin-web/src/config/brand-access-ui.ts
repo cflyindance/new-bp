@@ -1,4 +1,4 @@
-import { getMerchantRegions } from './enterprise-merchant-store';
+import { getMerchantRegions, setBrandStoreRegions } from './enterprise-merchant-store';
 import { renderPageStoreFilter } from "../ui/page-store-filter";
 import { canCorrectBrandAdminInvitation, wasOpenedByEmail } from './brand-access-domain';
 import { storeBusinessStatusFilter } from './store-business-status-filter';
@@ -391,19 +391,22 @@ function renderStoreFields(store:Parameters<typeof getStoreOperatingStatus>[0],c
   `;
 }
 
-function openAssociation(id:string,onSaved:()=>void):void {
+function openAssociation(id:string,onSaved:()=>void,editingStoreIds?:string[]):void {
   const merchant=getMerchantById(id)!;
   const version=brandConfigurationVersion(id);
-  const candidates=listBrandAssociationCandidates(undefined,merchant.enterpriseId).filter(store=>store.merchantId!==id);
+  const editIds = editingStoreIds ? new Set(editingStoreIds) : undefined;
+  const candidates=editIds ? getMerchantStores(id).filter(store=>editIds.has(store.storeId))
+    : listBrandAssociationCandidates(undefined,merchant.enterpriseId).filter(store=>store.merchantId!==id);
   const candidateById = new Map(candidates.map(store => [store.storeId, store]));
   const regions = getMerchantRegions(id);
   const options = '<option value="">未分配区域</option>' + regions.map(region =>
     `<option value="${esc(region.regionId)}">${esc(region.name)}</option>`).join('');
-  let step = 1;
+  let step = editingStoreIds ? 2 : 1;
   const assignments: Record<string, string> = {};
-  const bulkSelected = new Set<string>();
+  const bulkSelected = new Set<string>(editingStoreIds);
+  if (editingStoreIds) candidates.forEach(store=>{assignments[store.storeId]=store.regionId;});
   const rows=candidates.map(store=>`<tr data-candidate="${esc(store.name+' '+store.storeId)}">
-    <td><input type="checkbox" name="storeIds" value="${esc(store.storeId)}" aria-label="选择${esc(store.name)}"></td>
+    <td><input type="checkbox" name="storeIds" value="${esc(store.storeId)}" aria-label="选择${esc(store.name)}" ${editingStoreIds ? 'checked' : ''}></td>
     ${renderStoreIdentityAndStatus(store,true)}
     <td class="brand-store-address">${esc(store.address?.trim()||'—')}</td>
     <td>${esc(store.postalCode?.trim()||'—')}</td>
@@ -442,7 +445,12 @@ function openAssociation(id:string,onSaved:()=>void):void {
     }
     const ids=new FormData(form).getAll('storeIds').map(String);
     if(!ids.length)throw Error('请至少选择一家门店。');
-    associateBrandStores(id,ids,version,authorizeBrandManagement(id,'m-platform'),assignments);
+    if(editingStoreIds) {
+      const changes=candidates.filter(store=>ids.includes(store.storeId)&&store.regionId!==assignments[store.storeId])
+        .map(store=>({storeId:store.storeId,before:store.regionId,after:assignments[store.storeId]??''}));
+      if(!changes.length)return false;
+      setBrandStoreRegions(id,changes);
+    } else associateBrandStores(id,ids,version,authorizeBrandManagement(id,'m-platform'),assignments);
     onSaved();
     return true;
   }, {action:'确认保存',topActions:true});
@@ -457,6 +465,10 @@ function openAssociation(id:string,onSaved:()=>void):void {
   const radios=[...d.querySelectorAll<HTMLInputElement>('[name=bulkRegion]')];
   const apply=d.querySelector<HTMLButtonElement>('[data-association-apply]')!;
   const bulkTrigger=d.querySelector<HTMLButtonElement>('[data-association-bulk-trigger]')!;
+  if(editingStoreIds) {
+    bulkTrigger.textContent='统一调整门店区域 ▾';
+    d.querySelector('.brand-association-region-options legend')!.textContent='统一调整门店区域';
+  }
   const bulkPanel=d.querySelector<HTMLElement>('[data-association-bulk-panel]')!;
   const closeBulk=()=>{
     if(bulkPanel.matches(':popover-open'))bulkPanel.hidePopover();
@@ -481,13 +493,13 @@ function openAssociation(id:string,onSaved:()=>void):void {
   submit.before(back);
   back.hidden=true;
   const renderAssignments=()=>{
-    const heading=step===1?'添加新门店':'设置门店区域';
+    const heading=step===1?'添加新门店':editingStoreIds?'调整门店区域':'设置门店区域';
     d.querySelector('.ba-dialog-header h2')!.textContent=heading;
     d.setAttribute('aria-label',heading);
     d.querySelector<HTMLElement>('[data-association-pick]')!.hidden=step!==1;
     d.querySelector<HTMLElement>('[data-association-assign]')!.hidden=step!==2;
     closeBulk();
-    back.hidden=step===1;
+    back.hidden=step===1||!!editingStoreIds;
     const body=d.querySelector<HTMLElement>('[data-association-selected]')!;
     body.innerHTML=checks.filter(input=>input.checked).map(input=>{
       const store=candidateById.get(input.value)!;
@@ -515,12 +527,12 @@ function openAssociation(id:string,onSaved:()=>void):void {
     };
     body.querySelectorAll<HTMLSelectElement>('[data-association-region]').forEach(select=>{
       select.value=assignments[select.dataset.associationRegion!]??'';
-      select.onchange=()=>{assignments[select.dataset.associationRegion!]=select.value;};
+      select.onchange=()=>{assignments[select.dataset.associationRegion!]=select.value;updateSelectAll();};
     });
     body.querySelectorAll<HTMLButtonElement>('[data-association-remove]').forEach(button=>{
       button.onclick=()=>{
         checks.find(input=>input.value===button.dataset.associationRemove)!.checked=false;
-        if(!checks.some(input=>input.checked))step=1;
+        if(!editingStoreIds&&!checks.some(input=>input.checked))step=1;
         renderAssignments();
       };
     });
@@ -536,6 +548,7 @@ function openAssociation(id:string,onSaved:()=>void):void {
       if(bulkSelected.has(select.dataset.associationRegion!))select.value=assignments[select.dataset.associationRegion!]??'';
     });
     closeBulk();
+    updateSelectAll();
   };
   radios.forEach(radio=>radio.onchange=()=>{batchValue=radio.value;updateSelectAll();});
   d.querySelector('[data-association-cancel]')!.addEventListener('click',()=>{closeBulk();bulkTrigger.focus();});
@@ -544,14 +557,14 @@ function openAssociation(id:string,onSaved:()=>void):void {
     const shown=visible();
     const count=shown.filter(input=>input.checked).length;
     const selected=checks.filter(input=>input.checked).length;
-    submit.disabled=!selected;
-    submit.textContent=step===1?`下一步（${selected}）`:`确认添加（${selected}）`;
+    submit.disabled=!selected||!!editingStoreIds&&!candidates.some(store=>checks.some(input=>input.checked&&input.value===store.storeId)&&store.regionId!==(assignments[store.storeId]??''));
+    submit.textContent=editingStoreIds?'确认保存':step===1?`下一步（${selected}）`:`确认添加（${selected}）`;
     d.querySelector('[data-association-count]')!.textContent=`已选 ${selected} 家门店`;
     const bulkCount=checks.filter(input=>input.checked&&bulkSelected.has(input.value)).length;
     apply.disabled=!bulkCount||batchValue===undefined;
     bulkTrigger.disabled=!bulkCount;
     apply.textContent=`应用到 ${bulkCount} 家门店`;
-    d.querySelector('[data-association-count]')!.textContent=`待添加 ${selected} 家门店 · 已勾选 ${bulkCount} 家`;
+    d.querySelector('[data-association-count]')!.textContent=editingStoreIds?`${selected} 家门店 · 已勾选 ${bulkCount} 家`:`待添加 ${selected} 家门店 · 已勾选 ${bulkCount} 家`;
     const bulkAll=d.querySelector<HTMLInputElement>('[data-association-select-all]')!;
     bulkAll.checked=selected>0&&bulkCount===selected;
     bulkAll.indeterminate=bulkCount>0&&bulkCount<selected;
@@ -576,7 +589,12 @@ function openAssociation(id:string,onSaved:()=>void):void {
     updateSelectAll();
   };
   checks.forEach(input=>{input.onchange=updateSelectAll;});
-  updateSelectAll();
+  if(editingStoreIds)renderAssignments();
+  else updateSelectAll();
+}
+
+function openStoreRegionEditor(id: string, storeIds: string[], onSaved: () => void): void {
+  openAssociation(id, onSaved, storeIds);
 }
 
 function openStoreServicePauseMark(merchantId: string, storeId: string, onSaved: () => void): void {
@@ -908,7 +926,7 @@ export function bindBrandWorkspaces(storeDetails?: {canView:(brandId:string,stor
         const batchAction = detail && source === 'm-platform'
           ? renderBrandUnavailableAction('批量配置菜单', 'brand-batch-menu-unavailable')
           : button('批量配置菜单','batch',true);
-        const storeActions = `${admin?batchAction:''}${source==='m-platform'?button('添加新门店','associate'):''}`;
+        const storeActions = `${showRegion&&canEditBrandBasicInfo(merchant)?'<button type="button" class="ba-btn" data-region-edit-batch disabled>调整门店区域</button>':''}${admin?batchAction:''}${source==='m-platform'?button('添加新门店','associate'):''}`;
         const rows = stores.map(store=>{
           const canViewDetails=source==='m-platform'&&!!storeDetails?.canView(id,store.storeId);
           const configAction = source === 'm-platform' && detail
@@ -916,6 +934,7 @@ export function bindBrandWorkspaces(storeDetails?: {canView:(brandId:string,stor
             : button('配置菜单',`store:${store.storeId}`);
           const actions=(canViewDetails?`<button type="button" class="ba-btn" data-brand-store-details data-ba="details:${esc(store.storeId)}">门店详情</button>`:'')
             +(admin?button('查看生效菜单',`effective:${store.storeId}`) + configAction:'')
+            +(showRegion&&canEditBrandBasicInfo(merchant)?button('调整门店区域',`store-region:${store.storeId}`):'')
             +(source==='m-platform'&&detail&&canEditBrandBasicInfo(merchant)?button(store.servicePauseMarked?'取消暂停标记':'暂停服务',`store-service-mark:${esc(store.storeId)}`):'')
             +(source==='m-platform'&&canRemoveBrandStore(merchant,store)?`<button type="button" class="ba-btn" data-ba="remove-store:${esc(store.storeId)}">移除门店</button>`:'');
           return `<tr data-store-region="${esc(regions.has(store.regionId) ? store.regionId : '@unassigned')}" data-store-row="${esc(store.name+' '+store.storeId)}">
@@ -940,8 +959,13 @@ export function bindBrandWorkspaces(storeDetails?: {canView:(brandId:string,stor
         const all=root.querySelector<HTMLInputElement>('[data-select-all]')!;
         const boxes=[...root.querySelectorAll<HTMLInputElement>('[data-store-id]')];
         const visible=()=>boxes.filter(box=>!box.closest('tr')!.hidden);
+        root.querySelector<HTMLButtonElement>('[data-region-edit-batch]')?.addEventListener('click',()=>{
+          openStoreRegionEditor(id,boxes.filter(box=>box.checked).map(box=>box.dataset.storeId!),render);
+        });
         const sync=()=>{
           const shown=visible(), checked=shown.filter(box=>box.checked).length;
+          const regionButton=root.querySelector<HTMLButtonElement>('[data-region-edit-batch]');
+          if(regionButton){const selected=boxes.filter(box=>box.checked);regionButton.disabled=!selected.length;regionButton.textContent=selected.length?`调整门店区域（${selected.length}）`:'调整门店区域';}
           all.disabled=!shown.length;
           all.checked=shown.length>0&&checked===shown.length;
           all.indeterminate=checked>0&&!all.checked;
@@ -984,6 +1008,7 @@ export function bindBrandWorkspaces(storeDetails?: {canView:(brandId:string,stor
         if(source==='m-platform'&&action.startsWith('admin-status:'))openBrandAdmin(id,action.slice(13),render,'status');
         if(action==='edit-menu')openBrandMenus(id,render);
         if(action==='associate')openAssociation(id,render);
+        if(source==='m-platform'&&action.startsWith('store-region:'))openStoreRegionEditor(id,[action.slice('store-region:'.length)],render);
         if(source==='m-platform'&&action.startsWith('store-service-mark:'))openStoreServicePauseMark(id,action.slice('store-service-mark:'.length),render);
         if(source==='m-platform'&&action.startsWith('remove-store:'))openStoreRemoval(id,action.slice('remove-store:'.length),render);
         if(action==='new-account')openAccount(id,undefined,source,render);

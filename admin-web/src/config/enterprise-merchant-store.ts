@@ -1992,6 +1992,32 @@ export function changeMerchantRegion(
   notifyChainBrandOrgSyncForMerchant(merchantId);
 }
 
+export function setBrandStoreRegions(
+  merchantId: string, changes: ReadonlyArray<{ storeId: string; before: string; after: string }>,
+): void {
+  const actor = getAuthenticatedEmail();
+  const snapshot = structuredClone(readSnapshot());
+  const merchant = snapshot.merchants.find(item => item.merchantId === merchantId);
+  if (!actor || !merchant || !canEditBrandBasicInfo(merchant)) throw Error('当前品牌不可调整门店区域。');
+  const operationId = genId('store-region');
+  for (const change of changes) {
+    const store = snapshot.stores.find(item => item.merchantId === merchantId && item.storeId === change.storeId);
+    const target = snapshot.regions.find(item => item.merchantId === merchantId && item.regionId === change.after);
+    if (!store || !providerTargetAllowed(merchantId, change.storeId) || store.regionId !== change.before ||
+      change.after && (!target || target.brandId !== store.brandId)) throw Error('门店归属、区域或权限已变化，请重新打开后重试。');
+    if (change.before === change.after) continue;
+    store.regionId = change.after;
+    appendChangelog(snapshot, { merchantId, storeId: store.storeId, action: 'org.store.region.update', operatorEmail: actor,
+      detail: `调整「${store.name}」所属区域`,
+      facts: { category: '品牌门店', title: '设置所属区域', target: store.name + ' · ' + store.storeId,
+        source: 'M 平台运营', operationId, fields: [{ name: '所属区域',
+          before: snapshot.regions.find(item => item.regionId === change.before)?.name ?? '未分配区域',
+          after: target?.name ?? '未分配区域' }] } });
+  }
+  persistBrandConfiguration(snapshot);
+  notifyChainBrandOrgSyncForMerchant(merchantId);
+}
+
 export function setStoreServicePauseMark(merchantId: string, storeId: string, paused: boolean): void {
   const actor = getAuthenticatedEmail();
   const snapshot = structuredClone(readSnapshot());

@@ -813,3 +813,9 @@
   .brand-detail-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
   .brand-detail-metrics a:nth-child(3) { border-left: 0; }
 }
+
+.brand-form-modal.brand-store-region-editor { width: min(1120px, calc(100vw - 32px)); }
+.brand-store-region-editor table { width: 100%; table-layout: fixed; }
+.brand-store-region-editor :is(td,th) { text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.brand-store-region-editor th:first-child { width: 40px; }
+.brand-store-region-editor select { max-width: 100%; min-width: 0; }
