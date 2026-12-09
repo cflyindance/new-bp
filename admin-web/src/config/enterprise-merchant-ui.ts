@@ -684,6 +684,7 @@ function renderMerchantDetailOverview(merchant: NonNullable<ReturnType<typeof ge
         <h2 class="text-sm font-semibold">经营摘要</h2>
         <div class="brand-detail-metrics">
           ${metric("门店数", storeCount, "家", "org")}
+          ${metric("区域数", getMerchantRegions(id).length, "个", "regions")}
           ${metric("品牌开通页面", pageCount, "页", "capabilities")}
           ${metric("可用管理员", availableAdmins, "人", "accounts")}
         </div>
