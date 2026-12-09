@@ -1125,24 +1125,54 @@ export function bindProductImages(root: HTMLElement): void {
       const focusedKey = focused instanceof HTMLElement && container.contains(focused)
         ? focused.dataset.productInclude ?? focused.dataset.productResolve : undefined;
 
-      container.innerHTML = `<div class="mpi-table mpi-batch-results"><table aria-label="商品匹配结果">
-        <thead><tr><th>商品名称</th><th>门店</th><th>产线/渠道</th><th>现用图</th><th>匹配新图</th><th>匹配状态</th><th>纳入更新</th></tr></thead>
-        <tbody>${filtered.slice(matchPage * limit, (matchPage + 1) * limit).map(({ target, index, row, isIncluded, status }) => `<tr>
-          <td>${esc(target.name)}</td><td>${esc(target.store)}</td><td>${channelName(target.channel)}</td>
+      const grouped = groupTargets !== undefined;
+      const previousTable = grouped ? container.querySelector<HTMLElement>('[data-detail-scroll]') : null;
+      const scrollTop = previousTable?.dataset.detailScroll === String(matchPage) ? previousTable.scrollTop : 0;
+      const scrollLeft = previousTable?.scrollLeft ?? 0;
+      const pageEntries = filtered.slice(matchPage * limit, (matchPage + 1) * limit);
+      const renderRow = ({ target, index, row, isIncluded, status }: typeof pageEntries[number]) => {
+        const pending = status === 'matched' && isIncluded;
+        const resultLabel = status === 'matched'
+          ? pending ? state.assignments[target.id] ? '待覆盖' : '待新增' : row?.result.status === 'skipped' ? '已有图跳过' : '已排除'
+          : row?.candidates && row.candidates.length > 1 ? '同名待处理' : '未匹配';
+        return `<tr>
+          <td>${esc(target.name)}</td>${grouped ? '' : `<td>${esc(target.store)}</td>`}<td>${channelName(target.channel)}</td>
           <td>${thumbnail(target.id)}</td>
           <td>${isIncluded ? `<span data-review-variant="${index}" title="${esc(row!.source.filename)}">生成预览…</span>` : '—'}</td>
-          <td><span title="${esc(row?.result.reason ?? '未匹配到图片')}">${status === 'matched' ? '已匹配' : '未匹配'}</span>
-            ${status === 'matched' && !isIncluded ? `<span class="mpi-review-row-note">${row?.result.status === 'skipped' ? '已有图跳过' : '已排除'}</span>` : ''}
+          <td>${grouped
+            ? `<span class="mpi-result-status" data-status="${pending ? 'ready' : status}" title="${esc(row?.result.reason ?? '未匹配到图片')}">${resultLabel}</span>`
+            : `<span title="${esc(row?.result.reason ?? '未匹配到图片')}">${status === 'matched' ? '已匹配' : '未匹配'}</span>
+              ${status === 'matched' && !isIncluded ? `<span class="mpi-review-row-note">${resultLabel}</span>` : ''}`}
             ${row?.candidates && row.candidates.length > 1 ? `<select data-product-resolve="${index}" aria-label="选择同名商品">
               <option value="">请选择</option>${row.candidates.map(item => `<option value="${esc(item.id)}" ${item.id === row.target?.id ? 'selected' : ''}>${esc(item.name)} · ${dishTypeLabel[item.dishType]} · ${esc(item.category)} · ${esc(item.productId)}</option>`).join('')}
             </select>` : ''}</td>
           <td>${row?.result.status === 'ready' ? `<input type="checkbox" data-product-include="${index}" aria-label="纳入更新 ${esc(target.name)}" ${isIncluded ? 'checked' : ''} ${saving || reading ? 'disabled' : ''}>` : '—'}</td>
-        </tr>`).join('') || '<tr><td colspan="7">没有符合条件的商品</td></tr>'}</tbody>
+        </tr>`;
+      };
+      const storeGroups = new Map<string, typeof pageEntries>();
+      if (grouped) {
+        for (const entry of pageEntries) {
+          const storeId = entry.target.storeId;
+          const group = storeGroups.get(storeId);
+          if (group) group.push(entry);
+          else storeGroups.set(storeId, [entry]);
+        }
+      }
+      const body = grouped && storeGroups.size
+        ? [...storeGroups.values()].map(group => `<tbody>
+          <tr class="mpi-detail-store"><th scope="rowgroup" colspan="6">${esc(group[0].target.store)}</th></tr>
+          ${group.map(renderRow).join('')}</tbody>`).join('')
+        : `<tbody>${pageEntries.map(renderRow).join('') || `<tr><td colspan="${grouped ? 6 : 7}">没有符合条件的商品</td></tr>`}</tbody>`;
+
+      container.innerHTML = `<div class="mpi-table mpi-batch-results" ${grouped ? `data-detail-scroll="${matchPage}" tabindex="0" aria-label="商品匹配明细表格"` : ''}><table aria-label="商品匹配结果">
+        <thead><tr><th>商品名称</th>${grouped ? '' : '<th>门店</th>'}<th>产线/渠道</th><th>现用图</th><th>匹配新图</th><th>${grouped ? '更新结果' : '匹配状态'}</th><th>纳入更新</th></tr></thead>
+        ${body}
       </table></div>
       <div class="mpi-tools mpi-review-pagination"><span data-review-count role="status">共 ${filtered.length} 项 · 第 ${matchPage + 1}/${pageCount} 页</span>
         <button type="button" class="ba-btn" data-match-prev ${matchPage === 0 ? 'disabled' : ''}>上一页</button>
         <button type="button" class="ba-btn" data-match-next ${matchPage + 1 >= pageCount ? 'disabled' : ''}>下一页</button>
       </div>`;
+      container.querySelector<HTMLElement>('[data-detail-scroll]')?.scrollTo(scrollLeft, scrollTop);
       for (const [selector, increment] of [['[data-match-prev]', -1], ['[data-match-next]', 1]] as const) {
         container.querySelector<HTMLButtonElement>(selector)!.onclick = () => {
           matchPage += increment;
@@ -1232,6 +1262,8 @@ export function bindProductImages(root: HTMLElement): void {
         const group = groups.get(imageDetails.sourceId);
         if (!group) imageDetails.dialog.close();
         else {
+          imageDetails.dialog.querySelector<HTMLElement>('[data-image-detail-summary]')!.textContent =
+            `命中 ${group.stores.size} 家门店 · ${group.channels.size} 个渠道 · 待更新 ${group.added + group.replaced} 条`;
           const issues = imageDetails.dialog.querySelector<HTMLElement>('[data-image-detail-issues]')!;
           const issueDetails = [...group.issues, ...group.missing];
           const wasOpen = issues.querySelector('details')?.open ?? !group.targets.size;
@@ -1267,8 +1299,12 @@ export function bindProductImages(root: HTMLElement): void {
           const sourceId = button.dataset.reviewImage!;
           const group = groups.get(sourceId)!;
           const detailDialog = openDialog('图片匹配明细', `
-            <p class="mpi-review-detail-name">${esc(group.source.filename)}</p>
-            <div data-image-detail-issues></div><div data-image-detail-matches></div>`);
+            <div class="mpi-image-detail-context">
+              <p class="mpi-review-detail-name">${esc(group.source.filename)}</p>
+              <p data-image-detail-summary role="status"></p>
+              <div data-image-detail-issues></div>
+            </div>
+            <div data-image-detail-matches></div>`);
           detailDialog.classList.add('mpi-image-detail-dialog');
           detailDialog.addEventListener('keydown', event => {
             if (event.key !== 'Escape') return;
