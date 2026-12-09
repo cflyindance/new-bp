@@ -1,7 +1,7 @@
 import {auditDayKey as dayKey,renderAuditCalendar} from './permission-audit-calendar';
 import {accountExtraStoreIds,accessibleEmployeeStores,roleBindingScope,type Scope} from './center-domain';
 import {renderRoleGrantedTree,renderRoleSummary,renderRoleTree,visibleRoleTree} from './center-role-tree';
-import {createRoleTreeState,buildRoleTree,flattenRoleTree,roleSelectionTargets,roleSelectionState,toggleRoleSelection,applyTreeChoice,applyTreeBatch,selectSavedRolePermissions,countEffectiveRolePermissions} from './center-role-tree-model';
+import {createRoleTreeState,buildRoleTree,flattenRoleTree,roleSelectionTargets,roleSelectionState,toggleRoleSelection,applyTreeChoice,applyTreeBatch,treeEffective,countEffectiveRolePermissions} from './center-role-tree-model';
 import {listStaffLoginAccounts} from './staff-account-store';
 import {openCenterAccount,deleteCenterAccount} from './center-account-opening';
 import {accountOpeningFields,accountPasswordFields,bindAccountOpening,invitationStatus} from './account-opening-ui';
@@ -92,8 +92,6 @@ export function bindCenterPage(): void {
   const treeNode=(id:string)=>flattenRoleTree(treeNodes).find(n=>n.id===id);
   const originalRole=()=>state.roles.find(r=>r.id===roleId)??initialRole!;
   const treeRole=()=>pickerRole??role()!;
-  const savedRole=originalRole();
-  if(savedRole&&!roleView)selectSavedRolePermissions(catalog,treeNodes,roleTree.selected,savedRole);
   const hasPendingChanges=()=>roleId?JSON.stringify(role())!==JSON.stringify(originalRole()):dirty;
   let roleSaveNotice='';
   const employee=()=>draft.employees.find(e=>e.id===employeeId);
@@ -252,7 +250,7 @@ export function bindCenterPage(): void {
     const count=permissionCount(r);
     const permission=`<section id="pc-role-permissions" class="pc-role-config-surface"><div class="pc-role-section-heading"><div><h2>角色权限</h2>${count?`<p class="pc-role-summary-count">共 <mark>${count}</mark> 项</p>`:''}</div><div class="pc-actions">${count?btn('查看菜单效果','preview'):''}${configure}</div></div>${count?renderRoleSummary(catalog,r,treeNodes,roleSummaryCategory):'<div class="pc-picker-empty">未配置</div>'}</section>`;
     const scope=`<section id="pc-role-stores" class="pc-role-config-surface"><div class="pc-role-section-heading"><div><h2>授权门店</h2>${r.defaultStoreIds?.length?`<p class="pc-muted">共 ${r.defaultStoreIds.length} 家</p>`:''}</div>${roleView?'':`<button type="button" data-role-default-stores="${esc(r.id)}">${r.defaultStoreIds?.length?'配置':'添加'}</button>`}</div>${roleStoreTable(r.defaultStoreIds??[])}</section>`;
-    return `<section class="pc-full pc-role-config" data-scroll="role-config">${heading}<div class="pc-role-config-scroll" data-role-config-start="${section==='stores'?'stores':section==='permissions'?'permissions':''}">${info+permission+scope}</div>${pickerRole?`<dialog class="pc-dialog pc-role-permission-workspace" aria-label="配置角色权限"><section class="pc"><header class="pc-heading"><div class="pc-actions"><button type="button" data-do="close-role-permission-picker" aria-label="关闭">×</button><div><h2>配置角色权限</h2><small class="pc-muted">已选 ${roleSelectionTargets(treeNodes).filter(node=>node.kind==='page'&&roleTree.selected.has(node.id)).length} 个页面</small></div></div>${btn('确定','confirm-role-permission-picker','primary')}</header><div class="pc-picker-body">${renderRoleTree(catalog,pickerRole,r,roleTree)}</div></section></dialog>`:''}</section>`;
+    return `<section class="pc-full pc-role-config" data-scroll="role-config">${heading}<div class="pc-role-config-scroll" data-role-config-start="${section==='stores'?'stores':section==='permissions'?'permissions':''}">${info+permission+scope}</div>${pickerRole?`<dialog class="pc-dialog pc-role-permission-workspace" aria-label="配置角色权限"><section class="pc"><header class="pc-heading"><div class="pc-actions"><button type="button" data-do="close-role-permission-picker" aria-label="关闭">×</button><div><h2>配置角色权限</h2><small class="pc-muted">可见 ${roleSelectionTargets(treeNodes).filter(node=>node.kind==='page'&&treeEffective(catalog,pickerRole!,node)!=='hidden').length} 个页面</small></div></div>${btn('确定','confirm-role-permission-picker','primary')}</header><div class="pc-picker-body">${renderRoleTree(catalog,pickerRole,r,roleTree,true)}</div></section></dialog>`:''}</section>`;
   }
   function staffDetail():string {
     const e=employee();if(!e)return '<div class="pc-empty">员工不存在</div>';
@@ -345,10 +343,8 @@ export function bindCenterPage(): void {
   }
   const field=(d:HTMLDialogElement,id:string)=>(d.querySelector(`[name="${id}"]`) as HTMLInputElement|HTMLSelectElement).value;
   function commit(next:CenterState,id:string,action:string):void {
-    const previous=roleId===id&&action==='更新角色权限'?originalRole():undefined;
     state=saveCenterState(next,state.version,id,action,actor());
     draft=structuredClone(state);dirty=false;leaveGuard=undefined;
-    if(previous)selectSavedRolePermissions(catalog,treeNodes,roleTree.selected,originalRole(),previous);
     if(roleId&&roleId===id)roleSaveNotice=action==='批量更新角色权限'?'批量权限已保存':'权限已保存';
     render();
   }
@@ -356,7 +352,8 @@ export function bindCenterPage(): void {
     if(!role()||roleView)return;
     pickerRole=structuredClone(role()!);
     roleTree.selected.clear();
-    selectSavedRolePermissions(catalog,treeNodes,roleTree.selected,pickerRole);
+    roleTree.batchSelection=false;
+    roleTree.checkedFilter=undefined;
     render();
   }
   function closeRolePicker(apply:boolean):void {
@@ -818,6 +815,14 @@ export function bindCenterPage(): void {
         root!.querySelector<HTMLInputElement>('.pc-rt-prototype-toolbar [data-role-tree-search]')?.focus();
         return;
       }
+      if(pickerRole&&b.hasAttribute('data-role-tree-batch-toggle')){
+        roleTree.batchSelection=!roleTree.batchSelection;
+        roleTree.selected.clear();
+        roleTree.checkedFilter=undefined;
+        render();
+        root.querySelector<HTMLButtonElement>('[data-role-tree-batch-toggle]')?.focus({preventScroll:true});
+        return;
+      }
       if(b.hasAttribute('data-role-tree-select-global')){
         toggleRoleSelection(treeNodes,treeNodes,roleTree.selected,!roleSelectionState(treeNodes,roleTree.selected).checked);
         render();root!.querySelector<HTMLElement>('[data-role-tree-select-global]')?.focus();return;
@@ -1006,6 +1011,14 @@ export function bindCenterPage(): void {
         const mode=target.value;
         target.value='';
         if(mode==='hidden'||mode==='read'||mode==='edit')openRoleBatch(mode);
+        return;
+      }
+      if(pickerRole&&target.hasAttribute('data-role-tree-visible')){
+        const id=target.dataset.roleTreeVisible!;
+        const node=treeNode(id);
+        if(node)applyTreeChoice(catalog,pickerRole,node,(target as unknown as HTMLInputElement).checked?'read':'hidden');
+        render();
+        root.querySelector<HTMLInputElement>('[data-role-tree-visible="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});
         return;
       }
       if(target.hasAttribute('data-role-tree-grant')){const n=treeNode(target.dataset.roleTreeGrant!);if(n&&applyTreeChoice(catalog,treeRole(),n,target.value as Access)&&!pickerRole)mark();render();root.querySelector<HTMLElement>('[data-role-tree-grant="'+CSS.escape(n?.id??'')+'"]')?.focus({preventScroll:true});return;}
