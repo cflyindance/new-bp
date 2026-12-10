@@ -88,10 +88,11 @@ export function renderPermissionCheckboxTree(roots:RoleTreeNode[],s:RoleTreeStat
   const parentBatch=(node:RoleTreeNode):string=>{
     if(!visibility||!node.children.length)return "";
     const targets=visibleRoleBatchTargets([fullNodes?.get(node.id)??node],p.effective).filter(item=>(p.choices?.(item)??treeChoices(item)).some(([value])=>value==="edit"));
+    if(!targets.length)return "";
     const values=new Set(targets.map(p.effective));
-    const status=values.size>1?"混合":values.has("edit")?"可编辑":targets.length?"只读":"";
+    const status=values.size>1?"混合":values.has("edit")?"可编辑":"只读";
     const id="parent-batch-"+encodeURIComponent(node.id);
-    return "<span class=\"pc-parent-batch\"><small>"+status+"</small><button type=\"button\" popovertarget=\""+id+"\" "+(targets.length?"":"disabled")+" aria-label=\""+esc(node.title)+"批量设置\">批量设置</button><div id=\""+id+"\" class=\"pc-rt-choice-options\" popover=\"auto\">"+[["read","设为只读"],["edit","设为可编辑"]].map(([value,label])=>"<button type=\"button\" data-picker-option=\"batch\" data-parent-batch=\""+esc(node.id)+"\" data-value=\""+value+"\">"+label+"</button>").join("")+"</div></span>";
+    return "<button type=\"button\" class=\"pc-rt-current-choice\" popovertarget=\""+id+"\" aria-label=\""+esc(node.title)+"子项权限："+status+"\">"+status+"<span aria-hidden=\"true\">⌄</span></button><div id=\""+id+"\" class=\"pc-rt-choice-options\" popover=\"auto\">"+[["read","设为只读"],["edit","设为可编辑"]].map(([value,label])=>"<button type=\"button\" data-picker-option=\"batch\" data-parent-batch=\""+esc(node.id)+"\" data-value=\""+value+"\">"+label+"</button>").join("")+"</div>";
   };
   const row=(n:RoleTreeNode,path:string[],depth:number):string=>{
     const choice=p.choice(n),effective=p.effective(n),restriction=p.restriction(n),collapsed=!filtering&&s.collapsed.has(n.id),choices=p.choices?.(n)??treeChoices(n);
