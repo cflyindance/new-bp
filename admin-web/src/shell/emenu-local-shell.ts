@@ -236,7 +236,7 @@ export function bindEmenuLocalShell(onMount: () => void): void {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0f172a" : "#f8fafc");
   });
 
-  mountDemoSwitchFab({ showVersionSwitch: false });
+  mountDemoSwitchFab();
   bindViewSwitchControl(onMount);
   bindSeasoningSettingsPage();
   bindProductStrikethroughPricePage();

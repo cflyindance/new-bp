@@ -13271,7 +13271,7 @@ function mountInitializedPage(): void {
   });
   bindPermissionsRbac();
   bindPlatformPreset(mount, MERCHANT_PLATFORM_PRESET_SCOPE);
-  mountDemoSwitchFab({ showVersionSwitch: true });
+  mountDemoSwitchFab();
   bindViewSwitchControl(mount);
   bindVersionSwitchControl(mount);
   bindImpersonationBanner(mount);

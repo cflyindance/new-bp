@@ -4,17 +4,7 @@
 import { t } from "../i18n";
 import mascotUrl from "./demo-view-mascot.png";
 import "../styles/demo-switch.css";
-import { bindPeripheralProductsControl, renderFlatPeripheralProductsGroup } from "./peripheral-products-control";
-import { bindGlobalHostIpControl, renderFlatGlobalHostIpGroup } from "./emenu-local-host-control-ui";
 import { renderFlatViewSwitchGroup } from "./view-switch-control";
-import { renderFlatVersionSwitchGroup } from "./version-switch-control";
-
-export type DemoSwitchControlOptions = {
-  /** 商家后台为 true；M 平台为 false（无版本切换） */
-  showVersionSwitch?: boolean;
-  /** Independent products navigate back to the host rather than mutating their own hash. */
-  onProductNavigate?: (product: string) => void;
-};
 
 const FAB_ROOT_ID = "demo-switch-fab-root";
 const BACKDROP_ID = "demo-switch-backdrop";
@@ -123,9 +113,7 @@ function closeAllDemoSwitchPanels(): void {
   document.querySelectorAll<HTMLElement>("[data-demo-switch-root]").forEach((root) => setDemoSwitchOpen(root, false));
 }
 
-function renderDemoSwitchFabHtml(options: DemoSwitchControlOptions): string {
-  const showVersionSwitch = options.showVersionSwitch !== false;
-  const hintKey = showVersionSwitch ? "shell.demoSwitchHint" : "shell.demoSwitchHintViewOnly";
+function renderDemoSwitchFabHtml(): string {
   const panelInner = `
     <div class="demo-switch-surface">
       <header class="demo-switch-header">
@@ -137,9 +125,6 @@ function renderDemoSwitchFabHtml(options: DemoSwitchControlOptions): string {
       </header>
       <div data-demo-switch-panel-scroll class="demo-switch-content">
         <section data-demo-switch-view-group>${renderFlatViewSwitchGroup()}</section>
-        ${showVersionSwitch ? `<section data-demo-switch-version-group>${renderFlatVersionSwitchGroup()}</section>` : ""}
-        <section data-demo-switch-products-group>${renderFlatPeripheralProductsGroup()}</section>
-        <section data-demo-switch-host-ip-group>${renderFlatGlobalHostIpGroup()}</section>
       </div>
     </div>`;
 
@@ -175,7 +160,7 @@ function renderDemoSwitchFabHtml(options: DemoSwitchControlOptions): string {
           class="demo-switch-fab"
           aria-expanded="false"
           aria-controls="demo-switch-panel"
-          title="${escapeHtml(t(hintKey))}"
+          title="${escapeHtml(t("shell.demoSwitchHintViewOnly"))}"
           aria-label="${escapeHtml(t("shell.demoSwitchAria"))}"
         >
           <img class="demo-switch-mascot" src="${escapeHtml(mascotUrl)}" alt="" width="72" height="72" draggable="false" decoding="async">
@@ -327,10 +312,10 @@ function removeDemoSwitchDom(): void {
 }
 
 /** 挂载/刷新悬浮球（挂在 body，避免 #app remount 丢失；位置在会话内保留） */
-export function mountDemoSwitchFab(options: DemoSwitchControlOptions = {}): void {
+export function mountDemoSwitchFab(): void {
   removeDemoSwitchDom();
   try {
-    document.body.insertAdjacentHTML("beforeend", renderDemoSwitchFabHtml(options));
+    document.body.insertAdjacentHTML("beforeend", renderDemoSwitchFabHtml());
   } catch (err) {
     console.error("[demo-switch] failed to render fab", err);
     return;
@@ -347,8 +332,6 @@ export function mountDemoSwitchFab(options: DemoSwitchControlOptions = {}): void
     setDemoSwitchOpen(root, false);
   });
   bindBackdropDismiss();
-  bindPeripheralProductsControl(options.onProductNavigate);
-  bindGlobalHostIpControl();
   ensureDemoSwitchDismissBound();
 }
 

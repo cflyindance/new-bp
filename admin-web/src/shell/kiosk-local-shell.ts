@@ -118,7 +118,7 @@ export function mountKioskLocalShell(_onMount: () => void, path: string): string
 
 export function bindKioskLocalShell(onMount: () => void): void {
   document.getElementById("theme-toggle")?.addEventListener("click", () => document.documentElement.classList.toggle("dark"));
-  mountDemoSwitchFab({ showVersionSwitch: false });
+  mountDemoSwitchFab();
   bindViewSwitchControl(onMount);
   syncGlobalHostIpRouting();
   bindKioskLocalSessionBridge();

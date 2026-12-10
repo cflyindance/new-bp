@@ -250,7 +250,7 @@ export function bindMPlatformShell(onMount: () => void): void {
   }
   bindSidebarUtilities(onMount);
 
-  mountDemoSwitchFab({ showVersionSwitch: false });
+  mountDemoSwitchFab();
   bindViewSwitchControl(onMount);
 
   const path = currentPath;

@@ -183,7 +183,7 @@ export function mountLegacyBShell(): string {
 }
 
 export function bindLegacyBShell(onMount: () => void): void {
-  mountDemoSwitchFab({ showVersionSwitch: false });
+  mountDemoSwitchFab();
   bindViewSwitchControl(onMount);
   bindLegacyBUpgradeDialog(onMount);
 }
