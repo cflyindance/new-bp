@@ -33,31 +33,41 @@ export function bindBrandRegions(): void {
     }
     const byId = new Map(regions.map(region => [region.regionId, region]));
     const rows = regionTreeRows(regions);
-    host.innerHTML = `<header class="ba-head"><h2>品牌区域</h2>${
-      canEdit ? '<button type="button" class="ba-btn ba-primary" data-create-brand-region>新建区域</button>' : ''
-    }</header>${regions.length || unassigned ? `<div class="brand-region-tree" role="list">${rows.map(({region, depth}) => {
+    const regionIcon = `<span class="brand-region-map-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="m4 8 8-3 8 3 8-3v20l-8 3-8-3-8 3V8Z" fill="currentColor" fill-opacity=".25"/><path d="m4 8 8-3 8 3 8-3v20l-8 3-8-3-8 3V8Zm8-3v20m8-17v20" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m8 16 5-3 6 5 5-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>`;
+    const chevron = '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg>';
+    let groupOpen = false;
+    const cards = rows.map(({region, depth}) => {
+      let prefix = '';
+      if (depth === 0) {
+        prefix = `${groupOpen ? '</article>' : ''}<article class="brand-region-group" role="listitem">`;
+        groupOpen = true;
+      }
       let ancestor = region.parentRegionId;
       const seen = new Set<string>();
       while (ancestor && !seen.has(ancestor)) {
-        if (collapsed.has(ancestor)) return '';
+        if (collapsed.has(ancestor)) return prefix;
         seen.add(ancestor);
         ancestor = byId.get(ancestor)?.parentRegionId;
       }
       const descendants = regionDescendants(regions, region.regionId);
       const count = [...descendants].reduce((sum, id) => sum + (storeCounts.get(id) ?? 0), 0);
       const hasChildren = regions.some(item => item.parentRegionId === region.regionId);
-      return `<div class="brand-region-tree-row" role="listitem">
-        <div class="brand-region-tree-name" style="padding-inline-start:${depth * 24}px">
-          ${hasChildren ? `<button type="button" class="ba-btn brand-region-toggle" data-region-toggle="${esc(region.regionId)}" aria-expanded="${!collapsed.has(region.regionId)}" aria-label="${collapsed.has(region.regionId) ? '展开' : '收起'}${esc(region.name)}">${collapsed.has(region.regionId) ? '›' : '⌄'}</button>` : '<span class="brand-region-toggle-placeholder"></span>'}
-          <span title="${esc(regionPath(regions, region.regionId))}">${esc(region.name)}</span>
+      return `${prefix}<div class="brand-region-tree-row${depth === 0 ? ' brand-region-root-row' : ' brand-region-child-row'}" style="--region-depth:${depth}" data-region-row="${esc(region.regionId)}">
+        <div class="brand-region-tree-name">
+          ${hasChildren ? `<button type="button" class="ba-btn brand-region-toggle" data-region-toggle="${esc(region.regionId)}" aria-expanded="${!collapsed.has(region.regionId)}" aria-label="${collapsed.has(region.regionId) ? '展开' : '收起'}${esc(region.name)}">${chevron}</button>` : '<span class="brand-region-toggle-placeholder"></span>'}
+          ${depth === 0 ? regionIcon : ''}
+          <div class="brand-region-label"><span title="${esc(regionPath(regions, region.regionId))}">${esc(region.name)}</span>${depth === 0 && hasChildren ? `<small>子区域：${descendants.size - 1}</small>` : ''}</div>
         </div>
-        <a class="brand-region-stores-link" href="${merchantDetailHref(merchantId, 'org')}?region=${encodeURIComponent(region.regionId)}" aria-label="查看${esc(regionPath(regions, region.regionId))}及子区域门店"><strong>${count}</strong> 家门店 <span aria-hidden="true">→</span></a>
+        <a class="brand-region-stores-link${count ? '' : ' is-empty'}" href="${merchantDetailHref(merchantId, 'org')}?region=${encodeURIComponent(region.regionId)}" aria-label="查看${esc(regionPath(regions, region.regionId))}及子区域门店"><span>${count} 家门店</span></a>
         ${canEdit ? renderBrandMoreActions(`${esc(region.name)}的更多操作`, `
           ${storeCounts.get(region.regionId) ? `<span title="该区域已有直属门店，不能新增子区域。"><button type="button" class="ba-btn" disabled aria-disabled="true">新建子区域</button></span>` : `<button type="button" class="ba-btn" data-region-child="${esc(region.regionId)}">新建子区域</button>`}
           <button type="button" class="ba-btn" data-region-edit="${esc(region.regionId)}">编辑</button>
           <button type="button" class="ba-btn" data-region-delete="${esc(region.regionId)}" data-brand-more-danger>删除</button>`) : ''}
       </div>`;
-    }).join('')}${unassigned ? `<div class="brand-region-tree-row" role="listitem"><div class="brand-region-tree-name"><span class="brand-region-toggle-placeholder"></span><span>未分配区域</span></div><a class="brand-region-stores-link" href="${merchantDetailHref(merchantId, 'org')}?region=%40unassigned"><strong>${unassigned}</strong> 家门店 <span aria-hidden="true">→</span></a></div>` : ''}</div>` : '<p class="ba-empty">暂无品牌区域</p>'}`;
+    }).join('') + (groupOpen ? '</article>' : '');
+    host.innerHTML = `<header class="ba-head"><h2>品牌区域</h2>${
+      canEdit ? '<button type="button" class="ba-btn" data-create-brand-region>新增区域</button>' : ''
+    }</header>${regions.length || unassigned ? `<div class="brand-region-tree" role="list">${cards}${unassigned ? `<article class="brand-region-group" role="listitem"><div class="brand-region-tree-row brand-region-root-row" style="--region-depth:0"><div class="brand-region-tree-name"><span class="brand-region-toggle-placeholder"></span>${regionIcon}<div class="brand-region-label"><span>未分配区域</span></div></div><a class="brand-region-stores-link" href="${merchantDetailHref(merchantId, 'org')}?region=%40unassigned"><span>${unassigned} 家门店</span></a>${canEdit ? '<span class="brand-region-more-placeholder" aria-hidden="true"></span>' : ''}</div></article>` : ''}</div>` : '<p class="ba-empty">暂无品牌区域</p>'}`;
     bindBrandMoreActions(host);
   };
   host.addEventListener('click', event => {
