@@ -202,7 +202,8 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
         }
         if(node&&access)setChoice(node,access);
         if(option==='batch'&&access){
-          const targets=visibleRoleBatchTargets(nodes,effective).filter(item=>provider||p().choices?.(item).some(([value])=>value==='edit'));
+          const parent=button.dataset.parentBatch?flattenRoleTree(nodes).find(item=>item.id===button.dataset.parentBatch):undefined;
+          const targets=visibleRoleBatchTargets(parent?[parent]:nodes,effective).filter(item=>provider||p().choices?.(item).some(([value])=>value==='edit'));
           if(!targets.length)throw Error('请先勾选要修改的项目');
           let next=structuredClone(candidate);
           let adjustsParents=false;
@@ -217,7 +218,7 @@ export function bindMRoleWorkspace(host:HTMLElement,url:string,setLeave:(guard:(
             if(blocked)throw Error('「'+blocked.title+'」无法应用目标权限，请检查该项权限依赖');
           }
           const title=access==='read'?'批量设为只读':'批量设为可编辑';
-          const prompt='将 '+targets.length+' 个已勾选项目设为'+(access==='read'?'只读':'可编辑')+'。'+(adjustsParents?'所需的上级权限也会设为可编辑。':'');
+          const prompt='将 '+(parent?'「'+parent.title+'」下 ':'')+targets.length+' 个已勾选项目设为'+(access==='read'?'只读':'可编辑')+'。'+(adjustsParents?'所需的上级权限也会设为可编辑。':'');
           button.closest<HTMLElement>('[popover]:popover-open')?.hidePopover();
           const focusBatch=()=>{if(focus)area.querySelector<HTMLElement>('[popovertarget="'+CSS.escape(focus)+'"]')?.focus();};
           focusBatch();

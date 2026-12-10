@@ -740,7 +740,7 @@ export function bindCenterPage(): void {
     try{
       if(pickerRole&&b.dataset.pickerOption){
         const key=b.dataset.pickerOption,value=b.dataset.value;
-        if(key==='batch'&&(value==='read'||value==='edit'||value==='hidden')){openRoleBatch(value);return;}
+        if(key==='batch'&&(value==='read'||value==='edit'||value==='hidden')){openRoleBatch(value,b.dataset.parentBatch);return;}
         if(key==='status'&&(value==='hidden'||value==='read'||value==='edit'))roleTree.statusFilter=roleTree.statusFilter===value?undefined:value;
         if(key==='checked'&&(value==='selected'||value==='unselected'))roleTree.checkedFilter=roleTree.checkedFilter===value?undefined:value;
         render();root.querySelector<HTMLButtonElement>(`[popovertarget="pc-picker-${key}"]`)?.focus({preventScroll:true});return;
@@ -1015,15 +1015,16 @@ export function bindCenterPage(): void {
     const isMenu=target.hasAttribute('data-menu-search');if(isMenu)menuSearch=target.value;else{query=target.value;listIndex=0;}
     const position=target.selectionStart;render();const input=root.querySelector<HTMLInputElement>(isMenu?'[data-menu-search]':'[data-query]');input?.focus();input?.setSelectionRange(position,position);
   });
-  function openRoleBatch(mode:Access):void {
+  function openRoleBatch(mode:Access,parentId?:string):void {
     if(!pickerRole)return;
     try {
-      const nodes=visibleRoleBatchTargets(treeNodes,node=>treeEffective(catalog,pickerRole!,node));
+      const parent=parentId?treeNode(parentId):undefined;
+      const nodes=visibleRoleBatchTargets(parent?[parent]:treeNodes,node=>treeEffective(catalog,pickerRole!,node));
       const plan=prepareRoleAccessBatch(catalog,pickerRole,nodes,mode);
       const focusBatch=()=>root!.querySelector<HTMLButtonElement>('[popovertarget="pc-picker-batch"]')?.focus({preventScroll:true});
       const title=mode==='read'?'批量设为只读':'批量设为可编辑';
-      const prompt='将 '+nodes.length+' 个已勾选项目设为'+(mode==='read'?'只读':'可编辑')+'。'+(plan.dependencies.length?'所需的上级权限也会设为可编辑。':'');
-      root!.querySelector<HTMLElement>('#pc-picker-batch:popover-open')?.hidePopover();
+      const prompt='将 '+(parent?'「'+parent.title+'」下 ':'')+nodes.length+' 个已勾选项目设为'+(mode==='read'?'只读':'可编辑')+'。'+(plan.dependencies.length?'所需的上级权限也会设为可编辑。':'');
+      root!.querySelectorAll<HTMLElement>('[popover]:popover-open').forEach(popover=>popover.hidePopover());
       focusBatch();
       const confirmation=modal(title,'<p>'+prompt+'</p>',()=>{
         pickerRole=plan.role;
