@@ -1,3 +1,4 @@
+import { bindBrandMoreActions, renderBrandMoreActions } from '../config/brand-more-actions';
 import { exampleKioskSuitePackage, mergeKioskSuitePage, readKioskSuitePackage, supportsKioskSuitePage, type KioskSuitePackage } from './kiosk-suite-package';
 import { advanceOrderTrial, startOrderTrial, type OrderTrial } from './order-trial';
 import { resolveMotionDurations, resolvePageMotion } from './motion';
@@ -190,12 +191,24 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 '<aside data-current-layout></aside>') + '</div></form>');
         node.classList.add('bd-suite-editor');
         const nextAction = '<button type="button" class="bd-primary" data-suite-next>下一步：页面布局</button>';
-        const layoutActions = '<label class="bd-link bd-suite-import">导入配置<input form="bd-suite-editor-form" name="suite-file" type="file" accept=".json,application/json"></label>' +
-            '<button class="bd-link" type="button" data-suite-config-example>下载配置示例</button><button form="bd-suite-editor-form" class="bd-primary">保存草稿</button>';
+        const configPicker = '<label class="bd-link bd-suite-import">选择 JSON 文件<input form="bd-suite-editor-form" name="suite-file" type="file" accept=".json,application/json"></label>';
+        const configExample = '<button class="bd-link" type="button" data-suite-config-example>下载配置示例</button>';
+        const layoutActions = (platform ? renderBrandMoreActions('更多操作', '<button type="button" data-suite-config-open>导入布局配置</button>') :
+            configPicker.replace('选择 JSON 文件', '导入配置') + configExample) +
+            '<button form="bd-suite-editor-form" class="bd-primary">保存草稿</button>';
         const packageActions = platform ?
-            '<label class="bd-link bd-suite-import" data-suite-zip-action>导入套件包<input form="bd-suite-editor-form" name="suite-zip" aria-label="导入套件包" type="file" accept=".zip,application/zip"></label>' +
-            '<button type="button" class="bd-link" data-suite-zip-action data-suite-zip-example>下载示例套件包</button>' +
-            '<button type="button" class="bd-link" data-suite-zip-clear hidden>移除套件包</button>' : '';
+            '<button type="button" class="bd-link" data-suite-zip-action data-suite-zip-open aria-haspopup="dialog">导入整套套件</button>' : '';
+        if (platform) {
+            const importDialog = (kind: string, title: string, actions: string) =>
+                '<dialog class="bd-suite-import-dialog" data-suite-import-dialog="' + kind + '" aria-label="' + title + '">' +
+                '<header><h2>' + title + '</h2><button type="button" class="bd-link" data-import-close>关闭</button></header>' +
+                '<div class="bd-toolbar">' + actions + '</div><p role="alert" data-import-error></p></dialog>';
+            node.insertAdjacentHTML('beforeend', importDialog('zip', '导入整套套件',
+                '<label class="bd-link bd-suite-import">选择 ZIP 文件<input name="suite-zip" type="file" accept=".zip,application/zip"></label>' +
+                '<button type="button" class="bd-link" data-suite-zip-example>下载示例套件包</button>' +
+                '<button type="button" class="bd-link" data-suite-zip-clear hidden>移除套件包</button>') +
+                importDialog('config', '导入布局配置', configPicker + configExample));
+        }
         const heading = node.querySelector('header')!;
         if (platformFlow) {
             heading.outerHTML = renderStandalonePageHeader({
@@ -220,7 +233,30 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         const form = node.querySelector('form')!;
         form.id = 'bd-suite-editor-form';
         const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
-        const error = (failure: unknown) => { form.querySelector('p')!.textContent = (failure as Error).message; };
+        const error = (failure: unknown) => {
+            const alert = node.querySelector('[data-suite-import-dialog][open] [data-import-error]') ?? form.querySelector('p')!;
+            alert.textContent = (failure as Error).message;
+        };
+        const zipDialog = node.querySelector<HTMLDialogElement>('[data-suite-import-dialog="zip"]');
+        const configDialog = node.querySelector<HTMLDialogElement>('[data-suite-import-dialog="config"]');
+        const zipOpen = node.querySelector<HTMLButtonElement>('[data-suite-zip-open]');
+        const configOpen = node.querySelector<HTMLButtonElement>('[data-suite-config-open]');
+        bindBrandMoreActions(node);
+        for (const [panel, trigger] of [[zipDialog, zipOpen], [configDialog, configOpen]] as const) {
+            if (!panel || !trigger) continue;
+            trigger.onclick = () => {
+                if (loading || importing) return;
+                panel.querySelector('[data-import-error]')!.textContent = '';
+                panel.showModal();
+            };
+            panel.querySelector<HTMLButtonElement>('[data-import-close]')!.onclick = () => {
+                if (!importing) panel.close();
+            };
+            panel.addEventListener('cancel', event => {
+                event.stopPropagation();
+                if (importing) event.preventDefault();
+            });
+        }
         const templates = () => pageSuites(row.channel, (field('industry').value || undefined) as CatalogPageSuite['industry']);
         let catalog = pages(row.channel);
         let page = 'home';
@@ -506,6 +542,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 form.querySelector<HTMLInputElement>('[name="orientation"][value="' + orientation + '"]')!.checked = true;
                 form.querySelector('p')!.textContent = '';
                 drawPages();
+                if (!targetPage) zipDialog?.close();
             } catch (failure) {
                 error(failure);
             } finally {
@@ -536,7 +573,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             followingTrial = false;
             orderTrial = undefined;
             drawPages();
-            zipInput?.focus();
+            zipDialog?.close();
         };
         form.onchange = async event => {
             const input = event.target as HTMLInputElement;
@@ -555,6 +592,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             if (input.name === 'name') show();
             const config = input.name === 'suite-file' && input.files?.[0];
             if (config) {
+                if (loading || importing) { input.value = ''; return; }
                 importing = true;
                 try {
                     if (config.size > 64 * 1024) throw Error('套件配置不能超过 64 KB');
@@ -578,6 +616,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                     }
                     importedLayout = true;
                     drawPages();
+                    configDialog?.close();
                     form.querySelector('p')!.textContent = '';
                 } catch (failure) {
                     error(failure instanceof SyntaxError ? Error('无法读取 JSON 套件配置') : failure);
