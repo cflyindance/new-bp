@@ -637,11 +637,6 @@ header.standalone-page-header.bd-suite-flow-header[data-standalone-page-header] 
 .bd .bd-suite-style-actions .bd-link {min-height:34px;padding-inline:6px}
 .bd .bd-suite-style-actions [data-page-style-remove] {color:var(--destructive)}
 .bd-suite-preview-pair > section > h3 {min-height:44px;display:grid;place-items:center}
-.bd .bd-suite-page-settings {position:fixed;inset:0 0 0 auto;margin:0;width:min(440px,100%);max-width:none;height:100dvh;max-height:none;overflow:auto;border:0;background:var(--card,#fff);padding:24px}
-.bd-suite-page-settings::backdrop {background:#0003}
-.bd-suite-settings-heading {display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}
-.bd-suite-settings-heading h2 {margin:0}
-.bd-suite-page-settings [data-current-layout] > label {margin-top:12px}
 .bd-suite-style-image {display:block;flex:1;width:100%;min-height:0;object-fit:contain}
 
 .bd-suite-preview-pair > section + section {border-inline-start:1px solid var(--bd-border)}
