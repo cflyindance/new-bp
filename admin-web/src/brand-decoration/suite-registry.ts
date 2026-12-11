@@ -1,3 +1,4 @@
+import { platformSuiteOperationExamples } from './suite-operation-examples';
 import type { CatalogPageSuite, Channel } from './domain';
 export type SuiteRow = { channel: Channel; id: string; active?: CatalogPageSuite; draft?: CatalogPageSuite; offline?: boolean;
     updated?: string; history?: { from: number; to: number; before?: string; after?: string; at: string; actor: string }[] };
@@ -22,7 +23,19 @@ function readCatalog(brand?: string): SuiteCatalog {
 }
 
 export const readSuites = (brand?: string): SuiteRow[] => readCatalog(brand).rows;
-export const readSuiteOperations = (): SuiteOperationRecord[] => readCatalog().operations;
+export function readSuiteOperations(): SuiteOperationRecord[] {
+    const catalog = readCatalog();
+    if (typeof localStorage === 'undefined') return catalog.operations;
+    const examples = platformSuiteOperationExamples();
+    const existing = new Set(catalog.operations.map(record => record.id));
+    const missing = examples.filter(record => !existing.has(record.id));
+    if (!missing.length) return catalog.operations;
+
+    const operations = [...catalog.operations, ...missing]
+        .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    localStorage.setItem(suiteKey(), JSON.stringify({ rows: catalog.rows, operations }));
+    return operations;
+}
 
 export function writeSuites(rows: SuiteRow[], brand?: string, operation?: SuiteOperationRecord): void {
     const operations = readCatalog(brand).operations;
