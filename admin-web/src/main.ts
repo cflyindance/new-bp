@@ -12170,6 +12170,7 @@ function applyDefaultDemoBrandView(): boolean {
 }
 
 function mountLoginShell(): void {
+  lastPrimaryShellMountPath = "";
   unmountDemoSwitchFab();
   const app = document.getElementById("app");
   if (!app) return;
@@ -12417,6 +12418,12 @@ function mountInitializedPage(): void {
 
   guardNavModuleAccess(readAppHashPath());
 
+  const enteringMerchantShell = lastPrimaryShellMountPath === "";
+  if (enteringMerchantShell) {
+    closeAllSidebarSecondarySheets();
+    navigationSheetStack = null;
+    lastNavHubMountPathByModuleId = {};
+  }
   navModuleSheetOpenBeforeMount = {};
   for (const m of NAV_MODULES) {
     if (m.subNavPlacement === "sheet") {
@@ -12506,7 +12513,9 @@ function mountInitializedPage(): void {
 
   const prevHubPathsForSheets = { ...lastNavHubMountPathByModuleId };
   syncNavModuleSheetsOnRouteChange(mountPathForSheet);
-  ensureNavModuleSheetsOpenForPath(mountPathForSheet, prevHubPathsForSheets);
+  if (!enteringMerchantShell) {
+    ensureNavModuleSheetsOpenForPath(mountPathForSheet, prevHubPathsForSheets);
+  }
 
   if (fullscreenIframeModalEscapeHandler) {
     window.removeEventListener("keydown", fullscreenIframeModalEscapeHandler);
