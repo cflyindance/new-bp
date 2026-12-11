@@ -4,7 +4,7 @@ import { currentMAccount, currentMAccess, readMState, saveMState, M_PERMISSION_S
 import { saveMAccountChange } from '../src/permissions/m-platform-account-actions';
 import { createStaffLoginAccount, listStaffLoginAccounts } from '../src/permissions/enterprise-staff-account-store';
 import { validateLoginCredentials } from '../src/auth/login';
-import { mPageKey } from '../src/permissions/m-platform-catalog';
+import { M_MODULES, M_PAGES, mActionKey, mModuleKey, mPageKey } from '../src/permissions/m-platform-catalog';
 export function runMPersistenceChecks(): string[] {
   const results: string[] = [], accountKey = 'menusifu:enterprise-staff-login-accounts:v1';
   const stateRaw = localStorage.getItem(M_PERMISSION_STORAGE), accountsRaw = localStorage.getItem(accountKey);
@@ -77,6 +77,21 @@ export function runMDefaultDemoChecks(): string[] {
     check(currentMAccess(mPageKey('brands')) === 'edit', 'default demo can see existing M platform brand data');
     check(currentMAccess(mPageKey('roles')) === 'edit', 'default demo can configure M platform roles');
     check(currentMAccess('m:page:unregistered') === 'hidden', 'unknown resources remain denied for default demo');
+    const legacy = structuredClone(readMState());
+    const administrator = legacy.roles.find(role => role.id === 'm-system-admin')!;
+    delete administrator.grants[mModuleKey('brand-decoration')];
+    delete administrator.grants[mPageKey('platform-suites')];
+    const legacyRaw = JSON.stringify(legacy);
+    try {
+      localStorage.setItem(M_PERMISSION_STORAGE, legacyRaw);
+      check(M_MODULES.every(module => currentMAccess(mModuleKey(module.id)) !== 'hidden'), 'default demo sees every module');
+      check(M_PAGES.every(page => currentMAccess(mPageKey(page.id)) !== 'hidden'), 'default demo sees every registered page');
+      check(currentMAccess(mPageKey('platform-suites')) === 'read', 'legacy demo can open suites as read-only');
+      check(currentMAccess(mActionKey('platform-suites', 'manage')) === 'hidden', 'menu visibility does not grant suite management');
+      check(localStorage.getItem(M_PERMISSION_STORAGE) === legacyRaw, 'legacy role grants are not rewritten');
+    } finally {
+      if (before === null) localStorage.removeItem(M_PERMISSION_STORAGE); else localStorage.setItem(M_PERMISSION_STORAGE, before);
+    }
     sessionStorage.setItem(authKey, 'preset.zhou@menusifu.cn');
     check(currentMAccess(mPageKey('roles')) === 'hidden', 'real unassigned staff does not inherit demo privileges');
     sessionStorage.setItem(authKey, 'unknown@menusifu.cn');

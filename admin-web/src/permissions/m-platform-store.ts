@@ -1,7 +1,7 @@
 import {createMDemoState,mStateFromStorage} from './m-platform-demo';
 import { DEMO_LOGIN_ACCOUNT, getAuthenticatedEmail } from '../auth/login';
 import { getStaffLoginAccountByEmail, listStaffLoginAccounts } from './enterprise-staff-account-store';
-import { mActionKey } from './m-platform-catalog';
+import { M_RESOURCES, mActionKey } from './m-platform-catalog';
 import { assertMGrantCeiling, mIsAdministrator, mResolve, migrateMActivityModule, validateMState, type MState } from './m-platform-domain';
 export const M_PERMISSION_STORAGE = 'menusifu:m-platform-permissions:v1';
 export function createMState(): MState {
@@ -25,7 +25,13 @@ export function currentMAccount() {
     : undefined;
 }
 export function currentMAccess(key: string) {
-  try { const account = currentMAccount(); return mResolve(readMState(), account?.employeeId ?? '', key, account?.enabled === true); }
+  try {
+    const account = currentMAccount();
+    const access = mResolve(readMState(), account?.employeeId ?? '', key, account?.enabled === true);
+    if (access !== 'hidden' || !account?.enabled || getAuthenticatedEmail()?.trim().toLowerCase() !== DEMO_LOGIN_ACCOUNT) return access;
+    const resource = M_RESOURCES.get(key);
+    return resource?.kind === 'module' || resource?.kind === 'page' ? 'read' : access;
+  }
   catch { return 'hidden' as const; }
 }
 export function requireMAction(page: string, action: string): void {
