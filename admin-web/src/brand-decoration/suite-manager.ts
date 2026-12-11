@@ -812,19 +812,19 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             '"></label><label>渠道<select name="channel">' + opt('kiosk','Kiosk',channel) + opt('emenu','eMenu',channel) +
             '</select></label><label>业态<select name="industry">' + opt('*','全部',industry) + industries.map(id => opt(id,industryName(id),industry)).join('') +
             '</select></label><label>状态<select name="status">' + opt('','全部',filter) + ['草稿','已上架','已下架'].map(s => opt(s,s,filter)).join('') +
-            '</select></label><button>筛选</button></form><div class="bd-table-wrap"><table><thead><tr><th>套件名称</th><th>业态</th><th>渠道</th>' + (platform ? '<th>价格</th>' : '') + '<th>状态</th><th>版本</th><th>更新时间</th><th>操作</th></tr></thead><tbody>' +
-            (system ? '<tr><td>系统布局</td><td>通用</td><td>' + (channel === 'kiosk' ? 'Kiosk' : 'eMenu') + '</td><td>免费</td><td>已上架</td><td>—</td><td>—</td><td>' + button('system','预览') + '</td></tr>' : '') +
+            '</select></label><button>筛选</button></form><div class="bd-table-wrap"><table><thead><tr><th>套件名称</th><th>业态</th><th>渠道</th>' + (platform ? '<th>价格</th>' : '') + '<th>状态</th>' + (platform ? '' : '<th>版本</th>') + '<th>更新时间</th><th>操作</th></tr></thead><tbody>' +
+            (system ? '<tr><td>系统布局</td><td>通用</td><td>' + (channel === 'kiosk' ? 'Kiosk' : 'eMenu') + '</td><td>免费</td><td>已上架</td><td>—</td><td>' + button('system','预览') + '</td></tr>' : '') +
             rows.map((row,index) => {
                 const value = suite(row);
                 const cover = value.cover && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(value.cover) ? '<img class="bd-suite-cover" alt="" src="' + value.cover + '">' : '';
                 return '<tr data-row="' + index + '"><td>' + cover + esc(value.name) + '</td><td>' + esc(industryName(value.industry ?? '')) +
                     '</td><td>' + (channel === 'kiosk' ? 'Kiosk' : 'eMenu') + '</td>' + (platform ? '<td>' + esc(!row.active && value.priceUsdCents == null && !value.pricing?.length ? '未定价' : priceSummary(value)) + '</td>' : '') + '<td>' + status(row) +
-                    (row.active && row.draft ? ' · 有新草稿' : '') + '</td><td>' + (platform ? row.active ? 'v' + value.version + (row.draft ? ' · 草稿 v' + row.draft.version : '') : '待发布 v' + value.version : value.version) + '</td><td>' + (row.updated ? esc(new Date(row.updated).toLocaleString()) : '—') + '</td><td>' +
+                    (row.active && row.draft ? ' · 有新草稿' : '') + '</td>' + (platform ? '' : '<td>' + value.version + '</td>') + '<td>' + (row.updated ? esc(new Date(row.updated).toLocaleString()) : '—') + '</td><td>' +
                     button('preview','预览') + (canPrice() ? button('price','定价') : '') + (canWrite() ? button('edit','编辑') +
                     (row.draft || row.offline ? button('publish', row.active && !row.offline ? '发布新版本' : '上架') : '') +
                     (row.active && !row.offline ? button('offline','下架') : '') + (!row.active || !platform && row.offline ? button('delete','删除') : '') : '') +
                     (platform && row.history?.length ? button('history','价格记录') : '') + '</td></tr>';
-            }).join('') + (!system && !rows.length ? '<tr><td class="bd-empty" colspan="' + (platform ? 8 : 7) + '">暂无匹配套件</td></tr>' : '') + '</tbody></table></div>';
+            }).join('') + (!system && !rows.length ? '<tr><td class="bd-empty" colspan="7">暂无匹配套件</td></tr>' : '') + '</tbody></table></div>';
         root.querySelector('form')!.onsubmit = event => {
             event.preventDefault();
             const fields = new FormData(event.currentTarget as HTMLFormElement);
