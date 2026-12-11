@@ -11,7 +11,8 @@ import { SUITE_INDUSTRIES } from './industry-suites';
 import { decorationScope } from './scope';
 import { getAuthenticatedEmail } from '../auth/login';
 
-import { initializePlatformSuiteScenarios, readSuites, writeSuites, type SuiteRow } from './suite-registry';
+import { openConfirmDialog } from '../ui/app-confirm-dialog';
+import { initializePlatformSuiteScenarios, readSuiteOperations, readSuites, SUITE_OPERATIONS, writeSuites, type SuiteLogSnapshot, type SuiteOperation, type SuiteOperationRecord, type SuiteRow } from './suite-registry';
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]!));
 const opt = (value: string, label: string, selected = '') => '<option value="' + esc(value) + '"' + (value === selected ? ' selected' : '') + '>' + esc(label) + '</option>';
 const price = (n = 0) => n ? 'US$' + (n / 100).toFixed(2) : '免费';
@@ -74,11 +75,26 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
     const industryName = (id: string) => SUITE_INDUSTRIES.find(item => item.id === id)?.label ?? '通用';
     const suite = (row: SuiteRow) => (row.active ?? row.draft)!;
     const status = (row: SuiteRow) => !row.active ? '草稿' : row.offline ? '已下架' : '已上架';
-    function save(row: SuiteRow, remove = false, priceChange = false) {
-        if (!(priceChange ? canPrice() : canWrite())) throw Error('暂无套件管理权限');
-        const next = readSuites(brand).filter(item => item.channel !== row.channel || item.id !== row.id);
-        if (!remove) next.push({ ...row, updated: new Date().toISOString() });
-        writeSuites(next, brand);
+    const describe = (row: SuiteRow): SuiteLogSnapshot => {
+        const value = suite(row);
+        return {
+            name: value.name, status: status(row), industry: industryName(value.industry ?? ''),
+            version: row.active ? 'v' + row.active.version + (row.draft ? ' · 草稿 v' + row.draft.version : '') : '待发布 v' + value.version,
+            price: !row.active && value.priceUsdCents == null && !value.pricing?.length ? '未定价' : priceSummary(value),
+        };
+    };
+    function save(row: SuiteRow, operation: SuiteOperation, previous?: SuiteRow) {
+        if (!(operation === '定价' ? canPrice() : canWrite())) throw Error('暂无套件管理权限');
+        const saved = readSuites(brand);
+        const current = saved.find(item => item.channel === row.channel && item.id === row.id) ?? previous;
+        const next = saved.filter(item => item.channel !== row.channel || item.id !== row.id);
+        const at = new Date().toISOString();
+        const removed = operation === '删除';
+        if (!removed) next.push({ ...row, updated: at });
+        writeSuites(next, brand, platform ? {
+            id: crypto.randomUUID(), at, actor: getAuthenticatedEmail() ?? '', suiteId: row.id, channel: row.channel, operation,
+            before: current && describe(current), after: removed ? undefined : describe(row),
+        } : undefined);
     }
     function merchantSuiteReferences(row: SuiteRow) {
         const schemeIds = new Set<string>();
@@ -646,7 +662,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 layouts: layouts(), layoutOverrides: Object.keys(overrides), kioskHome: homeConfig(), kioskPackage,
                 pageStyleImages: Object.keys(pageStyleImages).length ? pageStyleImages : undefined };
         };
-        form.onsubmit = event => { event.preventDefault(); if (node.dataset.step === "basics") { next?.click(); return; } try { save({ ...row, draft:draft() }); channel = row.channel; node.close(); draw(); } catch (failure) { error(failure); } };
+        form.onsubmit = event => { event.preventDefault(); if (node.dataset.step === "basics") { next?.click(); return; } try { save({ ...row, draft:draft() }, old ? '保存草稿' : '新增草稿', old ? row : undefined); channel = row.channel; node.close(); draw(); } catch (failure) { error(failure); } };
         node.querySelector<HTMLInputElement>('[name="suite-file"]')!.onchange = form.onchange;
         const original = JSON.stringify(draftState());
         function draftState() { return [field('name').value,field('industry').value,field('preset').value, form.elements.namedItem('line') && field('line').value, cover, overrides, kioskHome, pageStyleImages, kioskPackage]; }
@@ -731,12 +747,55 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                     draft: row.draft && { ...row.draft, pricing:configured, priceUsdCents:cents },
                     history: [...(row.history ?? []), { from:suiteValue.priceUsdCents ?? 0, to:cents,
                         before:priceSummary(suiteValue), after:priceSummary(updated), at:new Date().toISOString(), actor:getAuthenticatedEmail() ?? '' }],
-                }, false, true);
+                }, '定价', row);
                 node.close();
                 draw();
             } catch (failure) { node.querySelector('p')!.textContent = (failure as Error).message; }
         };
     }
+    function operationHistory(): void {
+        let records: SuiteOperationRecord[];
+        try { records = readSuiteOperations(); }
+        catch { dialog('操作记录', '<p role="alert">无法读取套件操作记录</p>'); return; }
+        const intro = '<div class="bd-suite-operation-filters bd-scope">' +
+            '<input type="search" data-record-query aria-label="搜索套件或操作人" placeholder="搜索套件或操作人">' +
+            '<select data-record-type aria-label="操作类型">' + opt('', '全部操作') +
+            SUITE_OPERATIONS.map(operation => opt(operation, operation)).join('') + '</select></div>';
+        const node = dialog('操作记录', intro + '<div class="bd-table-wrap" data-record-list></div>');
+        node.classList.add('bd-suite-operation-dialog');
+        const list = node.querySelector<HTMLElement>('[data-record-list]')!;
+        const search = node.querySelector<HTMLInputElement>('[data-record-query]')!;
+        const type = node.querySelector<HTMLSelectElement>('[data-record-type]')!;
+        const date = (record: SuiteOperationRecord) => new Date(record.at).toLocaleString();
+        const name = (record: SuiteOperationRecord) => (record.after ?? record.before)?.name ?? record.suiteId;
+        const changes: [keyof SuiteLogSnapshot, string][] = [['name','套件名称'],['status','状态'],['version','版本'],['price','价格'],['industry','业态']];
+        const detail = (record: SuiteOperationRecord) => {
+            const rows = changes.filter(([key]) => record.before?.[key] !== record.after?.[key]);
+            dialog('操作详情', '<p class="bd-help">' + esc(record.actor || '—') + ' · ' + esc(date(record)) + '</p>' +
+                '<p>' + esc(record.operation + ' · ' + name(record)) + '</p>' +
+                (rows.length ? '<div class="bd-table-wrap"><table><thead><tr><th>字段</th><th>变更前</th><th>变更后</th></tr></thead><tbody>' +
+                    rows.map(([key, label]) => '<tr><td>' + label + '</td><td>' + esc(record.before?.[key] ?? '—') + '</td><td>' + esc(record.after?.[key] ?? '—') + '</td></tr>').join('') +
+                    '</tbody></table></div>' : '<p class="bd-help">套件草稿已保存。</p>'));
+        };
+        const render = () => {
+            const query = search.value.trim().toLowerCase();
+            const filtered = records.filter(record => (!type.value || record.operation === type.value) &&
+                (!query || (name(record) + ' ' + record.actor).toLowerCase().includes(query)));
+            list.innerHTML = filtered.length ? '<table><thead><tr><th>时间</th><th>操作人</th><th>套件名称</th><th>渠道</th><th>操作</th><th>变更摘要</th><th>详情</th></tr></thead><tbody>' +
+                filtered.map((record, index) => {
+                    const summary = changes.filter(([key]) => record.before?.[key] !== record.after?.[key]).map(([, label]) => label).join('、');
+                    return '<tr><td>' + esc(date(record)) + '</td><td>' + esc(record.actor || '—') + '</td><td>' + esc(name(record)) +
+                        '</td><td>' + (record.channel === 'kiosk' ? 'Kiosk' : 'eMenu') + '</td><td>' + esc(record.operation) +
+                        '</td><td>' + esc(summary || '保存草稿') + '</td><td><button type="button" class="bd-link" data-record-detail="' + index + '">查看详情</button></td></tr>';
+                }).join('') + '</tbody></table>' : '<div class="bd-empty">暂无操作记录</div>';
+            list.querySelectorAll<HTMLButtonElement>('[data-record-detail]').forEach(control => {
+                control.onclick = () => detail(filtered[Number(control.dataset.recordDetail)]);
+            });
+        };
+        search.oninput = type.onchange = render;
+        render();
+    }
+
     const button = (key: string, label: string) => '<button type="button" class="bd-link" data-suite-action="' + key + '">' + label + '</button>';
     function draw() {
         let saved: SuiteRow[];
@@ -747,7 +806,8 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
         const rows = list.filter(row => (!filter || status(row) === filter) && (industry === '*' || (suite(row).industry ?? '') === industry)
             && suite(row).name.toLowerCase().includes(query.toLowerCase()));
         const system = platform && '系统布局'.includes(query) && (!filter || filter === '已上架') && (industry === '*' || !industry);
-        root.innerHTML = '<div class="bd-heading"><h1>' + (platform ? '平台套件' : '我的套件') + '</h1>' + (canWrite() ? '<button type="button" class="bd-primary" data-suite-action="new">新增套件</button>' : '') + '</div>' +
+        root.innerHTML = '<div class="bd-heading"><h1>' + (platform ? '平台套件' : '我的套件') + '</h1>' + '<div class="bd-actions">' + (platform ? '<button type="button" data-suite-operations>操作记录</button>' : '') +
+            (canWrite() ? '<button type="button" class="bd-primary" data-suite-action="new">新增套件</button>' : '') + '</div></div>' +
             '<p role="alert">' + esc(message) + '</p><form class="bd-toolbar bd-suite-filters"><label>套件名称<input type="search" name="query" value="' + esc(query) +
             '"></label><label>渠道<select name="channel">' + opt('kiosk','Kiosk',channel) + opt('emenu','eMenu',channel) +
             '</select></label><label>业态<select name="industry">' + opt('*','全部',industry) + industries.map(id => opt(id,industryName(id),industry)).join('') +
@@ -771,7 +831,8 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             channel = fields.get('channel') === 'emenu' ? 'emenu' : 'kiosk';
             query = String(fields.get('query')).trim(); industry = String(fields.get('industry')); filter = String(fields.get('status')); draw();
         };
-        root.querySelectorAll<HTMLButtonElement>('[data-suite-action]').forEach(control => control.onclick = () => {
+        root.querySelector<HTMLButtonElement>('[data-suite-operations]')?.addEventListener('click', operationHistory);
+        root.querySelectorAll<HTMLButtonElement>('[data-suite-action]').forEach(control => control.onclick = async () => {
             const action = control.dataset.suiteAction;
             if (action === 'price' ? !canPrice() : !['preview','system','history'].includes(action ?? '') && !canWrite()) return;
             const row = rows[Number(control.closest('tr')?.dataset.row)];
@@ -787,15 +848,29 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                     case 'publish': {
                         const next = (row.draft ?? row.active)!;
                         if (!pages(channel).every(([id]) => Object.hasOwn(themes,next.layouts[id]))) throw Error('请完整配置页面布局');
-                        if (confirm('确认' + control.textContent + '？')) { save({ ...row, active:next, draft:undefined, offline:false }); draw(); }
+                        const label = row.offline ? '重新上架' : row.active ? '发布新版本' : '上架';
+                        if (await openConfirmDialog({ title: label, message: '将「' + next.name + '」v' + next.version + '上架，符合条件的商户可选用该版本。', confirmLabel: label })) {
+                            save({ ...row, active:next, draft:undefined, offline:false }, label, row);
+                            draw();
+                        }
                         break;
                     }
-                    case 'offline': if (confirm(platform ? '下架后停止新增购买和领取，已购权益保留。确认下架？' : '下架后新方案无法选择此套件，已发布方案继续使用。确认下架？')) { save({ ...row, offline:true }); draw(); } break;
+                    case 'offline': {
+                        const impact = platform ? '下架后停止新增购买和领取，已购权益保留。' : '下架后新方案无法选择此套件，已发布方案继续使用。';
+                        if (await openConfirmDialog({ title: '下架套件', message: '「' + suite(row).name + '」' + impact, confirmLabel: '下架', danger: true })) {
+                            save({ ...row, offline:true }, '下架', row);
+                            draw();
+                        }
+                        break;
+                    }
                     case 'delete': {
                         if (row.active && (platform || !row.offline)) break;
                         const references = platform ? 0 : merchantSuiteReferences(row);
                         if (references) throw Error('此套件被 ' + references + ' 个方案引用，请先替换方案中的套件。');
-                        if (confirm('确认删除此套件？')) { save(row,true); draw(); }
+                        if (await openConfirmDialog({ title: '删除套件', message: '删除「' + suite(row).name + '」后无法恢复。', confirmLabel: '删除', danger: true })) {
+                            save(row, '删除', row);
+                            draw();
+                        }
                         break;
                     }
                 }

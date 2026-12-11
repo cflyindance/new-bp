@@ -4,9 +4,31 @@ export type SuiteRow = { channel: Channel; id: string; active?: CatalogPageSuite
 const key = 'menusifu:brand-decoration:suites:v1';
 // Existing shared catalog entries remain platform suites.
 const suiteKey = (brand?: string) => brand ? key + ':brand:' + encodeURIComponent(brand) : key;
-export const readSuites = (brand?: string): SuiteRow[] =>
-    typeof localStorage === 'undefined' ? [] : JSON.parse(localStorage.getItem(suiteKey(brand)) ?? '[]');
-export const writeSuites = (rows: SuiteRow[], brand?: string) => localStorage.setItem(suiteKey(brand), JSON.stringify(rows));
+export const SUITE_OPERATIONS = ['新增草稿', '保存草稿', '上架', '发布新版本', '重新上架', '下架', '定价', '删除'] as const;
+export type SuiteOperation = typeof SUITE_OPERATIONS[number];
+export type SuiteLogSnapshot = { name: string; status: string; version: string; price: string; industry: string };
+export type SuiteOperationRecord = {
+    id: string; at: string; actor: string; suiteId: string; channel: Channel; operation: SuiteOperation;
+    before?: SuiteLogSnapshot; after?: SuiteLogSnapshot;
+};
+type SuiteCatalog = { rows: SuiteRow[]; operations: SuiteOperationRecord[] };
+
+function readCatalog(brand?: string): SuiteCatalog {
+    if (typeof localStorage === 'undefined') return { rows: [], operations: [] };
+    const value: SuiteCatalog | SuiteRow[] = JSON.parse(localStorage.getItem(suiteKey(brand)) ?? '[]');
+    if (Array.isArray(value)) return { rows: value, operations: [] };
+    if (!Array.isArray(value?.rows) || !Array.isArray(value.operations)) throw Error('无法读取套件目录');
+    return value;
+}
+
+export const readSuites = (brand?: string): SuiteRow[] => readCatalog(brand).rows;
+export const readSuiteOperations = (): SuiteOperationRecord[] => readCatalog().operations;
+
+export function writeSuites(rows: SuiteRow[], brand?: string, operation?: SuiteOperationRecord): void {
+    const operations = readCatalog(brand).operations;
+    if (operation) operations.unshift(operation);
+    localStorage.setItem(suiteKey(brand), JSON.stringify(operations.length ? { rows, operations } : rows));
+}
 
 export function initializePlatformSuiteScenarios(examples: () => SuiteRow[]): SuiteRow[] {
     const saved = readSuites();

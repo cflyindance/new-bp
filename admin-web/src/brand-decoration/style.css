@@ -701,3 +701,7 @@ header.standalone-page-header.bd-suite-flow-header[data-standalone-page-header] 
 .bd-suite-import-dialog [data-import-error]:empty {display:none}
 
 .bd-suite-editor [data-brand-more-trigger] svg {display:block;width:20px;height:20px;flex:none}
+
+.bd-suite-operation-dialog {width:min(1100px,calc(100vw - 32px))}
+.bd-suite-operation-dialog .bd-table-wrap {max-height:65vh;overflow:auto}
+.bd-suite-operation-dialog .bd-suite-operation-filters select {border-radius:999px}
