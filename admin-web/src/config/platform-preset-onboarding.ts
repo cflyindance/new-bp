@@ -3,6 +3,7 @@ import { currentBrandPrincipal } from '../auth/brand-access-runtime';
  * 首次登录 · 业态 / 产线 / 功能确认引导
  */
 import { getAuthenticatedEmail } from "../auth/login";
+import { revealAdminContent } from "../ui/admin-motion";
 import {
   PLATFORM_PRESET_BUILTIN_BUSINESS_TYPES,
   PLATFORM_PRESET_PRODUCT_LINES,
@@ -366,7 +367,7 @@ export function renderPlatformPresetOnboardingPage(): string {
   return `
     <div class="flex h-dvh w-full flex-col overflow-hidden bg-background" data-onboarding-root data-step="${draft.step}">
       <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div class="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 animate-fade-in">
+        <div class="mx-auto w-full max-w-3xl space-y-6 px-4 py-6">
           <div class="text-center">
             <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">首次登录引导</p>
             <h1 class="mt-2 text-2xl font-semibold text-card-foreground">选择业态与产线</h1>
@@ -379,7 +380,7 @@ export function renderPlatformPresetOnboardingPage(): string {
             <li aria-hidden="true">→</li>
             <li class="${step3 ? "font-semibold text-primary" : ""}">③ 功能确认</li>
           </ol>
-          <div class="rounded-xl border border-border bg-card p-6 shadow-sm">
+          <div data-onboarding-motion-panel class="rounded-xl border border-border bg-card p-6 shadow-sm">
             ${stepContent}
           </div>
         </div>
@@ -458,6 +459,13 @@ export function bindPlatformPresetOnboarding(onMount: () => void): void {
 export function mountPlatformPresetOnboardingShell(onMount: () => void): void {
   const app = document.getElementById("app");
   if (!app) return;
+  const previous = app.querySelector<HTMLElement>("[data-onboarding-root]");
+  const previousStep = Number(previous?.dataset.step);
   app.innerHTML = renderPlatformPresetOnboardingPage();
+  const next = app.querySelector<HTMLElement>("[data-onboarding-root]");
+  const nextStep = Number(next?.dataset.step);
+  if (previous && next && previousStep !== nextStep) {
+    revealAdminContent(next.querySelector("[data-onboarding-motion-panel]"), "step", nextStep > previousStep ? 1 : -1);
+  }
   bindPlatformPresetOnboarding(onMount);
 }

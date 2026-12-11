@@ -185,7 +185,7 @@ function renderMPlatformMain(path: string): string {
   return `
     <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       ${renderMPlatformHeader(path)}
-      <main class="min-h-0 flex-1 flex flex-col animate-fade-in ${scrollPage ? "overflow-x-hidden overflow-y-auto" : "overflow-hidden"} ${isFullWidthList ? "p-2 md:p-3" : "p-4 md:p-6"}">
+      <main class="min-h-0 flex-1 flex flex-col ${scrollPage ? "overflow-x-hidden overflow-y-auto" : "overflow-hidden"} ${isFullWidthList ? "p-2 md:p-3" : "p-4 md:p-6"}">
         <div class="mx-auto flex w-full flex-col ${scrollPage ? "min-w-0 grow shrink-0" : "min-h-0 flex-1"} ${fillContentWidth ? "" : "max-w-[90rem]"}">
           <div data-m-platform-content role="tabpanel" class="flex flex-col ${scrollPage ? "min-w-0 grow shrink-0" : "min-h-0 flex-1 overflow-hidden"}">
             ${renderMPlatformContent(path)}
@@ -218,7 +218,7 @@ function renderMPlatformShell(_onMount: () => void, path: string): string {
     </div>`;
   }
   if (isMStandalonePermissionPath(path) && mCanVisit(path)) {
-    return `<div class="relative h-full min-h-0 w-full overflow-hidden">${renderMCenter(path)}</div>`;
+    return `<div data-admin-motion-page class="relative h-full min-h-0 w-full overflow-hidden">${renderMCenter(path)}</div>`;
   }
   if ((isSubscriptionServiceCreatePath(path) || isSubscriptionServiceDetailPath(path) || parseSubscriptionBrandRightsPath(path)) && mCanVisit(path)) {
     return `<div class="relative flex h-full min-h-0 w-full flex-col overflow-hidden" ${isSubscriptionServiceDetailPath(path) ? "data-subscription-detail-full-page" : ""} data-m-platform-content>${renderSubscriptionServicePage(path)}</div>`;

@@ -168,7 +168,7 @@ function renderDevicesViewModeTabs(activeMode: "all" | "by-type"): string {
       : "inline-flex h-9 items-center rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
 
   return `
-    <div class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border bg-muted/40 p-1" role="tablist" aria-label="全量设备查看方式">
+    <div class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border bg-muted/40 p-1" role="tablist" aria-label="全量设备查看方式" data-admin-routed-tabs>
       <a href="${hardwareHref("/devices")}" role="tab" aria-selected="${activeMode === "all" ? "true" : "false"}" class="${tabClass(activeMode === "all")}">全量设备</a>
       <a href="${hardwareHref("/devices/by-type")}" role="tab" aria-selected="${activeMode === "by-type" ? "true" : "false"}" class="${tabClass(activeMode === "by-type")}">设备类型</a>
     </div>`;
@@ -426,7 +426,7 @@ function renderDevicesAllPage(): string {
         ${renderDevicesViewModeTabs("all")}
       </div>
       ${renderFilterBar({}, "devices-all", { includeDeviceType: true })}
-      <div class="min-h-0 flex-1 overflow-y-auto" data-enterprise-hw-device-table>
+      <div class="min-h-0 flex-1 overflow-y-auto" data-enterprise-hw-device-table data-admin-routed-tab-panel>
         ${renderDeviceTable(getEnterpriseDevices())}
       </div>
     </div>`;
@@ -443,7 +443,7 @@ function renderDevicesByTypePage(path: string): string {
       <div class="flex shrink-0 flex-wrap items-center justify-between gap-3">
         ${renderDevicesViewModeTabs("by-type")}
       </div>
-      <div class="hardware-by-type-layout flex min-h-0 flex-1 gap-4 overflow-hidden">
+      <div class="hardware-by-type-layout flex min-h-0 flex-1 gap-4 overflow-hidden" data-admin-routed-tab-panel>
         ${renderDeviceTypeSidebar(activeType)}
         <label class="hardware-type-picker"><span class="sr-only">设备类型</span><select class="admin-list-search" data-hardware-type-picker aria-label="设备类型">${ENTERPRISE_HARDWARE_TYPE_NAV.map(type => `<option value="${escapeHtml(hardwareDevicesByTypeHref(type.deviceType))}"${type.deviceType === activeType ? " selected" : ""}>${escapeHtml(type.title)}</option>`).join("")}</select></label>
         <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden">

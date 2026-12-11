@@ -1,0 +1,71 @@
+/* Common navigation and top-layer surfaces. */
+[data-hub-sheet-root="m-platform"] {
+  position: relative;
+  overflow: hidden;
+}
+
+[data-admin-navigation-exit] {
+  position: absolute;
+  inset: 0;
+  z-index: 32;
+  pointer-events: none;
+  background: var(--color-sidebar);
+}
+
+#app-confirm-dialog::backdrop {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(dialog[open]:not(#app-confirm-dialog, [data-rights-drawer])) {
+    animation: admin-dialog-enter 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  :where(dialog[open]:not(#app-confirm-dialog, [data-rights-drawer]))::backdrop {
+    animation: admin-opacity-enter 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  [data-rights-drawer]::backdrop {
+    animation: admin-opacity-enter 240ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  [data-rights-drawer][data-drawer-closing]::backdrop {
+    animation: admin-opacity-exit 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  @supports (transition-behavior: allow-discrete) {
+    :is([popover][role="menu"], [data-sub-operations-menu][popover], #ma-period-panel[popover]),
+    [data-sidebar-popup-menu] {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 100ms ease-in, display 100ms allow-discrete, overlay 100ms allow-discrete;
+    }
+
+    :is([popover][role="menu"], [data-sub-operations-menu][popover], #ma-period-panel[popover]):popover-open,
+    [data-sidebar-popup-menu]:not(.hidden) {
+      opacity: 1;
+      pointer-events: auto;
+      transition-duration: 120ms;
+      transition-timing-function: ease-out;
+    }
+
+    @starting-style {
+      :is([popover][role="menu"], [data-sub-operations-menu][popover], #ma-period-panel[popover]):popover-open,
+      [data-sidebar-popup-menu]:not(.hidden) { opacity: 0; }
+    }
+  }
+}
+
+@keyframes admin-dialog-enter {
+  from { opacity: 0; scale: .98; }
+  to { opacity: 1; scale: 1; }
+}
+
+@keyframes admin-opacity-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes admin-opacity-exit {
+  to { opacity: 0; }
+}

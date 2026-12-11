@@ -3,6 +3,7 @@ import {parseSubscriptionBrandRightsPath} from '../config/subscription-service-s
 import {providerTargetAllowed} from '../auth/provider-access-runtime';
 import {getEnterpriseMerchantSnapshot} from '../config/enterprise-merchant-store';
 import { bindNavigationSubmenuActions, renderNavigationRootButton } from '../shell/navigation-submenu-actions';
+import { slideAdminNavigationIn, slideAdminNavigationOut } from '../ui/admin-motion';
 import { M_MODULES, M_PAGES, mPageForPath, mPageKey, mModuleKey, mActionKey, type MModule } from './m-platform-catalog';
 import { currentMAccess, currentMAccount } from './m-platform-store';
 import { buildMNavigationModules, mNavigationHasChildren } from './m-platform-navigation';
@@ -60,27 +61,33 @@ export function renderMNavigation(path: string): string {
 export function bindMNavigation(): void {
   const root = document.querySelector<HTMLElement>('[data-hub-sheet-root="m-platform"]');
   if (!root) return;
+  const showLayer = (next: HTMLElement | null, entering: boolean): void => {
+    if (!next || !root.contains(next)) return;
+    const layers = root.querySelectorAll<HTMLElement>(':scope > :is([data-m-nav-root], [data-m-nav-layer])');
+    const current = [...layers].find(layer => !layer.classList.contains('hidden'));
+    if (current === next) return;
+
+    if (!entering && current) slideAdminNavigationOut(current, root);
+    layers.forEach(layer => layer.classList.toggle('hidden', layer !== next));
+    if (entering) slideAdminNavigationIn(next);
+  };
+  const topLevel = root.querySelector<HTMLElement>('[data-m-nav-root]');
   bindNavigationSubmenuActions(root, {
     returnToRoot: () => {
-      root.querySelectorAll('[data-m-nav-layer]').forEach(el => el.classList.add('hidden'));
-      const topLevel = root.querySelector<HTMLElement>('[data-m-nav-root]');
-      topLevel?.classList.remove('hidden');
-      topLevel?.querySelector<HTMLElement>('button, a[href]')?.focus();
+      showLayer(topLevel, false);
+      topLevel?.querySelector<HTMLElement>('button, a[href]')?.focus({ preventScroll: true });
     },
     back: () => {
-      const menuNested=root.querySelector('[data-m-nav-layer="menu-config-nav"]:not(.hidden)');
-      const registryNested = root.querySelector('[data-m-nav-layer="registry-nav"]:not(.hidden)');
-      const nested = root.querySelector('[data-m-nav-layer="role-permissions-nav"]:not(.hidden)');
-      root.querySelectorAll('[data-m-nav-layer]').forEach(el => el.classList.add('hidden'));
-      if(menuNested) root.querySelector('[data-m-nav-layer="routing"]')?.classList.remove('hidden');
-      else if(registryNested) root.querySelector('[data-m-nav-layer="routing"]')?.classList.remove('hidden');
-      else if(nested) root.querySelector('[data-m-nav-layer="permissions"]')?.classList.remove('hidden');
-      else root.querySelector('[data-m-nav-root]')?.classList.remove('hidden');
+      const current = root.querySelector<HTMLElement>('[data-m-nav-layer]:not(.hidden)');
+      const parentId = current?.dataset.mNavLayer;
+      const menuParent = parentId === 'menu-config-nav' || parentId === 'registry-nav' ? 'routing'
+        : parentId === 'role-permissions-nav' ? 'permissions' : '';
+      const parent = menuParent ? root.querySelector<HTMLElement>(`[data-m-nav-layer="${menuParent}"]`) : topLevel;
+      showLayer(parent, false);
+      if (current?.id) parent?.querySelector<HTMLElement>(`button[aria-controls="${CSS.escape(current.id)}"]`)?.focus({ preventScroll: true });
     },
     open: (_hubId, controls) => {
-      root.querySelector('[data-m-nav-root]')?.classList.add('hidden');
-      root.querySelectorAll('[data-m-nav-layer]').forEach(el => el.classList.add('hidden'));
-      document.getElementById(controls)?.classList.remove('hidden');
+      showLayer(document.getElementById(controls), true);
       if(controls==='m-nav-menu-config-nav') {location.hash='/m-platform/nav-blueprint/navigation';}
       if(controls==='m-nav-registry-nav') {location.hash='/m-platform/nav-blueprint/page-registry/projects';}
       if(controls==='m-nav-role-permissions-nav'){const first=root.querySelector<HTMLAnchorElement>('#m-nav-role-permissions-nav a');if(first)location.hash=first.hash;}

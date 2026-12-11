@@ -62,7 +62,10 @@ export function bindSidebarUtilities(onLocaleChange: () => void): void {
 
 function setSidebarPopupOpen(root: HTMLElement, open: boolean): void {
   root.querySelector("[data-sidebar-popup-toggle]")?.setAttribute("aria-expanded", String(open));
-  root.querySelector("[data-sidebar-popup-menu]")?.classList.toggle("hidden", !open);
+  const menu = root.querySelector<HTMLElement>("[data-sidebar-popup-menu]");
+  if (!menu) return;
+  menu.inert = !open;
+  menu.classList.toggle("hidden", !open);
 }
 
 export function bindSidebarPopup(root: HTMLElement): void {

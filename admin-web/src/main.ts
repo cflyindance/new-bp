@@ -22,6 +22,7 @@ import { orderPresetSeq, orderCenterLegacyRedirect } from "./config/order-center
 import { flattenMemberNavigation } from "./config/member-center-navigation";
 import { isNativeLoyaltyPath, renderLoyaltyPage, bindLoyaltyPage, bindLoyaltyNavigation } from "./loyalty/page";
 import "./styles/app.css";
+import "./styles/admin-motion.css";
 import "./config/team-shift-scheduling.css";
 import "./styles/mb-navigation.css";
 import "./styles/mb-standard-list.css";
@@ -77,6 +78,7 @@ import { resolveDefaultAnchorBrandId, isBrandDataPerspective } from "./auth/merc
 import { bindSidebarUserCenter } from "./auth/user-center";
 import { bindSidebarPopup, bindSidebarUtilities, renderSidebarUtilities } from "./shell/sidebar-utilities";
 import { openConfirmDialog } from "./ui/app-confirm-dialog";
+import { adminMotion, afterAdminMotion, bindAdminTabMotion, playAdminMotion, revealAdminContent, slideAdminNavigationIn, slideAdminNavigationOut } from "./ui/admin-motion";
 import { getMPlatformStoreScopeMeta } from "./permissions/m-platform-store-scope";
 import { bindLoginLogsPage, isLoginLogsPath, renderLoginLogsPage } from "./log-management/login-logs-ui";
 import {
@@ -2181,13 +2183,6 @@ let lastPrimaryShellMountPath = "";
 const NAV_MODULE_SHEETS_OPEN_KEY = "sidebar-nav-module-sheets-open-json-v1";
 /** 与 `mountPath` 同步：用于在离开各模块站内域时关闭对应滑层（按模块记录上次站内路径） */
 let lastNavHubMountPathByModuleId: Record<string, string> = {};
-/** 本次 mount 前滑层是否已打开，用于避免站内切换子路由时重复播放滑入动画 */
-let navModuleSheetOpenBeforeMount: Record<string, boolean> = {};
-
-/** 侧栏二级滑层：`translate-x-full`→`translate-x-0`（自右向左覆盖一级），缓进缓出 */
-const SIDEBAR_SECONDARY_SHEET_TRANSITION =
-  "transition-[transform,opacity] duration-[1000ms] ease-in-out will-change-[transform,opacity]";
-
 /** 浅色侧栏白底 + 深色模式深侧栏：选中 / 分隔 / 标题等（避免写死 `text-white` / `border-white`） */
 const SBR_ACTIVE = "bg-sidebar-active/12 text-sidebar-foreground dark:bg-white/10 dark:text-white";
 const SBR_ACTIVE_FM = "bg-sidebar-active/12 font-medium text-sidebar-foreground dark:bg-white/10 dark:text-white";
@@ -2587,6 +2582,7 @@ function mountNavigationSubmenuSheet(app: HTMLElement): void {
   const frame = document.createElement("div");
   frame.className = "flex min-h-0 flex-1 flex-col bg-sidebar";
   frame.dataset.navigationSubmenuSheet = state.hubId;
+  frame.dataset.navigationMotionDepth = String(state.levels.length);
   frame.innerHTML = `
     <div class="flex h-14 shrink-0 items-center gap-1 ${SBR_DIVIDER_B} px-2">
       <button type="button" data-navigation-sheet-back aria-label="${escapeHtml(state.levels.length > 1 ? `返回${state.levels[state.levels.length - 2].title}` : "返回上一级菜单")}"
@@ -2600,6 +2596,26 @@ function mountNavigationSubmenuSheet(app: HTMLElement): void {
   frame.querySelector("nav")!.append(contents);
   sheet.replaceChildren(frame);
   sheet.setAttribute("aria-label", `${level.title}子导航`);
+}
+
+function syncMerchantNavigationMotion(app: HTMLElement, previous: HTMLElement | null, samePage: boolean): void {
+  const selector = '[data-hub-sheet-root][aria-hidden="false"]';
+  const current = app.querySelector<HTMLElement>(selector);
+  const previousLevel = previous?.querySelector<HTMLElement>("[data-navigation-motion-depth]");
+  const currentLevel = current?.querySelector<HTMLElement>("[data-navigation-motion-depth]");
+
+  if (current && (current.id !== previous?.id ||
+      Number(currentLevel?.dataset.navigationMotionDepth ?? 0) > Number(previousLevel?.dataset.navigationMotionDepth ?? 0))) {
+    slideAdminNavigationIn(currentLevel ?? current);
+  } else if (samePage && previous && current?.id === previous.id &&
+      Number(currentLevel?.dataset.navigationMotionDepth ?? 0) < Number(previousLevel?.dataset.navigationMotionDepth ?? 0)) {
+    slideAdminNavigationOut(previousLevel ?? previous, current);
+  } else if (samePage && previous && !current) {
+    const closed = document.getElementById(previous.id);
+    if (closed?.parentElement && app.contains(closed)) {
+      slideAdminNavigationOut(closed, closed.parentElement);
+    }
+  }
 }
 
 function bindNavigationSubmenuSheets(app: HTMLElement): void {
@@ -2885,7 +2901,7 @@ function renderProductCenterMainSecondarySheet(hash: string, open: boolean): str
   return `
     <div
       id="product-center-main-secondary-sheet"
-      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${SIDEBAR_SECONDARY_SHEET_TRANSITION} ${sheetClass}"
+      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${sheetClass}"
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
@@ -2941,7 +2957,7 @@ function renderMarketingSecondarySheet(hash: string, open: boolean): string {
   return `
     <div
       id="marketing-secondary-sheet"
-      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${SIDEBAR_SECONDARY_SHEET_TRANSITION} ${sheetClass}"
+      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${sheetClass}"
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
@@ -3007,7 +3023,7 @@ function renderPromotionsSecondarySheet(hash: string, open: boolean): string {
   return `
     <div
       id="promotions-secondary-sheet"
-      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${SIDEBAR_SECONDARY_SHEET_TRANSITION} ${sheetClass}"
+      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${sheetClass}"
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
@@ -3080,7 +3096,7 @@ function renderMembersSecondarySheet(hash: string, open: boolean): string {
   return `
     <div
       id="members-secondary-sheet"
-      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${SIDEBAR_SECONDARY_SHEET_TRANSITION} ${sheetClass}"
+      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${sheetClass}"
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
@@ -3153,7 +3169,7 @@ function renderGiftCardsSecondarySheet(hash: string, open: boolean): string {
   return `
     <div
       id="gift-cards-secondary-sheet"
-      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${SIDEBAR_SECONDARY_SHEET_TRANSITION} ${sheetClass}"
+      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${sheetClass}"
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
@@ -3208,7 +3224,7 @@ function renderReportsSecondarySheet(hash: string, open: boolean): string {
   return `
     <div
       id="reports-secondary-sheet"
-      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${SIDEBAR_SECONDARY_SHEET_TRANSITION} ${sheetClass}"
+      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${sheetClass}"
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
@@ -3264,7 +3280,7 @@ function renderPrintSecondarySheet(hash: string, open: boolean): string {
   return `
     <div
       id="print-secondary-sheet"
-      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${SIDEBAR_SECONDARY_SHEET_TRANSITION} ${sheetClass}"
+      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${sheetClass}"
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
@@ -3319,7 +3335,7 @@ function renderReservationsSecondarySheet(hash: string, open: boolean): string {
   return `
     <div
       id="reservations-secondary-sheet"
-      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${SIDEBAR_SECONDARY_SHEET_TRANSITION} ${sheetClass}"
+      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${sheetClass}"
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
@@ -3390,7 +3406,7 @@ function renderFinanceSecondarySheet(hash: string, open: boolean): string {
   return `
     <div
       id="finance-center-secondary-sheet"
-      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${SIDEBAR_SECONDARY_SHEET_TRANSITION} ${sheetClass}"
+      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${sheetClass}"
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
@@ -3421,15 +3437,12 @@ function renderNavModuleSecondarySheet(
   m: NavModule,
   hash: string,
   open: boolean,
-  skipEnterAnimation = false,
 ): string {
   const { dialog: nmDlg, navFunc: nmNavFunc } = sheetModuleAriaFromNav(m);
   const nmGroupedAria = `${pick(m.title, m.titleEn)} · ${t("nav.subNavQualifier")}`;
   const sheetClass = open
     ? "translate-x-0 pointer-events-auto opacity-100"
     : "translate-x-full pointer-events-none opacity-0";
-  const sheetTransition =
-    open && skipEnterAnimation ? "" : SIDEBAR_SECONDARY_SHEET_TRANSITION;
   const chevronBack = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>`;
   let subnav = getFilteredNavModuleSheetSubnav(m);
   const searchQ = isHubSheetSearchEnabled(m.id) ? getHubSheetSearchQuery(m.id) : "";
@@ -3454,7 +3467,7 @@ function renderNavModuleSecondarySheet(
   return `
     <div
       id="${sheetId}"
-      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${sheetTransition} ${sheetClass}"
+      class="absolute inset-0 z-[31] flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${sheetClass}"
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
@@ -3568,7 +3581,7 @@ function renderInventorySecondarySheet(hash: string, open: boolean): string {
   return `
     <div
       id="inventory-secondary-sheet"
-      class="absolute inset-0 z-30 flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${SIDEBAR_SECONDARY_SHEET_TRANSITION} ${sheetClass}"
+      class="absolute inset-0 z-30 flex flex-col ${SBR_DIVIDER_L} bg-sidebar ${SBR_SHEET_SHADOW} ${sheetClass}"
       ${open ? "" : "inert"}
       aria-hidden="${open ? "false" : "true"}"
       role="dialog"
@@ -5178,7 +5191,6 @@ function renderSidebar(): string {
               m,
               hash,
               readNavModuleSheetOpen(m.id),
-              navModuleSheetOpenBeforeMount[m.id] === true,
             ),
           )
           .join("")}
@@ -11511,7 +11523,7 @@ function renderModuleTabs(path: string, tabModule: NavModule): string {
   }).replace(/"/g, "&quot;");
   return `
     <nav class="mb-6" aria-label="${navLabel}">
-      <div class="-mx-1 flex gap-0.5 overflow-x-auto overflow-y-hidden pb-px scroll-smooth [scrollbar-width:thin]" role="tablist">
+      <div class="-mx-1 flex gap-0.5 overflow-x-auto overflow-y-hidden pb-px scroll-smooth [scrollbar-width:thin]" role="tablist" data-module-motion-tabs="${escapeHtml(tabModule.id)}">
         ${tabs
           .map((c) => {
             const selected = c.path === activeTabPath;
@@ -11521,15 +11533,17 @@ function renderModuleTabs(path: string, tabModule: NavModule): string {
             return `
           <a href="#${c.path}"
             role="tab"
+            aria-controls="module-tab-panel"
             aria-selected="${selected}"
             tabindex="${selected ? "0" : "-1"}"
-            class="shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors duration-200 min-h-11 inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-t-md ${
+            class="relative shrink-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none min-h-11 inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-t-md ${
               selected
-                ? "border-primary text-primary bg-primary/5"
-                : "border-transparent text-muted-foreground hover:border-border hover:bg-muted/60 hover:text-foreground"
+                ? "text-primary bg-primary/5"
+                : "text-muted-foreground hover:border-border hover:bg-muted/60 hover:text-foreground"
             }"
           >
             <span class="truncate">${pick(c.title, c.titleEn)}${chainBadge}</span>
+            ${selected ? '<span aria-hidden="true" data-module-tab-indicator class="pointer-events-none absolute inset-x-0 -bottom-0.5 z-10 h-0.5 origin-left bg-primary"></span>' : ""}
           </a>`;
           })
           .join("")}
@@ -11727,16 +11741,16 @@ function renderMain(): string {
   const tertiaryMainClass = "min-w-0 min-h-0 flex-1 overflow-y-auto";
 
   const mainTagClass = path === FOH_ORDER_AUDIT_PATH
-    ? "min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6 animate-fade-in"
+    ? "min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6"
     : isStoreInformationPage(path) ? "store-information-host min-h-0 flex-1 flex flex-col overflow-hidden p-4 md:p-6" : isBrandDecorationPath(path)
-    ? "min-h-0 flex-1 overflow-y-auto p-0 animate-fade-in"
+    ? "min-h-0 flex-1 overflow-y-auto p-0"
     : path === MENU_IMAGES_PATH
-    ? "min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6 animate-fade-in"
+    ? "min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6"
     : isFullBleedEmbeddedIframe
-    ? "min-h-0 flex-1 flex flex-col overflow-hidden p-0 animate-fade-in"
+    ? "min-h-0 flex-1 flex flex-col overflow-hidden p-0"
     : wideContentLayout
-      ? "min-h-0 flex-1 flex flex-col overflow-hidden p-4 md:p-6 animate-fade-in"
-      : "min-h-0 flex-1 overflow-y-auto p-4 md:p-6 animate-fade-in";
+      ? "min-h-0 flex-1 flex flex-col overflow-hidden p-4 md:p-6"
+      : "min-h-0 flex-1 overflow-y-auto p-4 md:p-6";
 
   const innerWrapperClass = isLoyalty
     ? "w-full min-w-0"
@@ -12383,7 +12397,28 @@ function mountInitializedPage(): void {
     if (!isMPlatformShellMode()) enterMPlatformShell();
     const app = document.getElementById("app");
     if (!app) return;
+    const wasAdminShell = !!app.querySelector("[data-m-platform-shell], [data-b-merchant-content], [data-decoration-workbench]");
+    const previousRoutedTab = app.querySelector('[data-admin-routed-tabs] [role="tab"][aria-selected="true"]');
+    const routedTabHadFocus = previousRoutedTab === document.activeElement;
+    const movingLayer = app.querySelector<HTMLElement>('[data-m-nav-layer]:not(.hidden)');
+    const enteringLayer = movingLayer?.getAnimations().some((animation) => animation.playState === "running")
+      ? movingLayer.id : "";
     app.innerHTML = mountMPlatformShell(mount, authPath);
+    const routeChanged = previousMountedContentPath.split("?")[0] !== readAppHashPath().split("?")[0];
+    if (wasAdminShell && routeChanged) {
+      const currentRoutedTab = app.querySelector<HTMLElement>('[data-admin-routed-tabs] [role="tab"][aria-selected="true"]');
+      const isRoutedTabChange = currentRoutedTab && previousRoutedTab &&
+        currentRoutedTab.getAttribute("href") !== previousRoutedTab.getAttribute("href");
+      if (isRoutedTabChange && routedTabHadFocus) currentRoutedTab.focus({ preventScroll: true });
+      revealAdminContent(
+        isRoutedTabChange
+          ? app.querySelector("[data-admin-routed-tab-panel]")
+          : app.querySelector("[data-admin-motion-page], [data-m-platform-content]"),
+        isRoutedTabChange ? "tab" : "page",
+      );
+    }
+    const currentLayer = enteringLayer ? document.getElementById(enteringLayer) : null;
+    if (currentLayer && !currentLayer.classList.contains("hidden")) slideAdminNavigationIn(currentLayer);
     bindMPlatformShell(mount);
     bindSidebarUserCenter(() => {
       exitMPlatformShell();
@@ -12418,17 +12453,12 @@ function mountInitializedPage(): void {
 
   guardNavModuleAccess(readAppHashPath());
 
-  const enteringMerchantShell = lastPrimaryShellMountPath === "";
+  const previousMerchantPath = lastPrimaryShellMountPath;
+  const enteringMerchantShell = previousMerchantPath === "";
   if (enteringMerchantShell) {
     closeAllSidebarSecondarySheets();
     navigationSheetStack = null;
     lastNavHubMountPathByModuleId = {};
-  }
-  navModuleSheetOpenBeforeMount = {};
-  for (const m of NAV_MODULES) {
-    if (m.subNavPlacement === "sheet") {
-      navModuleSheetOpenBeforeMount[m.id] = readNavModuleSheetOpen(m.id);
-    }
   }
 
   const mountPathForSheet = readAppHashPath();
@@ -12535,6 +12565,13 @@ function mountInitializedPage(): void {
   const prevNavScrollTop = document.getElementById("nav-tree")?.scrollTop ?? 0;
   const targetNavScroll = Math.max(prevNavScrollTop, readSidebarNavScrollMemory());
   const currentPath = readAppHashPath();
+  const wasMerchantShell = !!app.querySelector("[data-b-merchant-content], [data-decoration-workbench]");
+  const wasMPlatform = !!app.querySelector("[data-m-platform-shell]");
+  const previousSheet = app.querySelector<HTMLElement>('[data-hub-sheet-root][aria-hidden="false"]');
+  const previousTabs = app.querySelector<HTMLElement>("[data-module-motion-tabs]");
+  const moduleTabsHadFocus = !!previousTabs?.contains(document.activeElement);
+  const previousTab = previousTabs?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+  const previousIndicator = previousTab?.querySelector("[data-module-tab-indicator]")?.getBoundingClientRect();
   const standaloneDecoration = /^\/brand-decoration\/pages\/edit\/[^/?]+$/.test(currentPath.split("?")[0]);
   const previousMain = app.querySelector<HTMLElement>("main");
   const prevMainScrollTop = previousMain?.hasAttribute("data-decoration-workbench") === standaloneDecoration
@@ -12581,6 +12618,28 @@ function mountInitializedPage(): void {
   }
   mountNavigationSubmenuSheet(app);
   bindNavigationSubmenuSheets(app.firstElementChild as HTMLElement);
+  if (wasMerchantShell) {
+    syncMerchantNavigationMotion(app, previousSheet, previousMerchantPath === currentPath);
+    if (previousMerchantPath.split("?")[0] !== currentPath.split("?")[0]) {
+      const tabs = app.querySelector<HTMLElement>("[data-module-motion-tabs]");
+      const tab = tabs?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      const indicator = tab?.querySelector<HTMLElement>("[data-module-tab-indicator]") ?? null;
+      const isTabChange = !!tab && !!previousTab &&
+        previousTabs?.dataset.moduleMotionTabs === tabs?.dataset.moduleMotionTabs &&
+        previousTab.getAttribute("href") !== tab.getAttribute("href");
+      if (isTabChange && moduleTabsHadFocus) tab.focus({ preventScroll: true });
+      if (isTabChange && previousIndicator?.width && indicator) {
+        const next = indicator.getBoundingClientRect();
+        if (next.width) playAdminMotion(indicator, [
+          { transform: `translateX(${previousIndicator.left - next.left}px) scaleX(${previousIndicator.width / next.width})` },
+          { transform: "none" },
+        ], adminMotion.tab);
+      }
+      revealAdminContent(app.querySelector("#module-tab-panel, [data-decoration-workbench]"), isTabChange ? "tab" : "page");
+    }
+  } else if (wasMPlatform) {
+    revealAdminContent(app.querySelector("#module-tab-panel, [data-decoration-workbench]"));
+  }
 
   const payrollRoot = app.querySelector<HTMLElement>("[data-team-payroll-root]");
   if (payrollRoot) {
@@ -12921,8 +12980,25 @@ function mountInitializedPage(): void {
         const hashNow = readAppHashPath();
         const { more } = splitSidebarNavModules(getSidebarOrderedNavModules(), readSidebarNavLayoutPreset());
         const cur = getSidebarMoreExpanded(hashNow, more);
+        const fromHeight = document.getElementById("sidebar-nav-more-list")?.getBoundingClientRect().height ?? 0;
         writeSidebarMoreExpanded(!cur);
         mount();
+        document.querySelector<HTMLElement>("[data-sidebar-more-toggle]")?.focus({ preventScroll: true });
+        const list = document.getElementById("sidebar-nav-more-list");
+        if (list) {
+          list.inert = cur;
+          list.classList.remove("hidden");
+          list.style.overflow = "clip";
+          const height = cur ? 0 : list.scrollHeight;
+          const animation = playAdminMotion(list, [
+            { height: `${fromHeight}px` }, { height: `${height}px` },
+          ], cur ? adminMotion.disclosure.exit : adminMotion.disclosure.enter, cur);
+          afterAdminMotion([animation], () => {
+            list.classList.toggle("hidden", cur);
+            list.style.removeProperty("overflow");
+            animation?.cancel();
+          });
+        }
         return;
       }
       const el = (e.target as HTMLElement).closest("[data-sidebar-toggle]");
@@ -13502,6 +13578,8 @@ installMenuSearchPathVisibility(isPaidMenuVisible);
 bindPageSaveGuard();
 bindProviderSessionRevalidation(mount);
 bindBrandRuntimeGuards();
+const adminAppRoot = document.getElementById("app");
+if (adminAppRoot) bindAdminTabMotion(adminAppRoot);
 window.addEventListener("hashchange", () => {
   destroyTeamTipsPage();
   mount();

@@ -3,6 +3,8 @@
  * 视觉对齐「菜单下单限制」确认框规格。
  */
 
+import { adminMotion, afterAdminMotion, playAdminMotion } from "./admin-motion";
+
 export type ConfirmDialogOptions = {
   title: string;
   message: string;
@@ -14,6 +16,7 @@ export type ConfirmDialogOptions = {
 };
 
 const DIALOG_ID = "app-confirm-dialog";
+let replaceActiveConfirm: (() => HTMLElement | null) | undefined;
 
 function escapeHtml(s: string): string {
   return s
@@ -30,8 +33,9 @@ export function openConfirmDialog(opts: ConfirmDialogOptions): Promise<boolean> 
       return;
     }
 
-    document.getElementById(DIALOG_ID)?.remove();
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const previouslyFocused = replaceActiveConfirm
+      ? replaceActiveConfirm()
+      : document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const cancelLabel = opts.cancelLabel ?? "取消";
     const isDanger = Boolean(opts.danger);
     const confirmClass = isDanger
@@ -53,20 +57,14 @@ export function openConfirmDialog(opts: ConfirmDialogOptions): Promise<boolean> 
       ? "h-20 min-w-28 rounded-[20px] bg-slate-100 px-7 text-xl font-medium text-blue-500 hover:bg-slate-200"
       : "rounded-xl border border-border px-5 py-2.5 text-sm text-card-foreground hover:bg-muted/50";
 
-    const overlay = document.createElement("div");
+    const overlay = document.createElement("dialog");
     overlay.id = DIALOG_ID;
-    overlay.className =
-      "fixed inset-0 z-[10050] flex items-center justify-center bg-black/45 p-6";
-    overlay.setAttribute("role", "presentation");
+    overlay.className = "fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden border-0 bg-transparent p-0";
+    overlay.setAttribute("aria-labelledby", "app-confirm-title");
+    overlay.setAttribute("aria-describedby", "app-confirm-message");
     overlay.innerHTML = `
-      <div
-        class="${panelClass}"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="app-confirm-title"
-        aria-describedby="app-confirm-message"
-        data-app-confirm-panel
-      >
+      <div class="flex size-full items-center justify-center bg-black/45 p-6" data-app-confirm-shade tabindex="-1">
+        <div class="${panelClass} max-h-full overflow-auto" data-app-confirm-panel>
         <h2 id="app-confirm-title" class="${titleClass}">${isDanger ? '<span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-500 text-xl font-bold text-white">!</span>' : ""}${escapeHtml(opts.title)}</h2>
         <p id="app-confirm-message" class="${messageClass}">${escapeHtml(opts.message)}</p>
         ${opts.requireText ? `<input data-app-confirm-text class="${inputClass}" placeholder="${escapeHtml(opts.requireText)}" autocomplete="off">` : ""}
@@ -74,35 +72,80 @@ export function openConfirmDialog(opts: ConfirmDialogOptions): Promise<boolean> 
           <button type="button" data-app-confirm="cancel" class="${cancelClass}">${escapeHtml(cancelLabel)}</button>
           <button type="button" data-app-confirm="ok" class="${confirmClass}">${escapeHtml(opts.confirmLabel)}</button>
         </div>
+        </div>
       </div>`;
 
-    const close = (ok: boolean) => {
+    const shade = overlay.querySelector<HTMLElement>("[data-app-confirm-shade]")!;
+    const panel = overlay.querySelector<HTMLElement>("[data-app-confirm-panel]")!;
+    let closed = false;
+    let closing = false;
+    let animations: Array<Animation | null> = [];
+
+    const finish = (restoreFocus: boolean): void => {
+      if (closed) return;
+      closed = true;
+      replaceActiveConfirm = undefined;
+      animations.forEach((animation) => animation?.cancel());
+      if (overlay.open) overlay.close();
       overlay.remove();
-      document.removeEventListener("keydown", onKeyDown);
-      previouslyFocused?.focus({ preventScroll: true });
-      resolve(ok);
+      if (restoreFocus && previouslyFocused?.isConnected) previouslyFocused.focus({ preventScroll: true });
     };
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close(false);
-      }
+    const close = (ok: boolean): void => {
+      if (closing) return;
+      closing = true;
+      const opacity = getComputedStyle(shade).opacity;
+      const scale = getComputedStyle(panel).scale;
+      shade.focus({ preventScroll: true });
+      panel.inert = true;
+      animations.forEach((animation) => animation?.cancel());
+      animations = [
+        playAdminMotion(shade, [{ opacity }, { opacity: 0 }], adminMotion.dialog.exit, true),
+        playAdminMotion(panel, [{ scale }, { scale: "0.98" }], adminMotion.dialog.exit, true),
+      ];
+      resolve(ok);
+      afterAdminMotion(animations, () => finish(true));
     };
+
+    replaceActiveConfirm = () => {
+      finish(false);
+      resolve(false);
+      return previouslyFocused;
+    };
+    overlay.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      close(false);
+    });
+    overlay.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      close(false);
+    });
+    overlay.addEventListener("close", () => {
+      if (closed) return;
+      finish(true);
+      resolve(false);
+    }, { once: true });
 
     overlay.addEventListener("click", (event) => {
-      const target = event.target as HTMLElement;
+      if (closing || !(event.target instanceof HTMLElement)) return;
+      const target = event.target;
       const action = target.closest<HTMLElement>("[data-app-confirm]")?.dataset.appConfirm;
       if (action === "ok") {
         if (opts.requireText && overlay.querySelector<HTMLInputElement>("[data-app-confirm-text]")?.value !== opts.requireText) return;
         close(true);
         return;
       }
-      if (action === "cancel" || target === overlay) close(false);
+      if (action === "cancel" || target === shade) close(false);
     });
 
-    document.addEventListener("keydown", onKeyDown);
     document.body.appendChild(overlay);
+    overlay.showModal();
     overlay.querySelector<HTMLButtonElement>('[data-app-confirm="cancel"]')?.focus({ preventScroll: true });
+    animations = [
+      playAdminMotion(shade, [{ opacity: 0 }, { opacity: 1 }], adminMotion.dialog.enter),
+      playAdminMotion(panel, [{ scale: "0.98" }, { scale: "1" }], adminMotion.dialog.enter),
+    ];
   });
 }

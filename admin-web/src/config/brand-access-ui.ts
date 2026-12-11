@@ -1,4 +1,5 @@
 import { enhanceRegionSelect, mountRegionColumns, positionRegionPanel } from './brand-region-picker';
+import { revealAdminContent } from '../ui/admin-motion';
 import { regionPath, regionDescendants, regionTreeRows } from './brand-region-tree';
 import { getMerchantRegions, setBrandStoreRegions } from './enterprise-merchant-store';
 import { renderPageStoreFilter } from "../ui/page-store-filter";
@@ -1092,6 +1093,7 @@ export function bindBrandCreateWizard():void {
   const error=root.querySelector<HTMLElement>('[data-create-error]')!;
   const scrollBody=root.querySelector<HTMLElement>('.ba-create-body')!;
   const setStep=(next:number)=>{
+    const previous = step;
     step=next;
     root.querySelectorAll<HTMLElement>('[data-panel]').forEach(panel=>panel.hidden=Number(panel.dataset.panel)!==step);
     root.querySelector<HTMLProgressElement>('progress')!.value=step+1;
@@ -1099,6 +1101,9 @@ export function bindBrandCreateWizard():void {
     root.querySelector('[data-next]')!.textContent=step===2?'保存':'下一步';
     error.hidden=true;
     scrollBody.scrollTop=0;
+    if (previous !== step) {
+      revealAdminContent(root.querySelector<HTMLElement>(`[data-panel="${step}"]`), "step", step > previous ? 1 : -1);
+    }
     root.querySelector<HTMLElement>(`[data-panel="${step}"] ${step===0?'[name=name]':step===2?'[data-create-picker] h3':'h3'}`)?.focus({preventScroll:true});
   };
   const selections=()=>new FormData(form);
