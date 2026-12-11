@@ -15,6 +15,7 @@ import { notificationPage, notificationPath } from '../config/activity-notificat
 const merchants = '/m-platform/merchants';
 const permissions = '/m-platform/permissions';
 export const PLATFORM_SUITE_PATH = '/m-platform/brand-decoration/suites';
+export const PLATFORM_SUITE_OPERATION_PATH = '/m-platform/brand-decoration/suite-operations';
 export const DECORATION_USAGE_PATH = '/m-platform/decoration-usage';
 export const MERCHANT_ACTIVITY_TITLE = '门店活跃';
 export const DEVICE_ACTIVITY_TITLE = '设备活跃';
@@ -118,6 +119,10 @@ export function mPageForPath(path: string): typeof M_PAGES[number] | undefined {
   if(path==='/m-platform/business-menu-templates')return M_PAGES.find(p=>p.id==='presets');
   if(path==='/m-platform/display-regions'){const presets=M_PAGES.find(p=>p.id==='presets');return presets?{...presets,title:'广告位管理'}:undefined;}
   if(path==='/m-platform/permissions/provider-roles'||path==='/m-platform/permissions/provider-roles/change-log'){const provider=M_PAGES.find(p=>p.id==='provider-roles');if(provider)return {...provider,title:path.endsWith('/change-log')?'变更记录':PERMISSION_ROLE_LABELS.merchantTitle};}
+  if (path === PLATFORM_SUITE_OPERATION_PATH) {
+    const suites = M_PAGES.find(page => page.id === 'platform-suites');
+    return suites && { ...suites, path, title: '操作记录' };
+  }
   const exact = M_PAGES.find(p => p.path === path);
   if (exact) return exact.id === 'roles' ? {...exact, title: PERMISSION_ROLE_LABELS.platformTitle} : exact;
   if (path === permissions) return M_PAGES.find(p => p.id === 'permission-overview');

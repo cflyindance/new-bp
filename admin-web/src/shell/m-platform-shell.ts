@@ -5,7 +5,7 @@ import {isBusinessMenuTemplatePath} from '../config/business-menu-template-scope
 import {renderBusinessMenuTemplatePage,bindBusinessMenuTemplatePage} from '../config/business-menu-template-manager';
 import { renderMCenter, bindMCenter } from '../permissions/m-platform-ui';
 import { bindSuiteManager } from '../brand-decoration/suite-manager';
-import { PLATFORM_SUITE_PATH, mActionKey } from '../permissions/m-platform-catalog';
+import { PLATFORM_SUITE_OPERATION_PATH, PLATFORM_SUITE_PATH, mActionKey } from '../permissions/m-platform-catalog';
 import { currentMAccess } from '../permissions/m-platform-store';
 import { mCanVisit, mDenied, renderMNavigation, bindMNavigation, installMRuntimeGuards, applyMControlStates } from '../permissions/m-platform-runtime';
 /**
@@ -74,6 +74,7 @@ export { NAV_BLUEPRINT_ROUTE_PREFIX } from "../config/nav-blueprint-ui";
 export function isMPlatformContentPath(path: string): boolean {
   return (
     path.split("?")[0] === PLATFORM_SUITE_PATH ||
+    path.split("?")[0] === PLATFORM_SUITE_OPERATION_PATH ||
     isDisplayRegionPath(path) ||
     isDecorationUsagePath(path) ||
     path === notificationPath ||
@@ -100,6 +101,7 @@ export function renderMPlatformSidebar(path: string): string {
 
 function resolveMPlatformPageTitle(path: string): { title: string; module: string } {
   if (!mCanVisit(path)) return { title: "访问受限", module: "M 平台" };
+  if (path === PLATFORM_SUITE_OPERATION_PATH) return {title:'操作记录',module:'品牌装修'};
   if (isDisplayRegionPath(path)) return {title:'广告位管理',module:'M 平台'};
   if(isBusinessMenuTemplatePath(path))return {title:'业态与菜单模板',module:'M 平台'};
   return (
@@ -134,7 +136,7 @@ function renderMPlatformHeader(path: string): string {
 
 function renderMPlatformContent(path: string): string {
   if (!mCanVisit(path)) return mDenied();
-  if (path === PLATFORM_SUITE_PATH) return '<section class="bd overflow-auto" data-platform-suites></section>';
+  if (path === PLATFORM_SUITE_PATH || path === PLATFORM_SUITE_OPERATION_PATH) return '<section class="bd overflow-auto" data-platform-suites></section>';
   if (isDisplayRegionPath(path)) return renderMarketingDisplayPage(path);
   if (path === notificationPath) return renderNotifications();
   if (isDeviceActivityPath(path)) return renderDeviceActivityPage(path);
@@ -155,7 +157,7 @@ function renderMPlatformContent(path: string): string {
 
 function usesBrandListLayout(path: string): boolean {
   const routePath = path.split("?")[0].replace(/\/+$/, "");
-  return routePath === ENTERPRISE_MERCHANT_ROUTE_PREFIX || isDecorationUsagePath(routePath) || routePath === PLATFORM_SUITE_PATH;
+  return routePath === ENTERPRISE_MERCHANT_ROUTE_PREFIX || isDecorationUsagePath(routePath) || routePath === PLATFORM_SUITE_PATH || routePath === PLATFORM_SUITE_OPERATION_PATH;
 }
 
 function isMActivityWorkspace(path: string): boolean {
@@ -255,11 +257,11 @@ export function bindMPlatformShell(onMount: () => void): void {
 
   const path = currentPath;
   if (!mCanVisit(path)) return;
-  if (path === PLATFORM_SUITE_PATH) {
+  if (path === PLATFORM_SUITE_PATH || path === PLATFORM_SUITE_OPERATION_PATH) {
     const root = document.querySelector<HTMLElement>('[data-platform-suites]');
     const can = (action: string) => location.hash.split('?')[0] === '#' + PLATFORM_SUITE_PATH &&
       mCanVisit(path) && currentMAccess(mActionKey('platform-suites', action)) === 'edit';
-    if (root) bindSuiteManager(root, { platform: true, brandName: '示例门店', canWrite: () => can('manage'), canPrice: () => can('price') });
+    if (root) bindSuiteManager(root, { platform: true, historyPage: path === PLATFORM_SUITE_OPERATION_PATH, brandName: '示例门店', canWrite: () => can('manage'), canPrice: () => can('price') });
     applyMControlStates();
     return;
   }

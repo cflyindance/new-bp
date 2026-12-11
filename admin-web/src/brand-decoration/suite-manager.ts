@@ -34,6 +34,7 @@ async function readSuiteImage(file: File): Promise<string> {
 const industries = ['', ...SUITE_INDUSTRIES.map(item => item.id)];
 type SuiteManagerAccess = {
     platform: boolean;
+    historyPage?: boolean;
     brand?: string;
     brandName: string;
     canWrite: () => boolean;
@@ -68,7 +69,7 @@ export function bindMerchantSuiteManager(root: HTMLElement) {
     });
 }
 
-export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName, canWrite, canPrice = () => false }: SuiteManagerAccess) {
+export function bindSuiteManager(root: HTMLElement, { platform, historyPage = false, brand, brandName, canWrite, canPrice = () => false }: SuiteManagerAccess) {
     let channel: Channel = 'kiosk';
     let activePreview: AbortController | undefined;
     let query = '', industry = '*', filter = '', message = '';
@@ -756,13 +757,19 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
     function operationHistory(): void {
         let records: SuiteOperationRecord[];
         try { records = readSuiteOperations(); }
-        catch { dialog('操作记录', '<p role="alert">无法读取套件操作记录</p>'); return; }
+        catch {
+            if (historyPage) root.innerHTML = '<p role="alert">无法读取套件操作记录</p>';
+            else dialog('操作记录', '<p role="alert">无法读取套件操作记录</p>');
+            return;
+        }
         const intro = '<div class="bd-suite-operation-filters bd-scope">' +
             '<input type="search" data-record-query aria-label="搜索套件或操作人" placeholder="搜索套件或操作人">' +
             '<select data-record-type aria-label="操作类型">' + opt('', '全部操作') +
             SUITE_OPERATIONS.map(operation => opt(operation, operation)).join('') + '</select></div>';
-        const node = dialog('操作记录', intro + '<div class="bd-table-wrap" data-record-list></div>');
-        node.classList.add('bd-suite-operation-dialog');
+        const content = intro + '<div class="bd-table-wrap" data-record-list></div>';
+        const node = historyPage ? root : dialog('操作记录', content);
+        if (historyPage) node.innerHTML = '<div class="bd-heading"><h1>操作记录</h1></div>' + content;
+        else node.classList.add('bd-suite-operation-dialog');
         const list = node.querySelector<HTMLElement>('[data-record-list]')!;
         const search = node.querySelector<HTMLInputElement>('[data-record-query]')!;
         const type = node.querySelector<HTMLSelectElement>('[data-record-type]')!;
@@ -877,6 +884,7 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
             } catch (failure) { message = (failure as Error).message; draw(); }
         });
     }
-    draw();
+    if (historyPage) operationHistory();
+    else draw();
     return () => activePreview?.abort();
 }

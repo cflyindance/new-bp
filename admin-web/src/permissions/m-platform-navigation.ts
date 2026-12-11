@@ -1,4 +1,4 @@
-import { M_MODULES, mModuleKey, mPageKey, type MModule, type MPage } from './m-platform-catalog';
+import { M_MODULES, PLATFORM_SUITE_OPERATION_PATH, mModuleKey, mPageKey, type MModule, type MPage } from './m-platform-catalog';
 import { MENU_ROUTING_PAGES } from '../config/menu-routing-navigation';
 
 export function groupMNavigation(authorized: MModule[]): MModule[] {
@@ -8,6 +8,9 @@ export function groupMNavigation(authorized: MModule[]): MModule[] {
 /** Shared display inventory. Authorization continues to use M_MODULES/M_RESOURCES. */
 export function buildMNavigationModules(authorized: MModule[]): MModule[] {
   const modules = groupMNavigation(authorized);
+  const decoration = modules.find(module => module.id === 'brand-decoration');
+  const suitePage = decoration?.pages.find(page => page.id === 'platform-suites');
+  if (decoration && suitePage) decoration.pages.push({ ...suitePage, path: PLATFORM_SUITE_OPERATION_PATH, title: '操作记录' });
   const routing = modules.find(module => module.id === 'routing');
   if (routing) {
     const resource = routing.pages[0];
