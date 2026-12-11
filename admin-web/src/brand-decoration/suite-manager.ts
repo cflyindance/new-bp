@@ -11,7 +11,7 @@ import { SUITE_INDUSTRIES } from './industry-suites';
 import { decorationScope } from './scope';
 import { getAuthenticatedEmail } from '../auth/login';
 
-import { readSuites, writeSuites, type SuiteRow } from './suite-registry';
+import { initializePlatformSuiteScenarios, readSuites, writeSuites, type SuiteRow } from './suite-registry';
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]!));
 const opt = (value: string, label: string, selected = '') => '<option value="' + esc(value) + '"' + (value === selected ? ' selected' : '') + '>' + esc(label) + '</option>';
 const price = (n = 0) => n ? 'US$' + (n / 100).toFixed(2) : '免费';
@@ -38,6 +38,21 @@ type SuiteManagerAccess = {
     canWrite: () => boolean;
     canPrice?: () => boolean;
 };
+
+function platformSuiteScenarios(): SuiteRow[] {
+    const updated = new Date().toISOString();
+    return (['kiosk', 'emenu'] as const).flatMap(channel => {
+        const [first, second, third] = pageSuites(channel);
+        const draft = { ...first, id: 'list-draft-' + channel, name: '清晨简约', version: 1, pricing: undefined, priceUsdCents: undefined };
+        const active = { ...second, id: 'list-revision-' + channel, name: '暖色食集', version: 2 };
+        const offline = { ...third, id: 'list-offline-' + channel, name: '街角食堂', version: 1 };
+        return [
+            { id: draft.id, channel, draft, updated },
+            { id: active.id, channel, active, draft: { ...active, version: 3 }, updated },
+            { id: offline.id, channel, active: offline, offline: true, updated },
+        ];
+    });
+}
 
 export function bindMerchantSuiteManager(root: HTMLElement) {
     const scope = decorationScope();
@@ -725,10 +740,10 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
     const button = (key: string, label: string) => '<button type="button" class="bd-link" data-suite-action="' + key + '">' + label + '</button>';
     function draw() {
         let saved: SuiteRow[];
-        try { saved = readSuites(brand).filter(row => row.channel === channel); }
+        try { saved = (platform ? initializePlatformSuiteScenarios(platformSuiteScenarios) : readSuites(brand)).filter(row => row.channel === channel); }
         catch { root.innerHTML = '<p role="alert">无法读取套件目录</p>'; return; }
-        const list = platform ? [...industries.flatMap(id => pageSuites(channel,(id || undefined) as CatalogPageSuite['industry']))
-            .filter(value => !saved.some(row => row.id === value.id)).map(active => ({ id:active.id, channel, active } as SuiteRow)), ...saved] : saved;
+        const list = platform ? [...saved, ...industries.flatMap(id => pageSuites(channel,(id || undefined) as CatalogPageSuite['industry']))
+            .filter(value => !saved.some(row => row.id === value.id)).map(active => ({ id:active.id, channel, active } as SuiteRow))] : saved;
         const rows = list.filter(row => (!filter || status(row) === filter) && (industry === '*' || (suite(row).industry ?? '') === industry)
             && suite(row).name.toLowerCase().includes(query.toLowerCase()));
         const system = platform && '系统布局'.includes(query) && (!filter || filter === '已上架') && (industry === '*' || !industry);
@@ -743,8 +758,8 @@ export function bindSuiteManager(root: HTMLElement, { platform, brand, brandName
                 const value = suite(row);
                 const cover = value.cover && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(value.cover) ? '<img class="bd-suite-cover" alt="" src="' + value.cover + '">' : '';
                 return '<tr data-row="' + index + '"><td>' + cover + esc(value.name) + '</td><td>' + esc(industryName(value.industry ?? '')) +
-                    '</td><td>' + (channel === 'kiosk' ? 'Kiosk' : 'eMenu') + '</td>' + (platform ? '<td>' + esc(priceSummary(value)) + '</td>' : '') + '<td>' + status(row) +
-                    (row.active && row.draft ? ' · 有新草稿' : '') + '</td><td>' + value.version + '</td><td>' + (row.updated ? esc(new Date(row.updated).toLocaleString()) : '—') + '</td><td>' +
+                    '</td><td>' + (channel === 'kiosk' ? 'Kiosk' : 'eMenu') + '</td>' + (platform ? '<td>' + esc(!row.active && value.priceUsdCents == null && !value.pricing?.length ? '未定价' : priceSummary(value)) + '</td>' : '') + '<td>' + status(row) +
+                    (row.active && row.draft ? ' · 有新草稿' : '') + '</td><td>' + (platform ? row.active ? 'v' + value.version + (row.draft ? ' · 草稿 v' + row.draft.version : '') : '待发布 v' + value.version : value.version) + '</td><td>' + (row.updated ? esc(new Date(row.updated).toLocaleString()) : '—') + '</td><td>' +
                     button('preview','预览') + (canPrice() ? button('price','定价') : '') + (canWrite() ? button('edit','编辑') +
                     (row.draft || row.offline ? button('publish', row.active && !row.offline ? '发布新版本' : '上架') : '') +
                     (row.active && !row.offline ? button('offline','下架') : '') + (!row.active || !platform && row.offline ? button('delete','删除') : '') : '') +
